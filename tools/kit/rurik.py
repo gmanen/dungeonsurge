@@ -15,7 +15,7 @@ import planes
 import relief
 from beards import Beard
 from body import CHIN, boot_point, head_point, leg, leg_x, on_torso, ring, sleeve, trunk
-from drawn import tone, under
+from drawn import pen, tone, under
 from hair import Hair
 from herohair import Wig
 from mesh import TAU, curve, smooth, spline, unit
@@ -75,6 +75,9 @@ def coat(s):
     p = s.patch(1100, 460, COAT)
     weave(p, 7, 0.009)
     relief.creased(p, [[(0.31, 0.52), (0.35, 0.75), (0.365, 0.98)], [(0.685, 0.56), (0.645, 0.78), (0.63, 0.98)], [(0.40, 0.90), (0.44, 0.93), (0.48, 0.90)], [(0.56, 0.84), (0.60, 0.88), (0.65, 0.86)], [(0.15, 0.90), (0.20, 0.93), (0.25, 0.90)], [(0.78, 0.88), (0.83, 0.92), (0.88, 0.89)], [(0.27, 0.22), (0.30, 0.32), (0.36, 0.38)], [(0.73, 0.22), (0.70, 0.32), (0.64, 0.38)]], 9)
+    for u0, u1 in ((0.165, 0.255), (0.745, 0.835)):
+        p.rect(u0, 0, u1, 1, COAT_DARK)
+        relief.engraved(p, [[(u0 if u0 < 0.5 else u1, 0.0), (u0 if u0 < 0.5 else u1, 1.0)]], 6 / p.w, 1.5, 0.6)
     # The seams at the sides and the front edge: turned in and sewn down.
     for u in (0.255, 0.745):
         relief.engraved(p, [[(u, 0.0), (u + 0.004, 0.5), (u, 1.0)]], 6 / p.w, 1.5, 0.6)
@@ -166,6 +169,8 @@ def strap(s):
     relief.tooled(p, THREAD, stitches=54)
     s.strap([(-48, 1.372), (-30, 1.290), (0, 1.185), (32, 1.090), (46, 1.045)], 0.042, 0.007, 0.036, p, n=22)
     s.strap([(-132, 1.372), (-152, 1.290), (-184, 1.185), (-222, 1.090), (-236, 1.045)], 0.042, 0.007, 0.029, p, n=22)
+    # At the hip it runs over the belt, so that both halves are one.
+    s.strap([(38, 1.070), (52, 1.050), (84, 1.036), (112, 1.046), (126, 1.066)], 0.042, 0.007, 0.050, p, n=16)
     # The sleeve: where the blade hangs when the sword is on his back (scene/figure.ts), and the leather that joins them.
     along, across, out = np.array([0.565, -0.825, 0]), np.array([0.825, 0.565, 0]), np.array([0, 0, -1.0])
     c = np.array([0.112, 1.040, -0.258])
@@ -193,6 +198,8 @@ def fluff(s, colours):
     for c in colours:
         p = s.patch(100, 260, c)
         tone(p, [[(0, 0.35), (0.22, 0.45), (0.50, 1), (0, 1)]], (0.84, 0.82, 0.86))
+        for u, v0, v1 in ((0.62, 0.10, 0.62), (0.40, 0.30, 0.86), (0.76, 0.42, 0.90)):
+            pen(p, [[(u, v0), (u + 0.03, (v0 + v1) / 2), (0.5 + (u - 0.5) * 0.5, v1)]], 3.2, (0.80, 0.78, 0.82))
         looks.append(p)
     h = Hair.__new__(Hair)  # its tufts are made as hair is
     h.part, h.ring, h.round, h.skins = s.part, -9.0, 0.0, looks
@@ -244,12 +251,12 @@ def mantle(s):
     h = fluff(s, FUR)
     rng = np.random.default_rng(11)
     wide_ = float(np.linalg.norm(np.diff(q[10], axis=0), axis=1).sum())
-    for r, (v0, count, size, wide) in enumerate(((0.62, 30, 0.112, 0.0200), (0.40, 28, 0.112, 0.0200), (0.18, 26, 0.108, 0.0195), (-0.04, 22, 0.098, 0.0185))):
+    for r, (v0, count, size, wide) in enumerate(((0.60, 25, 0.128, 0.0290), (0.36, 22, 0.128, 0.0310), (0.12, 19, 0.124, 0.0310), (-0.06, 16, 0.104, 0.0280))):
         for k in range(count):
             u = 0.012 + 0.976 * (k + 0.5 * (r % 2)) / (count - 1 + 0.5 * (r % 2)) + rng.uniform(-0.008, 0.008)
             step = np.linspace(0, 1, 6)
-            # In clumps of three that lean towards each other, and each tuft bends.
-            lean = (1 - k % 3) * 0.020 / wide_ + rng.uniform(-0.018, 0.018) / wide_ + 0.016 * (np.exp(-((u / 0.08) ** 2)) - np.exp(-(((1 - u) / 0.08) ** 2)))
+            # In clumps of three that lean towards each other; all of them run from the breast back over the shoulders.
+            lean = (1 - k % 3) * 0.016 / wide_ + rng.uniform(-0.008, 0.008) / wide_ + 0.055 * (1 - 2 * u) / wide_ + 0.016 * (np.exp(-((u / 0.08) ** 2)) - np.exp(-(((1 - u) / 0.08) ** 2)))
             bend = rng.uniform(-0.016, 0.016) / wide_
             reach = size * (1.18 if k % 3 == 1 else rng.uniform(0.78, 1.0))
             v = v0 + rng.uniform(-0.05, 0.05) + reach * step / float(np.interp(u, np.linspace(0, 1, 81), long[0]))
@@ -258,25 +265,26 @@ def mantle(s):
                 c, o = at(u + lean * si + bend * math.sin(si * math.pi), min(vi, 1), q), unit(at(u, min(vi, 1), n))
                 over = max(vi - 1, 0) * 0.185
                 c = c + unit(at(u, 1, q) - at(u, 0.88, q)) * over
-                way.append(c + o * (0.002 + 0.012 * math.sin(min(si * 1.6, 1) * math.pi / 2) + 0.016 * si**3))
+                way.append(c + o * (0.002 + 0.012 * math.sin(min(si * 1.6, 1) * math.pi / 2) + 0.012 * si**3))
                 out.append(o)
-            tuft(h, np.array(way), np.array(out), wide * rng.uniform(0.85, 1.15), 2 if r == 0 and k % 3 else (1 if r < 2 or k % 4 == 0 else 0), hold, 0.55 if r == 0 else 0.12)
+            close = 0.55 + 0.45 * float(smooth(0.02, 0.14, min(u, 1 - u)))  # narrower beside the throat
+            tuft(h, np.array(way), np.array(out), wide * close * rng.uniform(0.85, 1.15), 2 if r == 0 and k % 3 else (1 if r < 2 or k % 4 == 0 else 0), hold, 0.55 if r == 0 else 0.12)
     # Finer hairs over them, some with a pale tip, and along both front edges, which would show how thin the skin is.
-    for k in range(64):
+    for k in range(40):
         front = k < 24
         u = (0.004 + 0.012 * rng.random() if k % 2 else 0.996 - 0.012 * rng.random()) if front else rng.uniform(0.03, 0.97)
         v0 = (k // 2) / 12 * 0.86 if front else rng.uniform(-0.05, 0.72)
         size = rng.uniform(0.050, 0.078)
         step = np.linspace(0, 1, 5)
         v = v0 + size * step / float(np.interp(u, np.linspace(0, 1, 81), long[0]))
-        lean = ((0.030 if k % 2 else -0.030) if front else rng.uniform(-0.034, 0.034)) / wide_
+        lean = ((0.030 if k % 2 else -0.030) if front else 0.040 * (1 - 2 * u) + rng.uniform(-0.010, 0.010)) / wide_
         way, out = [], []
         for si, vi in zip(step, v):
             c, o = at(u + lean * si, min(vi, 1), q), unit(at(u, min(vi, 1), n))
             c = c + unit(at(u, 1, q) - at(u, 0.88, q)) * max(vi - 1, 0) * 0.185
-            way.append(c + o * ((0.004 if front else 0.013) + 0.010 * math.sin(min(si * 1.6, 1) * math.pi / 2) + 0.018 * si**2))
+            way.append(c + o * ((0.004 if front else 0.013) + 0.010 * math.sin(min(si * 1.6, 1) * math.pi / 2) + 0.004 * si**2))
             out.append(o)
-        tuft(h, np.array(way), np.array(out), rng.uniform(0.0065, 0.0105) * (1.3 if front else 1), 3 if k % 3 == 0 else (0 if k % 3 == 1 else 1), hold, 0.10, 6)
+        tuft(h, np.array(way), np.array(out), rng.uniform(0.0095, 0.0135) * (1.3 if front else 1), 3 if k % 3 == 0 else (0 if k % 3 == 1 else 1), hold, 0.10, 6)
     # Closed in front: a horn button on each side, and a cord round both.
     horn, cord = s.plain(HORN), s.plain(HIDE_DARK)
     ends = []
@@ -284,7 +292,10 @@ def mantle(s):
         c, o = q[5, j], n[5, j]
         side = unit(np.cross([0, 1.0, 0], o))
         s.part.blob(c + o * 0.030, (0.018, 0.018, 0.009), horn, "chest", axes=np.array([side, np.cross(o, side), o]), n=8)
-        ends.append(c + o * 0.034)
+        ends.append(c + o * 0.020 + side * 0.0)
+        up = np.cross(o, side)
+        s.part.tube(np.array([c + o * 0.020 + (side * math.cos(x) + up * math.sin(x)) * 0.0125 for x in np.linspace(0, TAU, 13)]), 0.0044, cord, "chest", sides=6, up=o)
+        s.part.tube(np.array([c + o * 0.002, c + o * 0.028]), 0.0085, horn, "chest", sides=8)
     a_, b_ = ends
     # It hangs in a bow, the lower strand a little more than the upper one.
     for dy, sag in ((0.006, 0.016), (-0.006, 0.026)):
@@ -366,20 +377,24 @@ def hair():
     h = Wig("rurik", 9, [32.0, 30.4, 26.0, 20, 15, 9, 5.0, 3.0], base=206, ground=180, head=planes.bold())
     h.nape(((174, 0.4, 2.8), (156, 0.8, 2.8), (138, 2.0, 2.7), (120, 6.0, 2.6), (107, 16.0, 2.4)), before=9.0)
     h.fringe(194, ((0.2, 28.8, 3.0), (-4.6, 30.0, 2.8), (5.4, 30.6, 2.8), (-8.8, 30.4, 2.6), (9.6, 30.4, 2.6), (-12.0, 27.6, 2.5), (12.6, 27.2, 2.5), (-14.4, 24.0, 2.3), (14.9, 23.6, 2.3), (-15.9, 21.0, 1.8), (16.3, 20.6, 1.8)))
-    # Behind, two layers: a short one at the neck, over it broad locks of different length whose ends turn out over the fur.
-    h.base = 192
-    for a, end, w in ((180, -5.0, 3.3), (160, -3.0, 3.1), (-161, -4.2, 3.1), (141, -2.0, 3.0), (-142, -0.8, 3.0), (122, 2.0, 2.8), (-123, 0.4, 2.8)):
-        h.put([(a, 26, 0.2), (a, 15, 1.0), (a * 0.99, end + 6, 1.2), (a * 0.95, end, 3.6)], w, 1, None, belly=0.5, whorl=False, root=0.8, tip=1.1)
-    h.base = 206
-    for a, end, w, light in ((-174, 1.0, 4.2, 0), (158, 5.4, 4.2, 1), (-148, 6.6, 4.1, 1), (134, 2.4, 4.1, 0)):
-        h.put([(a * 0.97, 38, 1.0), (a, 32, 1.8), (a, 20, 2.3), (a * 0.99, end + 6, 2.4), (a * 0.94, end, 5.8)], w, 2, (0.44, 0.05) if light else None, belly=0.44, tip=1.2)
+    # Behind, two layers: the longer one lies on the neck and turns out over the fur, the upper one is cut in steps and stands off it.
+    h.base = 194
+    for a, end, w in ((180, -10.0, 4.2), (157, -13.0, 4.0), (-160, -8.0, 4.0), (136, -8.6, 3.7), (-138, -12.0, 3.8), (118, -2.0, 2.9), (-119, -5.0, 2.9)):
+        h.put([(a, 26, 0.0), (a, 15, 0.6), (a * 0.99, end + 6, 1.0), (a * 0.94, end, 5.0)], w, 1, None, belly=0.62, whorl=False, root=0.9, tip=1.2)
+    for a, end, w, off, light, base in ((-176, 9.6, 4.0, 5.4, 0, 202), (156, 14.6, 4.0, 6.2, 1, 212), (-150, 15.6, 3.9, 6.4, 1, 214), (131, 9.0, 3.8, 5.6, 0, 201), (-126, 11.0, 3.6, 5.6, 0, 203)):
+        h.base = base
+        h.put([(a * 0.97, 38, 0.8), (a, 32, 1.3), (a, 24, 1.6), (a * 0.99, end + 5, 2.0), (a * 0.93, end, off)], w, 2, (0.46, 0.07) if light else None, belly=0.44, tip=1.3)
+    # A few that lift.
+    h.base = 213
+    for a, y, end, w, to in ((170, 33, 20.0, 1.9, -9), (-158, 35, 23.0, 1.8, 8), (-134, 31, 17.0, 1.6, 9), (146, 30, 15.0, 1.5, -8)):
+        h.put([(a, y, 1.0), (a, y - 5, 2.6), (a + to * 0.4, end + 4, 3.4), (a + to, end, 7.0)], w, 1, (0.40, 0.07), whorl=False, root=0.4, belly=0.42, tip=1.3)
     # Before the ear it runs down into the beard.
     h.base = 194
     for m in (-1, 1):
         h.put([(66, 30, 1.2), (74, 25, 1.9), (80, 18, 1.9), (80, 9.0, 1.5)], 3.0, 1, None, 0.5, m, whorl=False, root=0.9, belly=0.5)
     # The sides, from the temple back over the top of the ear, each its own length.
     for m, low in ((-1, 0.0), (1, 2.0)):
-        for a, y, w, o, end, light, base in ((60, 25.6, 2.6, 1.4, 2.0, 0, 198), (61, 29.4, 3.0, 2.0, 6.6, 1, 210), (56, 33.4, 3.4, 2.6, 12.0, 0, 203)):
+        for a, y, w, o, end, light, base in ((60, 25.6, 2.6, 1.4, 2.0, 0, 198), (61, 29.4, 3.0, 2.0, 6.6, 1, 214), (56, 33.4, 3.4, 2.6, 12.0, 0, 203)):
             h.base = base
             h.put([(a, y, 0.8), (a + 14, y + 0.6, o + 0.8), (a + 34, y - 3.4, o + 1.8), (a + 54, (y + end + low) / 2 - 0.6, o + 1.4), (a + 60, end + low, o + 4.2)], w, 2, (0.40, 0.05) if light else None, 0.7, m, whorl=False, root=0.55, belly=0.42, tip=1.2)
     h.base = 206
@@ -387,16 +402,16 @@ def hair():
     # The top: broad locks that rise from the brow and lie back over the crown, no two alike.
     for x, dx, w, rise, long, light, base in (
         (0.70, 0.06, 0.042, 2.8, 118, None, 200),
-        (-0.72, -0.04, 0.042, 2.8, 112, (0.34, 0.06), 206),
-        (0.43, 0.10, 0.048, 3.6, 134, (0.32, 0.06), 209),
+        (-0.72, -0.04, 0.042, 2.8, 112, (0.34, 0.07), 211),
+        (0.43, 0.10, 0.048, 3.6, 134, (0.32, 0.07), 213),
         (-0.47, -0.08, 0.044, 3.4, 126, None, 201),
         (0.13, 0.12, 0.044, 3.5, 144, None, 202),
-        (-0.18, -0.12, 0.052, 4.1, 138, (0.30, 0.06), 209),
+        (-0.18, -0.12, 0.052, 4.1, 138, (0.30, 0.07), 213),
     ):
         h.base = base
         h.swept([(x * 0.94, 25 + 17 * abs(x), 0.3), (x, 34 + 14 * abs(x), rise * 0.8), (x + 0.3 * dx, 58, rise * 1.05), (x + 0.7 * dx, 0.55 * long + 32, rise * 0.75), (x + dx, long + 10, rise * 0.45)], w, light, 2, n=22, root=0.40, belly=0.40, tip=0.06, thick=0.36)
     # What would not stay: two strands over his right brow, a short one over the left.
-    h.base = 208
+    h.base = 214
     for path, w, lines, light in (
         ([(1.4, 39.0, 3.0), (-3.6, 38.2, 6.0), (-9.6, 33.6, 6.0), (-13.6, 26.8, 4.6), (-13.8, 18.4, 3.0)], 3.0, 2, (0.44, 0.05)),
         ([(2.0, 39.0, 3.0), (-0.4, 37.8, 6.0), (-4.8, 33.2, 5.6), (-7.6, 28.0, 4.0), (-7.2, 22.6, 2.6)], 2.2, 1, None),
@@ -410,11 +425,20 @@ def hair():
 def beard(h):
     """Short and thick along the jaw, square on the chin; the moustache stands free of it, its ends turned up."""
     b = Beard(h, _wide, narrow=0.30, deep=6.0)
-    hem = [(-97, 14.0, 0.0), (-82, 4.0, 0), (-66, -1.6, 0.4), (-50, -1.0, 0), (-34, -3.0, 0.5), (-20, -1.6, 0), (-7, -4.6, 0.5), (6, -2.2, 0), (18, -4.0, 0.5), (33, -0.6, 0), (48, -2.4, 0.4), (68, 0.8, 0), (97, 14.0, 0.0)]
+    hem = [(-97, 14.0, 0.0), (-82, 5.4, 0), (-64, 0.4, 0.2), (-51, 1.2, 0), (-36, -0.8, 0.2), (-24, -0.2, 0), (-11, -2.4, 0.2), (-2, -1.8, 0), (9, -2.9, 0.2), (19, -1.0, 0), (31, -1.4, 0.2), (49, 1.4, 0), (63, 0.0, 0.2), (82, 5.0, 0), (97, 14.0, 0.0)]
     top = [(0, 4.8), (9, 4.7), (18, 4.2), (30, 4.4), (42, 5.8), (56, 8.0), (70, 11.6), (80, 16.4), (98, 23.0)]
     b.row(top, hem, [(0, 0.05), (0.2, 0.5), (0.5, 1.0), (0.8, 1.4), (1, 1.1)], base=196, light=0.44, seed=4, per=5, rows=12)
+    # On the chin it gathers to one blunt end, a little to his left.
     b.locks([
-        ([(0.3, 5.6, 0.6), (0.0, 4.2, 1.5), (-0.4, 1.4, 1.9), (-0.8, -2.0, 1.6)], 1.5, 1, None, 1),
-        ([(-1, 10.3, 0.3), (9, 10.2, 0.8), (19, 9.3, 1.0), (27, 8.4, 1.3), (33, 9.2, 1.8)], 0.95, 1, None, 1),
-        ([(-1, 10.3, 0.3), (9, 10.2, 0.8), (19, 9.2, 1.0), (28, 8.2, 1.3), (35, 9.0, 1.8)], 0.95, 1, None, -1),
-    ], base=202)
+        ([(-17, 3.4, 0.3), (-15, 1.0, 1.1), (-12, -1.4, 1.3), (-8, -3.7, 0.9)], 2.1, 1, None, 1),
+        ([(18, 3.4, 0.3), (17, 1.0, 1.1), (14, -1.6, 1.3), (12, -4.4, 0.9)], 2.1, 1, None, 1),
+        ([(0.3, 5.5, 0.4), (0.6, 3.6, 1.3), (1.6, 0.0, 1.8), (2.6, -4.9, 1.3)], 2.3, 2, (0.40, 0.06), 1),
+    ], base=198)
+    # The moustache grows from under the nose and lies on the cheek; only its ends turn up.
+    b.locks([
+        ([(-0.6, 10.9, 0.1), (6, 10.6, 0.45), (15, 9.7, 0.50), (24, 8.5, 0.40), (30, 8.3, 0.45), (34, 9.3, 0.7)], 1.05, 1, None, 1),
+        ([(-0.6, 10.9, 0.1), (6, 10.6, 0.45), (15, 9.7, 0.50), (24, 8.4, 0.40), (31, 8.0, 0.45), (35, 8.8, 0.7)], 1.05, 1, None, -1),
+        ([(3, 10.2, 0.1), (11, 9.4, 0.60), (19, 8.2, 0.55), (26, 6.9, 0.40)], 0.75, 0, None, 1),
+        ([(3, 10.2, 0.1), (11, 9.4, 0.60), (18, 8.3, 0.55), (24, 7.2, 0.40)], 0.70, 0, None, -1),
+        ([(9, 10.7, 0.4), (18, 10.1, 0.6), (27, 9.6, 0.8)], 0.32, 0, None, 1),
+    ], base=200)
