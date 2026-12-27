@@ -308,6 +308,16 @@ def seasoned():
 
 
 @lru_cache
+def upright():
+    """A knight of thirty: a long even face, straight sides down to a clear corner of the jaw, from there one straight line to a chin that is
+    narrow and level; a straight nose whose bridge begins at the brow, and a high forehead."""
+    out = [(0, 1.7), (0.45, 2.8), (0.9, 3.5), (1.7, 4.5), (2.6, 5.5), (3.8, 6.9), (5.5, 8.7), (7.2, 10.1), (8.8, 11.0), (11, 11.9), (14, 12.7), (18, 13.3), (24, 13.8), (29, 14.0), (33, 13.2), (36.5, 11.1), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.9), (0.4, 12.3), (1.0, 13.1), (2.0, 13.5), (3.6, 13.4), (6, 14.0), (9, 14.5), (12, 14.4), (15, 13.8), (18, 13.6), (21.5, 14.3), (26, 14.2), (31, 13.2), (36, 10.7), (39.6, 6.9), (41.3, 3.4), (42, 0.5)]
+    nose = [(10.6, 0), (11.4, 0.55), (12.2, 1.9), (12.9, 2.9), (13.6, 3.0), (14.5, 2.65), (16.0, 2.15), (17.8, 1.6), (19.8, 0.85), (22.6, 0)]
+    return Planes(out, front, BACK, mouth=7.5, nose=13.3, round=1.92, rise=1.7, cheek=(5.0, 11.5), nosed=nose, free=True)
+
+
+@lru_cache
 def gaunt():
     """A man of thirty-five who forgets to eat: a long narrow face, cheekbones that stand out over hollow cheeks, a long jaw to a small blunt
     chin; a thin nose with a bend high up, and a low brow over deep eyes."""
@@ -317,11 +327,14 @@ def gaunt():
     return Planes(out, front, BACK, mouth=7.6, nose=13.6, round=1.88, rise=0.8, cheek=(5.0, 11.0), nosed=nose, free=True)
 
 
-def under_chin(head, fine=0.0015):
+def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
     from the front the two have the same tone, and the chin melted into the neck; the outline runs dry there, as it ends in skin.
-    `fine`: half the breadth of the line; a narrow chin shows more of it.
+    `fine`: half the breadth of the line; a narrow chin shows more of it. `ends`: how far
+    round the line is gone, and up to where it has its full breadth; on a head held high it hooks down at its ends if it goes on too long.
+    `lean`: how steeply the edge climbs towards the ears, for a head held high: there the jaw beside the chin sinks, and the chin looks cut off.
+    `high`: up to where the edge follows the outline of the face; below that it runs level, which makes a wave where the neck is broader than the chin.
     """
 
     def paint(skin, p):
@@ -335,9 +348,9 @@ def under_chin(head, fine=0.0015):
         edge = np.interp(at, np.maximum.accumulate(far), y[1:16][:, ahead].max(1))
         for _ in range(40):  # one bow, also under a square chin
             edge = np.convolve(np.concatenate([edge[1:2], edge, edge[-1:]]), (0.25, 0.5, 0.25), "valid")
-        edge = np.minimum(edge + 0.0011, 0.0150)  # a little above it, or nobody would see it
+        edge = np.minimum(edge + 0.0011, high)  # a little above it, or nobody would see it
         steep = np.interp(x, at, np.gradient(edge, at))
-        above = (y - np.interp(x, at, edge)) / np.sqrt(1 + steep**2)
+        above = (y - np.interp(x, at, edge) - lean * np.maximum(q[1:4, :, 2].max() - q[..., 2] - 0.004, 0)) / np.sqrt(1 + steep**2)
         # Measured half as seen from the front, half along the skin, or the line would be broad from the side.
         n = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0))
         n = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-12)
@@ -346,7 +359,7 @@ def under_chin(head, fine=0.0015):
         above[0] = above[1]
         # Beside the neck all is in the shade up to the corner of the jaw, or a pale speck is left between the line and the outline.
         beside = smooth(66, 80, np.abs(np.linspace(-180, 180, cols)))
-        above = above * (1 - beside) + np.minimum(above, y - 0.0185) * beside
+        above = above * (1 - beside) + np.minimum(above, y - high - 0.0035) * beside
         # Below the edge the skin runs nearly level, and still less of that belongs to the line.
         flat = np.sqrt(1 - np.minimum(1, n[..., 1] ** 2))
         above = np.where(above < 0, above * 0.6 / np.maximum(flat, 0.2), above)
@@ -357,7 +370,7 @@ def under_chin(head, fine=0.0015):
             i, j = r.astype(int), c.astype(int)
             s, t = r - i, c - j
             here = (above[i, j] * (1 - t) + above[i, j + 1] * t) * (1 - s) + (above[i + 1, j] * (1 - t) + above[i + 1, j + 1] * t) * s
-            wide = fine * smooth(90, 48, np.abs(u - 0.5) * 360)
+            wide = fine * smooth(*ends, np.abs(u - 0.5) * 360)
             line = smooth(0.0003, -0.0002, np.abs(here) - wide) * smooth(88, 66, np.abs(u - 0.5) * 360)
             return (1 - 0.24 * smooth(0.0002, -0.0002, here)) * (1 - 0.80 * line)
 
