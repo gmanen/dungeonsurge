@@ -111,6 +111,64 @@ class Wig(Locks):
         self.part.grid(np.concatenate([np.repeat(top[:1, :1], 19, 1), q]), self.picture(60, 60), "head", away=(0, CHIN + 0.12, 0))
         self._light(self.part.chunks[-1])
 
+    def gathered(self, start, past, knot, seams, off=2.6, swell=0.8, flat=1.2, ground=None):
+        """Hair combed to one place, as one surface for each side of a parting: from `start`, (angle, height) for places along the hairline and
+        back along the parting, every strand is drawn round the skull towards its place in `past` and on to `knot`; without that the shortest way
+        from the brow to the nape leads across the face. `seams`: where along `start`, from 0 to 1, one sheet
+        lies against the next; between them the hair swells. A surface has no lock that could stand off at the crown."""
+        n, m = (9, 40) if hair.CLOSE else (6, 22)
+        high = 24.0
+        s = np.concatenate([np.linspace(lo, hi, n, endpoint=False) for lo, hi in zip(seams, seams[1:])] + [[seams[-1]]])
+        c = np.concatenate([np.linspace(-1, 1, n, endpoint=False) for _ in seams[1:]] + [[1.0]])
+
+        def way(a, y):
+            q = self.skin(a, y, 0.0)[0] - [0, CHIN + high * U, 0]
+            return unit(q)
+
+        a, y = np.array(start, float).T
+        d, by = way(a, y), way(*np.array(past, float).T)
+        k = np.r_[0, np.cumsum(np.linalg.norm(np.diff(d, axis=0), axis=1))]
+        first, over = (unit(np.stack([np.interp(s, k / k[-1], q[:, j]) for j in range(3)], 1)) for q in (d, by))
+        last = way(np.array([knot[0]]), np.array([knot[1]]))[0]
+        t = np.linspace(0, 1, m)[:, None, None]
+
+        def between(p, q):
+            w = np.maximum(np.arccos(np.clip((p * q).sum(-1, keepdims=True), -1, 1)), 1e-4)
+            return (np.sin((1 - t) * w) * p + np.sin(t * w) * q) / np.sin(w)
+
+        d = unit(between(between(first[None], over[None]), between(over[None], last[None, None])))
+        # Where a ray from the middle of the skull comes out of it.
+        turn, up = np.degrees(np.arctan2(d[..., 0], d[..., 2])), d[..., 1]
+        flat = np.hypot(d[..., 0], d[..., 2])
+        lo, hi = np.zeros(turn.shape), np.full(turn.shape, 40.0)
+        for _ in range(26):
+            r = (lo + hi) / 2
+            y = high + r * up
+            q = self.skin(turn, np.minimum(y, 41.9), 0.0)[0]
+            out = (r * flat * U > np.hypot(q[..., 0], q[..., 2])) | (y > 41.9)
+            lo, hi = np.where(out, lo, r), np.where(out, r, hi)
+        y = high + lo * up
+        tt = t[..., 0]
+        rise = off * (0.25 + 0.75 * smooth(0, 0.16, tt)) + swell * (np.sqrt(np.clip(1 - c * c, 0, 1)) - 0.35) * smooth(0.02, 0.2, tt) * (1 - 0.5 * smooth(0.75, 1, tt))
+        p = np.stack([d[..., 0], d[..., 1], d[..., 2]], -1) * (lo * U)[..., None] + [0, CHIN + high * U, 0]
+        rise = rise - flat * np.clip(-np.cos(np.radians(turn)), 0, 1) ** 1.5 * smooth(41, 32, y) * smooth(4, 14, y) * smooth(0, 0.3, tt)  # or the head gets too deep in profile
+        p = p + unit(d) * (rise * U)[..., None]
+        # Turned in at the hairline, so that it has a thickness.
+        p = np.concatenate([(p[:1] - unit(d[:1]) * 1.6 * U + (p[1:2] - p[:1]) * 0.5), p])
+        at, rng = lambda x: 2 * (x - seams[0]) / (seams[-1] - seams[0]), self.rng
+        tones, lines = [], []
+        for lo_, hi_ in zip(seams, seams[1:]):
+            x, wide = at(lo_), at(hi_) - at(lo_)
+            tones.append([(x + wide, 0.05), (x + wide * 0.88, 0.25), (x + wide * 0.74, 0.60), (x + wide * 0.70, 0.99), (x + wide, 0.99)])
+            lines.append(([(x + wide, 0.03), (x + wide, 0.5), (x + wide, 1.0)], 5, 0.50))
+            for v in np.linspace(0.18, 0.78, 3):
+                a0 = rng.uniform(0.02, 0.42)
+                lines.append(([(x + wide * v, a0), (x + wide * (v + 0.02), a0 + 0.22), (x + wide * v, min(1.0, a0 + rng.uniform(0.4, 0.58)))], 3.2, 0.68))
+        shine = [band for q in (0.25, 1.05) for band in self.torn(0.30, 0.045, q, q + rng.uniform(0.4, 0.6), 3)]
+        self.part.grid(p, self.picture(900, 420, tones, lines, shine, base=ground), "head", (0, 0, SHOWS, 1), away=(0, CHIN + 0.12, 0))
+        self._light(self.part.chunks[-1])
+        return p
+
     def nape(self, ends=((174, 3.6, 2.6), (156, 4.4, 2.6), (138, 6.0, 2.6), (120, 9.6, 2.5), (108, 19.6, 2.2)), before=12.6):
         """Cropped and darker: the nape, round the ears, and a short broad point before each."""
         was, self.base = self.base, 170
