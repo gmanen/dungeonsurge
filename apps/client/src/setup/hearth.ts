@@ -5,6 +5,8 @@
  * goes down into the dungeon. Purely for show: without it those screens
  * do all they did.
  */
+import { fetchAhead } from "../files.ts";
+import { figureFiles } from "../ahead.ts";
 import { indexContent, type Biome, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import { ELEVATION, screenToGround, WORLD_HEX } from "../scene/iso.ts";
 import { buildSetting } from "../fight/place.ts";
@@ -79,10 +81,16 @@ interface Member {
   doing: Activity | null;
   /** Seconds until something else. */
   left: number;
+  /** Seconds since they came out of the dark: nobody is there all at once. */
+  here: number;
   /** Seconds they have been there, until their portrait is taken; null once it is. */
   posing: number | null;
 }
 
+/** The people come after the fire itself, and after the next place (files.ts). */
+const PEOPLE = 1.5;
+/** Seconds in which somebody comes out of the dark. */
+const COMING = 0.8;
 /** Pixels of a portrait: twice what the page shows, for fine screens. */
 const FACE_PIXELS = 160;
 /** Seconds somebody needs to find their pose, and those after which nobody waits for a portrait any more. */
@@ -101,8 +109,8 @@ export interface HearthOptions {
   /** The page's 3D scene. */
   scene(): Promise<FightRenderer>;
   host: HTMLElement;
-  /** How much of the picture's top and bottom is under other things, in CSS pixels. */
-  covered(): { top: number; bottom: number };
+  /** How much of the picture's top, bottom and left is under other things, in CSS pixels. */
+  covered(): { top: number; bottom: number; left?: number };
   /** After a defeat: for each seat, whether that one is hurt. They sit with hanging heads. */
   beaten?: readonly boolean[];
   /** The portrait of whoever now has a seat; null while there is none of them yet. */
@@ -177,7 +185,7 @@ function openHearth(
     const key = `hearth:${i}:${JSON.stringify(spec)}`;
     if (beaten) {
       const doing = beaten[i] ? "ache" : "brood";
-      return { key, spec, pastimes: [], doing, left: Infinity, posing: 0 };
+      return { key, spec, pastimes: [], doing, left: Infinity, here: 0, posing: 0 };
     }
     const pastimes = pastimesAt(content, build, SEATS[i]!);
     const { low } = SEATS[i]!;
@@ -188,6 +196,7 @@ function openHearth(
       pastimes,
       doing: first?.doing ?? null,
       left: first?.seconds ?? between(PAUSE) * (i + 1) * 0.4,
+      here: 0,
       posing: 0,
     };
   }
@@ -238,6 +247,7 @@ function openHearth(
     let taken = false;
     seated.forEach((member, i) => {
       if (!member || member.posing === null) return;
+      if (member.here < COMING) return void (waits = true);
       member.posing += Math.min(seconds, POSE_STEP);
       const face = member.posing > POSE && !taken ? stage.portrait(member.key, FACE_PIXELS) : null;
       if (face) {
@@ -276,16 +286,17 @@ function openHearth(
       free: true,
       down: false,
       doing: member.doing,
+      fade: Math.min(1, member.here / COMING),
     }).loaded;
   }
 
   /** The party in the middle of what is free of the picture. */
   function aim(): void {
     const { width, height } = renderer.screenSize();
-    const { top, bottom } = covered();
-    const scale = Math.min(width / WIDE, Math.max(1, height - top - bottom) / HIGH);
+    const { top, bottom, left = 0 } = covered();
+    const scale = Math.min((width - left) / WIDE, Math.max(1, height - top - bottom) / HIGH);
     const up = ABOVE + (top - bottom) / 2 / scale;
-    const middle = screenToGround({ x: 0, y: -up / Math.sin(ELEVATION) });
+    const middle = screenToGround({ x: -left / 2 / scale, y: -up / Math.sin(ELEVATION) });
     renderer.setTimeScale(1);
     renderer.setCamera({
       x: middle.x * WORLD_HEX,
@@ -310,6 +321,7 @@ function openHearth(
       if (!member) return;
       next(member, seat.low, seconds);
       draw(member, i, false);
+      member.here += seconds;
     });
     for (const { at, flame } of place.flames)
       stage.fire({ ...flame, at, radius: flame.reach ?? 2 + flame.size * 2.4, weight: 1 });
@@ -337,7 +349,9 @@ function openHearth(
       settled = 0;
       if (!first) return;
       const specs = coming.flatMap((member) => member?.spec ?? []);
-      void stage.prepare(specs, { cover: false }).then(() => {
+      fetchAhead(figureFiles(specs), PEOPLE);
+      // On a new page the fire burns before anybody has come. Later they are at hand, and come with it.
+      void stage.prepare(stage.warm ? specs : [], { cover: false }).then(() => {
         // A still picture comes once the fire burns.
         if (!closed && stage.lively) host.classList.add("is-lit");
       });
