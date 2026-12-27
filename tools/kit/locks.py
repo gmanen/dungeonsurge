@@ -27,6 +27,7 @@ class Locks(hair.Hair):
         self.part.atlas.patches.clear()  # the locks of hair.py have shared pictures; these have their own
         self.head, self.base, self.worn = head, base, True
         self.fine = True
+        self.hue = None  # a colour that locks have instead of the hair's, such as grey at the temples
         if hair.CLOSE:
             self.part.atlas.final = 1024
 
@@ -45,7 +46,7 @@ class Locks(hair.Hair):
         """`tones`, `lights`: closed shapes; `lines`: (points, width, how light). Places are (across 0 to 2, along 0 to 1)."""
         from PIL import Image, ImageDraw, ImageFilter
 
-        p = self.part.atlas.patch(w, h).fill((0, base or self.base))
+        p = self.part.atlas.patch(w, h).fill(self.hue or (0, base or self.base))
         at = lambda q: [(c / 2 * SHOWS, t) for c, t in q]
         p.shade(lambda u, v: 0.95 + 0.05 * np.clip(v / 0.25, 0, 1))
         if tones:

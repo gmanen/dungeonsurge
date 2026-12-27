@@ -1152,6 +1152,16 @@ What Rhosyn, the second one, taught:
 
 The figure has about 75,000 triangles, 54,000 of them clothes; its file is 0.92 MB, the close-up head another 0.76 MB.
 
+What Dorn, a stout man past fifty, taught:
+
+- **A beard is one body, not many splinters.** `Beard.row` in `beards.py` makes a sheet on the jaw that its hem cuts into five to seven broad locks, each of its own length and width; a shorter row lies over it, a lock over each notch. The moustache is two single locks. It starts behind the edge of the hair at the ear, or skin shows between the two from the side.
+- **A good beard makes a man young.** Age has to stay visible around it: the wings of a broad nose, bags under the eyes, short lines beside the nose, two faint ones on the forehead (`lines="weathered"`), hair close to the skull and grey at the temples (`h.hue`).
+- **The beard decides the outline of the head.** Fullest beside the mouth, it makes a head broad; longest in the middle, it makes it long.
+- **Quilting is shape.** Lozenges as large as a hand, `relief.puff` in the surface and `relief.cushions` for the light. A net of painted lines flickers from afar and is flat from near.
+- **A deep fold over the thigh lets the leg through.** Keep folds at the sides of a skirt under 1.5 cm; the deep ones belong before and behind.
+- **What always lies under something else is left out** (`unseen` in `dorn.py`): the coat under its yoke, the sleeve under the shoulder.
+- **Put him beside his old picture before anything else is judged.** Whoever knows him has to know him again.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).
