@@ -734,8 +734,20 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   further out and with the same weights: an apron then has the skirt's folds and never sinks into it.
 - **One sign, once, and large.** The sun is on the bib and nowhere else on the clothes; the shield has its own.
 - **Undyed is a colour too:** a grey brown linen keeps her apart from Maren's cream, and lets the straw yellow speak.
-- **A headscarf follows the head to the nape,** its folds run to the knot, and it stands off the hair at the sides.
-  The hair under it starts at its edge.
+- **A headscarf lies close, and is gathered in one place.** Its folds are valleys in the cloth that run out from the knot
+  over the back of the head and die away before the brow; the front stays smooth. The locks under it are held flat until
+  they come out at its edge (`held` in `elin.hair`), or they come through. Below the edge the hair may be full again.
+- **Head shapes differ in the jaw, the brow and the nose,** not only in width: `planes.sturdy` is broad at the jaw, with
+  a straight brow. A small old nick through one brow and brown eyes did the rest beside Maren.
+- **An apron is tied, so show where it pulls:** folds from the two buttons, short gathers over the band, straps that go
+  under the band, and a bow made of a flat ribbon that goes out and comes back (`elin.bow`), not of two rings.
+- **A tight belt spans the dips.** Take the distance of the cloth under it all round, and let the belt lie on the outer
+  hull. It has the skirt's weights, and what hangs on it has the weights of the one place where it hangs: so it stays stiff,
+  and goes along when she sits down.
+- **Things on the back lie close if the back is flat:** a bone named `flatback` in the outfit says how close.
+- **A wide skirt must survive one raised knee.** Between the knee and the floor its cloth is pulled apart: keep the folds
+  at the sides shallow, let the lining go with the bones of the cloth outside it (`sheet(..., as_one=True)`) and make the
+  cloth thin there (`thick` may differ from place to place). Otherwise the lining folds through itself and shows a dark slit.
 
 ### What Orwen taught
 

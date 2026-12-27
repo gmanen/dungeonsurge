@@ -55,9 +55,10 @@ surface, build, bare = planes.wearer(planes.sturdy, _wide, LEG, UP, hairline, br
 
 
 # The falls of her skirt (pleats.py): (angle at the belt, how deep, from, to, lean).
+# Shallow at the sides, where the cloth is pulled apart when she sits: a deep one there turns its inside out.
 FOLDS = (
-    (-160, 0.026, 0.02, 1, -7), (-122, 0.019, 0.16, 1, 5), (-92, 0.028, 0.0, 1, -6), (-58, 0.016, 0.04, 0.72, 6), (-27, 0.014, 0.30, 1, -4),
-    (14, 0.017, 0.10, 1, 5), (49, 0.015, 0.02, 0.66, -5), (76, 0.027, 0.0, 1, 7), (108, 0.018, 0.20, 1, -5), (143, 0.027, 0.03, 1, 6),
+    (-160, 0.026, 0.02, 1, -7), (-126, 0.026, 0.10, 1, 5), (-88, 0.013, 0.0, 1, -6), (-58, 0.016, 0.04, 0.72, 6), (-27, 0.014, 0.30, 1, -4),
+    (14, 0.017, 0.10, 1, 5), (49, 0.015, 0.02, 0.66, -5), (76, 0.013, 0.0, 1, 7), (117, 0.025, 0.12, 1, -5), (143, 0.027, 0.03, 1, 6),
 )
 # Folds of the bodice: where they run (degrees, share of its height), how deep, how wide (relief.creases).
 BREAST = [
@@ -128,7 +129,7 @@ def dress(s):
     stitches(c, [(0, 0.40), (0.5, 0.40), (1, 0.40)], LINEN_DARK, 0.007, 60)
     s.collar(c, 1.386, 1.424, 0.072, 0.062, gap=0, thick=0.006)
 
-    a, t = np.meshgrid(np.linspace(-180, 180, 133), np.linspace(0, 1, 21))
+    a, t = np.meshgrid(np.linspace(-180, 180, 121), np.linspace(0, 1, 19))
     q = skirt_at(a, t)
     q[:, -1] = q[:, 0]
     k = s.patch(1400, 640, LINEN)
@@ -140,7 +141,10 @@ def dress(s):
     for v in (0.845, 0.875):
         relief.creased(k, [[(x, v), (x + 0.125, v + 0.002), (x + 0.25, v)] for x in (0, 0.25, 0.5, 0.75)], 4, 1.2, 0.74)
     stitches(k, [(0, 0.932), (0.5, 0.932), (1, 0.932)], "#857a68", 0.0018, 210)
-    s.part.sheet(q, 0.007, k, s.low, away=away_of(q), lining_patch=lined(s, LINEN_DARK, LINEN, (WAIST - 0.505) / (WAIST - HEM)), closed=True)
+    # Thin at the sides: beside a raised knee the cloth crumples, and a lining further off would fold through itself.
+    side = np.abs((a + 180) % 360 - 180)
+    thick = 0.007 - 0.0055 * (smooth(34, 58, side) * smooth(128, 100, side) * smooth(0.10, 0.35, t) * smooth(1.0, 0.86, t))[..., None]
+    s.part.sheet(q, thick, k, s.low, away=away_of(q), lining_patch=lined(s, LINEN_DARK, LINEN, (WAIST - 0.505) / (WAIST - HEM)), closed=True, as_one=True)
 
 
 # --- the apron ----------------------------------------------------------------------------------------------------
@@ -159,7 +163,7 @@ def apron_at(a, t, off=0.0):
     return skirt_at(a, t, 0.0105 + 0.012 * t - dip + edge * (0.010 * smooth(0.2, 0.8, t) - 0.004 * smooth(0.25, 0, t)) + off)
 
 
-def beside(way, wide, open_=False):
+def shaded(way, wide, open_=False):
     """The shade on one side of a fold: it swells and runs out again; `open_`: it goes on to the hem."""
     way = np.asarray(way)
     k = np.linspace(0, 1, len(way))
@@ -176,7 +180,7 @@ def apron(s):
     weave(p, 15, 0.018)
     u = lambda deg: (deg + SIDE) / (2 * SIDE)
     ways = [[(u(c + lean * v * 0.8), v) for v in np.linspace(max(start, 0.01), min(stop, 1.0), 6)] for c, _, start, stop, lean in GATHERS]
-    tone(p, [beside(w, 0.034 if deep > 0.0095 else 0.022, stop >= 1) for w, (_, deep, _, stop, _) in zip(ways, GATHERS)] + [under(0.06, 0.01, 3)], WARM)
+    tone(p, [shaded(w, 0.034 if deep > 0.0095 else 0.022, stop >= 1) for w, (_, deep, _, stop, _) in zip(ways, GATHERS)] + [under(0.06, 0.01, 3)], WARM)
     relief.creased(p, ways, 9, 0.3, 0.68)
     # The hem all round, folded over and sewn down.
     hem = lambda d: [(d, 0.0), (d, 0.5), (d, 0.965 - d), (0.5, 0.990 - d), (1 - d, 0.965 - d), (1 - d, 0.5), (1 - d, 0.0)]
@@ -256,7 +260,7 @@ def bib_at(x, v, over=0.0):
 
 def bib(s):
     """Narrower at the top, where it hangs from two buttons; on it her one sun."""
-    v, x = np.meshgrid(np.linspace(0, 1, 23), np.linspace(-1, 1, 41), indexing="ij")
+    v, x = np.meshgrid(np.linspace(0, 1, 21), np.linspace(-1, 1, 35), indexing="ij")
     # It is pulled from the buttons, sags between them, and is gathered into the band.
     pulls = [([(-34, 0.06), (-25, 0.20), (-14, 0.32)], 0.0060, 0.012), ([(34, 0.06), (26, 0.18), (17, 0.27)], 0.0055, 0.011), ([(-30, 0.99), (-28, 0.84), (-33, 0.66)], 0.0085, 0.012), ([(29, 0.99), (32, 0.82), (28, 0.68)], 0.0085, 0.012), ([(-9, 0.99), (-7, 0.90), (-9, 0.80)], 0.0060, 0.010), ([(10, 0.99), (12, 0.88), (10, 0.78)], 0.0060, 0.010)]
     wide = 58 - 17 * smooth(0.0, 0.8, 1 - v)
@@ -537,7 +541,7 @@ def snug(a, t):
 
 def scarf(s):
     """A square of linen folded to a triangle, drawn tight over the hair and knotted at the nape; its point hangs out under the knot."""
-    a, t = np.meshgrid(np.linspace(-180, 180, 121), np.linspace(0, 1, 31))
+    a, t = np.meshgrid(np.linspace(-180, 180, 97), np.linspace(0, 1, 26))
     b = np.abs(a)
     h = 41.7 + (EDGE(b) - 41.7) * t**1.35
     # It is gathered at the knot: folds run out from there over the back of the head, no two alike, and die away before the brow.
@@ -611,6 +615,8 @@ def outfit():
     pressed(s, slice(cloth, strap), strap, 0.0060, 0.022)
     arms(s)
     scarf(s)
+    s.bones["flatback"] = ("chest", (0, 1.25, -0.155))  # her shield lies close to her back
+    s.bones["belt"] = ("hips", (0.205, 0.860, -0.125))  # the mace hangs behind her arm, its loop on the belt
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
