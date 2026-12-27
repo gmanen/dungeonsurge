@@ -10,7 +10,8 @@ import {
 import { describe, expect, it } from "vitest";
 import { nextLine } from "../src/guild/talk.ts";
 import { the } from "../src/run/log.ts";
-import { exploreHint, fightHint } from "../src/run/text.ts";
+import { createLessons, lessonText } from "../src/run/lessons.ts";
+import { exploreHint } from "../src/run/text.ts";
 import type { StorageLike } from "../src/setup/library.ts";
 import { loadStory, newStory, saveStory, signFor, STORY_KEY, storyAfter } from "../src/story.ts";
 
@@ -144,10 +145,50 @@ describe("a talk that parts and comes together again", () => {
 });
 
 describe("what newcomers are told", () => {
-  it("one thing in each of the first fights, in words for the hand they play with", () => {
-    expect(fightHint(2, false)).toContain("Space");
-    expect(fightHint(2, true)).not.toContain("Space");
-    expect(fightHint(9, true)).toBe("");
+  const hero = { unit: "mina", chain: ["cut", "back-cut", "follow-through"] };
+  const struck = (move: string, unit = hero.unit) => ({
+    type: "moveStruck" as const,
+    unit,
+    move,
+    hit: [],
+  });
+
+  it("in words for the hand they play with", () => {
+    const aid = { name: "First Aid", heals: true };
+    expect(lessonText("dodge", false, aid)).toContain("Space");
+    expect(lessonText("dodge", true, aid)).not.toContain("Space");
+    expect(lessonText("skill", true, aid)).toContain("Tap First Aid now that you are hurt.");
+    expect(lessonText("skill", false, { name: "Stone Throw", heals: false })).toContain(
+      "Press 1 for Stone Throw.",
+    );
+  });
+
+  it("one thing in each fight, gone once it is done", () => {
+    const lessons = createLessons();
+    lessons.begin();
+    expect(lessons.now).toBe("strike");
+    lessons.watch([struck("cut"), struck("follow-through", "goblin")], hero);
+    expect(lessons.now).toBe("strike");
+    lessons.watch([struck("follow-through")], hero);
+    expect(lessons.now).toBeNull();
+    lessons.begin();
+    expect(lessons.now).toBe("dodge");
+  });
+
+  it("what was not done comes again, and what they found out by themselves never does", () => {
+    const lessons = createLessons();
+    lessons.begin();
+    lessons.watch([{ type: "dodged", unit: hero.unit }], hero);
+    lessons.end();
+    expect(lessons.now).toBeNull();
+    lessons.begin();
+    expect(lessons.now).toBe("strike");
+    lessons.watch([struck("follow-through")], hero);
+    lessons.begin();
+    expect(lessons.now).toBe("skill");
+    lessons.watch([struck("first-aid")], hero);
+    lessons.begin();
+    expect(lessons.now).toBeNull();
   });
 
   it("to drink when hurt, and to wear what was found", () => {

@@ -14,9 +14,14 @@
 import { indexContent, type Content, type MeetingLine } from "@dungeonsurge/content";
 import {
   besideProp,
+  type CombatEvent,
+  type Unit,
   type Hex,
   hexEquals,
+  hexFromKey,
   hexKey,
+  type HexKey,
+  hexNeighbors,
   hexToWorld,
   hearthOf,
   isTogether,
@@ -85,7 +90,8 @@ import {
 } from "./status.ts";
 import { burning, easeShot, lying, shotOf, standing, type Shot } from "./shots.ts";
 import { createTalk } from "./talk.ts";
-import { clockText, escapeHint, exploreHint, fightHint, restText } from "./text.ts";
+import { createLessonNote, createLessons } from "./lessons.ts";
+import { clockText, escapeHint, exploreHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
 import { createFall, FALLING_PACE, type Fall } from "./fall.ts";
 import { createWorldView, figureKeys, figureTurns, groupTurns, memberPoint } from "./world.ts";
@@ -165,6 +171,8 @@ const FACES_MS = 1500;
 const ABOVE_WORDS = 0.13;
 /** Somebody is spoken to from this near their fire (hexes). */
 const EARSHOT = 3.5;
+/** With less than this share of their health, the player is shown how to heal. */
+const HURT = 0.75;
 /** Whoever steps aside to listen has got there by then, or stays where they are (seconds). */
 const ASIDE = 3;
 /** Who is farther from the player's character than this (world pixels) is not part of a talk. */
@@ -218,6 +226,19 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     lit: session.lit(),
     explored: session.explored(),
   };
+  /** What the party sees. While somebody speaks at the camp of the people met, all of it. */
+  function inView(): ReadonlySet<HexKey> {
+    const seen = session.visible();
+    const leader = session.state.party[0];
+    if (!scene || !met || !leader || !met.hexes.includes(hexKey(worldToHex(leader.pos))))
+      return seen;
+    if (camp?.seen !== seen) {
+      const around = met.hexes.flatMap((key) => hexNeighbors(hexFromKey(key)).map(hexKey));
+      camp = { seen, all: new Set([...seen, ...met.hexes, ...around]) };
+    }
+    return camp.all;
+  }
+  let camp: { seen: ReadonlySet<HexKey>; all: ReadonlySet<HexKey> } | null = null;
   const shownState = (): RunState => (session.state.fight ? session.state : drawn.state);
   let ended = false;
   const talk = createTalk();
@@ -232,6 +253,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let noting = false;
   let walked = 0;
   let fights = 0;
+  const learning = territory?.newcomers === true;
+  const lessons = createLessons();
+  const lessonNote = createLessonNote();
+  /** The lesson on the screen, and the size it was placed for. */
+  let taught = "";
   let room = "";
   /** Seconds its name still stays. */
   let roomLeft = 0;
@@ -493,6 +519,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     roomTitle,
     banner,
     fallVeil,
+    lessonNote.element,
     h("div", { class: "world-bottom" }, lastLine, noticeLine, offers, hint),
     things,
     pausePanel,
@@ -757,6 +784,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     wanted = null;
     looking = heldOn = false;
     panelsDirty = true;
+    if (learning) lessons.begin();
     renderHint();
   }
 
@@ -794,6 +822,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function closeFight(): void {
     view?.close();
     view = null;
+    lessons.end();
     replace(fightLayer);
     element.classList.remove("is-fighting");
     carry = 0;
@@ -815,6 +844,23 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     return batch.flatMap((e) => (e.type === "healed" ? [e.member] : []));
   }
 
+  /** The player's character in the fight. */
+  function hero(): Unit | undefined {
+    const { units = {}, combat } = session.state.fight ?? {};
+    const id = Object.keys(units).find((id) => "member" in units[id]! && units[id].member === 0);
+    return id === undefined ? undefined : combat?.units[id];
+  }
+  const isHurt = (): boolean => {
+    const me = hero();
+    return me !== undefined && me.hp < me.maxHp * HURT;
+  };
+
+  /** What the player did in a fight need not be taught any more. */
+  function learnFrom(events: readonly CombatEvent[]): void {
+    const me = hero();
+    if (me) lessons.watch(events, { unit: me.id, chain: me.chain });
+  }
+
   function onEvents(batch: readonly RunEvent[]): void {
     for (const member of drinkers(batch))
       if (browsing) thirsty.add(member);
@@ -824,6 +870,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     let used: Hex | null = null;
     for (const event of batch) {
       switch (event.type) {
+        case "fight":
+          if (learning) learnFrom(event.events);
+          break;
         case "fightStarted":
           showBanner(spottedText(content, session.state, event.spottedBy));
           break;
@@ -911,13 +960,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   /** Only while it is new: the first steps, the first fight. The pause panel has all the keys. */
   function renderHint(): void {
-    const learning = territory?.newcomers === true;
     const text = view
-      ? learning
-        ? fightHint(fights, byTouch())
-        : fights === 1
-          ? escapeHint(content)
-          : ""
+      ? !learning && fights === 1
+        ? escapeHint(content)
+        : ""
       : walked < LEARNING
         ? byTouch()
           ? "Walk with the stick, or tap a place you have seen"
@@ -926,6 +972,20 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           ? exploreHint(content, session.state)
           : "";
     setText(hint, text);
+  }
+
+  /** Not while a boss comes in, the fight waits, or the player falls. */
+  function renderLesson(): void {
+    const [me] = session.state.party;
+    const first = indexContent(content).skills.get(me?.build.loadout[0] ?? "");
+    const skill = { name: first?.name ?? "", heals: first?.move?.heals !== undefined };
+    let lesson = view && !view.coming() && !paused && !fall ? lessons.now : null;
+    // Nobody learns to heal while they are well, nor a skill they don't have.
+    if (lesson === "skill" && (!first || (skill.heals && !isHurt()))) lesson = null;
+    const key = lesson ? `${lesson} ${element.clientWidth} ${element.clientHeight}` : "";
+    if (key === taught) return;
+    taught = key;
+    lessonNote.show(lesson, element, byTouch(), skill);
   }
 
   /** The name of a room comes up as the party walks in. */
@@ -1160,7 +1220,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (!fall)
       drawn = {
         state: session.state,
-        visible: session.visible(),
+        visible: inView(),
         lit: session.lit(),
         explored: session.explored(),
       };
@@ -1272,6 +1332,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     finds.follow((place) => renderer.pagePoint(place));
     minimap.draw(state, drawn.explored, visible);
     renderRoom(state);
+    renderLesson();
     const still = state.complete && (triumph > 0 || now < finds.until);
     if (still !== savouring) {
       savouring = still;
