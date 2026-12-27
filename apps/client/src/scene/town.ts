@@ -103,6 +103,7 @@ export interface TownFlame {
 
 export interface TownPlace {
   readonly group: Together;
+  /** As they are now: one goes with what it burns on, where that opens for somebody behind it. */
   readonly flames: readonly TownFlame[];
   /** The buildings, for a tap on one of them. */
   readonly fronts: Fronts;
@@ -202,6 +203,7 @@ const FLAMES: Readonly<
   ],
   // Beside the door, in bowls on the columns.
   cliff: [-4.35, 4.35].map((x) => ({ at: [x, 4.25, 5.05] as const, size: 1, reach: 0 })),
+  "city-gate": [-3.4, 3.4].map((x) => ({ at: [x, 4.5, 0.75] as const, size: 0.95, reach: 0 })),
   inn: [
     { at: [-1.15, 2, 3.4], size: 0, reach: 3.6 },
     { at: [1.15, 2, 3.4], size: 0, reach: 3.6 },
@@ -292,6 +294,37 @@ const LAMP_PANES = 0.3;
 /** What shines from higher up is not seen on the ground. */
 const TOO_HIGH = 5.2;
 
+/** Where work is done by a small light, and the yard stays quiet: so much of a lamp's reach and strength. */
+const DIM: Readonly<Record<string, number>> = { "training-yard": 0.8, "dye-yard": 0.8 };
+
+/**
+ * Lanterns beside a board of notices hang nearly in its own plane, and their light would only graze it.
+ * What the brass behind them throws onto the paper, as if it came from a step before it.
+ */
+const THROWN: readonly Shine[] = [-1.35, 1.35].map((x) => ({
+  at: new Vector3(x, 1.75, 1.5),
+  way: null,
+  reach: 3.4,
+  strong: 1,
+}));
+
+/** How far open it is at this place for one of these people, 0 to 1: as the shader has it (`HOLE` in daylight.ts), and a hand wider. */
+export function openAt(
+  [x, y, z]: readonly [number, number, number],
+  people: readonly Vector4[],
+  eye: Vector3,
+): number {
+  let open = 0;
+  for (const { x: u, y: v, z: w, w: much } of people) {
+    if (much <= 0.01) continue;
+    const [dx, dy, dz] = [x - u, y - v, z - w];
+    const along = dx * eye.x + dy * eye.y + dz * eye.z;
+    const off = Math.hypot(dx - eye.x * along, dy - eye.y * along, dz - eye.z * along);
+    if (along > 0.15 && off < 1.6 * much + 0.4) open = Math.max(open, much);
+  }
+  return open;
+}
+
 /** The lamps and windows of a model, found by what glows in it, in its own directions. */
 export function shinesOf(parts: WornParts): Shine[] {
   const near = new Map<string, { at: Vector3; way: Vector3; area: number }>();
@@ -356,7 +389,12 @@ function glowOf(
     const parts = models.get(id);
     if (!parts) continue;
     let shines = known.get(id);
-    if (!shines) known.set(id, (shines = shinesOf(parts)));
+    if (!shines) {
+      const dim = DIM[id] ?? 1;
+      shines = shinesOf(parts).map((s) => ({ ...s, reach: s.reach * dim, strong: s.strong * dim }));
+      if (id.endsWith("-board")) shines.push(...THROWN);
+      known.set(id, shines);
+    }
     for (const { at: own, way, reach, strong } of shines) {
       const p = own.clone().applyQuaternion(turned).add(at);
       const [x, z] = townToScene([p.x, -p.z]);
@@ -549,6 +587,8 @@ export function buildTown(
   const tops: Group[] = [];
   const roofed = new Set<Object3D>();
   const flames: TownFlame[] = [];
+  /** How large each of them is when nobody stands behind it. */
+  const sizes: number[] = [];
 
   /** What burns at a thing that stands here. */
   const kindle = (id: string, at: Vector3, turned: Quaternion): void => {
@@ -556,6 +596,7 @@ export function buildTown(
       const p = new Vector3(...flame.at).applyQuaternion(turned).add(at);
       const [x, z] = townToScene([p.x, -p.z]);
       flames.push({ ...flame, at: [x, p.y, z] });
+      sizes.push(flame.size);
     }
   };
   const roofs: Roof[] = [];
@@ -686,6 +727,9 @@ export function buildTown(
         const wanted = place && (hidden[i * 2] || hidden[i * 2 + 1]) ? 1 : 0;
         person.w += Math.max(-step, Math.min(step, wanted - person.w));
         if (place) person.set(place[0], place[1] + 1, place[2], person.w);
+      });
+      flames.forEach((flame, i) => {
+        if (sizes[i]) flame.size = sizes[i] * (1 - openAt(flame.at, people, eye));
       });
     },
     dispose() {

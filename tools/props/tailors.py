@@ -20,7 +20,7 @@ from guilds import banner, chimney, quest_board, shed  # noqa: E402
 from shapes import linear, rope  # noqa: E402
 from town import (  # noqa: E402
     BRASS, DYES, FLOWERS, GREENS, IRON, PALE, PLANK, SLATE, STEEL, TIMBER,
-    bolts, cone, door, flat, flower_box, hewn, lathe, leaves, log, main, sheet, shell, vat, wall_lamp, window, with_gable,
+    bolts, cone, door, flat, flower_box, hewn, lantern, lathe, leaves, log, main, sheet, shell, vat, wall_lamp, window, with_gable,
 )
 
 PLUM = ["#95587a", "#a56788", "#864d6d", "#b27696"]
@@ -183,6 +183,9 @@ def dye_yard(seed=63000):
     out = drying(-3.6, 0.0, -0.9, 3.3, [DYES[0], DYES[1], DYES[4]], seed) + drying(0.3, 3.9, -0.7, 3.1, [DYES[2], DYES[3], DYES[5]], seed + 11)
     for i, (x, z) in enumerate(((-2.7, 0.9), (-0.9, 1.15), (0.95, 0.95), (2.8, 1.15))):
         out += vat(x, z, 0.72, 0.85, DYES[(0, 1, 2, 3)[i]], seed + 30 + 20 * i)
+    # A lantern on an arm between the two frames, for whoever still has a cloth in the tub when it gets dark.
+    out += [log((0.15, 3.1, -0.8), (0.15, 3.1, 0.35), 0.09, 0.09, TIMBER[1], seed + 150, rough=0.01), log((-0.1, 3.1, -0.8), (0.4, 3.1, -0.68), 0.1, 0.1, TIMBER[0], seed + 151, rough=0.01)]
+    out += [log((0.15, 2.85, 0.27), (0.15, 3.08, 0.27), 0.03, 0.03, IRON, seed + 152, "iron", rough=0.0)] + lantern((0.15, 2.28, 0.27), seed + 153, 0.8)
     # Colour gets everywhere (but no red on the ground, which warns of a blow); powders in small tubs, a bucket.
     for i, (x, z, r, c) in enumerate(((-2.0, 1.75, 0.42, 1), (-0.2, 0.3, 0.36, 1), (1.9, 1.75, 0.4, 2), (3.5, 0.5, 0.34, 3), (-3.4, 0.2, 0.3, 2))):
         spill = lathe([(r, 0.02), (r * 0.6, 0.035), (0, 0.04)], DYES[c], "plain", seed + 130 + i, 17, 0.0, (1.3, 0.8))
