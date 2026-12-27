@@ -463,12 +463,16 @@ def head_part(drawn=False, pate=None, chin=None, jaw=None):
         pate(skin, lambda a, high: (0.5 + np.asarray(a) / 360, np.interp(high, h, rows)))
     dry = jaw(skin, p) if jaw else 1
     lit = (lambda q, n: round_face(q + [0, 0.006, 0], n, (-0.050, -0.030))) if chin else round_face  # the light goes round the tip of a small chin
-    part.grid(p, skin, mouth, (0, 1, 1, 0), away=centre, normals=lit)
+    part.grid(p, skin, mouth, (0.003, 1, 0.997, 0) if pate else (0, 1, 1, 0), away=centre, normals=lit)
     thin = np.repeat(np.concatenate([[1, 1] if jaw else [0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1) * dry
     # A thinner line round the lips, or it would fill the crease between them.
     q = p.reshape(-1, 65, 3)
     thin = thin * (1 - 0.5 * smooth(0.030, 0.012, np.abs(q[..., 0])) * (q[..., 2] > 0.05) * smooth(0.012, 0.020, h)[:, None] * smooth(0.054, 0.046, h)[:, None])
     part.chunks[-1][5] = thin.reshape(-1)
+    if pate:
+        # Without hair the seam at the back shows: both its sides take the light alike.
+        n = part.chunks[-1][1].reshape(-1, 65, 3)
+        n[:, 0] = n[:, -1] = unit(n[:, 0] + n[:, -1])
     neck = part.atlas.patch(300, 200).fill((0, 200))
     # The head's shadow on the neck, with an edge, as it would be drawn: lower in front.
     neck.shade(lambda u, v: 1 - 0.24 * smooth(0.02, -0.02, v - 0.5 - 0.1 * np.cos((u - 0.5) * TAU)))

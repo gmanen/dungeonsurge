@@ -240,6 +240,7 @@ const ROUND: Readonly<Record<string, number>> = {
   rhosyn: 0.085,
   dorn: 0.125,
   finch: 0.05,
+  odo: 0.1,
   anselma: 0.05,
   elin: 0.04,
   maren: 0.04,
