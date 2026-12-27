@@ -1556,7 +1556,7 @@
       "face": "elder",
       "build": "stooped",
       "tall": 0.97,
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#8a8c94",
@@ -1743,7 +1743,7 @@
       "turn": 10,
       "face": "heavy",
       "build": "broad",
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#7a3f2a",
@@ -1878,7 +1878,7 @@
       "at": [44.36, -37.45],
       "turn": -10,
       "face": "matron",
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#c79a58",
@@ -2044,7 +2044,7 @@
       "at": [-40.42, -40.94],
       "turn": 15,
       "face": "heavy",
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#4a2f24",
@@ -2105,7 +2105,7 @@
       "face": "elder",
       "build": "stooped",
       "tall": 0.97,
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#d8d0c4",
@@ -2162,7 +2162,7 @@
       "face": "matron",
       "build": "broad",
       "tall": 0.97,
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#3a2a22",
@@ -2213,7 +2213,7 @@
       "at": [-8.98, -58.05],
       "turn": 0,
       "face": "matron",
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#7a3f2a",
@@ -2370,7 +2370,7 @@
       "holds": ["staff"],
       "face": "lass",
       "tall": 0.94,
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#8c5a3c",
         "hair": "#2c2a33",
@@ -2445,7 +2445,7 @@
       "turn": -15,
       "doing": "sit-read",
       "face": "matron",
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#f4d2b8",
         "hair": "#5c3a22",
@@ -2692,7 +2692,7 @@
       "doing": "stretch",
       "face": "lad",
       "tall": 1.05,
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#f4d2b8",
         "hair": "#5c3a22",
@@ -2748,7 +2748,7 @@
       "doing": "warm-hands",
       "face": "granny",
       "tall": 0.96,
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#8a8c94",
@@ -2765,7 +2765,7 @@
       "turn": -10,
       "doing": "sit-read",
       "face": "lad",
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#8c5a3c",
         "hair": "#2c2a33",
@@ -2802,7 +2802,7 @@
       "face": "elder",
       "build": "stooped",
       "tall": 0.96,
-      "wears": "cloth",
+      "wears": "town:tunic",
       "colors": {
         "skin": "#c98e64",
         "hair": "#e0dcd4",

@@ -97,7 +97,8 @@ def panel(s, near, lo, hi_, long, off, p, k, folds=(), lining=HIDE_DARK, round_=
     s.part.sheet(q, thick, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(lining))
 
 
-def skirts(s):
+def wool(s):
+    """A short skirt of blue wool."""
     near = s.hinges(BELT, 0.085, 0.10, -0.10, 78)
     for k, (lo, hi_) in enumerate(((-87, 87), (93, 267))):
         f = s.patch(900, 420, BLUE)
@@ -109,6 +110,11 @@ def skirts(s):
         f.rect(0, 0.90, 1, 1, BLUE_DARK)
         stitches(f, [(0.01, 0.945), (0.5, 0.945), (0.99, 0.945)], HORN, 0.0032, 40)
         panel(s, near, lo, hi_, 0.292, 0.020, f, k, mine, BLUE_DARK, thick=0.006)
+
+
+def skirts(s):
+    wool(s)
+    near = s.hinges(BELT, 0.085, 0.10, -0.10, 78)
     for k, (lo, hi_, long) in enumerate(((8, 80, 0.205), (-80, -8, 0.215), (100, 174, 0.205), (186, 260, 0.205))):
         f = hide(s, 440, 330, HIDE, 21 + k)
         tone(f, [under(0.10, 0.012, 2)], WARM)
@@ -123,7 +129,8 @@ def skirts(s):
         panel(s, near, lo, hi_, long, 0.037, f, k, round_=0.10)
 
 
-def arms(s):
+def sleeves(s):
+    """Blue wool to the bracers, and the hands."""
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
     hand(s.part, skin)
@@ -140,6 +147,10 @@ def arms(s):
     c = s.patch(300, 80, BLUE_DARK)
     sleeve(s.part, np.array([0.572, 0.596, 0.610, 0.622, 0.630]), np.array([0.010, 0.0125, 0.0130, 0.0095, 0.0010]), c, cap=False)
     s.part.mirror(m)
+
+
+def arms(s):
+    sleeves(s)
     iron = s.plain(IRON, "metal")
     m = s.part.mark()
     b = hide(s, 420, 320, HIDE, 61)

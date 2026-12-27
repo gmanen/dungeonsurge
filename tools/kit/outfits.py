@@ -82,19 +82,20 @@ class Suit:
 
         return near
 
-    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None, belt=None):
+    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None, belt=None, shared=False):
         """`hinges` for long cloth, with a second joint where it folds over a knee or on the floor when somebody sits or
         kneels (scene/models/lap.ts). `front` and `rear`: its height and depth in each half, `hem`: how low the cloth
         ends. `shins`: how many hundredths of the way the lower part goes with a bent knee while somebody walks. `sides`: for a wide
         skirt, between which angles round her (0 is in front) the front half gives way to the rear one. Of somebody who sits, one
         lies on the knees and the other on the floor: where they part within a hand's breadth, the lining comes out in scraps.
         `belt`: how deep the front joint at the belt lies. Deeper than usual, the lap lies lower, under the hands, while the cloth
-        keeps its distance before the shins."""
+        keeps its distance before the shins. `shared`: other outfits in the same file have skirts too. Then its hem says
+        which joint at the belt is its own (scene/models/lap.ts); `share` and `shins` have to be others than theirs, for they name the joints."""
         self.hinges(top, half, belt or front[1] * 0.6, rear[1] * 0.6, share)
         for side, m in (("left", 1), ("right", -1)):
             for name, (y, z), shin in (("Front", front, shins[0]), ("Back", rear, shins[1])):
                 self.bones[f"{side}{name}Drop{shin}"] = ("hips", (half * m, y, z))
-                self.bones[f"{side}{name}Hem"] = (f"{side}{name}Drop{shin}", (half * m, hem, z))
+                self.bones[f"{side}{name}Hem{share if shared else ''}"] = (f"{side}{name}Drop{shin}", (half * m, hem, z))
 
         def near(v):
             left, ahead = smooth(-0.085, 0.085, v[:, 0]), smooth(-0.09, 0.07, v[:, 2])
@@ -763,31 +764,10 @@ def plain_clothes(s):
 
 
 def cloth_common(s):
-    """An apprentice's tunic: one piece, a rope of a sash, a plain hood."""
-    shirt(s, LINEN, 0.004, lo=1.2)
-    p = s.patch(620, 330, (MAIN, 196))
-    weave(p, 12)
-    p.creases([([(0.38, 0.35), (0.44, 0.6), (0.42, 1)], 16), ([(0.62, 0.35), (0.56, 0.6), (0.58, 1)], 16), ([(0.14, 0.5), (0.18, 0.8), (0.13, 1)], 18), ([(0.86, 0.5), (0.82, 0.8), (0.87, 1)], 18)], 0.76, 3.5)
-    for m in (-1, 1):
-        p.line([(0.5 + m * 0.012, 0), (0.5 + m * 0.012, 0.36), (0.5, 0.42)], 0.007, (TRIM, 180))
-    s.wrap(1.0, lambda a: 1.395 - 0.05 * np.exp(-((a / 12) ** 2)), 0.012, p, rows=18, cols=49)
-    sleeves(s, (MAIN, 190), off=0.014, to=0.572, puff=0.01, end=0.008, trim=(TRIM, 170), band=0.06)
-    k = s.patch(860, 300, (MAIN, 194))
-    weave(k, 13)
-    pleats_paint(k, 9)
-    k.rect(0, 0.9, 1, 0.95, (TRIM, 176)).rect(0, 0.95, 1, 1, (MAIN, 112))
-    s.skirt("skirt", 1.03, 0.40, k, s.plain((MAIN, 110)), flare=0.16, deep=0.011, cut=lambda a: 1 - 0.0 * a)
-    sash = s.patch(500, 60, (TRIM, 184))
-    sash.creases([([(0, 0.3), (0.5, 0.42), (1, 0.3)], 8), ([(0, 0.7), (0.5, 0.6), (1, 0.7)], 8)], 0.65, 3)
-    s.belt(1.035, 0.052, 0.008, 0.016, sash, tilt=0.004)
-    tail_of_sash(s, sash, 34, 0.24)
-    hoodc = s.patch(300, 160, (MAIN, 180))
-    folds_round(hoodc, 5, 8, 0.7, slant=0.2)
-    s.hood(hoodc, s.plain((MAIN, 100)), 0.9)
-    trousers = legs(s, WOOL, puff=0.01)
-    b = boots(s, BOOT, top=0.27, cuff=BOOT_CUFF, cuff_drop=0.045, straps=((0.15, 0),), clasp=s.plain(IRON, "metal"), sole=SOLE, drawn=True)
-    drawn_folds(s, trousers, b, 0.27)
-    bare_hands(s)
+    """`gown.py`."""
+    import gown
+
+    gown.outfit(s)
 
 
 def tail_of_sash(s, patch, a, long, wide=0.034, uv=(0.1, 0, 0.5, 1), n=2):
@@ -1148,56 +1128,10 @@ def tassets(s, make, gold, spans, top=1.0, long=0.17, off=0.026, layers=3):
 
 
 def plate_common(s):
-    """A soldier's breastplate over a quilted coat, plain iron on the shoulders and shins."""
-    iron = s.plain(IRON, "metal")
-    q = s.patch(560, 330, (MAIN, 176))
-    weave(q, 51)
-    for u in np.linspace(0, 1, 23):
-        seam(q, [(u, 0), (u, 1)], 0.55, 0.006)
-    s.wrap(0.98, 1.4, 0.008, q, rows=16, cols=49)
-    sleeves(s, (MAIN, 180), off=0.014, to=0.587, puff=0.008, seed=52)
-    s.collar(s.patch(300, 70, (MAIN, 184)), 1.38, 1.432, 0.072, 0.064, gap=2, thick=0.01)
-    k = s.patch(860, 240, (MAIN, 180))
-    weave(k, 53)
-    pleats_paint(k, 12, 360, 0.66)
-    k.rect(0, 0.86, 1, 0.91, (TRIM, 170)).rect(0, 0.91, 1, 1, (MAIN, 104))
-    s.skirt("skirt", 1.02, 0.27, k, s.plain((MAIN, 100)), off=0.02, flare=0.19, pleats=12, deep=0.008, rows=11, swing=False)
-    p = s.patch(760, 330, IRON)
-    metal(p, 1.0)
-    rng = np.random.default_rng(54)
-    for _ in range(14):
-        u, v = rng.uniform(0.3, 0.7), rng.uniform(0.15, 0.9)
-        p.line([(u, v), (u + rng.uniform(-0.03, 0.03), v + rng.uniform(-0.04, 0.04))], 0.0022, "#4a535e")
-    p.rect(0, 0, 1, 0.045, "#525c68").rect(0, 0.93, 1, 1, "#525c68")
-    for u in np.linspace(0.02, 0.98, 25):
-        p.dot(u, 0.965, 0.0045, "#8d99a3")
-    plate_front(s, p, 1.075, 0.018, 0.004)
+    """`mail.py`."""
+    import mail
 
-    def cap(i):
-        g = s.patch(420, 90, IRON)
-        metal(g)
-        return g.rect(0, 0.86, 1, 1, "#525c68")
-
-    pauldrons(s, cap, ((0, 62, 0.086), (50, 84, 0.089)))
-    belt = s.patch(500, 48, LEATHER_DARK)
-    stitches(belt, [(0, 0.2), (1, 0.2)], LEATHER_PALE, 0.0025, 60)
-    s.belt(1.035, 0.04, 0.006, 0.024, belt)
-    at, f = on_torso(0, 1.035, 0.031)
-    s.buckle(at, f, 0.018, 0.02, iron, trunk)
-    s.pouch(-64, 0.99, 0.034, (0.032, 0.034, 0.018), s.plain(LEATHER), iron)
-    for m in (1, -1):  # shoulder straps of the breastplate
-        s.strap([(34 * m, 1.352), (52 * m, 1.378), (90 * m, 1.388), (130 * m, 1.372)], 0.03, 0.005, 0.02, s.plain(LEATHER_DARK), n=12)
-    trousers = legs(s, WOOL, puff=0.024)
-    drawn_folds(s, trousers, boots(s, BOOT, top=0.34, straps=((0.2, 0), (0.29, 0)), sole=SOLE), 0.34)
-
-    def shin():
-        g = s.patch(220, 240, IRON)
-        metal(g)
-        return g.rect(0, 0, 1, 0.05, "#525c68").rect(0, 0.95, 1, 1, "#525c68")
-
-    greaves(s, shin, None, top=0.42, knee=False, ridge=0.004)
-    bracer(s, IRON, iron, 2, off=0.023, trim="#525c68")
-    gloves(s, LEATHER)
+    mail.outfit(s)
 
 
 def plate_rare(s):
@@ -1335,8 +1269,8 @@ OUTFITS = {
 }
 # What carries a shield, a bow or a long weapon on the back, over each of these: a part of its own, shown with such a thing only
 # (`STRAPPED` in scene/models/kit.ts).
-STRAPS = {"plain": "starter", "leather:common": "hide"}
-FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework")  # folk.py
+STRAPS = {"plain": "starter", "cloth:common": "gown", "leather:common": "hide", "plate:common": "mail"}
+FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework", "town:tunic")  # folk.py
 NAMES = [f"outfit:{n}" for n in (*OUTFITS, *FOLK, *(f"strap:{o}" for o in STRAPS))]
 
 

@@ -1176,7 +1176,7 @@ describe("characters made of parts", () => {
   it("a strap goes with what the player carries on the back, and is in the file", () => {
     const look = { ...FIRST_LOOK, eyes: "she-dewy", fine: false };
     const names = partNames(kit);
-    for (const armor of ["plain", "leather"] as const) {
+    for (const armor of ["plain", "cloth", "leather", "plate"] as const) {
       const bare = kitParts({ ...look, armor });
       const loaded = kitParts({ ...look, armor, strap: true });
       expect(loaded.length, armor).toBe(bare.length + 1);
