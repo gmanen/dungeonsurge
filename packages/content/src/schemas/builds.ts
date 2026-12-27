@@ -48,6 +48,11 @@ export const AppearanceSchema = z.strictObject({
       hair: Id,
       face: Id,
       ears: Id,
+      /**
+       * The kind of eyes, for a character the player made: then all of the head is one of those to choose from
+       * (`public/heroes`), and `face` and `hair` are names of those.
+       */
+      eyes: Id.optional(),
       /** The colours of trousers and boots; without them, some that suit are picked. */
       legs: Color.optional(),
       boots: Color.optional(),

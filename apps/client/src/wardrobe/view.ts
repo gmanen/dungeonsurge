@@ -41,6 +41,8 @@ export interface WardrobeView {
   mood: Mood | null;
   /** Radians, 0 facing the camera. */
   turn: number;
+  /** For scripts: the colour behind them. */
+  backdrop: string;
   /** Turns by itself. */
   spin: boolean;
   strike(): void;
@@ -119,6 +121,12 @@ export function createWardrobeView(): WardrobeView {
 
   const view: WardrobeView = {
     canvas,
+    get backdrop() {
+      return `#${(scene.background as Color).getHexString()}`;
+    },
+    set backdrop(color) {
+      (scene.background as Color).set(color);
+    },
     shot: "body",
     lens: null,
     act: "stand",
