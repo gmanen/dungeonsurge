@@ -10,12 +10,14 @@ import math
 import numpy as np
 
 import legwear
+import planes
 import relief
+from beards import Beard
 from body import CHIN, HEAD_Z, SHOULDER, WRIST, FINGERS, PALM, arm, arm_radius, arm_z, hand, head_point, on_torso, ring, shell, sleeve, trouser, trunk
 from boneclothes import closed, middle_of, swinging
 from drawn import COOL, blur, folds, hung, pen, tone, under, wedge
-from hair import Hair, scalp
-from heads import head
+from hair import Hair
+from herohair import Wig
 from mesh import curve, smooth, spline, unit
 from outfits import D, Suit, boots, ease, legs, stitches, weave
 
@@ -26,7 +28,7 @@ INK = (0.46, 0.44, 0.54)
 LINING = "#6c7484"  # always in shade: painted dark slate it would look black
 WAIST = 1.055
 TALL, UP = 1.11, 0.1045
-FACE = 1.447
+U = planes.U
 
 
 # --- his build: long legs, a long narrow face ------------------------------------------------------
@@ -34,39 +36,22 @@ FACE = 1.447
 
 def _wide(y):
     k = smooth(1.40, 1.46, y)[..., None]
-    return np.array([1.03, 1, 1.0]) * (1 - k) + np.array([0.915, 1, 0.99]) * k
+    return np.array([1.03, 1, 1.0]) * (1 - k) + k
 
 
-def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
-    if not worn:
-        p = head(p, "lean")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    p[..., 1] = np.where(y < 0.95, y * TALL, np.where(y < FACE, y + UP, FACE + UP + (y - FACE) * 1.085))
-    return p
+# How far down his hair grows: high at the temples, a point in the middle.
+hairline = curve([0, 10, 26, 44, 62, 78, 96, 112, 140, 180], [0.176, 0.180, 0.186, 0.176, 0.150, 0.118, 0.110, 0.07, 0.035, 0.028])
+EAR = np.array([0.0765, CHIN + 0.0880, -0.0100])
+JAW = planes.under_chin(planes.haughty, 0.0010)
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+surface, build, bare = planes.wearer(planes.haughty, _wide, TALL, UP, hairline, breast=1.436)
 
 
 def unbuild(p):
     p = np.asarray(p, float) * 1.0
     y = p[..., 1]
-    p[..., 1] = np.where(y < 0.95 + UP, y / TALL, np.where(y < FACE + UP, y - UP, FACE + (y - FACE - UP) / 1.085))
+    p[..., 1] = np.where(y < 0.95 + UP, y / TALL, y - UP)
     return p / _wide(p[..., 1])
-
-
-# How far down his hair grows: high at the temples, a point in the middle.
-hairline = curve([0, 10, 26, 44, 62, 78, 96, 112, 140, 180], [0.172, 0.175, 0.182, 0.175, 0.150, 0.118, 0.110, 0.07, 0.035, 0.028])
-
-
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    h = p[:, 1] - CHIN
-    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.37)
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
 
 
 # --- what falls -------------------------------------------------------------------------------------
@@ -240,6 +225,7 @@ def robe(s):
     relief.darned(p, (0.545, 0.44), (0.553, 0.535), SILVER, 9, 0.0060, 0.0020)
     relief.darned(p, (0.553, 0.535), (0.541, 0.60), SILVER, 6, 0.0055, 0.0020)
 
+    s.skirt = q
     first = len(s.part.chunks)
     s.part.sheet(q, 0.007, p, s.low, away=middle_of(q), lining_patch=s.plain(LINING), closed=True)
     ease(s, first, 0.4)
@@ -312,11 +298,25 @@ def sash(s):
             c, g = on_torso(a * D, 1.040, 0.040)
             line.append(c + np.array([-0.05 * ti + 0.008 * math.sin(ti * 5 + seed), -long * ti, 0.02 * ti]) + g[2] * (0.012 + 0.120 * ti * long / 0.52))
         line = np.array(line)
+        # Close on the robe, whichever way its folds go there.
+        front = s.skirt[s.skirt[..., 2] > 0.02]
+        near_ = [front[np.argsort(np.hypot(*(front[:, :2] - c[:2]).T))[:6], 2].max() for c in line]
+        z = np.convolve(np.pad(near_, 2, mode="edge"), np.ones(5) / 5, "valid") + 0.025 + 0.004 * seed
+        line[:, 2] += (z - line[:, 2]) * smooth(0.0, 0.25, t)
         w = half * np.interp(t, [0, 0.1, 0.80, 1], [0.55, 0.8, 1.15, 0.03])
         g = on_torso(a * D, 1.040, 0.040)[1]
         q = np.stack([line + g[0] * (w * u)[:, None] + g[2] * (0.007 * np.sin(u * 2 + t * 5 + seed))[:, None] for u in np.linspace(-1, 1, 7)], 1)
         near = s.chains(f"sash{seed}", [[line[k] for k in (0, 4, 8, 13)]], lambda q_, line=line: (q_[:, 0] * 0, np.clip((line[0, 1] - q_[:, 1]) / np.ptp(line[:, 1]), 0, 1) * 3), ["rightUpperLeg"], stiff=2.2, gravity=0.5, drag=0.4, radius=0.02)
-        s.part.sheet(q, 0.005, e, near, away=(0, 0.9, 0))
+
+        def lies(v, near=near):
+            """It goes with the robe it lies on, and only its end has some wind of its own."""
+            free = 0.06 * smooth(0.95, 0.62, v[:, 1])
+            out = {n: w * (1 - free) for n, w in s.low(v).items()}
+            for n, w in near(v).items():
+                out[n] = out.get(n, 0) + w * free
+            return out
+
+        s.part.sheet(q, 0.005, e, lies, away=(0, 0.9, 0))
 
 
 def collar(s):
@@ -326,10 +326,10 @@ def collar(s):
     near = np.minimum(b, 360 - b)
     tip = np.exp(-(((near - 48) / 20) ** 2))
     behind = smooth(110, 180, near)
-    r = 0.064 + (0.082 + 0.030 * tip + 0.004 * behind) * k**0.85
-    y = 1.385 + 0.020 * behind + (0.125 + 0.035 * tip + 0.045 * behind) * k - 0.010 * smooth(48, 33, near) * k
+    r = 0.064 + (0.082 + 0.030 * tip - 0.036 * behind) * k**0.85
+    y = 1.385 + 0.020 * behind + (0.125 + 0.035 * tip + 0.002 * behind) * k - 0.010 * smooth(48, 33, near) * k
     x, z = ring(b * D, r * 1.08, r * 0.96, r * 1.02, 2.0)
-    q = np.stack([x, y, z - 0.018 - 0.022 * k * behind], -1)
+    q = np.stack([x, y, z - 0.018 - 0.004 * k * behind], -1)
     p = s.patch(700, 260, ROBE)
     weave(p, 9, 0.012)
     relief.creased(p, [[(u, 0.1), (u + (u - 0.5) * 0.03, 0.9)] for u in (0.14, 0.27, 0.40, 0.60, 0.73, 0.86)], 8, 1.1, 0.66)
@@ -365,7 +365,7 @@ def mantle(s):
     s.part.sheet(narrowed(q, 0.62, 0.055), 0.007, p, hold, away=middle_of(q), lining_patch=s.plain(NIGHT))
     feathers(s, q, hold, [
         (0.40, 0.32, 0.056, 19, 0.008, 0.085, grey[1]),
-        (0.00, 0.27, 0.050, 20, 0.020, 0.080, grey[0]),
+        (0.00, 0.27, 0.050, 20, 0.026, 0.080, grey[0]),
     ], dark)
     # Two silver lozenges hold it to the robe, a chain between them.
     ends = []
@@ -374,6 +374,7 @@ def mantle(s):
         half = math.sqrt(0.5)
         turned = np.stack([(f[0] + f[1]) * half, (f[1] - f[0]) * half, f[2]])
         s.part.blob(at, (0.019, 0.019, 0.007), s.plain(SILVER), "chest", axes=turned, square=(0.25, 0.25), n=6)
+        s.part.blob(at + f[2] * 0.006, (0.0095, 0.0095, 0.0050), s.plain(SASH), "chest", axes=turned, square=(0.45, 0.45), n=6)
         ends.append(at + f[2] * 0.004)
     a = np.linspace(-1, 1, 15)
     line = np.array([on_torso(27 * x * D, 1.345 - 0.045 * (1 - x * x), 0.034 + 0.016 * abs(x) ** 3)[0] for x in a])
@@ -406,7 +407,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:corvin")
-    s.low = s.drops(WAIST, 0.090, (0.505, 0.18), (0.505, -0.20), 0.12, 74, shins=(30, 94), soft=0.11)
+    s.low = s.drops(WAIST, 0.090, (0.505, 0.135), (0.505, -0.22), 0.12, 84, shins=(70, 86), soft=0.11, sides=(40, 108))
     # Nothing of his legs above the knee: nobody sees it under the robe, and a stride would push it through.
     m = s.part.mark()
     y = np.linspace(0.46, 0.15, 7)
@@ -426,90 +427,97 @@ def outfit():
 
 def hair():
     """Swept back from a high forehead over the crown, then over his collar and down his back in a few large points."""
-    h = Hair("hair:corvin", 5, ring=0.196, cap=0.78).cap(0.005, line=hairline).drawn(222, 5, lift=5).roots(hairline, 206)
-    # Drawn like everybody's; 3 is the white streak, 4 what lies deepest.
-    grey = h.skins
-    white = h.drawn(250, 2, lift=4).skins
-    h.skins = [grey[0], grey[1], grey[2], white[1], grey[3]]
-    # Three chains: from the back of the head over the edge of the collar, and down on the cape as far as the shoulder blades.
+    h = Wig("corvin", 5, [33.4, 32.6, 29.2, 23.0, 19.5, 11, 6.5, 5.0], base=226, ground=196, head=planes.haughty())
+    h.nape(before=17.0)
+    h.fringe(222, ((0.4, 29.8, 2.8), (-4.0, 31.6, 2.6), (4.8, 31.8, 2.6), (-8.4, 32.6, 2.5), (9.2, 32.4, 2.5), (-12.0, 30.4, 2.4), (12.8, 30.0, 2.4), (-14.4, 26.2, 2.1), (15.0, 25.8, 2.1)))
+    # Three chains: from the back of the head over the edge of the collar, into the hollow behind it, and down on the feathers.
     # At rest they hang; when he walks, the air gets under them.
     spine = {
-        "high": [[0.000, 1.606, -0.128], [0.004, 1.602, -0.192], [0.014, 1.500, -0.262], [0.026, 1.350, -0.335], [0.016, 1.140, -0.420]],
-        "mid": [[0.000, 1.580, -0.124], [-0.004, 1.588, -0.188], [-0.012, 1.480, -0.250], [-0.034, 1.330, -0.325], [-0.056, 1.095, -0.418]],
-        "low": [[0.000, 1.562, -0.124], [0.002, 1.576, -0.184], [0.008, 1.460, -0.240], [0.034, 1.310, -0.315], [0.064, 1.050, -0.410]],
+        "high": [[0.000, 1.606, -0.098], [0.001, 1.560, -0.142], [0.004, 1.492, -0.158], [0.012, 1.418, -0.190], [0.018, 1.325, -0.280], [0.004, 1.225, -0.358], [0.012, 1.120, -0.415]],
+        "mid": [[0.000, 1.590, -0.094], [-0.001, 1.553, -0.138], [-0.005, 1.482, -0.152], [-0.018, 1.405, -0.186], [-0.030, 1.310, -0.278], [-0.030, 1.200, -0.362], [-0.048, 1.085, -0.424]],
+        "low": [[0.000, 1.572, -0.092], [0.001, 1.546, -0.134], [0.005, 1.472, -0.146], [0.020, 1.395, -0.182], [0.034, 1.300, -0.274], [0.036, 1.185, -0.362], [0.056, 1.060, -0.424]],
     }
     spine = {n: np.array(e) for n, e in spine.items()}
-    w = {n: h.chain(n, spine[n], stiff=4.0, gravity=0.12, drag=0.42, radius=0.02) for n in spine}
+    w = {n: h.chain(n, spine[n], stiff=4.0, gravity=0.20, drag=0.42, radius=0.02) for n in spine}
+    way = {n: spline(e, 40) for n, e in spine.items()}
+    on = lambda a, y, off: h.skin(a, y, off)[0]
+    follow = lambda chain, f: np.array([np.interp(f * 39, np.arange(40), way[chain][:, k]) for k in range(3)])
 
-    def back(a, half, chain, at, long, skin, out=0.014, tip=(0, 0, 0), **how):
+    def back(a, half, chain, at, long, out=2.4, base=204, lines=2, light=None, hue=None, tip=(0, 0, 0), **how):
         """A lock from the hairline at angle `a` over the head, then along `chain`, `at` beside it, to `long` of its way."""
         m = 1 if a >= 0 else -1
-        low = float(hairline(abs(a)))
-        deep = 0.006 + 0.011 * (0.5 + 0.5 * math.sin(a * 2.3))  # no two start equally far back
-        start = scalp(a, low + deep, 0.0015)
-        peak = 0.2365 - 0.060 * (abs(a) / 76) ** 1.6  # the sides are drawn back, not up
-        over = [scalp(a + (180 * m - a) * f, low + deep * (1 - k_) + (peak - low) * k_, out * r_) for f, k_, r_ in ((0.07 + 0.09 * abs(a) / 76, 0.55, 0.85), (0.36, 1.0, 1.2))]
-        line = spine[chain]
-        fine = spline(line, 40)
-        fan = np.linspace(0.25, long, 5)
-        at = np.array(at, float) + [0, 0, -0.9 * (out - 0.012)]  # each layer lies on the one below
-        free = [np.array([np.interp(f * 39, np.arange(40), fine[:, k_]) for k_ in range(3)]) + at * (0.45 + 0.9 * f) + np.array(tip) * f**2 for f in fan]
-        top = scalp(a * 0.22 + 180 * m * 0.78, {"high": 0.196, "mid": 0.166, "low": 0.130}[chain], out + 0.006)
-        h.blade([start, *over, top, *free], half, raw=True, weights=w[chain], skin=skin, **{"root": 0.16, "belly": 0.42, "tip": 0.0, "thick": 0.26, "cup": 0.26, "n": 34, "fine": 1.7, "sides": 8, **how})
+        low = float(hairline(abs(a))) / U
+        peak = 41.6 - 10.5 * (abs(a) / 76) ** 1.6  # the sides are drawn back, not up
+        turn = lambda f: a + (180 * m - a) * f
+        over = [on(turn(f), low + (peak - low) * k, out * o) for f, k, o in ((0.03, 0.22, 0.75), (0.07 + 0.09 * abs(a) / 76, 0.58, 1.05), (0.36, 1.0, 1.15))]
+        # Down the back of the head first, and only then over the collar.
+        top = on(a * 0.22 + 180 * m * 0.78, {"high": 35.0, "mid": 30.5, "low": 24.5}[chain], out + 1.0)
+        down = on(m * (180 - np.degrees(np.arcsin(min(0.9, abs(at[0]) * 0.75 / 0.085)))), {"high": 28.5, "mid": 25.0, "low": 20.5}[chain], out + 1.2)
+        at = np.array(at, float) + [0, 0, -0.9 * (out - 2.1) * U]  # each layer lies on the one below
+        free = [follow(chain, f) + at * (0.45 + 0.9 * f) + np.array(tip) * f**2 for f in np.linspace(0.16, long, 8)]
+        h.base, h.hue = base, hue
+        h.skins = [h.painted(half / U / 2, lines, light, 0.8)]
+        h.blade([on(a, low - 0.5, 0.3), *over, top, down, *free], half, raw=True, weights=w[chain], **{"root": 0.20, "belly": 0.42, "tip": 0.0, "thick": 0.28, "cup": 0.24, "n": 34, "fine": 1.7, "sides": 8, "straight": (0, 1), **how})
+        h.hue = None
 
     # What lies deepest, at the sides and the nape.
+    h.base = 202
+    h.skins = [h.painted(3.0, 1, None, 0.8)]
     for a, chain, at, long in ((100, "low", (0.034, 0.0, 0.01), 0.80), (-100, "low", (-0.034, 0.0, 0.01), 0.72), (128, "low", (0.018, -0.02, 0.01), 0.62), (-128, "low", (-0.020, -0.02, 0.01), 0.90), (180, "low", (0, -0.012, 0.012), 0.70)):
-        low = float(hairline(abs(a)))
-        m = 1 if a >= 0 else -1
-        fine = spline(spine[chain], 40)
-        free = [np.array([np.interp(f * 39, np.arange(40), fine[:, k]) for k in range(3)]) + np.array(at) * (0.6 + 0.8 * f) for f in np.linspace(0.12, long, 4)]
-        h.blade([scalp(a, low + 0.05, 0.006), scalp(a + (180 * m - a) * 0.35, low + 0.045, 0.016), *free], 0.036, raw=True, weights=w[chain], skin=4, root=0.4, belly=0.5, thick=0.3, cup=0.25, n=26, sides=8)
+        low, m = float(hairline(abs(a))) / U, 1 if a >= 0 else -1
+        free = [follow(chain, f) + np.array(at) * (0.6 + 0.8 * f) for f in np.linspace(0.10, long, 8)]
+        h.blade([on(a, low + 8, 1.0), on(a + (180 * m - a) * 0.35, low + 8, 2.4), *free], 0.036, raw=True, weights=w[chain], root=0.4, belly=0.5, thick=0.3, cup=0.25, n=26, sides=8, straight=(0, 1))
     # The mass of it: four broad ones that lie edge over edge as far as the points.
-    for a, chain, at, long, half, skin in ((166, "low", (0.034, 0.0, 0.010), 1.0, 0.058, 0), (194, "low", (-0.060, 0.0, 0.012), 0.90, 0.056, 1), (186, "mid", (-0.022, 0.0, 0.006), 0.97, 0.056, 0), (174, "high", (0.020, 0.0, 0.006), 1.0, 0.052, 2)):
-        fine = spline(spine[chain], 40)
-        free = [np.array([np.interp(f * 39, np.arange(40), fine[:, k]) for k in range(3)]) + np.array(at) * f for f in np.linspace(0.12, long, 5)]
-        h.blade([scalp(a, 0.215, 0.004), scalp(a, 0.170, 0.014), *free], half, raw=True, weights=w[chain], up=(0.0, 0.25, -1.0), skin=skin, root=0.45, belly=0.58, thick=0.26, cup=0.18, n=34, sides=10, fine=2.2)
+    for a, chain, at, long, half, base in ((166, "low", (0.034, 0.0, 0.010), 1.0, 0.058, 222), (194, "low", (-0.060, 0.0, 0.012), 0.90, 0.056, 215), (186, "mid", (-0.022, 0.0, 0.006), 0.97, 0.056, 224), (174, "high", (0.020, 0.0, 0.006), 1.0, 0.052, 218)):
+        h.base = base
+        h.skins = [h.painted(4.0, 3, None, 0.8)]
+        free = [follow(chain, f) + np.array(at) * f for f in np.linspace(0.10, long, 8)]
+        h.blade([on(a, 38, 0.7), on(a, 30, 2.3), *free], half, raw=True, weights=w[chain], up=(0.0, 0.25, -1.0), root=0.45, belly=0.58, thick=0.26, cup=0.18, n=34, sides=10, fine=2.2, straight=(0, 1))
+    # What closes the crown, where the streak and its neighbour part.
+    h.base, h.skins = 234, [h.painted(4.0, 2, None, 0.8)]
+    h.swept([(0.03, 36, 0.6), (0.03, 58, 0.5), (0.03, 84, 0.3), (0.03, 112, 0.7), (0.02, 140, 1.2)], 0.052, None, 2, n=16, root=0.7, belly=0.5, tip=0.5, thick=0.3)
     # The sides, drawn back over the ears.
     for m in (-1, 1):
-        back(m * 80, 0.040, "low", (m * 0.045, 0.030, 0.0), 0.86 + 0.1 * m, 1, out=0.012)
-        back(m * 66, 0.042, "mid", (m * 0.044, 0.012, 0.0), 0.80 + 0.12 * m, 0, out=0.013)
-        back(m * 50, 0.041, "mid", (m * 0.030, 0.030, 0.0), 0.95 - 0.1 * m, 2, out=0.012)
-        back(m * 35, 0.038, "high", (m * 0.036, 0.0, 0.0), 0.86 + 0.1 * m, 1, out=0.0125)
-        back(m * 20, 0.036, "high", (m * 0.020, 0.020, 0.0), 0.92 - 0.08 * m, 0, out=0.013)
+        back(m * 78, 0.036, "low", (m * 0.045, 0.030, 0.0), 0.86 + 0.1 * m, out=1.9, base=216)
+        back(m * 65, 0.040, "mid", (m * 0.044, 0.012, 0.0), 0.80 + 0.12 * m, out=2.3, base=230, light=(0.24, 0.05) if m < 0 else None)
+        back(m * 49, 0.040, "mid", (m * 0.030, 0.030, 0.0), 0.95 - 0.1 * m, out=2.1, base=221, light=(0.22, 0.05) if m > 0 else None)
+        back(m * 34, 0.038, "high", (m * 0.036, 0.0, 0.0), 0.86 + 0.1 * m, out=2.5, base=233)
+    back(-19, 0.036, "high", (-0.020, 0.020, 0.0), 0.92, out=2.3, base=221, light=(0.20, 0.05))
+    back(-3.5, 0.040, "high", (-0.010, 0.028, 0.0), 0.86, out=2.9, base=234)
     # The white streak, over his left brow, the longest of all.
-    back(8, 0.042, "high", (0.006, 0.026, -0.012), 1.0, 3, out=0.0165, tip=(0.016, 0.0, 0))
-    back(16, 0.030, "mid", (0.004, 0.034, -0.030), 0.92, 3, out=0.0150)
-    back(-6, 0.034, "high", (-0.010, 0.028, 0.0), 0.86, 2, out=0.014)
-    back(1, 0.030, "high", (0.0, 0.010, 0.0), 0.7, 0, out=0.010)
-    # Narrower ones along the brow and over the joins of the broad, so that it reads as hair and not as plates.
-    for i, (a, chain, at, long) in enumerate(((-72, "low", (-0.040, 0.040, 0.0), 0.7), (-58, "mid", (-0.036, 0.030, 0.0), 0.8), (-43, "mid", (-0.030, 0.036, 0.0), 0.9), (-28, "high", (-0.026, 0.020, 0.0), 0.8), (-13, "high", (-0.012, 0.034, 0.0), 0.95), (25, "high", (0.026, 0.024, 0.0), 0.85), (42, "mid", (0.034, 0.034, 0.0), 0.75), (58, "mid", (0.040, 0.026, 0.0), 0.9), (73, "low", (0.042, 0.038, 0.0), 0.8))):
-        back(a, 0.0145, chain, at, long, (1, 4, 2, 0)[i % 4], out=0.0195, thick=0.4, sides=6, n=26, root=0.35)
-    # Thin ones that the wind has got hold of.
-    for a, chain, at, tip, long, skin in ((44, "high", (0.020, 0.040, 0), (0.05, 0.02, -0.02), 0.9, 2), (-70, "low", (0.0, -0.030, 0), (-0.05, 0.0, -0.02), 0.8, 0)):
-        back(a, 0.0105, chain, at, long, skin, out=0.022, tip=tip, thick=0.45, sides=6, n=26)
+    back(17, 0.036, "mid", (0.010, 0.034, -0.026), 0.92, out=2.6, base=204, hue="#b9b4c4")
+    back(7.5, 0.040, "high", (0.006, 0.026, -0.012), 1.0, out=3.0, base=204, hue="#d4d0da", tip=(0.016, 0.0, 0))
+    # A few narrower ones over the joins of the broad.
+    for a, chain, at, long, base in ((-57, "mid", (-0.036, 0.030, 0.0), 0.8, 238), (-27, "high", (-0.026, 0.020, 0.0), 0.8, 238), (41, "mid", (0.034, 0.034, 0.0), 0.75, 238), (71, "low", (0.042, 0.038, 0.0), 0.8, 238)):
+        back(a, 0.0145, chain, at, long, out=3.2, base=base, lines=1, thick=0.4, sides=6, n=26, root=0.35)
     # One strand has come loose before each ear.
-    for m, end in ((-1, 0.020), (1, -0.010)):
-        h.blade([(m * 58, 0.190, 0.006), (m * 72, 0.150, 0.020), (m * 78, 0.090, 0.020), (m * 72, end, 0.026)], 0.0075, n=20, root=0.3, belly=0.4, thick=0.4, skin=2, fine=1.4, sides=6)
+    h.base = 224
+    for m, end in ((-1, 5.0), (1, 1.0)):
+        h.put([(60, 32, 1.0), (72, 27, 2.6), (81, 19, 3.0), (82, 10, 3.0), (77, end, 3.2)], 1.35, 1, None, 0.6, m, whorl=False, root=0.5, belly=0.42, tip=1.2)
     beard(h)
     return h
 
 
 def beard(h):
-    """Cropped close along the jaw, longer on the chin, where it comes to a point."""
-    at = lambda a, y, out: head_point(a * D, y, out)
-    a = np.linspace(-88, 88, 45)
-    far = np.abs(a)
-    top = np.interp(far, [0, 12, 26, 44, 62, 76, 88], [0.024, 0.027, 0.0255, 0.029, 0.041, 0.060, 0.092]) + 0.0012 * np.sin(a * 0.9)
-    low = np.interp(far, [0, 40, 66, 78, 88], [0.0, 0.002, 0.014, 0.040, 0.086])
-    aa, t = np.meshgrid(a, np.linspace(0, 1, 7))
-    edge = np.minimum(t, 1 - t) * 2
-    cropped = h.part.atlas.patch(260, 80).fill((0, 206))
-    pen(cropped, [[(u, 0.15), (u + 0.012, 0.5), (u + 0.01, 0.9)] for u in np.linspace(0.05, 0.93, 13)], 4, (0.78,) * 3)
-    h.part.grid(at(aa, top[None] * (1 - t) + low[None] * t, 0.0009 + 0.0022 * np.minimum(edge * 2, 1)), cropped, "head", away=(0, CHIN + 0.05, 0))
-    h.part.chunks[-1][5] = 0.3
-    whole, h.round = h.round, 0.0
-    for m in (-1, 1):
-        h.blade([at(m * 40, 0.022, 0.000), at(m * 32, 0.010, 0.005), [m * 0.016, CHIN - 0.010, 0.082], [m * 0.007, CHIN - 0.020, 0.079]], 0.0130, raw=True, n=14, root=0.3, belly=0.4, thick=0.4, cup=0.05, skin=2, sides=6, straight=(0.05, 0.3))
-        h.blade([at(m * 17, 0.022, 0.001), at(m * 14, 0.010, 0.008), [m * 0.009, CHIN - 0.010, 0.090], [m * 0.003, CHIN - 0.027, 0.084]], 0.0140, raw=True, n=14, root=0.4, belly=0.4, thick=0.45, cup=0.05, skin=2, sides=6, straight=(0.05, 0.3))
-    h.blade([at(0, 0.024, 0.001), at(0, 0.011, 0.009), [0.001, CHIN - 0.012, 0.093], [0.002, CHIN - 0.034, 0.085]], 0.0125, raw=True, n=16, root=0.35, belly=0.35, thick=0.5, cup=0.15, skin=3, sides=8, straight=(0.05, 0.3))
-    h.round = whole
+    """Cropped close along the jaw, longer on the chin, where it comes to a sharp point, white in the middle."""
+    b = Beard(h, _wide, narrow=0.34, deep=6.0)
+    hem = [(-92, 20.0, 0.0), (-78, 10.8, 0), (-62, 4.8, 0.1), (-46, 1.7, 0), (-32, 0.4, 0.1), (-18, 0.2, 0), (-7, -2.4, 0.2), (0, -1.6, 0), (7, -2.6, 0.2), (18, 0.2, 0), (32, 0.4, 0.1), (46, 1.7, 0), (62, 4.8, 0.1), (78, 10.8, 0), (92, 20.0, 0.0)]
+    top = [(0, 4.9), (4, 4.2), (7, 4.6), (11, 3.6), (18, 2.6), (30, 2.1), (44, 2.9), (58, 5.4), (70, 9.6), (80, 14.6), (93, 23.0)]
+    b.row(top, hem, [(0, 0.05), (0.2, 0.25), (0.5, 0.4), (0.8, 0.5), (1, 0.4)], base=214, light=None, seed=3, per=5, rows=11)
+    # Strand by strand out of the chin, each from a height of its own; most come together in one point, three end sooner.
+    fine = dict(root=0.10)
+    b.locks([
+        ([(-20, 2.6, -0.2), (-17, 0.6, 0.8), (-13, -1.6, 1.1), (-11, -3.6, 0.7)], 0.72, 0, None, 1),
+        ([(21, 2.4, -0.2), (17, 0.4, 0.8), (14, -1.2, 1.1), (13, -2.8, 0.7)], 0.70, 0, None, 1),
+    ], base=208, **fine)
+    b.locks([
+        ([(-13, 3.0, -0.2), (-12, 1.4, 1.2), (-7, -2.0, 1.5), (-2.6, -5.0, 0.9)], 0.90, 1, None, 1),
+        ([(14, 2.8, -0.2), (12, 1.0, 1.2), (8.5, -2.2, 1.6), (7.0, -5.2, 1.0)], 0.86, 1, None, 1),
+    ], base=220, **fine)
+    b.locks([
+        ([(-6.0, 3.9, -0.2), (-6.5, 2.4, 1.6), (-3.6, -2.4, 2.0), (0.8, -7.8, 1.0)], 0.95, 1, None, 1),
+        ([(6.6, 3.7, -0.2), (7.0, 1.8, 1.6), (4.6, -2.4, 2.1), (2.4, -6.8, 1.1)], 0.85, 1, None, 1),
+    ], base=234, **fine)
+    h.hue = "#b9b4c4"
+    b.locks([([(0.4, 4.3, -0.1), (0.6, 2.0, 2.0), (0.9, -2.2, 2.6), (1.4, -7.0, 1.4)], 0.62, 0, None, 1)], base=206, **fine)
+    h.hue = None
