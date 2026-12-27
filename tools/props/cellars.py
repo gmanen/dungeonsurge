@@ -1,4 +1,4 @@
-"""What tells the rooms of the Market cellars apart: what was stolen, a table set by thieves, and the grain. Part of `build.py`.
+"""What tells the rooms of the Market cellars apart: what was stolen, a table set by thieves and what hangs over it, the grain, the rats' cages, a wall knocked through. Part of `build.py`.
 
 Each is known by its outline and one bright spot, for on a phone it is as high as a thumbnail.
 """
@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from build import ROPE, blob, coarse, crate, group, melted, peg, table
+from build import ROPE, blob, block, coarse, crate, group, melted, peg, table
 from fallen import laid
 from shapes import Piece, grid, linear, noise, prism, rope, smooth_normals, strap, worn
 
@@ -458,4 +458,255 @@ def near_front(q, x, y, other):
     return q.p[close][:, 2].max() if close.any() else other
 
 
-PROPS = {"stolen-goods": stolen_goods, "set-table": set_table, "grain-sacks": grain_sacks}
+# --- what the kitchen hangs up -------------------------------------------------------
+
+def ham(seed, s=1.0):
+    """Hung by its shank: the origin is where the cord holds it, the rest is below."""
+    parts = [blob((0, -0.36 * s, 0), (0.15 * s, 0.19 * s, 0.115 * s), 18, 12), blob((0.02 * s, -0.24 * s, 0), (0.1 * s, 0.17 * s, 0.085 * s), 14, 10), blob((0, -0.1 * s, 0), (0.042 * s, 0.13 * s, 0.042 * s), 10, 8)]
+    p, f = melted(parts)
+    q = worn(p, f, seed, 0.012, 2, 0, 700, "#a8583a", matter="plain", hew=0.004, pale="#e0a07a")
+    # Rind on its back, a broad cut face with its fat round it.
+    y, x, z = q.p[:, 1] / s, q.p[:, 0] / s, q.p[:, 2] / s
+    c = over(q.color, "#f0d2a8", 0.02 - np.abs(y + 0.2 + x * 0.3), 0.02)
+    cut = np.hypot(x, (y + 0.37) * 0.85)
+    c = np.where((z > 0.05)[:, None], over(over(c, "#f2dcb8", 0.115 - cut, 0.02), "#c86a54", 0.085 - cut, 0.02), c)
+    q.color = c
+    bone = turned([(0.02 * s, 0), (0.026 * s, 0.03 * s), (0.02 * s, 0.05 * s)], 8, seed + 1, "#eadfc4", tris=50).put((0, -0.02 * s, 0))
+    return [q, bone]
+
+
+def sausages(a, b, count, sag, seed):
+    """A string of them from one hook to another."""
+    a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+    t = np.linspace(0, 1, count * 4 + 1)
+    p = a + (b - a) * t[:, None] + np.stack([t * 0, -sag * 4 * t * (1 - t), t * 0], 1)
+    out = []
+    for i in range(count):
+        own = p[i * 4:i * 4 + 5]
+        q = rope(own, 0.043, "#b4603a" if i % 2 else "#9c4c30", seed + i, twist=0, matter="plain", steps=9, around=8)
+        # Fat in the middle, tied off at both ends.
+        k = np.clip(((q.p - own[0]) @ (own[-1] - own[0])) / ((own[-1] - own[0]) @ (own[-1] - own[0])), 0, 1)
+        line_ = np.stack([np.interp(k, np.linspace(0, 1, 5), own[:, j]) for j in range(3)], 1)
+        q.p = line_ + (q.p - line_) * (0.25 + 0.85 * np.sin(np.pi * np.clip(k, 0.0, 1)) ** 0.45)[:, None]
+        q.n = smooth_normals(q.p, q.tri)
+        out.append(q)
+    return out
+
+
+def garlic(seed):
+    """A braid of white heads, its top at the origin."""
+    out = [rope([(0, 0, 0), (0.01, -0.3, 0), (0, -0.58, 0)], 0.022, "#c8b078", seed, steps=16, around=6)]
+    for i in range(9):
+        a, y = i * 2.3, -0.12 - i * 0.052
+        s = 0.052 + (i % 3) * 0.005
+        out.append(turned([(0.012, 0), (s, s * 0.6), (s * 0.95, s * 1.1), (s * 0.35, s * 1.75), (0.008, s * 2.3)], 9, seed + i, "#efe6d6", tris=70, pale="#fffaf0", hew=0.003).put((math.cos(a) * 0.043, y - s, abs(math.sin(a)) * 0.05 + 0.012), (0.2, a, 0.25 * math.cos(a))))
+    return out
+
+
+def copper_pot(seed, s=1.0):
+    """Hung by its handle, open side to the wall: the origin is the ring in its handle."""
+    pan = turned([(0.1, 0), (0.15, 0.015), (0.17, 0.05), (0.172, 0.14), (0.185, 0.15), (0.16, 0.146), (0.15, 0.05)], 20, seed, "#b87848", "iron", 260, "#f8d0a0").put((0, 0, 0), (-math.pi / 2, 0, 0)).put((0, -0.42 * s, 0.09))
+    # Soot, but for the ring one scours.
+    far = np.hypot(pan.p[:, 0], pan.p[:, 1] + 0.42 * s)
+    pan.color = pan.color * (1 - 0.6 * np.clip((0.11 - far) / 0.03, 0, 1))[:, None]
+    grip = strap([(0, -0.01, 0.0), (0, -0.13, 0.0), (0, -0.27, 0.0)], [(0, 0, 1)] * 3, 0.034, 0.014, "#8a7a72", seed + 1)
+    return [pan.put((0, 0, 0)), grip]
+
+
+def hanging_stores(seed=6000):
+    """A rack against the wall, everything of the thieves' that must not lie where the rats are."""
+    dark, light = "#7a5236", "#94683f"
+    out = []
+    high = 1.74
+    for s in (-1, 1):
+        x = s * 0.68
+        out.append(block_(0.11, high + 0.12, 0.11, seed + s, dark, tris=260).put((x, 0.03, -0.42)))
+        out.append(block_(0.13, 0.09, 0.62, seed + 3 + s, light, tris=160).put((x, 0, -0.36)))
+        # A brace from the post to the beam.
+        out.append(block_(0.07, 0.42, 0.06, seed + 6 + s, light, tris=110).put((0, 0, 0), (0, 0, s * math.pi / 4)).put((s * 0.68, high - 0.33, -0.42)))
+    out.append(block_(1.66, 0.12, 0.12, seed + 10, light, tris=380).put((0, high - 0.05, -0.38)))
+    out.append(block_(1.4, 0.075, 0.1, seed + 11, dark, tris=200).put((0, 0.42, -0.42)))
+    front = -0.29
+    hook = lambda x, y=high: rope([(x, y + 0.08, -0.36), (x, y + 0.085, front + 0.01), (x, y + 0.03, front + 0.03), (x, y - 0.03, front + 0.02), (x, y - 0.045, front - 0.01)], 0.011, "#a59c9a", seed + 20 + int(x * 100), twist=0, matter="iron", steps=9, around=5)
+
+    def hang(x, long, pieces, spin=0.0, tilt=0.0):
+        out.append(hook(x))
+        out.append(rope([(x, high - 0.03, front), (x, high - 0.04 - long, front)], 0.01, ROPE, seed + 40 + int(x * 100), steps=5, around=5))
+        out.extend(group(pieces, (x, high - 0.03 - long, front), (0, spin, tilt)))
+
+    hang(-0.5, 0.1, ham(seed + 100, 1.25), 0.1, 0.05)
+    hang(-0.23, 0.05, garlic(seed + 120))
+    hang(0.54, 0.05, ham(seed + 110, 0.9), -0.2, -0.05)
+    hang(0.29, 0.06, copper_pot(seed + 130), -0.08)
+    # The sausages go from hook to hook before everything else.
+    out.append(hook(-0.1))
+    out.append(hook(0.08))
+    out.extend(sausages((-0.1, high - 0.04, front + 0.03), (0.08, high - 0.04, front + 0.03), 7, 0.72, seed + 150))
+    # What stands below: a crock with a cloth on it, and a barrel's worth of cabbages.
+    crock = turned([(0.12, 0), (0.16, 0.02), (0.19, 0.16), (0.15, 0.3), (0.17, 0.34), (0.13, 0.35)], 18, seed + 160, "#a8794c", tris=280, pale="#e8c89c")
+    crock.color = over(crock.color, "#e8dcc0", 0.03 - np.abs(crock.p[:, 1] - 0.2), 0.02)
+    out.append(crock.put((-0.38, 0, -0.2)))
+    for i, (x, y, z, rad) in enumerate(((0.12, 0, -0.18, 0.15), (0.42, 0, -0.2, 0.16), (0.27, 0.215, -0.2, 0.14))):
+        p, f = blob((0, rad * 0.92, 0), (rad, rad * 0.92, rad), 16, 11)
+        q = worn(p, f, seed + 170 + i, 0.014, 1, 0, 260, "#7f9c50", matter="plain", hew=0.012, pale="#d0dc9c")
+        leaf = np.sin(np.arctan2(q.p[:, 0], q.p[:, 2]) * 3 + q.p[:, 1] * 9 + i)
+        q.color = over(q.color, "#c4d490", 0.12 - np.abs(leaf), 0.2)
+        out.append(q.put((x, y, z)))
+    return out
+
+
+# --- the rat keeper's ---------------------------------------------------------------
+
+def rat(seed, coat="#7d706c"):
+    """Sitting up, its nose to +z, on its hind feet at the origin."""
+    p, f = melted([blob((0, 0.1, -0.05), (0.085, 0.1, 0.115), 16, 11), blob((0, 0.155, 0.055), (0.06, 0.066, 0.075), 14, 10), blob((0, 0.15, 0.125), (0.03, 0.03, 0.05), 10, 8)])
+    body = worn(p, f, seed, 0.012, 1, 0, 420, coat, matter="plain", hew=0.006, pale="#c0b0a8")
+    body.color = over(body.color, "#e8a898", body.p[:, 2] - 0.158, 0.014)
+    out = [body]
+    for s in (-1, 1):
+        p, f = blob((s * 0.05, 0.22, 0.035), (0.034, 0.038, 0.012), 10, 7)
+        out.append(worn(p, f, seed + 1, 0.007, 1, 0, 60, "#dc9c90", matter="plain", hew=0, pale="#f0bcb0"))
+        p, f = blob((s * 0.036, 0.178, 0.105), (0.012, 0.013, 0.011), 8, 6)
+        out.append(worn(p, f, seed + 2, 0.004, 1, 0, 40, "#120c0c", matter="plain", hew=0, pale="#120c0c"))
+    out.append(rope([(0, 0.05, -0.14), (0.06, 0.02, -0.2), (0.16, 0.014, -0.17), (0.21, 0.014, -0.06), (0.19, 0.014, 0.03)], 0.012, "#d89888", seed + 3, twist=0, matter="plain", steps=13, around=5))
+    return out
+
+
+def wicker(seed, wide=0.44, high=0.4, deep=0.4, open_=False):
+    """A cage of withes with a door to +z, its foot at the origin. The withes go through one another."""
+    r = np.random.default_rng(seed)
+    # Pale, for withes are thin and their shadows many.
+    pale, dark = "#f4d294", "#d4a868"
+    x, z = wide / 2, deep / 2
+    out = [block_(wide + 0.03, 0.035, deep + 0.03, seed, "#a87a4c", tris=80)]
+    # Round at its corners.
+    round_ = lambda a: np.array([math.copysign(abs(math.cos(a)) ** 0.5, math.cos(a)) * x, 0, math.copysign(abs(math.sin(a)) ** 0.5, math.sin(a)) * z])
+    door = lambda a: math.sin(a) > 0 and abs(round_(a)[0]) < x * 0.62
+    n = 18
+    for i in range(n):
+        a = (i + 0.5) / n * 2 * math.pi
+        foot = round_(a)
+        if door(a):
+            continue
+        out.append(rope([foot + [0, 0.02, 0], foot * 1.03 + [r.normal() * 0.006, high * 0.55, 0], foot + [0, high, 0]], 0.0115, pale if i % 3 else dark, seed + i, twist=0, matter="wood", steps=4, around=5))
+    # Bands woven round: pale, for they are what one sees.
+    for y, thick in ((0.07, 0.022), (high * 0.5, 0.017), (high - 0.01, 0.026)):
+        a = np.linspace(0, 2 * math.pi, 41)
+        if y == high * 0.5:
+            a = np.linspace(math.radians(127), math.radians(413), 33)
+        # Two over one another, in and out by turns.
+        for up in (-1, 1):
+            q = rope([round_(t) * (1.02 + 0.03 * up * (-1) ** k) + [0, y + up * thick * 0.55, 0] for k, t in enumerate(a)], thick * 0.72, pale if up > 0 else "#e0b878", seed + 30 + up, twist=0, matter="wood", steps=len(a), around=5)
+            q.ends = None
+            out.append(q)
+    # The lid, a mat of them, and a loop to carry it by.
+    for i, k in enumerate(np.linspace(-0.8, 0.8, 7)):
+        w = x * (1 - abs(k) ** 4 * 0.3)
+        out.append(rope([(-w, high, k * z), (0, high + 0.035 * (1 - k * k), k * z), (w, high, k * z)], 0.014, pale if i % 2 else dark, seed + 40 + i, twist=0, matter="wood", steps=5, around=5))
+    for i, k in enumerate(np.linspace(-0.7, 0.7, 5)):
+        w = z * (1 - abs(k) ** 4 * 0.3)
+        out.append(rope([(k * x, high, -w), (k * x, high + 0.035 * (1 - k * k) + 0.008, 0), (k * x, high, w)], 0.014, dark if i % 2 else pale, seed + 50 + i, twist=0, matter="wood", steps=5, around=5))
+    # The door: a frame, four withes, tied at its left with cord.
+    dx, lo, hi = x * 0.66, 0.05, high - 0.04
+    leaf = [rope([(-dx, lo, 0), (-dx, hi, 0), (dx, hi, 0), (dx, lo, 0), (-dx, lo, 0)], 0.017, pale, seed + 60, twist=0, matter="wood", steps=17, around=5)]
+    leaf[0].ends = None
+    for i, k in enumerate((-0.45, 0, 0.45)):
+        leaf.append(rope([(k * dx, lo, 0), (k * dx, hi, 0)], 0.011, dark, seed + 61 + i, twist=0, matter="wood", steps=3, around=5))
+    leaf.append(rope([(-dx, high * 0.5, 0), (dx, high * 0.5, 0)], 0.011, dark, seed + 65, twist=0, matter="wood", steps=3, around=5))
+    out += [q.put((dx, 0, 0)).put((-dx, 0, z * 1.03), (0, -1.9 if open_ else 0, 0)) for q in leaf]
+    return out
+
+
+def rat_cages(seed=6200):
+    """Small cages of wicker, one of them open and nobody in it; a bowl of scraps for whoever comes back."""
+    out = []
+    add = lambda pieces, at, rot=(0, 0, 0): out.extend(laid(pieces, at, rot, list(out)))
+    out.extend(group(wicker(seed, 0.5, 0.42, 0.42) + group(rat(seed + 200), (0.02, 0.035, 0.02), (0, 0.25, 0), 1.25), (-0.3, 0, -0.3), (0, 0.1, 0)))
+    out.extend(group(wicker(seed + 300, 0.5, 0.42, 0.42, open_=True), (0.31, 0, -0.26), (0, -0.14, 0)))
+    add(wicker(seed + 600, 0.48, 0.38, 0.4) + group(rat(seed + 800, "#a89a90"), (0, 0.035, 0.02), (0, -0.3, 0), 1.2), (-0.12, 0.8, -0.3), (0, -0.12, 0))
+    # A rat that knows where it is well off.
+    out.extend(group(rat(seed + 850, "#5e5350"), (0.02, 0, 0.36), (0, -1.2, 0), 1.25))
+    out.extend(group(bowl(seed + 901, "#8a5c38", "#a8803c"), (-0.32, 0, 0.32), scale=1.35))
+    for i, (x, z, c, a) in enumerate(((-0.35, 0.3, "#e8dcb4", 0.4), (-0.27, 0.35, "#d08a3c", 1.9), (-0.3, 0.26, "#8fa050", 2.8))):
+        out.append(block_(0.1, 0.045, 0.05, seed + 910 + i, c, "plain", 40, 0.009, "#f8ecc8").put((x, 0.1, z), (0.25, a, 0.2)))
+    return out
+
+
+# --- a doorway that was walled up --------------------------------------------------------
+
+def brick(seed, long=0.29):
+    r = np.random.default_rng(seed)
+    x, y = long / 2, 0.058
+    j = lambda: r.uniform(-0.009, 0.009)
+    p, f = prism([(-x + j(), -y + j()), (x + j(), -y + j()), (x + j(), y + j()), (-x + j(), y + j())], 0.17)
+    return worn(p, f, seed, 0.016, 3, 0, 64, ("#a07250", "#8c654a", "#b08460", "#806048")[int(r.integers(4))], matter="stone", hew=0.004, pale="#dcb48c")
+
+
+def broken_wall(seed=6400):
+    """A doorway bricked up long ago and knocked through since, from the other side: the bricks lie on this one."""
+    r = np.random.default_rng(seed)
+    out = []
+    back, half, spring = -0.5, 0.56, 1.36
+    stones = ("#a39686", "#8f8375", "#b1a392")
+    # The old doorway: jambs of big stones, and a round head of seven.
+    for s in (-1, 1):
+        y = 0
+        for i, high in enumerate((0.5, 0.42, 0.44)):
+            wide = 0.3 if i % 2 else 0.36
+            q = block([(0, 0.004), (wide, 0.004), (wide, high - 0.006), (0, high - 0.006)], 0.42, seed + 20 + i + s * 5, stones[(i + s) % 3], tris=230)
+            if s < 0:
+                q = q.put((-wide, 0, 0))
+            out.append(q.put((s * half, y, back)))
+            y += high
+    n = 7
+    for i in range(n):
+        a, b = (math.pi * (i + e) / n for e in (0.012, 0.988))
+        rad = half + (0.38 if i == 3 else 0.31)
+        shape = [(math.cos(a) * half, math.sin(a) * half), (math.cos(a) * rad, math.sin(a) * rad), (math.cos(b) * rad, math.sin(b) * rad), (math.cos(b) * half, math.sin(b) * half)]
+        out.append(block(shape, 0.46 if i == 3 else 0.42, seed + 40 + i, stones[i % 3], tris=230).put((0, spring, back)))
+    # Well before the wall of the recess, whose stones stand out.
+    out.append(Piece("plain", *flat_arch(half + 0.05, spring, back - 0.11), linear("#080607")))
+    # What still stands of the bricks. The hole is as somebody came through it: wide at the shoulders.
+    row = 0
+    while row * 0.128 < spring + half:
+        y = 0.064 + row * 0.128
+        reach = half if y < spring else math.sqrt(max(0, half**2 - (y - spring) ** 2))
+        x = -half - (0.15 if row % 2 else 0)
+        while x < half:
+            mid = x + 0.15
+            hole = math.hypot((mid + 0.03) / 0.37, (y - 0.92) / 0.8) + noise(np.array([[mid * 6, y * 6, 1.0]]), seed)[0] * 0.2 < 1
+            lo, hi = max(x, -reach - 0.03), min(x + 0.3, reach + 0.03)
+            if hi - lo > 0.09 and not hole:
+                out.append(brick(seed + 100 + row * 9 + int((x + 1) * 7), hi - lo - 0.012).put(((lo + hi) / 2, y, back + r.uniform(-0.015, 0.03)), (r.normal() * 0.02, r.normal() * 0.04, 0)))
+            x += 0.3
+        row += 1
+    # And the rest: thrown this way, thick before the hole, thin farther off.
+    heap = []
+    for i in range(24):
+        far = r.uniform(0, 1) ** 1.3
+        at = (r.normal() * (0.24 + far * 0.2), 0.9, -0.28 + far * 0.98)
+        q = brick(seed + 400 + i, 0.29 if i % 4 else 0.17)
+        heap.extend(laid([q], (float(np.clip(at[0], -0.75, 0.75)), at[1], at[2]), (r.choice([0, math.pi / 2]) + r.normal() * 0.15, r.uniform(0, 3.1), r.normal() * 0.12), list(heap)))
+    # Mortar gone to dust under them.
+    dust = spilled(seed + 500, 0.13, 0.52, 0.4).put((0, 0, -0.2))
+    dust.color = linear("#8c7c6c") * (0.85 + 0.4 * noise(dust.p * 40, 9)[:, None])
+    dust.matter = "stone"
+    return out + heap + [dust]
+
+
+def flat_arch(half, spring, z):
+    """The dark behind a round-headed opening."""
+    a = np.linspace(0, math.pi, 13)
+    p = [(0, spring, z), (half, 0, z)] + [(math.cos(t) * half, spring + math.sin(t) * half, z) for t in a] + [(-half, 0, z)]
+    n = len(p)
+    return np.array(p, dtype=float), [(0, i, i % (n - 1) + 1) for i in range(1, n)]
+
+
+PROPS = {
+    "stolen-goods": stolen_goods,
+    "set-table": set_table,
+    "grain-sacks": grain_sacks,
+    "hanging-stores": hanging_stores,
+    "rat-cages": rat_cages,
+    "broken-wall": broken_wall,
+}
