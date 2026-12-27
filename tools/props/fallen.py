@@ -186,36 +186,13 @@ def card(seed, wear=0.4, high=0.17, hair="#6b4a33", dress="#7d6a48", scratched=F
     return out
 
 
-# Hair and clothes of those whose cards hang there; the last is the newest.
-WHO = [("#3a2a22", "#5a4632"), ("#8a8078", "#4a3a3a"), ("#a8743c", "#434f3e"), ("#2c2622", "#75603a"), ("#7a4326", "#3b4a50"), ("#c9a868", "#5c4a62"), ("#4a3424", "#6a5a3a"), ("#6b4632", CLOAK)]
-
-
-def card_cord(seed=5200, wide=0.92, sag=0.13):
-    """A cord with eight cards on it, the loops at its ends at x = ±wide/2 and y = 0.32, so that it hangs clear of y = 0."""
-    r = np.random.default_rng(seed)
-    y = lambda x: -sag * (1 - (2 * x / wide) ** 2)
-    xs = np.linspace(-wide / 2, wide / 2, 9)
-    cord = rope([(x, y(x), 0) for x in xs], 0.0085, "#8a7048", seed, steps=60, around=7)
-    cord.ends = None
-    out = [cord]
-    for m in (-1, 1):
-        ring = rope([(m * wide / 2 + math.cos(a) * 0.026, 0.022 + math.sin(a) * 0.026, 0) for a in np.linspace(0, 2 * math.pi, 9)], 0.008, "#8a7048", seed + m, steps=18, around=6)
-        ring.ends = None
-        out.append(ring)
-    for i, (hair, dress) in enumerate(WHO):
-        x = (i - 3.5) * wide * 0.108
-        wear = 0.12 if i == len(WHO) - 1 else r.uniform(0.6, 1)
-        z = 0.014 + (i % 2) * 0.012
-        loop = rope([(x, y(x) + 0.013, 0), (x, y(x) + 0.004, z + 0.007), (x, y(x) - 0.016, z + 0.008), (x, y(x) - 0.02, z - 0.004), (x, y(x) - 0.006, -0.011), (x, y(x) + 0.013, 0)], 0.0035, STRAP, seed + 20 + i, steps=16, around=5)
-        loop.ends = None
-        out.append(loop)
-        out += group(card(seed + 40 + i, wear, 0.18, hair, dress), (x, y(x) - 0.012, z), (r.uniform(-0.06, 0.02), r.uniform(-0.18, 0.18), r.normal() * 0.09))
-    return group(out, (0, 0.32, 0))
+# Hair and clothes of her whose card it is; the same as on the clean one Hask wears (`tools/kit/hask.py`).
+WHO = ("#6b4632", CLOAK)
 
 
 def fallen_card(seed=5300):
     """One card on the floor, face up, as large as it must be to be found."""
-    out = group(card(seed, 0.2, 0.32, *WHO[-1], scratched=True), (0, 0, 0), (-math.pi / 2, 0, 0))
+    out = group(card(seed, 0.2, 0.32, *WHO, scratched=True), (0, 0, 0), (-math.pi / 2, 0, 0))
     out = group(out, (0.02, 0, -0.13), (0, 0.32, 0))
     low = min(q.p[:, 1].min() for q in out)
     return group(out, (0, 0.012 - low, 0))
@@ -411,7 +388,7 @@ def belt(at, long, seed, color=STRAP, wide=0.05):
 def strap_hooks(seed=5600):
     """A frame of beams against a wall, and on its pegs what adventurers wore: belts and a satchel.
 
-    Two pegs, 0.92 apart, are left for the cord of cards: at (-0.04, 1.235, -0.11) its middle hangs right.
+    Two pegs, 0.92 apart, are bare: the cord of cards hung there, and its owner wears it now.
     """
     z = -0.34
     out = [post((x, z), 1.72, 0.13, seed + i, FRAME[i % 3], (0, lean)) for i, (x, lean) in enumerate(((-0.78, 0.015), (0.8, -0.02)))]
@@ -423,7 +400,7 @@ def strap_hooks(seed=5600):
     out += [peg((x, 1.55, front - 0.02), 0.15, seed + 20 + i) for i, x in enumerate(xs)]
     hang = front + 0.075
     out += belt((-0.74, 1.575, hang), 0.72, seed + 30, "#5a4030") + belt((0.62, 1.575, hang), 0.62, seed + 40, "#7a5230", 0.042) + belt((0.8, 1.575, hang), 0.84, seed + 50, "#3f3330", 0.058)
-    # A satchel by its strap, on the peg that carries the cord's far end.
+    # A satchel by its strap.
     s = strap([(0.3, 0.98, hang), (0.36, 1.3, hang - 0.03), (0.42, 1.58, hang - 0.035), (0.48, 1.3, hang - 0.03), (0.52, 0.98, hang)], [(-1, 0, 0.6), (-1, 0.3, 0.6), (0, 1, 0.6), (1, 0.3, 0.6), (1, 0, 0.6)], 0.032, 0.008, "#6b4c30", seed + 70, matter="leather")
     s.ends = None
     out += [s, stuffed((0.15, 0.115, 0.05), seed + 71, "#75603a", "leather", 520).put((0.41, 0.93, hang)), stuffed((0.158, 0.07, 0.057), seed + 72, "#5c4029", "leather", 420).put((0.41, 0.99, hang + 0.006)), buckle((0.41, 0.92, hang + 0.064), 0.02, seed + 73)]
@@ -432,7 +409,6 @@ def strap_hooks(seed=5600):
 
 PROPS = {
     "cloaked-friend": cloaked_friend,
-    "card-cord": card_cord,
     "fallen-card": fallen_card,
     "packs-heap": packs_heap,
     "struck-floor": struck_floor,

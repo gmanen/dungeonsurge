@@ -477,6 +477,8 @@ const turnAlong = (a: Turn, b: Turn, c: Turn, s: number): Turn => [
 
 /** From the wrist to the middle of what the hand holds. */
 const GRIP = 0.07;
+/** How the chest lies, seen from the ground. */
+const trunk = (p: Pose): Quaternion => quat(p.turns.hips).multiply(quat(p.turns.chest));
 /** Between the hands on a long hilt. */
 const HANDS = 0.17;
 
@@ -511,12 +513,21 @@ function holding(side: "R" | "L", at: Vector3, way: Vector3, f: Frame): [Turn, T
   return [arm[0], arm[1], turnOf(turned.invert().multiply(basis))];
 }
 
-/** Both hands on a long hilt at `at` (in arm lengths, from between the shoulders), its point `way`. */
-export function holdBoth(p: Pose, m: Motion, at: Point, way: Point): void {
+/**
+ * Both hands on a long hilt at `at` (in arm lengths, from between the shoulders), its point `way`. `from`: how the
+ * body was when that was so; what they hold stays there, though the body has turned or sunk since.
+ */
+export function holdBoth(p: Pose, m: Motion, at: Point, way: Point, from?: Pose): void {
   const f = m.frame ?? FRAME;
   const points = new Vector3(...way).normalize();
   const hand = new Vector3(...at).multiplyScalar(f.upper + f.fore);
   hand.y += f.shoulder;
+  if (from) {
+    const back = trunk(p).invert().multiply(trunk(from));
+    points.applyQuaternion(back);
+    hand.applyQuaternion(back);
+    hand.add(new Vector3(0, from.lift - p.lift, 0).applyQuaternion(trunk(p).invert()));
+  }
   for (const side of ["R", "L"] as const) {
     const [arm, fore, turn] = holding(side, hand, points, f);
     p.turns[`arm${side}`] = arm;

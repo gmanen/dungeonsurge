@@ -25,12 +25,11 @@ export const FALLEN: Readonly<Record<string, PropModel>> = {
       stones(b, 9, 1, 0.022, 5561);
     },
   },
-  /** Belts, a satchel, and a cord of guild cards, on the pegs of a frame. */
+  /** Belts and a satchel on the pegs of a frame. The guild cards hang on him who took them. */
   "strap-hooks": {
     wall: true,
     build(b) {
       b.worn("strap-hooks");
-      b.worn("card-cord", { at: [-0.04, 1.235, -0.11] });
     },
   },
 };
