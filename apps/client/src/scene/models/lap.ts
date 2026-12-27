@@ -48,12 +48,14 @@ export function laps(
   const quarters: Quarter[] = [];
   scene.traverse((drop) => {
     const [, side, half, share] = /^(left|right)(Front|Back)Drop(\d+)$/.exec(drop.name) ?? [];
-    const hem = side && drop.children.find((o) => o.name === `${side}${half}Hem`);
+    const hem = side && drop.children.find((o) => o.name.startsWith(`${side}${half}Hem`));
     const thigh = side && limb(`${side}UpperLeg`);
     const shin = side && limb(`${side}LowerLeg`);
     if (!hem || !thigh || !shin) return;
     let above: Object3D | null = null;
-    const name = new RegExp(`^${side}${half}Follow\\d+$`);
+    // Where several outfits share a file, the hem says which joint at the belt is its own.
+    const own = /\d+$/.exec(hem.name)?.[0] ?? "\\d+";
+    const name = new RegExp(`^${side}${half}Follow${own}$`);
     scene.traverse((o) => {
       if (name.test(o.name)) above = o;
     });

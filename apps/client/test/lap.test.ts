@@ -46,6 +46,23 @@ describe("long cloth", () => {
     expect(at("leftFrontHem").distanceTo(before)).toBeLessThan(1e-6);
   });
 
+  it("hangs from its own joint where several outfits share a file", () => {
+    const { scene, hips, limbs } = robed(1);
+    for (const side of ["left", "right"])
+      for (const half of ["Front", "Back"]) {
+        scene.getObjectByName(`${side}${half}Hem`)!.name += "80";
+        bone(`${side}${half}Follow90`, hips, 0, 0.3, 0);
+      }
+    const lap = laps(scene, hips, (name) => limbs.get(name) ?? null)!;
+    limbs.get("leftUpperLeg")!.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -1);
+    lap(1, 0, 1);
+    const [own, other] = ["leftFrontFollow80", "leftFrontFollow90"].map(
+      (name) => scene.getObjectByName(name)!.quaternion,
+    );
+    expect(own!.angleTo(new Quaternion())).toBeGreaterThan(0.1);
+    expect(other!.angleTo(new Quaternion())).toBe(0);
+  });
+
   it("lies on the floor, not in it, when somebody sits", () => {
     const { lap, at, limbs } = robed(0.1);
     for (const side of ["left", "right"])

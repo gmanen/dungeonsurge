@@ -255,7 +255,7 @@ def apron(s, work):
 
 def hanging(s):
     """The joints of what hangs from the waist: the same in all four, for they share one file."""
-    return s.drops(WAIST, 0.090, (0.505, 0.20), (0.505, -0.21), HEM, 80, shins=(60, 62))
+    return s.drops(WAIST, 0.090, (0.505, 0.20), (0.505, -0.21), HEM, 80, shins=(60, 62), shared=True)
 
 
 def dressed_shirt(s):

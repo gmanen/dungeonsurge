@@ -82,19 +82,20 @@ class Suit:
 
         return near
 
-    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None, belt=None):
+    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None, belt=None, shared=False):
         """`hinges` for long cloth, with a second joint where it folds over a knee or on the floor when somebody sits or
         kneels (scene/models/lap.ts). `front` and `rear`: its height and depth in each half, `hem`: how low the cloth
         ends. `shins`: how many hundredths of the way the lower part goes with a bent knee while somebody walks. `sides`: for a wide
         skirt, between which angles round her (0 is in front) the front half gives way to the rear one. Of somebody who sits, one
         lies on the knees and the other on the floor: where they part within a hand's breadth, the lining comes out in scraps.
         `belt`: how deep the front joint at the belt lies. Deeper than usual, the lap lies lower, under the hands, while the cloth
-        keeps its distance before the shins."""
+        keeps its distance before the shins. `shared`: other outfits in the same file have skirts too. Then its hem says
+        which joint at the belt is its own (scene/models/lap.ts); `share` and `shins` have to be others than theirs, for they name the joints."""
         self.hinges(top, half, belt or front[1] * 0.6, rear[1] * 0.6, share)
         for side, m in (("left", 1), ("right", -1)):
             for name, (y, z), shin in (("Front", front, shins[0]), ("Back", rear, shins[1])):
                 self.bones[f"{side}{name}Drop{shin}"] = ("hips", (half * m, y, z))
-                self.bones[f"{side}{name}Hem"] = (f"{side}{name}Drop{shin}", (half * m, hem, z))
+                self.bones[f"{side}{name}Hem{share if shared else ''}"] = (f"{side}{name}Drop{shin}", (half * m, hem, z))
 
         def near(v):
             left, ahead = smooth(-0.085, 0.085, v[:, 0]), smooth(-0.09, 0.07, v[:, 2])
@@ -763,31 +764,10 @@ def plain_clothes(s):
 
 
 def cloth_common(s):
-    """An apprentice's tunic: one piece, a rope of a sash, a plain hood."""
-    shirt(s, LINEN, 0.004, lo=1.2)
-    p = s.patch(620, 330, (MAIN, 196))
-    weave(p, 12)
-    p.creases([([(0.38, 0.35), (0.44, 0.6), (0.42, 1)], 16), ([(0.62, 0.35), (0.56, 0.6), (0.58, 1)], 16), ([(0.14, 0.5), (0.18, 0.8), (0.13, 1)], 18), ([(0.86, 0.5), (0.82, 0.8), (0.87, 1)], 18)], 0.76, 3.5)
-    for m in (-1, 1):
-        p.line([(0.5 + m * 0.012, 0), (0.5 + m * 0.012, 0.36), (0.5, 0.42)], 0.007, (TRIM, 180))
-    s.wrap(1.0, lambda a: 1.395 - 0.05 * np.exp(-((a / 12) ** 2)), 0.012, p, rows=18, cols=49)
-    sleeves(s, (MAIN, 190), off=0.014, to=0.572, puff=0.01, end=0.008, trim=(TRIM, 170), band=0.06)
-    k = s.patch(860, 300, (MAIN, 194))
-    weave(k, 13)
-    pleats_paint(k, 9)
-    k.rect(0, 0.9, 1, 0.95, (TRIM, 176)).rect(0, 0.95, 1, 1, (MAIN, 112))
-    s.skirt("skirt", 1.03, 0.40, k, s.plain((MAIN, 110)), flare=0.16, deep=0.011, cut=lambda a: 1 - 0.0 * a)
-    sash = s.patch(500, 60, (TRIM, 184))
-    sash.creases([([(0, 0.3), (0.5, 0.42), (1, 0.3)], 8), ([(0, 0.7), (0.5, 0.6), (1, 0.7)], 8)], 0.65, 3)
-    s.belt(1.035, 0.052, 0.008, 0.016, sash, tilt=0.004)
-    tail_of_sash(s, sash, 34, 0.24)
-    hoodc = s.patch(300, 160, (MAIN, 180))
-    folds_round(hoodc, 5, 8, 0.7, slant=0.2)
-    s.hood(hoodc, s.plain((MAIN, 100)), 0.9)
-    trousers = legs(s, WOOL, puff=0.01)
-    b = boots(s, BOOT, top=0.27, cuff=BOOT_CUFF, cuff_drop=0.045, straps=((0.15, 0),), clasp=s.plain(IRON, "metal"), sole=SOLE, drawn=True)
-    drawn_folds(s, trousers, b, 0.27)
-    bare_hands(s)
+    """`gown.py`."""
+    import gown
+
+    gown.outfit(s)
 
 
 def tail_of_sash(s, patch, a, long, wide=0.034, uv=(0.1, 0, 0.5, 1), n=2):
@@ -1335,7 +1315,7 @@ OUTFITS = {
 }
 # What carries a shield, a bow or a long weapon on the back, over each of these: a part of its own, shown with such a thing only
 # (`STRAPPED` in scene/models/kit.ts).
-STRAPS = {"plain": "starter", "leather:common": "hide"}
+STRAPS = {"plain": "starter", "cloth:common": "gown", "leather:common": "hide"}
 FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework")  # folk.py
 NAMES = [f"outfit:{n}" for n in (*OUTFITS, *FOLK, *(f"strap:{o}" for o in STRAPS))]
 

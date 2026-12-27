@@ -118,7 +118,11 @@ function worn({ armor, fine }: KitLook): string {
 }
 
 /** The clothes that have a strap made for them (`STRAPS` in tools/kit/outfits.py). */
-const STRAPPED: readonly string[] = ["outfit:plain", "outfit:leather:common"];
+const STRAPPED: readonly string[] = [
+  "outfit:plain",
+  "outfit:cloth:common",
+  "outfit:leather:common",
+];
 function strap(look: KitLook): string[] {
   const over = worn(look);
   return look.strap && STRAPPED.includes(over) ? [over.replace("outfit:", "outfit:strap:")] : [];

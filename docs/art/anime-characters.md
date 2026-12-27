@@ -1369,6 +1369,8 @@ Everything on a back or a belt needs something that holds it, and has to lie on 
 - **The loop for the sword is there only with a sword** (`frog`): empty, it hangs round the wrist.
 - **The strap for the back is a part of its own** (`STRAPS` in `outfits.py`, `STRAPPED` in `models/kit.ts`): shown with a shield, a bow or a long weapon only. Each new set needs `STRAP` and `under_strap`.
 - **Leather is few large pieces, each with a pale rubbed edge** (`hide.py`): breast, yoke, caps, four plates. The edges carry it at playing distance; the seams and scratches are for close by. Brown on brown goes dark in the dungeon: paint it a step lighter than it looks right on the sheet, and let a colour show between the pieces.
+- **The robe is the smock grown long** (`gown.py`): undyed wool with blue edges and a short blue cape, for mage and healer alike. In purple it was a fine robe, and Quill's: only the row beside the companions showed it. Three sets are told apart by their outline (to the thigh, broad at the shoulder, to the shin with a cape), and belong together by their colours.
+- **Several skirts in one file** need `drops(..., shared=True)`, or the lap takes another outfit's joint at the belt, and whoever sits shows the lining or a knee.
 - **Caps on the shoulder follow the arm** by 60 to 75 hundredths. At 35 they stand out like wings as soon as the arms hang.
 - **The stance** is `ready`: one hand at the belt, the other on the hilt, or hanging when there is none. Two hands at the buckle look like a stomach ache.
 - **A chin that looks broad is mostly its line.** `under_chin` with a fine line that ends early did as much for the eight heads as narrower jaws.
