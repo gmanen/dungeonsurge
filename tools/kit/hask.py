@@ -195,7 +195,37 @@ def skull(w):
         for k in range(4):
             root = np.array([m * (0.036 + 0.003 * k), -0.018, 0.086 - 0.021 * k])
             w.part.tube(place([root, root + [0, -0.016, 0], root + [0, -0.028 + 0.004 * (k % 2), 0]]), [0.0095, 0.0085, 0.003], dark, hold, sides=6)
-    # The strap that holds it: from under it across the breast, and up behind.
+    # What holds it: a strap over the crown and down through both cheeks. Its inner end is riveted to the apron's
+    # strap on the breast, the outer one goes round under the arm.
+    b = np.linspace(-122, 122, 23) * D
+    ring = np.stack([np.sin(b), np.cos(b), b * 0 - 0.10], 1)
+    mid = np.array([0, 0.012, -0.018])
+    over_ = cast(beast, mid, unit(ring), 0.2) + unit(ring) * 0.0035
+    on = {SKULL: 0.74, "leftUpperArm": 0.26}
+    inner, outer = place(over_[0]), place(over_[-1])
+    breast = on_body(np.array(23 * D), np.array(1.112), np.array(0.044))
+    down = bent([inner, inner * 0.55 + breast * 0.45 + [0.006, -0.010, 0.030], breast], 9)[1:]
+    a = np.linspace(20, 262, 13) * D
+    arm = np.stack([a * 0 + 0.318, 1.19 + np.cos(a) * 0.066, 0.03 + np.sin(a) * 0.066], 1)
+    round_ = bent([outer, outer * 0.4 + arm[4] * 0.6 + [0.004, 0, 0.012], *arm[5:]], 14)[1:]
+    path = np.vstack([down[::-1], place(over_), round_])
+    share = [{SKULL: 0.74 * (1 - t), "leftUpperArm": 0.26 * (1 - t), "chest": t} for t in np.linspace(1, 0.12, len(down))]
+    share += [on] * len(over_) + [{SKULL: 0.74 * (1 - t), "leftUpperArm": 0.26 + 0.74 * t} for t in np.clip(np.linspace(0.15, 1.5, len(round_)), 0, 1)]
+    out = np.vstack([np.repeat([unit(breast * [1, 0, 1])], len(down), 0), unit(ring) @ axes, unit(round_ - np.stack([round_[:, 0], round_[:, 0] * 0 + 1.19, round_[:, 0] * 0 + 0.03], 1))])
+    out = unit(blur(out, 1.2, 0))
+
+    def held(p_):
+        k = ((p_[:, None] - path[None]) ** 2).sum(-1).argmin(1)
+        return {n: np.array([share[i].get(n, 0.0) for i in k]) for n in (SKULL, "leftUpperArm", "chest")}
+
+    along = unit(np.gradient(path, axis=0))
+    side_ = unit(np.cross(along, out))
+    s = w.patch(50, 700, STRAP)
+    s.line([(0.14, 0), (0.14, 1)], 0.05, "#7d6a4c").line([(0.86, 0), (0.86, 1)], 0.05, "#7d6a4c")
+    rows = np.stack([path + side_ * x + out * o for x, o in ((-0.0125, 0), (-0.0095, 0.003), (0.0095, 0.003), (0.0125, 0))], 1)
+    w.part.sheet(rows, 0.005, s, held, away=path - out * 0.05)
+    w.part.blob(breast + out[0] * 0.006, (0.011, 0.011, 0.008), w.patch(24, 24, IRON), "chest", n=6)
+    # The belt over the breast: from under it to the other hip, and up behind.
     t = np.linspace(0, 1, 34)
     s = w.patch(400, 44, STRAP)
     s.line([(0, 0.15), (1, 0.15)], 0.004, "#7d6a4c").line([(0, 0.85), (1, 0.85)], 0.004, "#7d6a4c")

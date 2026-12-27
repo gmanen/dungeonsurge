@@ -203,6 +203,47 @@ def rugged():
     return Planes(out, front, BACK, mouth=7.7, nose=14.0, round=1.9, rise=0.7, cheek=(4.5, 10.5), nosed=nose)
 
 
+def under_chin(head):
+    """
+    Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
+    from the front the two have the same tone, and the chin melted into the neck; the outline runs dry there, as it ends in skin.
+    """
+
+    def paint(skin, p):
+        q = head().bend(p)
+        # The edge of the face as it is seen from the front: for each height the widest point ahead of the ears.
+        rows, cols, _ = q.shape
+        x, y = np.abs(q[..., 0]), q[..., 1] - CHIN
+        ahead = np.abs(np.linspace(-180, 180, cols)) < 80
+        far = x[1:16][:, ahead].max(1)
+        at = np.linspace(0, far[-1], 60)
+        edge = np.interp(at, np.maximum.accumulate(far), y[1:16][:, ahead].max(1))
+        # A little above it, or nobody would see it; and it ends in the shade of the hair.
+        edge = np.minimum(edge + 0.0011, 0.0150)
+        above = (y - np.interp(x, at, edge)) * np.cos(np.arctan(np.interp(x, at, np.gradient(edge, at))))
+        above[0] = above[1]
+        # Below the edge the skin runs nearly level: there it is measured along the skin, or the line would be broad from the side.
+        n = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0))
+        flat = np.sqrt(1 - np.minimum(1, (n[..., 1] / np.maximum(np.linalg.norm(n, axis=2), 1e-12)) ** 2))
+        above = np.where(above < 0, above * 0.6 / np.maximum(flat, 0.2), above)
+
+        def tone(u, v):
+            # Row 0 lies at the foot of the picture.
+            r, c = np.clip((1 - v) * (rows - 1), 0, rows - 1.001), np.clip(u * (cols - 1), 0, cols - 1.001)
+            i, j = r.astype(int), c.astype(int)
+            s, t = r - i, c - j
+            here = (above[i, j] * (1 - t) + above[i, j + 1] * t) * (1 - s) + (above[i + 1, j] * (1 - t) + above[i + 1, j + 1] * t) * s
+            wide = 0.0014 * smooth(82, 44, np.abs(u - 0.5) * 360)
+            line = smooth(0.0003, -0.0002, np.abs(here) - wide) * (wide > 0)
+            return (1 - 0.24 * smooth(0.0002, -0.0002, here)) * (1 - 0.72 * line)
+
+        skin.shade(tone)
+        # No outline from below: it came through the neck in dashes.
+        return smooth(0, 0.0014, above) * np.where(ahead, 1, smooth(0.012, 0.020, y))
+
+    return paint
+
+
 def wearer(head, wide, leg, up, hairline, breast=1.34):
     """
     What `build.py` asks of a person's module, for somebody with a head of planes: `surface`, `build` and `bare`. The same three

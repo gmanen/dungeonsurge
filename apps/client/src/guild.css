@@ -228,6 +228,8 @@
   height: calc(236 * var(--u));
   border-radius: inherit;
   background: #b9c6cc;
+  cursor: grab;
+  touch-action: pan-y;
 }
 
 .choice-line h4 {
