@@ -1360,6 +1360,16 @@ Everything on a back or a belt needs something that holds it, and has to lie on 
 - **Short hair needs a broken edge:** temples that run in, tufts of different length. A smooth line round the head is a cap.
 - To add one: a head in `HEADS`, eyes in `CHOSEN` or hair in `WIGS`, its line in `registration.json`, `build.py heroes`, `scripts/choices.mjs`.
 
+## What the player's own figure wears
+
+- **One outfit for everybody** (`tools/kit/starter.py`): it is cut on the man's body, and the women get a narrower one when it is loaded (`slender` in `scene/models/builds.ts`, chosen by `build` in `registration.json`). Less cloth on the upper arm does more for a figure than a narrower waist. Whatever is made next for the player has to look right in both.
+- **It has colours nobody in the cast has,** so that the player is found at a glance: undyed wool, faded blue, one warm brown. Put it beside the companions at the game's camera before anything else.
+- **What it tells is small:** a hem let down in newer cloth, a darn, a patch on one elbow and one knee, one cuff turned back. No two of them on the same height, none mirrored.
+- **Pale cloth takes a weave of 0.008 at most.** More looks like clouds. Folds and seams have to do the work.
+- **The loop for the sword is there only with a sword** (`frog`): empty, it hangs round the wrist.
+- **The stance** is `ready`: one hand at the belt, the other on the hilt, or hanging when there is none. Two hands at the buckle look like a stomach ache.
+- **A chin that looks broad is mostly its line.** `under_chin` with a fine line that ends early did as much for the eight heads as narrower jaws.
+
 ## Clothes of ordinary people
 
 What breaks a plain surface, and still tells a story, in this order: folds pressed in (`relief.creased`), a seam that is sewn (`stitches`), a hem or edge in a second stuff (`relief.strapped`), one patch or one darn (`relief.mended`, `relief.darned`), and one thing only this person would have on them: candle wax, herbs in a pocket, holes from sparks. One of each is enough. The widths of `stitches` and `relief.darned` are shares of the picture's width, not pixels.

@@ -81,22 +81,28 @@ describe("the builds of people in the street", () => {
     expect([...KIT_CROWD]).toEqual([...FOLK_FACES]);
   });
 
-  it.each(KIT_BUILDS)("%s: at rest everything is drawn where its points are", (build: KitBuild) => {
-    const { scene, clothes, hair } = somebody();
-    rebuild(scene, build);
-    for (const mesh of [clothes, hair])
-      for (let i = 0; i < 3; i++)
-        expect(drawn(mesh, i).distanceTo(place(mesh, i))).toBeLessThan(1e-5);
-  });
+  it.each([...KIT_BUILDS, "slender"] as const)(
+    "%s: at rest everything is drawn where its points are",
+    (build: KitBuild) => {
+      const { scene, clothes, hair } = somebody();
+      rebuild(scene, build);
+      for (const mesh of [clothes, hair])
+        for (let i = 0; i < 3; i++)
+          expect(drawn(mesh, i).distanceTo(place(mesh, i))).toBeLessThan(1e-5);
+    },
+  );
 
-  it.each(KIT_BUILDS)("%s: the head keeps its shape and its place on its joint", (build) => {
-    const { scene, bones, hair } = somebody();
-    const from = [0, 1, 2].map((i) => place(hair, i).sub(joint(bones.head!)));
-    rebuild(scene, build);
-    from.forEach((was, i) =>
-      expect(place(hair, i).sub(joint(bones.head!)).distanceTo(was)).toBeLessThan(1e-5),
-    );
-  });
+  it.each([...KIT_BUILDS, "slender"] as const)(
+    "%s: the head keeps its shape and its place on its joint",
+    (build) => {
+      const { scene, bones, hair } = somebody();
+      const from = [0, 1, 2].map((i) => place(hair, i).sub(joint(bones.head!)));
+      rebuild(scene, build);
+      from.forEach((was, i) =>
+        expect(place(hair, i).sub(joint(bones.head!)).distanceTo(was)).toBeLessThan(1e-5),
+      );
+    },
+  );
 
   it("somebody broad has a belly and wider sides, and arms further out", () => {
     const { scene, bones, clothes } = somebody();
@@ -116,6 +122,16 @@ describe("the builds of people in the street", () => {
     expect(joint(bones.head!).toArray()).toEqual(
       [0, 1.452, -0.012].map((v) => expect.closeTo(v, 5)),
     );
+  });
+
+  it("a slender cut takes from the waist and leaves head and hips where they are", () => {
+    const { scene, bones, clothes } = somebody();
+    const side = place(clothes, 1);
+    const [head, hips] = [joint(bones.head!), joint(bones.hips!)];
+    rebuild(scene, "slender");
+    expect(place(clothes, 1).x).toBeLessThan(side.x - 0.01);
+    expect(joint(bones.head!).distanceTo(head)).toBeLessThan(1e-5);
+    expect(joint(bones.hips!).distanceTo(hips)).toBeLessThan(1e-5);
   });
 
   it("somebody stooped carries the head lower and before the hips", () => {

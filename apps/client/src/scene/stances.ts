@@ -146,6 +146,20 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     bare: "belt",
     torch: carried([0.3, 0.15, 0.27], [0.3, 1, 0.2]),
   },
+  /** Whoever the player made: easy, awake, a hand near what they carry. */
+  ready: {
+    on: "R",
+    foot: [0.15, 0.1, 0.42],
+    sink: 0.09,
+    turn: 0.14,
+    back: -0.02,
+    head: [0.03, 0.04, 0.03],
+    eyes: [0.45, 1],
+    L: "hilt",
+    R: "belt",
+    bare: "loose",
+    torch: carried([0.3, 0.15, 0.27], [0.3, 1, 0.2]),
+  },
   proud: {
     on: "R",
     foot: [0.18, 0.1, 0.55],

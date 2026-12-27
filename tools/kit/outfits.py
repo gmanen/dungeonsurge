@@ -756,17 +756,10 @@ def lined(s, colour, cloth, knee, long=0.12):
 
 
 def plain_clothes(s):
-    """What is under the armour: a linen shirt, wool trousers, soft shoes."""
-    shirt(s, LINEN, vee=0.07, lo=0.93)
-    sleeves(s, LINEN, off=0.009, to=0.587, puff=0.006)
-    s.collar(s.patch(240, 60, LINEN), lo=1.385, hi=1.418, r0=0.07, r1=0.066, gap=22)
-    trousers = legs(s, WOOL, puff=0.008)
-    belt = s.patch(400, 40, LEATHER)
-    s.belt(1.005, 0.03, 0.004, 0.009, belt)
-    at, f = on_torso(0, 1.005, 0.014)
-    s.buckle(at, f, 0.013, 0.015, s.plain(IRON, "metal"), trunk)
-    drawn_folds(s, trousers, boots(s, BOOT, top=0.2, laces=True, sole=SOLE), 0.2)
-    bare_hands(s)
+    """Who wears no armour: `starter.py`."""
+    import starter
+
+    starter.outfit(s)
 
 
 def cloth_common(s):
