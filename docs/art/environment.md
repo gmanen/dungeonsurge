@@ -345,7 +345,8 @@ room's story are in `scene/models/stories.ts`.
   in the daylight; the store room's is a pot over the embers and
   a bed, behind the crates.
 - Put the story towards the far corner, `(radius, -radius)`: the walls there stand
-  high and face the camera. Those nearest to the camera are cut low.
+  high and face the camera. Those nearest to the camera are cut low, and so is a wall that shows
+  only its dark back beside a floor (`isLowWall` in `scene/stonework.ts`).
 - `at` is counted from the room's middle. One hex outside the room hangs the
   piece in the wall: a torch, a niche.
 - Doorways fall where the dungeon wants them. A piece in one stands a hex aside; one

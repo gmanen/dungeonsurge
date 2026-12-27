@@ -904,7 +904,8 @@ the client needs to know something about the rules, add a query to `core`.
     light props at their radius, a soft falloff; lit by `litHexes`). The
     party stands at `RunMember.pos` (drawn between the last two steps), torch
     in hand (in a fight the leader's lies burning where the fight began,
-    `stage.lay`: only the picture, the rules' light stays with the members);
+    `stage.lay`: only the picture, the rules' light stays with the members;
+    its light reaches along the fight towards the enemies, `lightAlong` in `run/world.ts`);
     monsters asleep are at their homes when their hex is visible,
     fallen ones where they fell, on any explored hex (`monsterShown`: the
     place of the body counts, not its home). `figureKeys` names the figure of each fight
@@ -921,6 +922,9 @@ the client needs to know something about the rules, add a query to `core`.
     It keeps the enemy they fight in sight too, with room for what it swings:
     the nearest, or a boss who towers over it (`foeToWatch`). With fingers, whose
     buttons cover more, the other enemies count a little too (`OTHER`).
+    On a small screen (`isSmall`) a fight is also seen from closer (`closerBy`, at most `CLOSER`),
+    only as far as every enemy in it keeps room around it. There the lean counts the enemies alone, and the leader
+    weighs most in giving way (`SMALL`), so archers far off come into the picture too.
     The renderer's `setCamera` sets the view centre and zoom.
   - _Bosses_ (`fight/boss.ts`, `fight/entrance.ts`). Whoever has `boss` in the data
     (a monster in `monsters.json`, or an elite in `encounters.json`) comes in before the

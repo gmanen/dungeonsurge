@@ -74,7 +74,7 @@ export interface WorldFrame {
 }
 
 /** Light that goes with a fight: none this near the torch on the floor (hexes), and most of it farther than that. */
-const LIGHT_ALONG = { near: 2.5, far: 5.5, most: 0.7, height: 1.2 };
+const LIGHT_ALONG = { near: 2, far: 5, most: 0.9, height: 1.2 };
 /** How much light goes along with a fight this far from the torch, from 0 to 1. */
 export function lightAlong(far: number): number {
   const { near, far: all, most } = LIGHT_ALONG;

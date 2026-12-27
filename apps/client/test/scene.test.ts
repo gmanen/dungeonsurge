@@ -215,6 +215,16 @@ describe("walls", () => {
     expect(isLowWall({ q: 1, r: -1 }, isFloor)).toBe(false);
   });
 
+  it("a wall that shows only its dark back is cut low for a floor behind its edge; one with a floor before it stands", () => {
+    const wall: Hex = { q: 0, r: 0 };
+    // Behind it (up the screen) and to its right.
+    const aside: Hex = { q: 2, r: -1 };
+    const before: Hex = { q: -1, r: 1 };
+    const among = (floors: Hex[]) => (h: Hex) => floors.some((f) => hexKey(f) === hexKey(h));
+    expect(isLowWall(wall, among([aside]))).toBe(true);
+    expect(isLowWall(wall, among([aside, before]))).toBe(false);
+  });
+
   it("goes on with ever darker rock in front of a room, and leaves its back alone", () => {
     const floor = new Set<string>();
     for (let q = -3; q <= 3; q++)

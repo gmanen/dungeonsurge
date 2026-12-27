@@ -22,13 +22,23 @@ export const LOW_WALL = 0.42;
 /** Where a wall was built higher than the rest, and nothing lies behind it. */
 export const HIGH_WALL = 3.9;
 
-/** Whether a wall hex must be cut low: a floor lies close behind it, as the camera looks. */
+/** So far from its middle a wall still hides whoever stands behind it, this near (hexes). */
+const BESIDE = { off: 0.8, far: 3.4 };
+
+/**
+ * Whether a wall hex must be cut low: a floor lies close behind it, as the camera looks. One that
+ * no floor lies before shows nothing but its dark back: it is cut for a floor behind its edges too.
+ */
 export function isLowWall(wall: Hex, isFloor: (h: Hex) => boolean, far = 5): boolean {
   const p = hexToPixel(wall, 1);
+  /** A floor so far behind the wall (before it, if negative) and so far to its side. */
+  const floorAt = (d: number, side = 0): boolean =>
+    isFloor(pixelToHex(p.x + AWAY.x * d - AWAY.y * side, p.y + AWAY.y * d + AWAY.x * side, 1));
   // What a wall of full height hides behind it, on the ground.
-  for (let d = 1; d <= far; d += 0.8) {
-    if (isFloor(pixelToHex(p.x + AWAY.x * d, p.y + AWAY.y * d, 1))) return true;
-  }
+  for (let d = 1; d <= far; d += 0.8) if (floorAt(d)) return true;
+  const { off } = BESIDE;
+  if ([0, off, -off].some((side) => floorAt(-1.3, side))) return false;
+  for (let d = 1; d <= BESIDE.far; d += 0.8) if (floorAt(d, off) || floorAt(d, -off)) return true;
   return false;
 }
 

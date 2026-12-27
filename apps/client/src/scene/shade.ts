@@ -247,12 +247,6 @@ export function createFogField(
               float r = vGround.y / 1.5;
               float q = vGround.x / 1.7320508 - r * 0.5;
               vec4 fog = texture2D(uFog, (vec2(q, r) - uFogGrid.xy + 0.5) / uFogGrid.zw);
-              ${
-                extras
-                  ? ""
-                  : `// Nobody has seen it yet: it looks like the dark behind it, but must not hide a lit floor.
-              if (fog.r < 0.02) discard;`
-              }
               vec3 memory = uMemory * dot(outgoingLight, vec3(0.3, 0.59, 0.11));
               outgoingLight = mix(memory, outgoingLight, fog.g);
               // Most of the picture is in full sight: the haze is worked out only where it shows.
