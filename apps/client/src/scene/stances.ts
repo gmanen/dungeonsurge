@@ -230,6 +230,11 @@ export interface Manner {
   round?: number | undefined;
   /** How somebody runs. */
   gait?: Gait | undefined;
+  /**
+   * Below 1: how little a hilt tips under its hand. The hand then comes to it from outside, the elbow away from the ribs, or
+   * the forearm would lie on the grip.
+   */
+  lean?: number | undefined;
 }
 
 /** Whose clothes stand out in front, and how far. */
@@ -248,6 +253,8 @@ const ROUND: Readonly<Record<string, number>> = {
   tomas: 0.04,
   isolde: 0.02,
 };
+/** Whose sword stays upright under the hand, its guard clear of the belt: his bracers are too thick to lie along a hilt. */
+const LEAN: Readonly<Record<string, number>> = { hale: 0.55 };
 export const mannerOf = (
   who: string | undefined,
   temper: Temper | undefined,
@@ -257,6 +264,7 @@ export const mannerOf = (
     temper,
     round: who === undefined ? undefined : ROUND[who],
     gait,
+    lean: who === undefined ? undefined : LEAN[who],
   };
 
 /** Whether the left hand rests on what hangs at the belt. */
@@ -432,14 +440,16 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
     if (!m.hilt || side === "R") return placed(side, s.bare ?? "belt");
     // The palm lies on the pommel, the fingers hang over it, the elbow stays at the ribs.
     const { at, way } = m.hilt;
-    const fingers = [-0.3, -0.55, 0.78] as const;
-    const on = (i: 0 | 1 | 2) => at[i] + way[i] * 0.03 - fingers[i] * 0.075;
+    const broad = m.manner.lean !== undefined;
+    const fingers = broad ? ([-0.78, -0.2, 0.55] as const) : ([-0.3, -0.55, 0.78] as const);
+    const back = broad ? 0.108 : 0.075;
+    const on = (i: 0 | 1 | 2) => at[i] + way[i] * 0.03 - fingers[i] * back;
     return {
       at: [on(0), on(1), on(2)],
-      elbow: [0.4, -1, -0.8],
+      elbow: broad ? [0.8, -1, -0.75] : [0.4, -1, -0.8],
       fingers,
       palm: [-way[0], -way[1], -way[2]],
-      open: 0.45,
+      open: broad ? 0.2 : 0.45,
     };
   };
   lay("L", placed("L", s.L));

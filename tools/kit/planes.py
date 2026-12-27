@@ -372,6 +372,17 @@ def haughty():
 
 
 @lru_cache
+def flinty():
+    """A man of fifty who has stood at a gate in all weathers: a heavy ridge over the eyes, flat cheeks with a little hollow, a clear corner to
+    the jaw and from there two straight lines to a firm chin; a straight nose with a hard bridge and a blunt tip that looks down."""
+    out = [(0, 1.1), (0.45, 2.2), (0.9, 2.9), (1.7, 4.2), (2.6, 5.6), (3.8, 7.3), (5.5, 9.4), (7.2, 10.75), (8.8, 11.45), (11, 12.2), (14, 13.0), (18, 13.4), (24, 13.9), (29, 14.1), (33, 13.3), (36.5, 11.2), (39.6, 7.7), (41.3, 4.3), (42, 0.6)]
+    front = [(0, 10.8), (0.4, 12.2), (1.0, 13.0), (2.0, 13.5), (3.6, 13.3), (6, 13.9), (9, 14.5), (12, 14.4), (15, 13.7), (18, 13.1), (20.0, 13.9), (22, 14.7), (25, 14.6), (29, 14.1), (33, 12.8), (36.5, 10.6), (39.6, 6.9), (41.3, 3.4), (42, 0.5)]
+    back = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6.1), (9, 10.0), (12, 12.5), (15, 13.6), (20, 14.7), (26, 15.0), (32, 14.0), (36.5, 11.4), (39.6, 7.8), (41.3, 4.2), (42, 0.6)]
+    nose = [(10.5, 0), (11.3, 0.55), (12.0, 2.0), (12.7, 3.15), (13.5, 3.30), (14.6, 2.95), (16.2, 2.55), (17.8, 1.95), (19.4, 0.85), (21.6, 0)]
+    return Planes(out, front, back, mouth=7.6, nose=13.2, round=1.90, rise=1.3, cheek=(4.8, 11.3), nosed=nose, breadth=1.22, free=True)
+
+
+@lru_cache
 def tender():
     """A small old woman: the cheeks have come down and lie soft beside the mouth, below the cheekbones they are a little hollow; the lips
     have drawn in, so that chin and nose stand forward; the tip of the nose has sunk and grown round."""

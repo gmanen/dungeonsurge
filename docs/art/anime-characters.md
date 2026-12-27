@@ -645,10 +645,7 @@ Hale (`tools/kit/hale.py`) is broad and heavy: steel over a quilted coat, brick 
 - **A shield is held from behind**: two loops on iron bands, a wide one for the forearm and a narrow one for the fist. The face lies 8 cm before the fist, or the fingers come through it.
 - **A sword is put away in a sheath, with its guard above the belt.** The sheath (`sheath` in `gear.ts`, `hangSheath` in `figure.ts`) stays at the belt, empty, while the sword is in the hand; both use one place and one turn, so that the sword always fits. Its point is swung out from the skirt, and lies level behind somebody who sits.
 - **One side carries the weight.** Three plates on the sword arm, the uppermost the largest and the only one engraved; a cap on the arm the shield covers.
-- **A streak of light runs from edge to crease**, slanted and uneven, on big plates only. Two or three nicks along the lower edges are enough for twenty years.
-- **Quilting is a wide net of lozenges**, eight across a sleeve. Finer, it turns to grey noise at the size of the game.
 - **Panels of a skirt flare little** (`flare` in `panel`), or they stand off like a bell. The linen under them has to flare as much, or it comes through.
-- **Hair that stands up** is a row of broad blades from the hairline, up first and then outwards, over a cropped back and sides. Spikes from a single point on the crown look like a tuft of grass.
 
 The earlier look is still in the data: take `"who": "hale"` out of `hale` in `companions.json`.
 
@@ -910,8 +907,8 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
   that come down at the same time look sleepy.
 - **A mouth painted on a round face droops:** the ends lie further back, and from a little below they sink. Heads of clean planes
   have a flat place there; for the others the paint is bent upwards to both sides (`BOW` in `faces.py`, `bow` for one person).
-- Thessaly and Hale have heads from before that. Built anew their faces would change, so a new smile is laid into their files
-  with `tools/kit/newmouth.py`, and nothing else of theirs is touched.
+- Thessaly has a head from before that. Built anew her face would change, so a new smile is laid into her file with
+  `tools/kit/newmouth.py`, and nothing else of hers is touched.
 - Judge it from the front, half turned, and as small as in the game.
 - No two people share a calm face, and "pleased" must be clearly more than calm. Under a full beard the smile shows in the
   cheeks, the lower lids and the ends of the moustache.
@@ -1272,6 +1269,17 @@ What Veska, short hair and scales, taught:
 - **A border is sewn on:** two cords, and between them a stem that winds with a leaf in each bend, all as thick as thread really lies.
 - A circlet follows the hair, not the skull: measure it at the brow, the temple and the back, and let no lock cross it.
 - **Cloth over the arms is weighted for each side by itself.** She leans back on her right hand, and the cape went with that arm until the robe came through; on her left the mace needs the room.
+
+### What Hale, remade, taught
+
+- **Fifty is not seventy:** grey of a middle, neutral tone (`hairColor`), dark brows, a clear corner to the jaw and a broad neck (`flinty`). Nearly white hair and a narrow chin made him as old as Anselma.
+- **Standing hair is several ragged rows,** each lock leaning its own way. One row of equal spikes looks like an artichoke, a smooth crown with a rim of tips like a bowl.
+- **Steel that has been used shows it in its shape:** laps with a real step, shallow dents, one repair in another metal with a rivet at each corner. Painted streaks of light went.
+- **An engraved sign faces forward and is as large as a palm,** its ground a tone darker (`warden`). On top of the shoulder nobody saw it, and thin lines on bright steel are gone at playing distance.
+- **Quilting is cushions,** eight across a sleeve with four steps each (`stuffed`, `relief.cushions`), and a border sewn over the ends of its seams. It stands out by 8 mm at most: a thicker skirt swallows the forearm in a run.
+- **The upper of two flaps lies a clear step further out** (`flap`, 7 mm or more), or their borders tear through each other. Each is thinner than that step, or its lining comes out under the linen beneath.
+- **What never shows is left out** (`unseen` in `mesh.py`): the lining behind a breastplate, under a border, the sleeve in a bracer. That was a fifth of his triangles.
+- **A thick bracer can't lie along a hilt.** `LEAN` in `scene/stances.ts` lets a sword tip less under the hand, which then comes to the pommel from outside. That keeps the guard above the belt too. The end of the hilt belongs in the palm, not at the wrist, with the fingers closed over it, and a cuff covers the open end of a bent wrist.
 
 ## The people in the street
 
