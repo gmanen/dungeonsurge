@@ -24,6 +24,7 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from "three";
+import { fetchFile, hurry } from "../files.ts";
 import { WATER_RINGS, type Life } from "./life.ts";
 import { putDown } from "./models/joined.ts";
 
@@ -54,7 +55,7 @@ export interface Surfaces {
   /** 1 while reliefs have real depth, 0 when the machine needs a cheaper picture. */
   readonly deep: IUniform<number>;
   readonly reliefs: Record<SurfaceKind, Relief>;
-  /** Whether all pictures asked for are there (or known not to come: then the surfaces stay plain). */
+  /** Whether all pictures wanted now are there (or known not to come: then the surfaces stay plain). */
   readonly loaded: boolean;
   /** Keeps the pictures of these and gives back the others: a place names those it is made of. Until they come they are plain. */
   only(kinds: readonly SurfaceKind[]): void;
@@ -75,10 +76,31 @@ const repeat = <T extends Texture>(t: T, anisotropy: number): T => {
   return t;
 };
 
+const surfaceUrl = (name: string): string => `./surfaces/${name}.avif`;
+const picturesOf = (kind: SurfaceKind): string[] => [`${kind}-color`, `${kind}-relief`];
+
+/** As they travel they are small, and each place asks for its own anew: they stay on the page. */
+const files = new Map<string, Promise<ArrayBuffer>>();
+function packed(name: string): Promise<ArrayBuffer> {
+  const url = surfaceUrl(name);
+  let file = files.get(url);
+  if (!file) {
+    file = fetchFile(url);
+    files.set(url, file);
+    file.catch(() => files.delete(url));
+  } else hurry(url);
+  return file;
+}
+
+/** The files of these surfaces that are not on the page yet. */
+export const surfaceFiles = (kinds: readonly SurfaceKind[]): string[] =>
+  kinds
+    .flatMap(picturesOf)
+    .map(surfaceUrl)
+    .filter((url) => !files.has(url));
+
 async function picture(name: string, size: number): Promise<Texture> {
-  const answer = await fetch(`./surfaces/${name}.avif`);
-  if (!answer.ok) throw new Error(`no surface ${name}`);
-  const image = await createImageBitmap(await answer.blob(), {
+  const image = await createImageBitmap(new Blob([await packed(name)], { type: "image/avif" }), {
     imageOrientation: "flipY",
     premultiplyAlpha: "none",
     colorSpaceConversion: "none",
@@ -136,19 +158,17 @@ function gather(
 export function loadSurfaces(renderer: WebGLRenderer, simple: boolean, brief = false): Surfaces {
   const anisotropy = simple ? 1 : 8;
   const deep = { value: simple ? 0 : 1 };
-  let waiting = 0;
   const plain = { color: one(200, 190, 184, 255), shape: one(128, 128, 220, 255) };
   const reliefs = {} as Record<SurfaceKind, Relief>;
   for (const kind of ALL_SURFACES)
     reliefs[kind] = { color: { value: plain.color }, shape: { value: plain.shape } };
   /** Those wanted now, and what gives back the pictures of each once they are there. */
-  const kept = new Map<SurfaceKind, { drop(): void }>();
+  const kept = new Map<SurfaceKind, { drop(): void; settled: boolean }>();
   const load = (kind: SurfaceKind): void => {
     const size = simple ? SURFACES[kind] / 4 : SURFACES[kind];
     const relief = reliefs[kind];
-    const own = { drop: () => {} };
+    const own = { drop: () => {}, settled: false };
     kept.set(kind, own);
-    waiting++;
     Promise.all([picture(`${kind}-color`, size), picture(`${kind}-relief`, size * 2)])
       .then(([color, shape]) => {
         // No longer wanted, or asked for anew since.
@@ -167,13 +187,13 @@ export function loadSurfaces(renderer: WebGLRenderer, simple: boolean, brief = f
         };
       })
       .catch((error: unknown) => console.warn("A surface stays plain:", error))
-      .finally(() => waiting--);
+      .finally(() => (own.settled = true));
   };
   return {
     deep,
     reliefs,
     get loaded() {
-      return waiting === 0;
+      return [...kept.values()].every(({ settled }) => settled);
     },
     only(kinds) {
       for (const [kind, own] of kept) {
@@ -181,7 +201,11 @@ export function loadSurfaces(renderer: WebGLRenderer, simple: boolean, brief = f
         kept.delete(kind);
         own.drop();
       }
-      for (const kind of kinds) if (!kept.has(kind)) load(kind);
+      for (const kind of kinds) {
+        if (!kept.has(kind)) load(kind);
+        // One may still be on its way from when nobody waited for it.
+        else for (const name of picturesOf(kind)) hurry(surfaceUrl(name));
+      }
     },
   };
 }

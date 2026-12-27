@@ -41,6 +41,7 @@ import {
   type PlaceMaterials,
 } from "./dungeon.ts";
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
+import { lastArrival } from "../files.ts";
 import { coverPage } from "./cover.ts";
 import { createFlames } from "./flames.ts";
 import { grainShown } from "./grain.ts";
@@ -294,7 +295,10 @@ function scrapGeometry(): BufferGeometry {
 /** A figure not shown for this long (seconds) is taken apart. */
 const FORGET = 6;
 
-/** Getting ready takes no longer than this (ms), whatever is still missing: the bodies built in code stand in. */
+/**
+ * Getting ready takes no longer than this (ms) after the last bit of a file came, whatever is still missing: the bodies
+ * built in code stand in. A slow line is waited for, a broken one is not.
+ */
 const PATIENCE = 20_000;
 /** Ready means this many frames in a row under `CALM_MS`; a slow machine is not waited for beyond `CALM_WAIT`. */
 const CALM_FRAMES = 4;
@@ -785,6 +789,8 @@ export function createStage(): Stage {
   let phase: "play" | "wait" | "place" | "draw" = "play";
   /** The shaders and the textures of the place have been on the graphics card once. */
   let warm = false;
+  /** The town has nothing of what the dungeons' files hold: one that is still coming is not waited for. */
+  let inTown = false;
   let endPreparing: (() => void) | null = null;
 
   const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()));
@@ -825,9 +831,10 @@ export function createStage(): Stage {
     };
     endPreparing = end;
     phase = "wait";
-    const until = performance.now() + PATIENCE;
+    const began = performance.now();
     /** Not when another one began, the screen closed, or it took too long. */
-    const going = (): boolean => !over && canvas.isConnected && performance.now() < until;
+    const going = (): boolean =>
+      !over && canvas.isConnected && performance.now() < Math.max(began, lastArrival()) + PATIENCE;
     const waitFor = async (ready: () => boolean): Promise<boolean> => {
       while (going() && !ready()) await nextFrame();
       return going();
@@ -840,7 +847,7 @@ export function createStage(): Stage {
       for (const signature of missing) pool.put(signature, make(wanted.get(signature)!));
       const ready = () =>
         pool.all().every((f) => f.loaded) &&
-        (!surfaces || (surfaces.surfaces.loaded && wornLoaded()));
+        (!surfaces || (surfaces.surfaces.loaded && (inTown || wornLoaded())));
       if (!(await waitFor(ready))) return;
       // The page would freeze for long on a weak machine: the next one with a cover does the rest.
       if (!cover && !stage.lively) return;
@@ -1067,6 +1074,7 @@ export function createStage(): Stage {
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
       surfaces.surfaces.only(ALL_SURFACES);
+      inTown = false;
       setTones(tones, look.biome);
       const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
@@ -1076,6 +1084,7 @@ export function createStage(): Stage {
     buildTown(town, light, models) {
       surfaces ??= placeMaterials(fog, renderer, software, life);
       surfaces.surfaces.only(TOWN_SURFACES);
+      inTown = true;
       const { figures: lit } = light;
       const night = [sky.color.getHex(), sky.groundColor.getHex(), sky.intensity] as const;
       const before = [moon.color.getHex(), moon.intensity] as const;

@@ -718,12 +718,20 @@ the client needs to know something about the rules, add a query to `core`.
     books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in
     `docs/art/environment.md`), because what is put together from boxes in code
     looks too straight. `tools/props/build.py` runs inside Blender 5.3
-    without its window and writes `public/props/worn.glb`: boards are cut
+    without its window and writes `public/props/worn*.glb`: boards are cut
     with uneven outlines and split ends, made fine, worn down at their edges
     and brought back to few triangles, and the shade in the corners is
     counted into their colours. A model puts one in with `b.worn(name)`; the
-    materials are the scene's own. The file loads with the surfaces, and
-    `setProps` builds again what was asked for before it came.
+    materials are the scene's own. `models/wornFiles.json` says which file
+    holds which prop: a place fetches the files with the props it names, and
+    `setProps` builds again what was asked for before they came.
+  - `files.ts` fetches every large file of the scene (figures, props,
+    surfaces): at once when somebody waits for it, else quietly, two at a
+    time and only while nothing else is on its way. `ahead.ts` says what the
+    next place needs: the guild's desk from the start screen, the city from
+    the desk, the dungeon from the city (its seed is known by then). Nothing
+    is fetched ahead for somebody whose browser spares data. The cover waits
+    as long as files that were asked for keep coming (`PATIENCE` in `stage.ts`).
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
     scene (bars, names, speech), `particles.ts` sparks.
   - `fight/renderer.ts` shows a fight on that stage.

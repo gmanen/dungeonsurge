@@ -38,6 +38,7 @@ import {
   type Scenery,
 } from "./models/scenery.ts";
 import { CORNER_WEBS, FALLEN_BLOCKS } from "./models/wear.ts";
+import { shapesNamed } from "./models/needs.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
 import { keepOnlyPoints } from "./sent.ts";
@@ -205,7 +206,6 @@ export function placeMaterials(
   life: Life,
 ): PlaceMaterials {
   const surfaces = loadSurfaces(renderer, simple, true);
-  void loadWorn();
   const laid = (kind: SurfaceKind, { depth = 0, times = 0, over = false, water = false } = {}) =>
     lay(
       fog.patch(new MeshLambertMaterial({ vertexColors: true })),
@@ -1418,10 +1418,13 @@ export function buildPlace(
       return holes;
     },
     setProps(props) {
+      const shaped = loadWorn(shapesNamed(props.map(({ model }) => model)));
       if (!wornLoaded()) {
         if (!again)
-          void loadWorn().then(() => {
-            if (again && !gone) place.setProps(again);
+          void shaped.then(() => {
+            const late = again;
+            again = null;
+            if (late && !gone) place.setProps(late);
           });
         again = props;
       }

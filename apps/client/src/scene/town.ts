@@ -41,7 +41,7 @@ import {
   type InSight,
 } from "./daylight.ts";
 import { ELEVATION, YAW } from "./iso.ts";
-import { fetchWorn, type WornParts } from "./models/worn.ts";
+import { fetchWorn, propsUrl, type WornParts } from "./models/worn.ts";
 import { scatter } from "./shapes.ts";
 import { createSmoke } from "./smoke.ts";
 import { lay, type SurfaceKind, type Surfaces } from "./surfaces.ts";
@@ -57,7 +57,7 @@ export async function loadTownModels(files: readonly string[]): Promise<TownMode
     files.map((file) => {
       const known = coming.get(file);
       if (known) return known;
-      const asked = fetchWorn(`./props/${file}.glb`).catch((error: unknown) => {
+      const asked = fetchWorn(file).catch((error: unknown) => {
         coming.delete(file);
         throw error;
       });
@@ -67,6 +67,10 @@ export async function loadTownModels(files: readonly string[]): Promise<TownMode
   );
   return new Map(all.flatMap((models) => [...models]));
 }
+
+/** Those of these files that are not on the page yet. */
+export const townFiles = (files: readonly string[]): string[] =>
+  files.filter((file) => !coming.has(file)).map(propsUrl);
 
 /** From the plan's directions, right and away, to the ground of the scene (x, z). */
 export function townToScene([right, away]: readonly [number, number]): [number, number] {

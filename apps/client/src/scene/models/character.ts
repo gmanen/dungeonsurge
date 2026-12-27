@@ -77,6 +77,7 @@ import { assembled, hang, heroFiles, heroUrl, type Piece } from "./heroes.ts";
 import { speech } from "./speech.ts";
 import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
 import { laps, sleeves, trains } from "./lap.ts";
+import { fetchFile, hurry } from "../../files.ts";
 import { unsqueeze } from "./squeezed.ts";
 
 /** As tall as the people built in code, in scene units. */
@@ -135,17 +136,26 @@ export const closeupUrl = (who: string): string => `./closeups/${who}.glb`;
 
 const files = new Map<string, Promise<ArrayBuffer>>();
 
+/** The files of a character that are not on the page yet. */
+export function filesOf(source: CharacterSource): string[] {
+  const urls: string[] = [];
+  if (typeof source === "string") urls.push(characterUrl(source));
+  else if (isCreature(source)) urls.push(characterUrl(source.file));
+  else {
+    urls.push(characterUrl(source.who ?? KIT_FILE), ...(heroFiles(source) ?? []).map(heroUrl));
+    if (source.close && source.who) urls.push(closeupUrl(source.who));
+  }
+  return urls.filter((url) => !files.has(url));
+}
+
 function download(model: string, url = characterUrl(model)): Promise<ArrayBuffer> {
   let file = files.get(url);
   if (!file) {
-    file = fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`no character "${model}" (${r.status})`);
-      return r.arrayBuffer().then(unsqueeze);
-    });
+    file = fetchFile(url).then(unsqueeze);
     files.set(url, file);
     // A failed download may be tried again by the next figure.
     file.catch(() => files.delete(url));
-  }
+  } else hurry(url);
   return file;
 }
 

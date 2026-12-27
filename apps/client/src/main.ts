@@ -16,8 +16,10 @@ import {
   type CharacterBuild,
   type Content,
 } from "@dungeonsurge/content";
+import { cityAhead, deskAhead, dungeonAhead } from "./ahead.ts";
 import { createMixer } from "./audio/mixer.ts";
 import { loadSoundSettings } from "./audio/settings.ts";
+import { inNoHurry } from "./files.ts";
 import { createFightRenderer, type FightRenderer } from "./fight/renderer.ts";
 import { openFightScreen, type FightScreen } from "./fight/screen.ts";
 import type { RunHook, TestHook } from "./hook.ts";
@@ -59,6 +61,9 @@ import "./play.css";
 import "./setup.css";
 import "./talk.css";
 import "./guild.css";
+
+/** How long a place is left alone before the files of the next one are fetched (ms). */
+const SETTLE = 1000;
 
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
@@ -143,6 +148,19 @@ async function boot(
     }
   }
 
+  /** Does something for the next place once this screen has settled, if it is still open. */
+  function whileIn(place: { close(): void }, act: () => void): void {
+    setTimeout(() => {
+      if (screen !== place) return;
+      try {
+        act();
+      } catch (error) {
+        // The next place finds out for itself what is wrong, and says so.
+        console.warn("Nothing is fetched ahead:", error);
+      }
+    }, SETTLE);
+  }
+
   function showSetup(said: string[] = []): void {
     screen?.close();
     fightScreen = null;
@@ -157,6 +175,9 @@ async function boot(
     aside = null;
     const earlier = loadStory(content, browserStorage());
     setUrl(null);
+    // The desk opens without waiting for the people by the fire.
+    inNoHurry(true);
+    if (!earlier) deskAhead(content);
     screen = openSetupScreen({
       content,
       root,
@@ -180,6 +201,7 @@ async function boot(
       onEditor: () => showEditor(),
       scene: () => (rendererReady ??= makeRenderer(content)),
     });
+    if (earlier) whileIn(screen, () => cityAhead({ after: true }));
   }
 
   /** The game data, open for editing. The game starts afresh with whatever changed. */
@@ -211,6 +233,7 @@ async function boot(
 
   /** The character test: hair, faces and armour to try on. */
   function showWardrobe(): void {
+    inNoHurry(false);
     screen?.close();
     wardrobe = openWardrobe(root, () => showSetup());
     screen = wardrobe;
@@ -219,6 +242,7 @@ async function boot(
 
   /** The story's beginning: somebody new signs up at the adventurers' guild. */
   async function showGuild(): Promise<void> {
+    inNoHurry(false);
     try {
       const models = await loadTownModels(DESK_FILES);
       screen?.close();
@@ -235,6 +259,7 @@ async function boot(
       });
       screen = guildScreen;
       kind = "guild";
+      whileIn(guildScreen, () => cityAhead());
       setUrl({ guild: true });
     } catch (error) {
       console.error(error);
@@ -266,6 +291,7 @@ async function boot(
 
   /** The city, for the party of the setup. */
   async function showCity(light = "", from?: string): Promise<void> {
+    inNoHurry(false);
     try {
       const town = loadCity();
       const models = await loadTownModels(town.files);
@@ -290,6 +316,10 @@ async function boot(
       });
       screen = townScreen;
       kind = "town";
+      // The seed is known, and so is the dungeon.
+      whileIn(townScreen, () =>
+        dungeonAhead(content, realRunCore.createRun(content, runChoice(content, model))),
+      );
       setUrl(story ? { story: true } : { city: light });
     } catch (error) {
       console.error(error);
@@ -301,6 +331,7 @@ async function boot(
 
   /** A new run from the setup model: its territory, its party, its seed. */
   async function startRun(): Promise<void> {
+    inNoHurry(false);
     const problems = setupProblems(content, model);
     if (problems.length > 0) {
       showSetup(problems);
@@ -421,6 +452,7 @@ async function boot(
   }
 
   async function showFight(): Promise<void> {
+    inNoHurry(false);
     const problems = setupProblems(content, model);
     if (problems.length > 0) {
       showSetup(problems);

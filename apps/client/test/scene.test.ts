@@ -77,7 +77,9 @@ import {
   WALL_DRESSING,
 } from "../src/scene/models/props.ts";
 import { BOOKS, SceneryBuilder, type PropModel } from "../src/scene/models/scenery.ts";
-import { packedIn, readWorn } from "../src/scene/models/worn.ts";
+import { shapesNamed, shapesOf } from "../src/scene/models/needs.ts";
+import { packedIn, readWorn, wornFiles } from "../src/scene/models/worn.ts";
+import WORN_FILES from "../src/scene/models/wornFiles.json" with { type: "json" };
 import { floorSlab } from "../src/scene/textures.ts";
 import { separate } from "../src/scene/hud.ts";
 import {
@@ -488,12 +490,14 @@ describe("looks", () => {
   });
 
   it("the shaped props travel in a file any host knows: glTF, whose lengths are right", () => {
-    const file = readFileSync(new URL("../public/props/worn.glb", import.meta.url));
-    expect(file.toString("latin1", 0, 4)).toBe("glTF");
-    expect(file.readUInt32LE(8)).toBe(file.length);
-    const text = file.readUInt32LE(12);
-    expect(28 + text + file.readUInt32LE(20 + text)).toBe(file.length);
-    expect(JSON.parse(file.toString("utf8", 20, 20 + text)).asset.version).toBe("2.0");
+    for (const name of Object.keys(WORN_FILES)) {
+      const file = readFileSync(new URL(`../public/props/${name}.glb`, import.meta.url));
+      expect(file.toString("latin1", 0, 4)).toBe("glTF");
+      expect(file.readUInt32LE(8)).toBe(file.length);
+      const text = file.readUInt32LE(12);
+      expect(28 + text + file.readUInt32LE(20 + text)).toBe(file.length);
+      expect(JSON.parse(file.toString("utf8", 20, 20 + text)).asset.version).toBe("2.0");
+    }
   });
 
   it("a prop whose shapes did not come is known to be empty: a box stands in for it", () => {
@@ -522,28 +526,41 @@ describe("looks", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("every shaped prop a model asks for is in the file, and small enough", () => {
-    const { buffer } = Uint8Array.from(
-      readFileSync(new URL("../public/props/worn.glb", import.meta.url)),
-    );
-    const file = inflateSync(packedIn(buffer));
-    const props = readWorn(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
-    const asked = new Set(Array.from({ length: BOOKS }, (_, i) => `book-${i}`));
-    // Takes every part and only notes the shaped ones.
-    const b = {
-      add: () => b,
-      worn: (name: string) => (asked.add(name), b),
-    } as unknown as SceneryBuilder;
-    const all = { ...PROP_MODELS, ...RECESS_MODELS, ...LANDMARK_MODELS };
-    for (const model of Object.values<PropModel>(all)) {
-      for (let i = 0; i < (model.variants ?? 1); i++) model.build(b, i);
-      model.used?.(b);
-      model.joined?.build(b, 0);
-      model.alone?.build(b, 0);
-      const { downhill } = model;
-      for (let i = 0; i < (downhill?.variants ?? 1); i++) downhill?.build(b, i);
+  it("somebody new does not fetch the props of dungeons further on", () => {
+    const { territory } = content.registration;
+    const models = new Map(content.props.map((prop) => [prop.id, prop.model]));
+    const files = new Set<string>();
+    for (let seed = 1; seed <= 20; seed++) {
+      const { map } = generateDungeon(content, territory, createRng(seed));
+      const here = map.props.flatMap(({ prop }) => models.get(prop) ?? []);
+      for (const url of wornFiles(shapesNamed(here))) files.add(url);
     }
-    for (const model of Object.values(DRESSING)) model?.build(b, 0);
+    const size = (urls: Iterable<string>) =>
+      [...urls].reduce(
+        (sum, url) => sum + statSync(new URL(`../public/${url}`, import.meta.url)).size,
+        0,
+      );
+    const all = Object.keys(WORN_FILES).map((name) => `./props/${name}.glb`);
+    // Too much? Move props between the files of wornFiles.json, then `python tools/props/split.py`.
+    expect(size(files) / size(all)).toBeLessThan(0.6);
+  });
+
+  it("every shaped prop a model asks for is in the file, and small enough", () => {
+    const props = new Map(
+      Object.entries(WORN_FILES).flatMap(([name, names]) => {
+        const { buffer } = Uint8Array.from(
+          readFileSync(new URL(`../public/props/${name}.glb`, import.meta.url)),
+        );
+        const file = inflateSync(packedIn(buffer));
+        const held = readWorn(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+        expect([...held.keys()].sort(), name).toEqual([...names].sort());
+        return [...held];
+      }),
+    );
+    const asked = new Set(Array.from({ length: BOOKS }, (_, i) => `book-${i}`));
+    const all = { ...PROP_MODELS, ...RECESS_MODELS, ...LANDMARK_MODELS, ...DRESSING };
+    for (const model of Object.values(all))
+      if (model) for (const name of shapesOf(model)) asked.add(name);
     expect([...props.keys()].sort()).toEqual([...asked].sort());
     // What a lamp hangs above does not reach up to it.
     for (const name of LOW_PROPS) {

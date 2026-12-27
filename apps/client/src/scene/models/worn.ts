@@ -1,12 +1,15 @@
 /**
  * Props shaped in Blender (`tools/props/build.py`): uneven boards, beaten
- * iron, sagging shelves, used books. One file holds them all, a mesh for
+ * iron, sagging shelves, used books. A few files hold them (`wornFiles.json`
+ * says which holds what), and a place fetches those it needs: a mesh for
  * every matter of every prop, named `prop:matter`; their colours already hold
  * the dirt and the shade in their corners. They are drawn with the same
  * materials as everything else.
  */
 import { BufferAttribute, BufferGeometry } from "three";
+import { fetchFile, hurry } from "../../files.ts";
 import type { Matter } from "./scenery.ts";
+import FILES from "./wornFiles.json" with { type: "json" };
 
 export type WornParts = ReadonlyArray<readonly [Matter, BufferGeometry]>;
 
@@ -77,29 +80,56 @@ export function packedIn(file: ArrayBuffer): Uint8Array<ArrayBuffer> {
   return new Uint8Array(file, 28 + length, head.buffers[0].byteLength);
 }
 
-let props: Map<string, WornParts> | null = null;
-let settled = false;
-let coming: Promise<void> | null = null;
+/** Where a file of shaped props is. */
+export const propsUrl = (file: string): string => `./props/${file}.glb`;
 
 /** Every prop of one of these files. */
-export async function fetchWorn(url: string): Promise<Map<string, WornParts>> {
-  const answer = await fetch(url);
-  if (!answer.ok) throw new Error(`no shaped props at ${url}`);
-  const packed = new Blob([packedIn(await answer.arrayBuffer())]);
+export async function fetchWorn(file: string): Promise<Map<string, WornParts>> {
+  const packed = new Blob([packedIn(await fetchFile(propsUrl(file)))]);
   const plain = packed.stream().pipeThrough(new DecompressionStream("deflate"));
   return readWorn(await new Response(plain).arrayBuffer());
 }
 
-/** Fetches the props once for the whole page. Resolves when they are there, or known not to come. */
-export function loadWorn(): Promise<void> {
-  return (coming ??= fetchWorn("./props/worn.glb")
-    .then((all) => void (props = all))
-    .catch((error: unknown) => console.warn("Some props stay away:", error))
-    .finally(() => (settled = true)));
+const fileOf = new Map(
+  Object.entries(FILES).flatMap(([file, names]) => names.map((name) => [name, file] as const)),
+);
+const props = new Map<string, WornParts>();
+/** The files asked for: each is fetched once for the whole page. */
+const files = new Map<string, Promise<void>>();
+let waiting = 0;
+
+function want(name: string): void {
+  const file = fileOf.get(name);
+  if (file === undefined) return;
+  if (files.has(file)) return hurry(propsUrl(file));
+  waiting++;
+  files.set(
+    file,
+    fetchWorn(file)
+      .then((all) => all.forEach((parts, prop) => props.set(prop, parts)))
+      .catch((error: unknown) => console.warn("Some props stay away:", error))
+      .finally(() => waiting--),
+  );
 }
 
-/** Whether nothing more will come. */
-export const wornLoaded = (): boolean => settled;
+/** Fetches these props. Resolves when all that were ever asked for are there, or known not to come. */
+export async function loadWorn(names: Iterable<string> = []): Promise<void> {
+  for (const name of names) want(name);
+  await Promise.all(files.values());
+}
 
-/** The parts of a prop, or none while the file is not there. */
-export const wornParts = (name: string): WornParts => props?.get(name) ?? [];
+/** Whether nothing more will come of what was asked for. */
+export const wornLoaded = (): boolean => waiting === 0;
+
+/** The parts of a prop, or none while its file is not there: then it is fetched. */
+export function wornParts(name: string): WornParts {
+  const parts = props.get(name);
+  if (!parts) want(name);
+  return parts ?? [];
+}
+
+/** The files with these props that are not on the page yet. */
+export const wornFiles = (names: Iterable<string>): string[] =>
+  [...new Set([...names].map((name) => fileOf.get(name)))]
+    .filter((file) => file !== undefined && !files.has(file))
+    .map((file) => propsUrl(file!));
