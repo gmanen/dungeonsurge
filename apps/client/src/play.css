@@ -1585,9 +1585,13 @@ body:has(.run-end-screen) {
 }
 
 /*
- * Fingers: a stick for the left thumb, the skills in two rows for the right one with the dodge in
- * the corner, and no keys to name.
+ * Fingers: a stick for the left thumb. In the corner for the right one the strike, the dodge beside
+ * it, the skills round them, and no keys to name.
  */
+.play .strike-slot {
+  display: none;
+}
+
 .stick {
   position: absolute;
   bottom: 14px;
@@ -1770,16 +1774,52 @@ body:has(.run-end-screen) {
     margin-bottom: 6px;
   }
 
+  /* Filled from the corner, to the left and then up. */
   .skill-slots {
-    display: grid;
-    grid-template-columns: repeat(3, 72px);
+    flex-flow: row-reverse wrap-reverse;
+    align-items: flex-start;
     gap: 4px;
+    justify-content: flex-start;
+    width: 230px;
     touch-action: none;
   }
 
   .play .skill-slot {
-    width: auto;
+    width: 70px;
     -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  .play .strike-slot {
+    display: block;
+    order: -2;
+    width: 82px;
+  }
+
+  .strike-slot .slot-face {
+    width: 78px;
+    height: 78px;
+    border: 3px solid #0d0908;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: radial-gradient(circle at 50% 34%, #efe0bd, #cdb68b 74%);
+    box-shadow: 0 0 0 2px rgb(230 212 174 / 45%);
+  }
+
+  .strike-slot .slot-face::before {
+    display: none;
+  }
+
+  .strike-slot .move-symbol {
+    inset: 20%;
+    fill: var(--ink);
+    stroke: none;
+  }
+
+  .strike-slot.is-held .slot-face {
+    background: radial-gradient(circle at 50% 50%, #fff6df, #e0a050 80%);
+    box-shadow: 0 0 0 5px rgb(224 160 80 / 60%);
+    transform: scale(0.93);
   }
 
   .slot-face {
@@ -1798,14 +1838,19 @@ body:has(.run-end-screen) {
   }
 
   .dodge-slot {
-    grid-area: 2 / 3;
+    order: -1;
   }
 
   /* What is said stands above both thumbs. */
   .world-bottom,
   .is-fighting .world-bottom,
   .fight-opening {
-    bottom: 168px;
+    bottom: 186px;
+  }
+
+  /* Five skills need a third row. */
+  .play:has(.skill-slot:nth-of-type(7)) :is(.world-bottom, .fight-opening) {
+    bottom: 262px;
   }
 
   .world-offers {
@@ -1814,16 +1859,41 @@ body:has(.run-end-screen) {
   }
 }
 
+/* On a narrow phone the buttons stay clear of the stick. */
+@media (pointer: coarse) and (max-width: 385px) {
+  .skill-slots {
+    width: 206px;
+  }
+
+  .play .skill-slot {
+    width: 62px;
+  }
+
+  .play .strike-slot {
+    width: 74px;
+  }
+
+  .strike-slot .slot-face {
+    width: 70px;
+    height: 70px;
+  }
+}
+
 /* Held sideways there is room for words between the thumbs. */
 @media (pointer: coarse) and (min-width: 601px) {
+  .skill-slots {
+    width: 304px;
+  }
+
   .world-bottom,
   .is-fighting .world-bottom,
-  .fight-opening {
+  .fight-opening,
+  .play:has(.skill-slot:nth-of-type(7)) :is(.world-bottom, .fight-opening) {
     bottom: 12px;
   }
 
   .world-bottom {
-    max-width: calc(100% - 2 * 250px);
+    max-width: calc(100% - 2 * 324px);
   }
 
   .run-line,
