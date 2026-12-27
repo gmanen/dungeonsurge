@@ -77,7 +77,7 @@ class Beard:
             self.finish(chunk)
         return p
 
-    def locks(self, ways, base=200):
+    def locks(self, ways, base=200, root=0.45):
         """Single locks over it, the moustache too: (path of (angle, height, off), half width, lines, light) on his left, mirrored if last is -1."""
         h, was = self.h, self.h.base
         h.base = base
@@ -86,7 +86,7 @@ class Beard:
             p, n = self.at(fine[:, 0] * side, fine[:, 1], fine[:, 2])
             h.skins = [h.painted(w, lines, light, 0.7)]
             first = len(h.part.chunks)
-            h.blade(p, w * U, raw=True, up=n, root=0.45, belly=0.42, tip=0.02, thick=0.55, cup=0.15, fine=1.5, n=16, sides=9, straight=(0, 1))
+            h.blade(p, w * U, raw=True, up=n, root=root, belly=0.42, tip=0.02, thick=0.55, cup=0.15, fine=1.5, n=16, sides=9, straight=(0, 1))
             for c in h.part.chunks[first:]:
                 self.finish(c)
         h.base = was
