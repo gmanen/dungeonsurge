@@ -51,6 +51,11 @@ export const RegistrationSchema = z.strictObject({
   }),
   /** The building of the city (city.json) with this desk in it: from there one sets out. */
   hall: Id,
+  /**
+   * Who sits by the fire on the start screen before anybody has signed up: builds (presets.json, companions.json), the
+   * two behind the fire first. Nobody the player only meets later (meetings.json).
+   */
+  hearth: z.array(Id).min(1),
   /** The light at the desk. */
   light: TownLightSchema,
   /** What is said, from the first line to the last. */

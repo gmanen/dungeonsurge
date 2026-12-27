@@ -1,4 +1,4 @@
-/** Small formatting helpers shared by the HUD, the log and the setup screen. Pure. */
+/** Small formatting helpers shared by the HUD, the log and the workshop. Pure. */
 
 /** "burning-ground" -> "Burning ground". For ids the data gives no display name for. */
 export function titleCase(id: string): string {

@@ -17,7 +17,8 @@ import { ALL_SURFACES, surfaceFiles } from "./scene/surfaces.ts";
 import { townFiles } from "./scene/town.ts";
 import { folkFigure } from "./town/folk.ts";
 
-const figureFiles = (specs: readonly FigureSpec[]): string[] =>
+/** The files of these figures. */
+export const figureFiles = (specs: readonly FigureSpec[]): string[] =>
   specs.flatMap((spec) => {
     const source = spec.parts ?? spec.model;
     return source ? filesOf(source) : [];

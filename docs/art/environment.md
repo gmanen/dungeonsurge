@@ -414,7 +414,7 @@ and at the front: the party starts there, and the floor's edge must be seen.
 
 ## The city (`packages/content/data/city.json`)
 
-Open it with "Visit the city" on the start screen, or `?city` (`?city=evening` for the other light).
+Open it with "Visit the city" in the workshop, or `?city` (`?city=evening` for the other light).
 The party arrives at `start`, in the square.
 It is a fixed plan, not a generated one.
 
