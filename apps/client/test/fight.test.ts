@@ -15,7 +15,7 @@ import {
   ANY_WALK_KEYS,
   isPauseKey,
   skillSlotOf,
-  nearestFoe,
+  foeToStrike,
   stickWay,
   walkDirection,
   walkKeysLabel,
@@ -242,8 +242,33 @@ describe("fingers", () => {
     const state = {
       units: Object.fromEntries(all.map((u) => [u.id, u])),
       bodies: Object.fromEntries(all.map((u) => [u.id, { pos: { x: u.x, y: 0 } }])),
-    } as unknown as Parameters<typeof nearestFoe>[0];
-    expect(nearestFoe(state, "me", new Set(["unseen"]))).toEqual({ x: 4, y: 0 });
-    expect(nearestFoe(state, "me", new Set(["unseen", "near", "far"]))).toBeNull();
+    } as unknown as Parameters<typeof foeToStrike>[0];
+    expect(foeToStrike(state, "me", { hidden: new Set(["unseen"]) })).toBe("near");
+    expect(foeToStrike(state, "me", { hidden: new Set(["unseen", "near", "far"]) })).toBeNull();
+  });
+
+  it("whoever holds Strike stays with the one they fight, until they walk towards another", () => {
+    const who = (id: string, team: string, x: number) => ({ id, team, x, downed: false });
+    const at = (left: number, right: number) => {
+      const all = [
+        who("me", "players", 0),
+        who("left", "monsters", -left),
+        who("right", "monsters", right),
+      ];
+      return {
+        units: Object.fromEntries(all.map((u) => [u.id, u])),
+        bodies: Object.fromEntries(all.map((u) => [u.id, { pos: { x: u.x, y: 0 } }])),
+      } as unknown as Parameters<typeof foeToStrike>[0];
+    };
+    const west = { x: -1, y: 0 };
+    const east = { x: 1, y: 0 };
+    // The other comes a little nearer: no jumping to and fro.
+    expect(foeToStrike(at(1, 1.2), "me", { before: "right" })).toBe("right");
+    // The one being fought has run off, and somebody else is on top of them.
+    expect(foeToStrike(at(1, 4), "me", { before: "right" })).toBe("left");
+    // Of two as near, the one they walk towards, also when they fought the other.
+    expect(foeToStrike(at(1.2, 1), "me", { way: west })).toBe("left");
+    expect(foeToStrike(at(1, 1), "me", { before: "right", way: west })).toBe("left");
+    expect(foeToStrike(at(1, 1), "me", { before: "right", way: east })).toBe("right");
   });
 });
