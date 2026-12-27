@@ -46,8 +46,6 @@ export interface FightScreenOptions {
 /** The camera is this much closer than the whole arena, and follows the player this far. */
 const CLOSER = 1.3;
 const FOLLOW = 0.75;
-/** And closer still to a boss who comes in. */
-const ON_BOSS = 1.25;
 const CENTRE: Hex = { q: 0, r: 0 };
 
 export function openFightScreen(options: FightScreenOptions): FightScreen {
@@ -169,7 +167,10 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
     );
     const coming = view.coming();
     element.classList.toggle("is-boss-coming", coming !== null);
-    const seen = towardsBoss({ x: eye.x + give.x, y: eye.y + give.y, zoom }, coming, ON_BOSS);
+    const seen = towardsBoss({ x: eye.x + give.x, y: eye.y + give.y, zoom }, coming, {
+      width,
+      height,
+    });
     renderer.setCamera({ ...seen, x: seen.x + jolt.x, y: seen.y + jolt.y });
     for (const { at: flameAt, flame } of room.flames)
       stage.fire({

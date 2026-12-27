@@ -83,7 +83,7 @@ import {
   tapCommand,
   whereText,
 } from "./status.ts";
-import { closeShot, easeShot, type Shot } from "./shots.ts";
+import { LYING, clearOfWords, closeShot, easeShot, type Shot } from "./shots.ts";
 import { createTalk } from "./talk.ts";
 import { clockText, escapeHint, exploreHint, fightHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
@@ -154,8 +154,6 @@ const FACES_MS = 1500;
 /** In a talk the camera comes this much closer, and looks this share of the view past them: the words are below. */
 const CLOSER = 0.3;
 const ABOVE_WORDS = 0.13;
-/** And this much closer to a boss who comes in. */
-const ON_BOSS = 1.7;
 /** Somebody is spoken to from this near their fire (hexes). */
 const EARSHOT = 3.5;
 /** Whoever steps aside to listen has got there by then, or stays where they are (seconds). */
@@ -602,14 +600,31 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     };
   }
 
-  /** Who is there first, then whoever speaks, or what they speak of. */
+  /** Who is there first, then whoever speaks, or what they speak of; nobody stands behind the words. */
   function talkShot(at: Point, size: { width: number; height: number }): Shot {
-    if (!scene || scene.opening) return talkFrame(at, size);
+    const { shot, seen, tall } = subjectOf(at, size);
+    if (!scene) return shot;
+    const { party, meeting: here } = session.state;
+    const people = [...party, ...(here?.people ?? [])].map((who) => toPixels(who.pos));
+    const words = scene.element.offsetTop / size.height;
+    return clearOfWords(shot, seen, people, size, { middle: 0.5 - ABOVE_WORDS, words }, tall);
+  }
+
+  function subjectOf(
+    at: Point,
+    size: { width: number; height: number },
+  ): { shot: Shot; seen: Point; tall?: number } {
+    if (!scene || scene.opening) return { shot: talkFrame(at, size), seen: at };
     const { map, party, meeting: here } = session.state;
     const shown = met && scene.shows && map.props.find((p) => p.prop === scene!.shows);
-    if (shown) return closeShot(hexToPixel(shown.hex, WORLD_HEX), null, size);
+    if (shown) {
+      const lies = hexToPixel(shown.hex, WORLD_HEX);
+      return { shot: closeShot(lies, null, size), seen: lies, tall: LYING };
+    }
     const speaker = [...party, ...(here?.people ?? [])].find((p) => p.build.id === scene!.speaker);
-    return speaker ? closeShot(toPixels(speaker.pos), at, size) : talkFrame(at, size);
+    if (!speaker) return { shot: talkFrame(at, size), seen: at };
+    const seen = toPixels(speaker.pos);
+    return { shot: closeShot(seen, at, size), seen };
   }
 
   /** Lets the player's character stand where they hide nobody, then goes on with `begin`. */
@@ -1139,7 +1154,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     const coming = view?.coming() ?? null;
     element.classList.toggle("is-boss-coming", coming !== null);
-    const seen = towardsBoss({ ...camera, zoom }, coming, ON_BOSS);
+    const seen = towardsBoss({ ...camera, zoom }, coming, { width, height });
     renderer.setCamera({ ...seen, x: seen.x + jolt.x, y: seen.y + jolt.y });
     if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : triumph > 0 ? SLOW : 1);
 

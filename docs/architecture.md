@@ -769,7 +769,8 @@ the client needs to know something about the rules, add a query to `core`.
   meanwhile, the camera takes everybody who talks into the picture, and their faces are beside the
   words. The first time it begins a few steps from their fire; "Give me a moment" leaves a button
   to come back to it. The view (`run/shots.ts`) shows
-  everybody for the first line and then goes close to whoever speaks; they look at each other,
+  everybody for the first line and then goes close to whoever speaks, never so that
+  somebody stands behind the words (`clearOfWords`); they look at each other,
   but never away from the camera.
 - **The sign to the dungeon** (`town/sign.ts`, pure; `signFor` in `story.ts`): in a story's city a
   board at the edge of the picture points to the door, and stands over it once that is in sight; a
@@ -881,7 +882,7 @@ the client needs to know something about the rules, add a query to `core`.
     The renderer's `setCamera` sets the view centre and zoom.
   - _Bosses_ (`fight/boss.ts`, `fight/entrance.ts`). Whoever has `boss` in the data
     (a monster in `monsters.json`, or an elite in `encounters.json`) comes in before the
-    fight: the view goes there (`towardsBoss`), it draws back for the skill named as its
+    fight: the view goes there (`towardsBoss`, less close to a large one), it draws back for the skill named as its
     `entrance` and lets it go at nobody, its name appears, the view comes back. The
     rules know nothing of it: `FightView` does not step the fight meanwhile
     (`coming()`), so nobody can be hurt. A tap skips it, and who was seen once since the page

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createEntrance } from "../src/fight/entrance.ts";
+import { towardsBoss } from "../src/run/camera.ts";
 
 const STEP = 1 / 60;
 
@@ -52,5 +53,24 @@ describe("a boss comes in", () => {
 
   it("whoever was still tapping when it began does not skip it", () => {
     expect(play((t, e) => t < 0.2 && e.skip()).seconds).toBeGreaterThan(2);
+  });
+});
+
+describe("the view of a boss who comes in", () => {
+  const camera = { x: 0, y: 0, zoom: 1.8 };
+  const phone = { width: 390, height: 780 };
+  const at = { x: 500, y: 0 };
+
+  it("is closer to a small one than to a broad one", () => {
+    const small = towardsBoss(camera, { at, size: 1.3, close: 1 }, phone);
+    const broad = towardsBoss(camera, { at, size: 2, close: 1 }, phone);
+    expect(small.zoom).toBeGreaterThan(broad.zoom);
+    expect(broad.zoom).toBeGreaterThan(camera.zoom);
+  });
+
+  it("starts from where the view was, and goes less close on a low screen", () => {
+    expect(towardsBoss(camera, { at, size: 1, close: 0 }, phone)).toEqual(camera);
+    const low = towardsBoss(camera, { at, size: 1, close: 1 }, { width: 780, height: 390 });
+    expect(low.zoom).toBeLessThan(towardsBoss(camera, { at, size: 1, close: 1 }, phone).zoom);
   });
 });
