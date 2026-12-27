@@ -15,6 +15,7 @@ import {
   USE_CODE,
   walkDirection,
 } from "../fight/input.ts";
+import { panelsOver, type Box } from "../fight/clear.ts";
 import { pointsLeft } from "../guild/spend.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { count } from "../text.ts";
@@ -42,6 +43,7 @@ import {
   type Walker,
 } from "./walk.ts";
 import { leaving } from "./leave.ts";
+import { signTo } from "./sign.ts";
 import { Hand, type Usable } from "./use.ts";
 import { Ground, route } from "./way.ts";
 
@@ -72,6 +74,8 @@ export interface TownScreenOptions {
   from?: string | undefined;
   /** Somebody has learned something, on the card: `at` is their place in the party. Without it the card can only be looked at. */
   onBuild?: ((build: CharacterBuild, at: number) => void) | undefined;
+  /** What the sign says that points to the dungeon's door; none without it. */
+  sign?: string | null | undefined;
   onDungeon(): void;
   onBack(): void;
 }
@@ -88,6 +92,8 @@ const distance = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[
 const BESIDE = 3;
 /** Milliseconds of a frame for finding out where one can walk, until that is known. */
 const FINDS_OUT = 3;
+/** Seconds between two looks at where the panels lie. */
+const MEASURED = 0.5;
 /** The nearest to a place of all that `is` true for. */
 function nearestOf<T extends { at: Spot }>(
   from: Spot,
@@ -181,6 +187,48 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     },
     "Enter the dungeon",
   );
+  /** Where the dungeon is, for whoever has yet to find it: a tap walks there. */
+  const arrow = h("i", { class: "town-arrow", attrs: { "aria-hidden": "true" } });
+  const sign = h(
+    "button",
+    {
+      class: "town-sign",
+      attrs: { type: "button", "data-town": "sign", hidden: true, tabindex: -1 },
+      title: "The way there",
+      on: {
+        click: () => {
+          hand.stop();
+          goTo(clear(town, built, town.entrance.at));
+          sign.blur();
+        },
+      },
+    },
+    options.sign,
+    arrow,
+  );
+  /** Measuring the page is slow, and its panels hardly change. */
+  let panels: Box[] = [];
+  let signSize = { width: 0, height: 0 };
+  let measured = -Infinity;
+  function showSign(): void {
+    sign.hidden = !options.sign || card !== null || out !== null || !down.hidden;
+    if (sign.hidden) return;
+    const screen = host.getBoundingClientRect();
+    if (time - measured > MEASURED) {
+      measured = time;
+      panels = panelsOver(element);
+      signSize = { width: sign.offsetWidth, height: sign.offsetHeight };
+    }
+    const door = renderer.pagePoint(point(town.entrance.at));
+    const { at, angle } = signTo(
+      { x: door.x - screen.left, y: door.y - screen.top },
+      signSize,
+      screen,
+      panels,
+    );
+    sign.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
+    arrow.style.transform = `rotate(${angle.toFixed(3)}rad)`;
+  }
   /** What it does is what the first stands beside. */
   let usable: Usable | null = null;
   const useLabel = h("span");
@@ -252,6 +300,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     { class: "play world-screen" },
     host,
     stick?.element,
+    sign,
     h(
       "div",
       { class: "world-right" },
@@ -452,6 +501,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       }
     }
     renderer.setCamera(view);
+    showSign();
     renderer.setTimeScale(1);
     const { words, answer } = company;
     const say = (key: string, at: Spot, height: number): void => {

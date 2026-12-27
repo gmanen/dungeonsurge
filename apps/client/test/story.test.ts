@@ -12,7 +12,7 @@ import { nextLine } from "../src/guild/talk.ts";
 import { the } from "../src/run/log.ts";
 import { exploreHint, fightHint } from "../src/run/text.ts";
 import type { StorageLike } from "../src/setup/library.ts";
-import { loadStory, newStory, saveStory, STORY_KEY, storyAfter } from "../src/story.ts";
+import { loadStory, newStory, saveStory, signFor, STORY_KEY, storyAfter } from "../src/story.ts";
 
 const content = loadContent();
 const mina = register(content, { ...blankForm(content), name: "Mina" }, "mina");
@@ -29,6 +29,19 @@ describe("the story from the guild's desk on", () => {
   it("begins alone, with the door leading to the dungeon for newcomers", () => {
     expect(begun.party).toEqual([mina]);
     expect(content.territories.find((t) => t.id === begun.territory)?.newcomers).toBe(true);
+  });
+
+  it("a sign leads to the dungeon until the first run is done, and once when the door leads on", () => {
+    expect(signFor(content, begun)).toBe("The dungeon");
+    const fell = storyAfter(content, begun, state, {
+      ...runSummary(content, state),
+      complete: false,
+    });
+    expect(signFor(content, fell)).toBe("The dungeon");
+    expect(signFor(content, after)).toBe("Market cellars");
+    const storage = box();
+    saveStory(storage, { ...after, entered: true });
+    expect(signFor(content, loadStory(content, storage)!)).toBeNull();
   });
 
   it("goes on with the companions met on the way, who stay who they are", () => {

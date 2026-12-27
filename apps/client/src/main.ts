@@ -51,7 +51,7 @@ import { openEditor } from "./editor/screen.ts";
 import { DESK_FILES } from "./guild/desk.ts";
 import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
-import { loadStory, newStory, saveStory, storyAfter, type Story } from "./story.ts";
+import { loadStory, newStory, saveStory, signFor, storyAfter, type Story } from "./story.ts";
 import { openTownScreen, type TownScreen } from "./town/screen.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
@@ -282,6 +282,7 @@ async function boot(
         light,
         from,
         onBuild: story ? learned : undefined,
+        sign: story ? signFor(content, story) : null,
         onDungeon: () => {
           townScreen = null;
           void startRun();
@@ -328,6 +329,10 @@ async function boot(
       return;
     }
     if (session !== run) return;
+    if (story) {
+      story = { ...story, entered: true };
+      saveStory(browserStorage(), story);
+    }
     mixer.open(run.state.party.map((m) => m.build.id));
     if (run.state.outcome !== null) showRunEnd(run);
     else showRun(run, renderer);

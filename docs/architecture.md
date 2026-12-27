@@ -771,6 +771,10 @@ the client needs to know something about the rules, add a query to `core`.
   to come back to it. The view (`run/shots.ts`) shows
   everybody for the first line and then goes close to whoever speaks; they look at each other,
   but never away from the camera.
+- **The sign to the dungeon** (`town/sign.ts`, pure; `signFor` in `story.ts`): in a story's city a
+  board at the edge of the picture points to the door, and stands over it once that is in sight; a
+  tap walks there. Only until the first run is done, and after that until the party has been once
+  where the door leads now (`Story.entered`).
 - **What newcomers are told** (`fightHint`, `exploreHint` in `run/text.ts`): one line at the bottom,
   one thing in each of the first fights. Only in a territory for `newcomers`.
 - **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and

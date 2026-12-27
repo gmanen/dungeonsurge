@@ -596,6 +596,48 @@
   display: none;
 }
 
+/* The way to the dungeon, for whoever has yet to find it. */
+.play .town-sign {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+  min-height: 44px;
+  border-image-source: url("./ui/paper.svg");
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: calc(22 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.play .town-sign:hover:not(:disabled) {
+  border-image-source: url("./ui/paper.svg");
+  filter: brightness(1.12);
+}
+
+.play .town-sign[hidden] {
+  display: none;
+}
+
+.town-arrow {
+  flex: none;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  background: #8c2f1d;
+  clip-path: polygon(0 34%, 52% 34%, 52% 6%, 100% 50%, 52% 94%, 52% 66%, 0 66%);
+}
+
+@media (max-width: 600px) {
+  .play .town-sign {
+    font-size: 20px;
+  }
+}
+
 /* The party rests: night falls round it, and its health comes back. */
 .run-rest {
   position: absolute;
