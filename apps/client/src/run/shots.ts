@@ -10,16 +10,11 @@ const TO_CAMERA = screenToGround({ x: 0, y: 1 });
 const AHEAD = Math.atan2(TO_CAMERA.y, TO_CAMERA.x);
 /** Turned farther from the camera than this, a face is not seen any more. */
 const PROFILE = (58 * Math.PI) / 180;
-/** The view lies so far between whoever speaks and whom they speak to. */
-const BETWEEN = 0.3;
-/** Somebody standing is seen from here up, something lying on the floor from there. */
-const CHEST = 1.1 * UNIT;
-const FLOOR = 0.2 * UNIT;
 /** So many screen pixels, across and up, are for each time closer. */
 const ROOM = { across: 125, up: 230 };
 const CLOSEST = 3.3;
 /** About 1 - e^-k of the way to the next shot each second. */
-const UNHURRIED = 3.2;
+const UNHURRIED = 5;
 
 /** The turn (radians, on the ground) of somebody who looks from `from` at `to`, but not away from the camera. */
 export function facing(from: Point, to: Point): number {
@@ -33,50 +28,93 @@ export interface Shot {
   zoom: number;
 }
 
-/** Close to somebody who speaks to `to`, or, without `to`, to something on the floor. */
-export function closeShot(
-  who: Point,
-  to: Point | null,
-  size: { width: number; height: number },
-): Shot {
-  const flat = { x: 0, y: 0, width: 0, height: 0, zoom: 1 };
-  const up = viewToWorld(flat, { x: 0, y: -(to ? CHEST : FLOOR) });
-  const across = to ? { x: (to.x - who.x) * BETWEEN, y: (to.y - who.y) * BETWEEN } : { x: 0, y: 0 };
+/** Somebody or something in the picture: where it is on the ground, how tall, and how far to each side. */
+export interface Subject {
+  at: Point;
+  tall: number;
+  half: number;
+}
+
+/** Somebody on their feet, with their elbows and what they hold. */
+export const standing = (at: Point): Subject => ({ at, tall: 1.9 * UNIT, half: 0.5 * UNIT });
+export const lying = (at: Point): Subject => ({ at, tall: 0.4 * UNIT, half: UNIT });
+export const burning = (at: Point): Subject => ({ at, tall: 0.8 * UNIT, half: 0.4 * UNIT });
+
+/** The free part of the picture, as shares of its width and height: under the buttons, over the words. */
+const FREE = { side: 0.03, top: 0.06, under: 0.05 };
+/** Somebody else comes into the picture whole if it needn't be smaller than this for them (a share). */
+const FOR_OTHERS = 0.85;
+const FLAT = { x: 0, y: 0, width: 0, height: 0, zoom: 1 };
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** What they take up together on screen, at zoom 1. */
+function boxOf(subjects: readonly Subject[]): Box {
+  const each = subjects.map(({ at, tall, half }) => {
+    const foot = worldToView(FLAT, at);
+    const top = worldToView(FLAT, at, tall).y;
+    return { left: foot.x - half, right: foot.x + half, top, bottom: foot.y };
+  });
   return {
-    middle: { x: who.x + across.x + up.x, y: who.y + across.y + up.y },
-    zoom: Math.min(CLOSEST, size.width / ROOM.across, size.height / ROOM.up),
+    left: Math.min(...each.map((b) => b.left)),
+    right: Math.max(...each.map((b) => b.right)),
+    top: Math.min(...each.map((b) => b.top)),
+    bottom: Math.max(...each.map((b) => b.bottom)),
   };
 }
 
-/** Room under somebody's feet, and over the head of whoever is looked at (shares of the view's height). */
-const UNDER = 0.05;
-const HEADROOM = 0.06;
-const STANDING = 1.9 * UNIT;
-export const LYING = 0.4 * UNIT;
-
 /**
- * The shot, lowered so far that the words cover none of the `people` in it, as long as `seen`, whom
- * it is about and who is so `tall`, stays in the picture. On screen (shares of its height) its middle is shown at
- * `middle`, and the words begin at `words`.
+ * As close as all of `subjects` allow, whole and clear of the words. `others` who stand near come
+ * in too where that costs little, the nearest first, so that nobody is cut in two at the edge. On
+ * screen (shares of its height) the shot's middle is shown at `middle`, and the words begin at `words`.
  */
-export function clearOfWords(
-  shot: Shot,
-  seen: Point,
-  people: readonly Point[],
+export function shotOf(
+  subjects: readonly Subject[],
+  others: readonly Subject[],
   size: { width: number; height: number },
   on: { middle: number; words: number },
-  tall = STANDING,
 ): Shot {
-  const view = { ...shot.middle, width: 0, height: 0, zoom: shot.zoom };
-  const place = (p: Point, tall = 0) => {
-    const { x, y } = worldToView(view, p, tall);
-    return { x: x + size.width / 2, y: y + size.height * on.middle };
+  const free = {
+    width: size.width * (1 - 2 * FREE.side),
+    top: size.height * FREE.top,
+    bottom: size.height * (on.words - FREE.under),
   };
-  const feet = people.map((p) => place(p)).filter(({ x }) => x > 0 && x < size.width);
-  const covered = Math.max(0, ...feet.map(({ y }) => y - size.height * (on.words - UNDER)));
-  const room = Math.max(0, place(seen, tall).y - size.height * HEADROOM);
-  const down = viewToWorld({ ...view, x: 0, y: 0 }, { x: 0, y: Math.min(covered, room) });
-  return { ...shot, middle: { x: shot.middle.x + down.x, y: shot.middle.y + down.y } };
+  const zoomFor = (box: Box): number =>
+    Math.min(
+      CLOSEST,
+      size.width / ROOM.across,
+      size.height / ROOM.up,
+      free.width / (box.right - box.left),
+      Math.max(1, free.bottom - free.top) / (box.bottom - box.top),
+    );
+  let taken = [...subjects];
+  let box = boxOf(taken);
+  const least = zoomFor(box) * FOR_OTHERS;
+  const [x, y] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2];
+  const far = (one: Subject): number => {
+    const at = worldToView(FLAT, one.at);
+    return Math.hypot(at.x - x, at.y - y);
+  };
+  for (const one of [...others].sort((a, b) => far(a) - far(b))) {
+    const wider = boxOf([...taken, one]);
+    if (zoomFor(wider) < least) continue;
+    taken = [...taken, one];
+    box = wider;
+  }
+  const zoom = zoomFor(box);
+  const down = ((free.top + free.bottom) / 2 - size.height * on.middle) / zoom;
+  return {
+    middle: viewToWorld(FLAT, {
+      x: (box.left + box.right) / 2,
+      y: (box.top + box.bottom) / 2 - down,
+    }),
+    zoom,
+  };
 }
 
 /** The shot `seconds` later on its way to another one: without hurry. */

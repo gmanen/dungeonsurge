@@ -254,6 +254,16 @@ def stout():
     return Planes(out, front, BACK, mouth=7.6, nose=13.4, round=2.05, rise=0.6, cheek=(5.0, 11.0), nosed=nose, breadth=1.7)
 
 
+@lru_cache
+def dashing():
+    """A young man who knows how he looks: long and slim, high cheekbones over cheeks that are nearly flat, a clear corner to the jaw and
+    a narrow chin that is cut straight; a long straight nose with a fine tip that looks a little up."""
+    out = [(0, 2.4), (0.45, 3.7), (0.9, 4.4), (1.7, 5.4), (2.6, 6.3), (3.8, 7.5), (5.5, 9.0), (7.2, 10.2), (8.8, 11.1), (11, 11.9), (14, 12.6), (18, 13.3), (24, 13.9), (29, 14.1), (33, 13.2), (36.5, 11.1), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.6), (0.4, 12.0), (1.0, 12.8), (2.0, 13.3), (3.6, 13.3), (6, 13.9), (9, 14.4), (12, 14.3), (15, 13.6), (18, 13.1), (21.5, 13.9), (26, 13.9), (31, 13.0), (36, 10.6), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    nose = [(10.8, 0), (11.6, 0.5), (12.4, 1.75), (13.1, 2.85), (13.7, 3.05), (14.5, 2.65), (16.0, 2.0), (17.8, 1.35), (19.8, 0.6), (22.4, 0)]
+    return Planes(out, front, BACK, mouth=7.5, nose=13.5, round=1.92, rise=0.8, cheek=(6.0, 11.5), nosed=nose)
+
+
 def under_chin(head, fine=0.0015):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light

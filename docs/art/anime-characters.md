@@ -1162,6 +1162,14 @@ What Dorn, a stout man past fifty, taught:
 - **What always lies under something else is left out** (`unseen` in `dorn.py`): the coat under its yoke, the sleeve under the shoulder.
 - **Put him beside his old picture before anything else is judged.** Whoever knows him has to know him again.
 
+What Finch, a slim young man with longer hair, taught:
+
+- **Smooth hair to the collar makes a woman of him.** What keeps a young man: a chin cut straight and a clear corner to the jaw, firm level brows, and hair in storeys with ragged ends, a lower layer into the collar, a shorter one over it that turns out, two or three broken locks on top.
+- **A wave needs a parting.** Every lock of it starts there (`wave` in `finch.py`), goes up, over the crown and down, and none ends where its neighbour does. The hairline climbs into the parting; a level one looks like the rim of a cap.
+- **The front lock passes beside the eye** in the pure profile too, not only from the front.
+- **A sash is rolls, not lines.** Three swellings side by side, none level (`rolls` in `finch.py`), take the light calmly; shallow creases pressed into a flat band broke the shade into spots.
+- **Pulls across a tight vest look like a drawn moustache.** Leave them out, and keep the ones that run down into the belt.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).

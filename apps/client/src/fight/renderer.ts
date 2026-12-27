@@ -157,6 +157,8 @@ export interface FightRenderer {
   setWindups(windups: ReadonlyMap<UnitId, Windup>): void;
   /** How fast the figures move: 0 while the game is paused. */
   setTimeScale(scale: number): void;
+  /** Whether health and statuses are written over everybody's head. */
+  setBars(on: boolean): void;
   setCamera(camera: Camera): void;
   /** The canvas size in CSS pixels. */
   screenSize(): { width: number; height: number };
@@ -255,6 +257,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
 
   let model: FightModel | null = null;
   let positions: ReadonlyMap<UnitId, Placed> = new Map();
+  let barsOn = true;
   let windups: ReadonlyMap<UnitId, Windup> = new Map();
   let camera: Camera = { x: 0, y: 0, zoom: 1 };
   let labels = new Map<UnitId, UnitLabel>();
@@ -412,7 +415,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       rings.ring(placed, radius, 2.5, { color, alpha: 0.95 });
       radius += size * 0.11;
     }
-    writeBars(m, unit, token);
+    if (barsOn) writeBars(m, unit, token);
   }
 
   /** The health bar over a unit's head, with its statuses. */
@@ -727,6 +730,9 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     },
     setWindups(next) {
       windups = next;
+    },
+    setBars(on) {
+      barsOn = on;
     },
     setTimeScale(scale) {
       stage.timeScale = scale;
