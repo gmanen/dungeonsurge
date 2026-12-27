@@ -59,6 +59,7 @@ import { standAside } from "./aside.ts";
 import {
   easeLean,
   followCamera,
+  towardsBoss,
   leanTowards,
   ZOOM_START,
   zoomCamera,
@@ -82,6 +83,7 @@ import {
   tapCommand,
   whereText,
 } from "./status.ts";
+import { closeShot, easeShot, type Shot } from "./shots.ts";
 import { createTalk } from "./talk.ts";
 import { clockText, escapeHint, exploreHint, fightHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
@@ -152,6 +154,8 @@ const FACES_MS = 1500;
 /** In a talk the camera comes this much closer, and looks this share of the view past them: the words are below. */
 const CLOSER = 0.3;
 const ABOVE_WORDS = 0.13;
+/** And this much closer to a boss who comes in. */
+const ON_BOSS = 1.7;
 /** Somebody is spoken to from this near their fire (hexes). */
 const EARSHOT = 3.5;
 /** Whoever steps aside to listen has got there by then, or stays where they are (seconds). */
@@ -237,7 +241,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let facesSince = 0;
   /** From 0, the usual view, to 1, as close as in a talk. */
   let close = 0;
-  let framed: { middle: Point; zoom: number } | null = null;
+  let framed: Shot | null = null;
 
   // --- elements -------------------------------------------------------------------
 
@@ -575,7 +579,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   }
 
   /** The zoom at which everybody around the player who talks is in the picture, and its middle. */
-  function talkFrame(at: Point, size: { width: number; height: number }) {
+  function talkFrame(at: Point, size: { width: number; height: number }): Shot {
     const { party, meeting: here } = session.state;
     const near = [...party, ...(here?.people ?? [])]
       .map((who) => toPixels(who.pos))
@@ -596,6 +600,16 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         (size.height * TALK_ROOM.up) / Math.max(1, bottom - top),
       ),
     };
+  }
+
+  /** Who is there first, then whoever speaks, or what they speak of. */
+  function talkShot(at: Point, size: { width: number; height: number }): Shot {
+    if (!scene || scene.opening) return talkFrame(at, size);
+    const { map, party, meeting: here } = session.state;
+    const shown = met && scene.shows && map.props.find((p) => p.prop === scene!.shows);
+    if (shown) return closeShot(hexToPixel(shown.hex, WORLD_HEX), null, size);
+    const speaker = [...party, ...(here?.people ?? [])].find((p) => p.build.id === scene!.speaker);
+    return speaker ? closeShot(toPixels(speaker.pos), at, size) : talkFrame(at, size);
   }
 
   /** Lets the player's character stand where they hide nobody, then goes on with `begin`. */
@@ -709,8 +723,13 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       turns: () => figureTurns(session.state),
       hidden: () => hiddenUnits(session.state, session.visible(), session.explored()),
     });
-    replace(fightLayer, view.flash, view.opening, view.bar);
+    replace(fightLayer, view.flash, view.boss, view.opening, view.bar);
     element.classList.add("is-fighting");
+    // A boss who comes in needs no other announcement.
+    if (view.coming()) {
+      banner.classList.remove("is-on");
+      bannerUntil = 0;
+    }
     held.clear();
     click = undefined;
     wanted = null;
@@ -1093,8 +1112,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       lean = easeLean(lean, towards, seconds);
     }
     // In a talk: whoever talks around the fire, over what is said.
+    if (close === 0) framed = null;
     close = Math.max(0, Math.min(1, close + (scene ? seconds : -seconds) / 0.8));
-    if (scene) framed = talkFrame(at, { width, height });
+    if (scene) {
+      const next = talkShot(at, { width, height });
+      framed = framed ? easeShot(framed, next, seconds) : next;
+    }
     const center = scene && framed ? framed.middle : at;
     const zoom = camera.zoom + ((framed?.zoom ?? camera.zoom) - camera.zoom) * close;
     const under = scene
@@ -1115,7 +1138,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       );
     camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
-    renderer.setCamera({ x: camera.x + jolt.x, y: camera.y + jolt.y, zoom });
+    const coming = view?.coming() ?? null;
+    element.classList.toggle("is-boss-coming", coming !== null);
+    const seen = towardsBoss({ ...camera, zoom }, coming, ON_BOSS);
+    renderer.setCamera({ ...seen, x: seen.x + jolt.x, y: seen.y + jolt.y });
     if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : triumph > 0 ? SLOW : 1);
 
     const fighting = new Set(

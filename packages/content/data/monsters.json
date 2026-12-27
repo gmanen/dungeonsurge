@@ -189,6 +189,7 @@
     "distance": 1.5,
     "toughness": 5.5,
     "steady": true,
+    "boss": { "entrance": "war-cry" },
     "skills": ["war-cry", "ground-slam"],
     "tags": ["goblin"]
   },
@@ -540,6 +541,7 @@
     "distance": 1.5,
     "toughness": 5,
     "steady": true,
+    "boss": { "entrance": "hammer-fall" },
     "skills": ["hammer-fall"],
     "tags": ["goblin"]
   },
@@ -677,6 +679,7 @@
     "skills": ["pounce", "web-spit"],
     "tags": ["beast"],
     "armor": 1,
-    "steady": true
+    "steady": true,
+    "boss": { "entrance": "pounce" }
   }
 ]

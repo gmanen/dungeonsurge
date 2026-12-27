@@ -25,6 +25,7 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
     Object.entries(monster.stats).map(([id, value]) => [id, value + (elite ? statBonus : 0)]),
   );
   const { move, damage, stat } = monster.attack;
+  const boss = elite?.boss ?? monster.boss;
   return {
     name: elite?.name ?? monster.name,
     kind: "monster",
@@ -41,6 +42,7 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
     loadout: known.filter((id) => index.skills.get(id)?.kind === "active"),
     passives,
     onHit: [],
+    ...(boss && { boss }),
     tags: [...monster.tags, ...(elite ? [ELITE_TAG] : [])],
   };
 }

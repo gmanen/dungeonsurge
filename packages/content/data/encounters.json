@@ -336,7 +336,8 @@
         },
         "elite": {
           "name": "The Gatekeeper",
-          "extraSkills": ["shield-block", "bone-shield"]
+          "extraSkills": ["shield-block", "bone-shield"],
+          "boss": { "entrance": "bone-shield" }
         }
       },
       {

@@ -431,9 +431,10 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     const wide = Math.max(width, shown.length * (dot * 2 + 4));
     bars.push({ x: head.x, bottom: y + height, w: wide, h: token.head - 8 * k + height });
     hud.add(LEVEL.bars, (pen) => {
-      pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio, unit.team));
+      // A boss has its health across the top of the screen (boss.ts).
+      if (!unit.boss) pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio, unit.team));
       const middle = y + height / 2;
-      if (unit.tags.includes("elite"))
+      if (unit.tags.includes("elite") && !unit.boss)
         pen.star({ x: head.x - width / 2 - 8 * k, y: middle }, 6 * k, THEME.elite);
       if (tag) {
         const at = { x: head.x + width / 2 + 7 * k, y: middle };

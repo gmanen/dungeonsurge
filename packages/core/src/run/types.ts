@@ -15,7 +15,7 @@
  * Coordinates: the dungeon is a hex map in axial coordinates; points are
  * `Vec`s from space.ts (hexToWorld). Fights use the same.
  */
-import type { CharacterBuild, ItemInstance } from "@dungeonsurge/content";
+import type { CharacterBuild, EliteSpec, ItemInstance } from "@dungeonsurge/content";
 import type { CombatEvent, CombatInput, CombatState, UnitId } from "../combat/types.ts";
 import type { HexKey } from "../grid.ts";
 import type { Hex } from "../hex.ts";
@@ -64,7 +64,7 @@ export interface PlacedProp {
 /** A monster of a group, at home or not, alive or not. */
 export interface GroupMonster {
   monster: string;
-  elite?: { name: string; extraSkills: string[] };
+  elite?: EliteSpec;
   /** Where it waits while asleep. */
   home: Hex;
   down: boolean;
