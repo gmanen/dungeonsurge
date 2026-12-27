@@ -129,6 +129,10 @@ another file, `python tools/props/split.py` is enough, without Blender.
   swords on a wall with nothing to carry them.
 - The check cannot tell whether a part makes sense, nor see models written in
   TypeScript. Look at each strap, hinge, chain and bracket and name what it holds.
+- A figure of stone or silk (`stone_guard`, `cocoon_sitting` in `remade.py`) is a body of `capsule`s and `blob`s
+  melted together, plate for plate, or as one and pulled taut (`wrapped`). `bands` winds thread round it: the
+  way is the hull of a cut through the body, so it runs straight over the hollows. Few broad bands read as a
+  cocoon by torchlight; many fine ones become a black tangle, because each gets an outline.
 - What a town sells, stores and hangs up is in `goods.py`: fruit, cabbages, pumpkins, bottles, sacks, casks,
   pails, notices. Each is made with a seed, and `lying` tips a number of them into a box, large ones first,
   each to where it comes to rest. A grid of equal balls is what made the old market look cheap.

@@ -386,42 +386,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   statue: {
     wall: true,
     build(b) {
-      b.add("stone", box(0.95, 0.24, 0.95), DARK_STONE, { at: [0, 0.12, 0] });
-      b.add("stone", box(0.76, 0.22, 0.76), STONE, { at: [0, 0.34, 0] });
-      for (const x of [-0.13, 0.13])
-        b.add("stone", limb(0.13, 0.1, 0.56, 9), PALE, { at: [x, 1.0, 0] });
-      b.add(
-        "stone",
-        turned(
-          [
-            [0.3, 0.78],
-            [0.22, 1.02],
-            [0.21, 1.14],
-            [0.3, 1.42],
-            [0.24, 1.58],
-            [0.09, 1.62],
-            [0.001, 1.6],
-          ],
-          14,
-        ),
-        PALE,
-        {
-          scale: [1, 1, 0.72],
-        },
-      );
-      for (const x of [-1, 1]) b.add("stone", ball(0.15, 9), PALE, { at: [x * 0.31, 1.5, 0] });
-      b.add("stone", limb(0.09, 0.07, 0.44, 8), PALE, {
-        at: [0.31, 1.44, 0.05],
-        turn: [-0.5, 0, -0.35],
-      });
-      b.add("stone", limb(0.09, 0.08, 0.2, 8), PALE, {
-        at: [-0.33, 1.44, 0],
-        turn: [-0.3, 0, -0.2],
-      });
-      // Its greatsword, point down; its head lies at its feet.
-      b.add("stone", box(0.1, 0.92, 0.04), STONE, { at: [0.06, 0.94, 0.34] });
-      b.add("stone", box(0.36, 0.06, 0.07), STONE, { at: [0.06, 1.3, 0.34] });
-      b.add("stone", ball(0.17, 10), PALE, { at: [-0.5, 0.15, 0.6], turn: [0.6, 0, 0.9] });
+      b.worn("stone-guard");
       stones(b, 5, 0.8, 0.1, 77);
       web(b, [0.42, 1.5, 0.12], [-0.12, -0.75, 0.24], [-0.55, -0.1, 0.18]);
     },

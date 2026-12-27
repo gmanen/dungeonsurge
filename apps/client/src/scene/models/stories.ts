@@ -20,7 +20,6 @@ import {
   type Triple,
 } from "../shapes.ts";
 import { hanging, rope, straw, supper, tankard } from "./craft.ts";
-import { cocoon } from "./relics.ts";
 import { REMAINS } from "./remains.ts";
 import {
   DARK_STONE,
@@ -441,19 +440,7 @@ export const STORIES: Readonly<Record<string, PropModel>> = {
     wall: true,
     flames: [{ at: [0, 0.6, 0.4], size: 0.7, covered: true, reach: 5 }],
     build(b) {
-      b.add("cloth", cocoon(), "#8d7a62", { at: [0, 0.52, 0], turn: [0, 0.4, 0.1], scale: 1.2 });
-      b.add("glow", put(ball(0.1, 12), { scale: [0.9, 1.3, 0.35] }), "#ffb45a", {
-        at: [0.03, 0.5, 0.3],
-      });
-      for (const [x, y, w] of [
-        [0, 0.58, 0.3],
-        [0.02, 0.46, 0.28],
-        [0.03, 0.39, 0.24],
-      ] as const)
-        b.add("plain", box(w, 0.022, 0.012), "#6d5a44", {
-          at: [x, y, 0.345],
-          turn: [0, 0, x * 6 - 0.08],
-        });
+      b.worn("cocoon-lit", { at: [0, 0, 0.02] });
       web(b, [0, 0.03, 0], [0.95, 0, 0.1], [-0.1, 0, 0.85]);
       web(b, [0, 0.03, 0], [-0.1, 0, 0.85], [-0.95, 0, -0.1]);
       web(b, [0.1, 1.1, -0.1], [0.7, 0.5, -0.4], [-0.6, 0.6, -0.4]);
