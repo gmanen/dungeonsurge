@@ -249,7 +249,7 @@ EYES["weary"] = {
     "iris": (0, -4, 148, 154),
     "second": "#c8964a",
     "fold": ([(-150, 138), (-44, 160), (86, 156), (228, 108)], [1, 9, 10, 1]),
-    "brow": ([(-280, 190), (-120, 222), (96, 224), (306, 158)], [54, 84, 66, 8]),
+    "brow": ([(-284, 188), (-120, 226), (96, 228), (316, 150)], [66, 104, 84, 10]),
     "points": [(1.0, (46, -6), 38)],
     "shut": ([(-240, 0), (-114, -52), (40, -72), (186, -60), (276, -26)], [5, 20, 28, 24, 4]),
 }
@@ -746,7 +746,7 @@ FACES = {
     "quill": dict(x=0.0412, y=0.0953, eyes="eager", mouth="eager", deep=dict(), effort=dict(deep=dict(lid=34, tilt=54, flat=56, rise=46, iris=0.95, pupil=0.74, glint=0.8), mouth="set", brows=(198, -108, -104)), pleased=dict(deep=dict(lid=2, tilt=-10, rise=66, pupil=1.15, glint=1.5), mouth="beam", brows=(-10, 40, 34), blush=0.55), nose="small", brows=(0, 6, 0), blush=0.42, flush=(0.0465, 0.0545, 0.015, 0.006), freckles="bridge"),
     "odo": dict(x=0.0384, y=0.0940, eyes="patient", mouth="calm", deep=dict(rise=16), smile=0.0022, wide=1.5, nose="strong", brows=(-14, 14, 18), blush=0.0, lines="worn"),
     "finch": dict(x=0.0386, y=0.0945, eyes="roguish", mouth="soft", deep=dict(rise=10), nose="strong", brows=(0, 26, 6), smile=0.0004, smirk=0.0034, wide=1.3, blush=0.08, pleased=CLOSED),
-    "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, lines="worn"),
+    "dorn": dict(x=0.0376, y=0.0942, eyes="weary", mouth="still", deep=dict(), pleased=dict(deep=dict(lid=12, tilt=-14, rise=100, pupil=1.1, glint=1.4)), nose="strong", brows=(24, 2, -4), smirk=0.0, wide=1.0, blush=0.0, broad=1.45, lines="weathered"),
     "brakk": dict(x=0.0384, y=0.0935, eyes="dauntless", mouth="still", deep=dict(), pleased=dict(blush=0.0), smirk=0.0024, wide=1.5, nose="strong", brows=(26, 0, -8), blush=0.0),
     "hale": dict(x=0.0380, y=0.0945, eyes="steady", mouth="still", nose="drawn", brows=(72, -18, -24), smirk=-0.0006, wide=1.45, blush=0.0, lines="worn", hard=True, scar=True),
     "rhosyn": dict(x=0.0388, y=0.0925, eyes="keen", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0038, wide=1.25, deep=dict(lid=10, rise=64, pupil=1.12, glint=1.4)), nose="drawn", brows=(40, 0, -6), smirk=0.0016, wide=1.25, blush=0.0),
@@ -798,7 +798,7 @@ for _how, _who in HURT.items():
 # Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", *CHOSEN)
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", *CHOSEN)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
@@ -1212,15 +1212,17 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         else:
             c.lay(c.shape([(0.0040, 0.0960), (0.0058, 0.0890), (0.0050, 0.0780), (0.0022, 0.0780)]), (172, 172, 172), SKIN, 0.36)
             c.lay(c.shape([(0.0050, 0.0780), (0.0078, 0.0650), (0.0052, 0.0596), (0.0004, 0.0592), (0.0026, 0.0660), (0.0022, 0.0780)]), (172, 172, 172), SKIN, 0.75)
-        c.lay(c.shape(stroke([(-0.0050, 0.0606), (-0.0008, 0.0586), (0.0044, 0.0594), (0.0074, 0.0628)], [0.0002, 0.0017, 0.0014, 0.0003])), (84, 84, 84), SKIN)
+        k = f.get("broad", 1)
+        c.lay(c.shape(stroke([(-0.0050 * k, 0.0606), (-0.0008, 0.0586), (0.0044 * k, 0.0594), (0.0074 * k, 0.0628)], [0.0002, 0.0017, 0.0014, 0.0003])), (84, 84, 84), SKIN)
     if f.get("lines") == "lean":
         # A stroke under each eye.
         for m in (-1, 1):
             c.lay(c.shape(stroke([(m * 0.0230, 0.0765), (m * 0.0320, 0.0735), (m * 0.0410, 0.0750)], [0.0002, 0.0006, 0.0002])), (160, 160, 160), SKIN, 0.4)
-    if f.get("lines") == "worn":
-        # Fifty years: hollow cheeks in flat shade, a stroke from the nose, one under each eye, one on the brow.
+    if f.get("lines") in ("worn", "weathered"):
+        # Fifty years: hollow cheeks in flat shade, a stroke from the nose, one under each eye, one on the brow. A stout man has no hollows.
         for m in (-1, 1):
-            c.lay(c.shape([(m * 0.0740, 0.0760), (m * 0.0600, 0.0640), (m * 0.0490, 0.0480), (m * 0.0620, 0.0590)]), (168, 168, 168), SKIN, 0.55)
+            if f["lines"] == "worn":
+                c.lay(c.shape([(m * 0.0740, 0.0760), (m * 0.0600, 0.0640), (m * 0.0490, 0.0480), (m * 0.0620, 0.0590)]), (168, 168, 168), SKIN, 0.55)
             c.lay(c.shape(stroke([(m * 0.0125, 0.0600), (m * 0.0190, 0.0530), (m * 0.0205, 0.0440)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.9)
             c.lay(c.shape(stroke([(m * 0.0230, 0.0770), (m * 0.0340, 0.0735), (m * 0.0450, 0.0760)], [0.0002, 0.0009, 0.0002])), (128, 128, 128), SKIN, 0.8)
         c.lay(c.shape(stroke([(0.0060, 0.1130), (0.0052, 0.1200), (0.0068, 0.1270)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.8)

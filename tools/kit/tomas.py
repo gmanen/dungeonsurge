@@ -14,7 +14,7 @@ import legwear
 import relief
 from body import CHIN, HEAD_Z, head_point, on_torso, trunk
 from brakk import roll
-from dorn import beard
+from shaggy import beard
 from drawn import tone, under, wedge
 from hair import Hair
 from heads import head
