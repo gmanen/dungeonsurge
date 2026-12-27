@@ -10,8 +10,8 @@ const bone = (name: string, parent: Object3D, x: number, y: number, z: number): 
   return o;
 };
 
-/** Hips, legs and a robe to the ankles, half a unit from joint to joint. */
-function robed(hipsAt: number) {
+/** Hips, legs and a robe to the ankles, or cloth that `folds` and ends higher; half a unit from joint to joint. */
+function robed(hipsAt: number, folds = -0.5, hem = -0.4) {
   const scene = new Object3D();
   const hips = bone("hips", scene, 0, hipsAt, 0);
   const limbs = new Map<string, Object3D>();
@@ -28,8 +28,8 @@ function robed(hipsAt: number) {
       ["Back", -0.1],
     ] as const) {
       bone(`${side}${half}Follow80`, hips, 0.1 * m, 0.1, z);
-      const drop = bone(`${side}${half}Drop0`, hips, 0.1 * m, -0.5, z);
-      bone(`${side}${half}Hem`, drop, 0, -0.4, 0);
+      const drop = bone(`${side}${half}Drop0`, hips, 0.1 * m, folds, z);
+      bone(`${side}${half}Hem`, drop, 0, hem, 0);
     }
   }
   const lap = laps(scene, hips, (name) => limbs.get(name) ?? null)!;
@@ -59,6 +59,23 @@ describe("long cloth", () => {
     // In front it goes over the knee.
     expect(at("leftFrontDrop0").y).toBeGreaterThan(at("leftLowerLeg").y);
     expect(at("leftFrontDrop0").z).toBeGreaterThan(0.3);
+  });
+
+  it("keeps the back of a short coat behind a raised thigh, or its lining would show", () => {
+    const raise = (limbs: Map<string, Object3D>): void => {
+      for (const side of ["left", "right"])
+        limbs
+          .get(`${side}UpperLeg`)!
+          .quaternion.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+    };
+    const [coat, robe] = [robed(0.1, -0.15, -0.1), robed(0.1)];
+    for (const { limbs, lap } of [coat, robe]) {
+      raise(limbs);
+      lap(1, 0, 1);
+    }
+    expect(coat.at("rightBackDrop0").z).toBeLessThan(-0.1);
+    // A robe is long enough to go along below the thigh, and closes the side.
+    expect(robe.at("rightBackDrop0").z).toBeGreaterThan(0);
   });
 
   it("has nothing to do for somebody without a long coat", () => {
