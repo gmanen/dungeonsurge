@@ -6,7 +6,7 @@
  * style, nothing from another host), then drives the system Chrome through
  * the passes below and fails on any console error:
  *
- *  1. setup: the setup screen with no query string: your character, the
+ *  1. setup: the workshop with no query string: your character, the
  *     combos of the party, which follow it, and the companion slots;
  *  2. fight: a single fight from a deep link, as the player plays it. The
  *     walking keys go by position (ZQSD on AZERTY), holding the button
@@ -17,8 +17,8 @@
  *  4. companion editor: points spent in a new companion's small tree, every
  *     active skill it learns used (D30) in the order given, then a fight;
  *  5. sandboxed frame: the same page where storage and the address bar are
- *     off limits: the fight starts from the setup screen;
- *  6. dungeon run (M2), from the setup screen, which opens on one: the party
+ *     off limits: the fight starts from the workshop;
+ *  6. dungeon run (M2), from the workshop, which opens on one: the party
  *     walks on the keys and the explored map grows, a click on a seen place
  *     walks there, a fight in place is played on the same screen, a chest or
  *     a camp near the entrance is used if there is one, the party leaves,
@@ -30,7 +30,7 @@
  *  8. feedback: with the storage that Claude lends the page, a note about
  *     something clicked in a run, which stands still meanwhile, and one in
  *     the data editor. Without that storage there is no trace of it.
- *  9. city, from the setup screen: back out of it, in again, up to the
+ *  9. city, from the workshop: back out of it, in again, up to the
  *     dungeon's door on the keys, and through it into a run;
  * 10. guild: signing up at the desk, the card, out of the door into the city.
  *
@@ -150,16 +150,29 @@ function watch(page, origin, problems) {
   });
 }
 
-/** `view` is a page or a frame showing the client. Waits for the setup screen. */
-async function expectSetup(view) {
-  await view.waitForSelector(".setup-screen #start", { timeout: TIMEOUT });
+/** `view` is a page or a frame showing the client. Waits for the start screen. */
+async function expectTitle(view) {
+  await view.waitForSelector(".title-screen #new-story", { timeout: TIMEOUT });
   check(
-    (await view.evaluate(() => window.__ds?.screen)) === "setup",
-    "the page did not open on the setup screen",
+    (await view.evaluate(() => window.__ds?.screen)) === "title",
+    "the page did not open on the start screen",
   );
 }
 
-/** The setup screen opens on a dungeon run: picks a single fight. */
+/** Waits for the workshop. */
+async function expectSetup(view) {
+  await view.waitForSelector(".setup-screen #start-fight", { timeout: TIMEOUT });
+  check((await view.evaluate(() => window.__ds?.screen)) === "setup", "the workshop is not open");
+}
+
+/** From the start screen into the workshop. */
+async function openWorkshop(view) {
+  await expectTitle(view);
+  await view.locator("#workshop").dispatchEvent("click");
+  await expectSetup(view);
+}
+
+/** The workshop opens on the dungeons: turns to the single fights. */
 async function chooseFight(view) {
   await view.click('label[for="kind-fight"]');
   if (await view.isChecked("#kind-fight")) return;
@@ -176,7 +189,7 @@ async function chooseFight(view) {
   if (around) seen.around = await around.evaluate(look);
   await view.waitForTimeout(1000);
   seen.chosenLater = await view.isChecked("#kind-fight");
-  check(false, `a click on "single fight" did not choose it: ${JSON.stringify(seen)}`);
+  check(false, `a click on "Fights" did not turn to them: ${JSON.stringify(seen)}`);
 }
 
 /** The scene has got ready (shaders, models): time runs from here on. */
@@ -222,7 +235,7 @@ async function until(page, predicate, arg, message, timeout = 5000) {
   }
 }
 
-/** What the "Combos in this party" panel of the setup screen says, group by group. */
+/** What the "Combos in this party" panel of the workshop says, group by group. */
 function readCombos(page, scope = ".part-combos") {
   return page.evaluate((within) => {
     const panel = document.querySelector(`${within} .combo-panel`);
@@ -273,13 +286,13 @@ function checkComboGroups(combos, where) {
 }
 
 /**
- * The setup screen tells the party's combos (D28), and they follow the
+ * The workshop tells the party's combos (D28), and they follow the
  * party: with every companion sent home there is none left, and they come
  * back with the companions.
  */
 async function checkCombos(page) {
   const full = await readCombos(page);
-  checkComboGroups(full, "the setup screen");
+  checkComboGroups(full, "the workshop");
   step(`combos panel: ${full.groups.map((g) => `${g.title} (${g.count})`).join(", ")}`);
   const told = full.groups.flatMap((g) => g.lines)[0];
   if (told) step(`a combo: "${told}"`);
@@ -295,7 +308,7 @@ async function checkCombos(page) {
   }
   for (const { slot } of taken) await page.selectOption(`select[data-slot="${slot}"]`, "");
   const alone = await readCombos(page);
-  checkComboGroups(alone, "the setup screen without companions");
+  checkComboGroups(alone, "the workshop without companions");
   for (const id of DIRECTIONS) {
     const group = alone.groups.find((g) => g.id === id);
     check(group.count === 0, `"${group.title}" still lists a combo with every companion sent home`);
@@ -308,10 +321,10 @@ async function checkCombos(page) {
   step(`combos follow the party; alone: "${alone.groups[0].note}"`);
 }
 
-/** Pass 1: the setup screen. */
+/** Pass 1: the start screen and the workshop. */
 async function setupScreen(page, origin) {
   await page.goto(`${origin}/`);
-  await expectSetup(page);
+  await openWorkshop(page);
   await chooseFight(page);
   const found = await page.evaluate(() => ({
     room: window.__ds.content.rules.party.size - 1,
@@ -319,11 +332,11 @@ async function setupScreen(page, origin) {
     own: document.querySelectorAll('.slot-card[data-holder="player"]').length,
     companions: document.querySelectorAll('.slot-card[data-holder="companion"]').length,
   }));
-  check(found.encounters > 0, "the setup screen lists no encounter");
-  check(found.own === 1, `the setup screen has ${found.own} slots for your character, not 1`);
+  check(found.encounters > 0, "the workshop lists no encounter");
+  check(found.own === 1, `the workshop has ${found.own} slots for your character, not 1`);
   check(
     found.companions === found.room,
-    `the setup screen has ${found.companions} companion slots; the rules allow ${found.room}`,
+    `the workshop has ${found.companions} companion slots; the rules allow ${found.room}`,
   );
   step(`${found.encounters} encounters, your character and ${found.companions} companion slots`);
   await checkCombos(page);
@@ -350,7 +363,7 @@ function leaderNow(page) {
 /** Pass 2: one fight, played by hand, then to its end. */
 async function singleFight(page, origin) {
   await page.goto(`${origin}/`);
-  await expectSetup(page);
+  await openWorkshop(page);
   const ids = await page.evaluate(() => {
     const { content } = window.__ds;
     return {
@@ -504,7 +517,7 @@ async function reorder(page) {
 /** Pass 3: edits the player's build (level, skill point, loadout order, item), use it, fight with it. */
 async function editedBuildFight(page, origin) {
   await page.goto(`${origin}/`);
-  await expectSetup(page);
+  await openWorkshop(page);
   await chooseFight(page);
   const slot = await page.getAttribute(
     '.slot-card[data-holder="player"] [data-customise]',
@@ -620,11 +633,11 @@ async function editedBuildFight(page, origin) {
   );
   check(emptied === companions.length, "a companion slot set to nobody is not shown as empty");
   check(
-    !(await page.isDisabled("#start")),
+    !(await page.isDisabled("#start-fight")),
     "your character cannot start a fight without companions",
   );
 
-  await page.click("#start");
+  await page.click("#start-fight");
   await expectFight(page);
   const fighter = await page.evaluate(() => {
     const units = Object.values(window.__ds.fight.state.units);
@@ -651,7 +664,7 @@ async function editedBuildFight(page, origin) {
 /** Pass 4: make a companion (points in its tree, every active skill a rule, in order), take it along, fight. */
 async function editedCompanionFight(page, origin) {
   await page.goto(`${origin}/`);
-  await expectSetup(page);
+  await openWorkshop(page);
   await chooseFight(page);
   const slot = await page.getAttribute(
     '.slot-card[data-holder="companion"] [data-customise]',
@@ -773,10 +786,10 @@ async function editedCompanionFight(page, origin) {
     `the companion slot does not hold the new companion ("${used}")`,
   );
   check(
-    !(await page.isDisabled("#start")),
+    !(await page.isDisabled("#start-fight")),
     "the party with the new companion cannot start a fight",
   );
-  // Back on the setup screen its card lists the rules as the editor left them.
+  // Back in the workshop its card lists the rules as the editor left them.
   const carded = await page.$$eval(
     `.slot-card:has(select[data-slot="${slot}"]) .rule[data-rule]`,
     (rules) => rules.map((rule) => rule.dataset.rule),
@@ -785,9 +798,9 @@ async function editedCompanionFight(page, origin) {
     carded.join(",") === edited.rules.join(","),
     `the companion's card lists its rules as ${carded.join(", ")}, not as the editor left them`,
   );
-  checkComboGroups(await readCombos(page), "the setup screen with the new companion");
+  checkComboGroups(await readCombos(page), "the workshop with the new companion");
 
-  await page.click("#start");
+  await page.click("#start-fight");
   await expectFight(page);
   const fighter = await page.evaluate((source) => {
     const unit = Object.values(window.__ds.fight.state.units).find((u) => u.sourceId === source);
@@ -830,22 +843,25 @@ async function mouseReaches(page, frame) {
   }
 }
 
-/** Pass 5: the page inside a sandboxed frame, from the setup screen on. */
+/** Pass 5: the page inside a sandboxed frame, from the start screen on. */
 async function sandboxedFrame(page, origin) {
   await page.goto(`${origin}/__frame`);
   const handle = await page.waitForSelector("iframe", { timeout: TIMEOUT });
   const frame = await handle.contentFrame();
   check(frame !== null, "the sandboxed frame did not load");
-  await expectSetup(frame);
+  await openWorkshop(frame);
   await mouseReaches(page, frame);
   await chooseFight(frame);
-  step("setup screen inside a sandboxed frame");
-  // No address bar in there: the fight is started with what the setup screen proposes.
-  check(!(await frame.isDisabled("#start")), "the setup screen proposes a party that cannot fight");
-  await frame.click("#start");
+  step("workshop inside a sandboxed frame");
+  // No address bar in there: the fight is started with what the workshop proposes.
+  check(
+    !(await frame.isDisabled("#start-fight")),
+    "the workshop proposes a party that cannot fight",
+  );
+  await frame.click("#start-fight");
   await expectFight(frame);
   await until(frame, () => window.__ds.fight.state.time > 0.1, null, "the clock does not run");
-  step("fight started from the setup screen");
+  step("fight started from the workshop");
   step(`fight over: ${await playToEnd(frame)}`);
 }
 
@@ -882,20 +898,18 @@ async function findFight(page) {
   });
 }
 
-/** Pass 6: a dungeon run (M2, one continuous dungeon), from the setup screen to its end. */
+/** Pass 6: a dungeon run (M2, one continuous dungeon), from the workshop to its end. */
 async function dungeonRun(page, origin) {
   await page.goto(`${origin}/`);
-  await expectSetup(page);
-  check(await page.isChecked("#kind-run"), "the setup screen does not open on a dungeon run");
+  await openWorkshop(page);
+  check(await page.isChecked("#kind-run"), "the workshop does not open on a dungeon run");
   const territory = await page.evaluate(() => window.__ds.content.territories[0]?.id ?? null);
   check(territory !== null, "the game data has no territory");
   check(
     await page.isChecked(`input[name="territory"][value="${territory}"]`),
-    "the setup screen does not pick the first territory",
+    "the workshop does not pick the first territory",
   );
-  const label = (await page.textContent("#start"))?.trim();
-  check(label === "Start a practice run", `the start button says "${label}" for a run`);
-  await page.click("#start");
+  await page.click("#start-run");
   await page.waitForFunction(() => window.__ds?.screen === "run", null, { timeout: TIMEOUT });
   await page.waitForSelector(".world-screen canvas", { timeout: TIMEOUT });
   await uncovered(page);
@@ -1189,13 +1203,14 @@ async function dungeonRun(page, origin) {
   await page.click('[data-run-end="keep"]');
   await expectSetup(page);
   const kept = await page.$$eval(".slot-card .custom-mark", (marks) => marks.length);
-  check(kept >= 1, "Keep this party did not load the party's builds into the setup slots");
-  step(`kept the party: ${kept} build(s) of your own in the setup slots`);
+  check(kept >= 1, "Keep this party did not load the party's builds into the workshop's slots");
+  step(`kept the party: ${kept} build(s) of your own in the workshop's slots`);
 }
 
 /** Pass 7: the data editor: a change is saved, checked, played with, and taken back. */
 async function dataEditor(page, origin) {
   await page.goto(`${origin}/`);
+  await openWorkshop(page);
   await page.click("#editor");
   const skill = await page.getAttribute(".ed-skills [data-entry]", "data-entry");
   await page.click(`.ed-skills [data-entry="${skill}"]`);
@@ -1234,6 +1249,7 @@ async function dataEditor(page, origin) {
   await page.click("#ed-back");
   check((await nameNow()) === "Smoke test", "the game does not use the edit");
   await page.reload();
+  await openWorkshop(page);
   check((await nameNow()) === "Smoke test", "the edit did not survive a reload");
   await page.click("#editor");
   await page.click("#ed-nav-edits");
@@ -1279,6 +1295,7 @@ function lendStorage() {
 /** Pass 8: feedback on something in a run and on an entry of the data. */
 async function feedback(page, origin) {
   await page.goto(`${origin}/`);
+  await openWorkshop(page);
   await page.click("#editor");
   check(
     (await page.locator("#ed-nav-feedback").count()) === 0,
@@ -1293,8 +1310,8 @@ async function feedback(page, origin) {
     }),
   );
   await page.goto(`${origin}/`);
-  await expectSetup(page);
-  await page.click("#start");
+  await openWorkshop(page);
+  await page.click("#start-run");
   await page.waitForFunction(() => window.__ds?.screen === "run", null, { timeout: TIMEOUT });
   await uncovered(page);
   await page.click("[data-feedback-open]");
@@ -1360,13 +1377,13 @@ async function feedback(page, origin) {
   step("a note about an item, the list of both, and an answer to the first");
 }
 
-/** Pass 9: the city, from the setup screen to the dungeon's door. */
+/** Pass 9: the city, from the workshop to the dungeon's door. */
 async function city(page, origin) {
   // Without a graphics card a frame of a whole city takes a second, and the page has no time left to answer. A smaller
   // window has fewer points to draw.
   await page.setViewportSize({ width: 640, height: 400 });
   await page.goto(`${origin}/`);
-  await expectSetup(page);
+  await openWorkshop(page);
   const enter = async () => {
     await page.click("#city");
     await until(page, () => window.__ds.town !== null, null, "the city did not open", 2 * TIMEOUT);
@@ -1375,7 +1392,7 @@ async function city(page, origin) {
   await enter();
   await page.click('[data-town="back"]');
   await expectSetup(page);
-  step("the city opened from the setup screen, and left again");
+  step("the city opened from the workshop, and left again");
   await enter();
   check(
     !(await page.isVisible('[data-town="dungeon"]')),
@@ -1416,7 +1433,7 @@ async function city(page, origin) {
 /** Pass 10: signing up at the guild, out of its door and into the city. */
 async function guild(page, origin) {
   await page.goto(`${origin}/?quality=3`);
-  await expectSetup(page);
+  await expectTitle(page);
   await page.click("#new-story");
   const desk = () => window.__ds.guild?.desk.ready;
   await until(page, desk, null, "the guild's desk did not open", 2 * TIMEOUT);
@@ -1451,7 +1468,11 @@ async function guild(page, origin) {
   step("out of the guild, with the card in hand");
   // The story is there again on the next visit, and the door leads a newcomer in alone.
   await page.goto(`${origin}/?quality=3`);
-  await expectSetup(page);
+  await expectTitle(page);
+  await page.click("#new-story");
+  const asked = await page.textContent(".title-question");
+  check(/Tess, level 1/.test(asked), `nobody is told whose story would end: "${asked}"`);
+  await page.click("#keep-story");
   await page.click("#continue-story");
   await until(page, () => window.__ds.town !== null, null, "the story does not go on", 2 * TIMEOUT);
   await page.locator('[data-town="dungeon"]').dispatchEvent("click");
@@ -1492,7 +1513,7 @@ async function phone(page, origin) {
   step("the party opens with a tap, and stays open the next time");
 
   await page.goto(`${origin}/?quality=3`);
-  await expectSetup(page);
+  await openWorkshop(page);
   await page.locator("#city").dispatchEvent("click");
   await until(page, () => window.__ds.town !== null, null, "the city did not open", 2 * TIMEOUT);
   await uncovered(page);

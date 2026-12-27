@@ -41,6 +41,7 @@ import {
   type PlaceMaterials,
 } from "./dungeon.ts";
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
+import { lastArrival } from "../files.ts";
 import { coverPage } from "./cover.ts";
 import { createFlames } from "./flames.ts";
 import { grainShown } from "./grain.ts";
@@ -52,7 +53,8 @@ import { createFrameList } from "./frames.ts";
 import { createHud, type Hud } from "./hud.ts";
 import { boundByBones } from "./cull.ts";
 import type { Matter } from "./models/scenery.ts";
-import { wornLoaded } from "./models/worn.ts";
+import { hurryCharacter } from "./models/character.ts";
+import { newPlace, wornLoaded } from "./models/worn.ts";
 import { pickFigure, pickPlace, type Spot } from "./pick.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
@@ -149,6 +151,8 @@ export interface Stage {
   pool(at: readonly [number, number]): void;
   /** Whether small things may move that nobody needs: not on the weakest machines. */
   readonly lively: boolean;
+  /** Whether a place has been got ready before: then its materials are at hand, and mostly its people too. */
+  readonly warm: boolean;
   /** Passing light, in the scene (a spell): it fades over `seconds`. */
   glow(at: readonly [number, number, number], color: number, size: number, seconds: number): void;
   /** Magic as it is drawn; it lights up what is around it. */
@@ -294,7 +298,10 @@ function scrapGeometry(): BufferGeometry {
 /** A figure not shown for this long (seconds) is taken apart. */
 const FORGET = 6;
 
-/** Getting ready takes no longer than this (ms), whatever is still missing: the bodies built in code stand in. */
+/**
+ * Getting ready takes no longer than this (ms) after the last bit of a file came, whatever is still missing: the bodies
+ * built in code stand in. A slow line is waited for, a broken one is not.
+ */
 const PATIENCE = 20_000;
 /** Ready means this many frames in a row under `CALM_MS`; a slow machine is not waited for beyond `CALM_WAIT`. */
 const CALM_FRAMES = 4;
@@ -807,6 +814,11 @@ export function createStage(): Stage {
     for (const key of [...figures.keys()]) putAway(key);
     const wanted = new Map(specs.map((spec) => [signatureOf(spec), spec]));
     const signatures = specs.map(signatureOf);
+    // Some may still be on their way from the start screen, where nobody waited for them.
+    for (const { parts, model } of specs) {
+      const source = parts ?? model;
+      if (source) hurryCharacter(source);
+    }
     const missing = pool.missing(signatures);
     // Those of the last place that are not in this one.
     for (const f of pool.spare(signatures)) f.dispose();
@@ -825,9 +837,10 @@ export function createStage(): Stage {
     };
     endPreparing = end;
     phase = "wait";
-    const until = performance.now() + PATIENCE;
+    const began = performance.now();
     /** Not when another one began, the screen closed, or it took too long. */
-    const going = (): boolean => !over && canvas.isConnected && performance.now() < until;
+    const going = (): boolean =>
+      !over && canvas.isConnected && performance.now() < Math.max(began, lastArrival()) + PATIENCE;
     const waitFor = async (ready: () => boolean): Promise<boolean> => {
       while (going() && !ready()) await nextFrame();
       return going();
@@ -1067,6 +1080,7 @@ export function createStage(): Stage {
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
       surfaces.surfaces.only(ALL_SURFACES);
+      newPlace();
       setTones(tones, look.biome);
       const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
@@ -1076,6 +1090,7 @@ export function createStage(): Stage {
     buildTown(town, light, models) {
       surfaces ??= placeMaterials(fog, renderer, software, life);
       surfaces.surfaces.only(TOWN_SURFACES);
+      newPlace();
       const { figures: lit } = light;
       const night = [sky.color.getHex(), sky.groundColor.getHex(), sky.intensity] as const;
       const before = [moon.color.getHex(), moon.intensity] as const;
@@ -1133,6 +1148,9 @@ export function createStage(): Stage {
       const far = (p: readonly [number, number]) =>
         Math.hypot(p[0] - view.x / WORLD_HEX, p[1] - view.y / WORLD_HEX);
       if (!water || far(at_) < far(water)) water = at_;
+    },
+    get warm() {
+      return warm;
     },
     get lively() {
       return life.stir.value > 0;

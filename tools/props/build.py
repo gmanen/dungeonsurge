@@ -2011,10 +2011,16 @@ def main():
     if faults and not asked:
         sys.exit(f"{faults} loose parts: nothing written. An end meant to be free has `ends = None`.")
     OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / ("worn-try.glb" if asked else "worn.glb")
+    path = OUT / ("worn-try.glb" if asked else "worn-all.glb")
     for name, triangles in pack.write(path, done).items():
         print(f"{name}: {triangles} triangles")
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
+    if not asked:
+        import split
+
+        for name, size in split.share([path]).items():
+            print(f"{name}.glb: {size / 1e6:.2f} MB")
+        path.unlink()
 
 
 if __name__ == "__main__":

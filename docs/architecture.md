@@ -153,7 +153,7 @@ damage (`power`), another status (`applies`), the skill ready again
   ready at once and lit for `openings.seconds`.
 
 `packages/content/src/combos.ts` reads from the data which statuses a skill
-brings about and which its payoff waits for; the setup screen's combos panel
+brings about and which its payoff waits for; the workshop's combos panel
 is written from it.
 
 ### Turns to strike
@@ -213,12 +213,12 @@ holds the presets and the companions together.
 
 ## Characters (`packages/core/src/character`)
 
-| File              | What                                                                                                                                                                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `build.ts`        | `validateBuild` lists everything wrong with a `CharacterBuild`, in words for the player. `buildUnitSpec` derives the unit that fights. `jobPoints`, `knownSkills`.             |
-| `edit.ts`         | Changing a build step by step, for the setup screen: `emptyBuild`, `withLevel`, `withJob`, `withSkillPoint`, `withItem`... and `...Options` that say what is possible and why. |
-| `registration.ts` | Signing up at the guild: a blank form, what is wrong with a name, and `register`, which makes the build of a new adventurer.                                                   |
-| `rules.ts`        | The single rules of building (points, prerequisites, evolutions, loadout, slots). `build.ts` and `edit.ts` both read them, so they agree. Internal: not exported.              |
+| File              | What                                                                                                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build.ts`        | `validateBuild` lists everything wrong with a `CharacterBuild`, in words for the player. `buildUnitSpec` derives the unit that fights. `jobPoints`, `knownSkills`.         |
+| `edit.ts`         | Changing a build step by step, for the workshop: `emptyBuild`, `withLevel`, `withJob`, `withSkillPoint`, `withItem`... and `...Options` that say what is possible and why. |
+| `registration.ts` | Signing up at the guild: a blank form, what is wrong with a name, and `register`, which makes the build of a new adventurer.                                               |
+| `rules.ts`        | The single rules of building (points, prerequisites, evolutions, loadout, slots). `build.ts` and `edit.ts` both read them, so they agree. Internal: not exported.          |
 
 A companion's build has the same shape as the player's character: one
 companion job, points in that job's small tree, a loadout and gear (D24, D27).
@@ -713,31 +713,48 @@ the client needs to know something about the rules, add a query to `core`.
     and the nose that only shows from the side (`besides` in character.ts).
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
     `python3 tools/kit/build.py <part>` and look at it in the character test
-    (`wardrobe/`, a button on the setup screen).
+    (`wardrobe/`, a button in the workshop).
   - `models/worn.ts`: props shaped in Blender (crates, barrels, chest, table,
     books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in
     `docs/art/environment.md`), because what is put together from boxes in code
     looks too straight. `tools/props/build.py` runs inside Blender 5.3
-    without its window and writes `public/props/worn.glb`: boards are cut
+    without its window and writes `public/props/worn*.glb`: boards are cut
     with uneven outlines and split ends, made fine, worn down at their edges
     and brought back to few triangles, and the shade in the corners is
     counted into their colours. A model puts one in with `b.worn(name)`; the
-    materials are the scene's own. The file loads with the surfaces, and
-    `setProps` builds again what was asked for before it came.
+    materials are the scene's own. `models/wornFiles.json` says which file
+    holds which prop: a place fetches the files with the props it names, and
+    `setProps` builds again what was asked for before they came.
+  - `files.ts` fetches every large file of the scene (figures, props,
+    surfaces): at once when somebody waits for it, else quietly by rank, two at
+    a time and only while nothing else is on its way. The start screen is
+    `inNoHurry`: files of all ranks come quietly there, and those that are
+    only seen there stop as soon as the player goes on. `ahead.ts` says what the
+    next place needs: the guild's desk from the start screen, the city from
+    the desk, the dungeon from the city (its seed is known by then). Nothing
+    is fetched ahead for somebody whose browser spares data. The cover waits
+    as long as files that were asked for keep coming (`PATIENCE` in `stage.ts`).
   - `pen.ts` draws marks on the ground, `hud.ts` what is written over the
     scene (bars, names, speech), `particles.ts` sparks.
   - `fight/renderer.ts` shows a fight on that stage.
-- **Setup screen** (`setup/`). The party is `slots[0]`, the player's
+- **Start screen** (`setup/title.ts`): the party by the fire over the whole window, and one thing to press
+  first: "New adventurer" or, once there is a story, "Continue the story". Before anybody has signed up
+  `hearth` in `registration.json` says who sits there; nobody who is only met later in the dungeon may (checked).
+  The fire and the button are there first, people come out of the dark once their files are here. Somebody new in the place of
+  a story is asked about first, by the name of who would be lost; the story is only gone once the newcomer has signed up.
+- **Workshop** (`setup/screen.ts`, a small button on the start screen): a practice run, a single fight and the city with
+  any party, and our own tools (data editor, character test, seed). What begins here comes back here and never
+  changes the story. The party is `slots[0]`, the player's
   character, then `rules.party.size - 1` companion slots (`model.ts`). Each
   part only offers builds of its kind (`buildHolder`), and `setupProblems`
   says in sentences what is wrong: nobody to play, a build of the wrong kind
   in a slot, too many for the encounter. The build editor (`customise.ts`)
   edits both kinds through `character/edit.ts`. A companion keeps its one job
   (a new one starts from `emptyBuild` with that job).
-- **The party by the fire** (`setup/hearth.ts`). The picture on the setup screen:
-  the chosen party in the game's own scene, in the arena its territory's biome
+- **The party by the fire** (`setup/hearth.ts`). The picture on the start screen and in the workshop:
+  the party in the game's own scene, in the arena its territory's biome
   names as `camp`. It is made after the controls (`options.scene`), and without
-  it the screen does all it did. Whoever is picked takes their seat once their
+  it the screen does all it did. Words over it (`covered`) move the party to what is free. Whoever is picked takes their seat once their
   figure is loaded. Seats, and which of them are on the ground, are in `SEATS`;
   what is done there comes from `idles.json` and the companion's habits. On the
   weakest machines (`Stage.lively`) it is a still picture, taken anew after
@@ -747,11 +764,11 @@ the client needs to know something about the rules, add a query to `core`.
     rest of the game to the next one that has a cover, or the form would freeze meanwhile.
   - The same figures sit for the portraits on the cards (`onFace`), one a frame at most, before a
     still picture ends the frames.
-  - The end of a run (`run/end.ts`) has the same fire: `lightHearth` is the way in for both screens.
+  - The end of a run (`run/end.ts`) has the same fire: `lightHearth` is the way in for all of them.
     It shows the members as the run left them, their portraits, and `state.pack` as drawn tiles,
     the rarest first: brought home, or lost with the pack. After a defeat (`beaten`) everybody sits
     with a hanging head, the hurt with an arm pressed to the side (`brood`, `ache` in `idles.ts`).
-- **Signing up** (`guild/`, `?guild`, "New adventurer" on the setup screen). Where a story
+- **Signing up** (`guild/`, `?guild`, "New adventurer" on the start screen). Where a story
   begins: the guild's desk from the newcomer's own eyes. What the clerk says, what the papers
   offer and what a newcomer is given are data (`registration.json`); `core`'s `register` makes the
   build. `desk.ts` is a scene and a renderer of its own, `talk.ts` (pure) the order of the lines,
@@ -760,9 +777,9 @@ the client needs to know something about the rules, add a query to `core`.
   near are lit from the front (`keyAhead` in `scene/cel.ts`). A face comes with eyes of its own (`gaze`)
   until others are chosen. The small pictures to choose by are taken by `scripts/choices.mjs`.
 - **The story so far** (`story.ts`): the party of whoever signed up at the desk, and the territory
-  behind the door, kept in the browser. "Continue the story" is the first thing to press on the setup screen, and goes on with it; so does
+  behind the door, kept in the browser. "Continue the story" is the first thing to press on the start screen, and goes on with it; so does
   opening the page again (`?story`). Until the first boss is beaten every way back leads to the first
-  run, alone (`storyAfter`). The setup screen's own party is for practice and never the story's.
+  run, alone (`storyAfter`). The workshop's own party is for practice and never the story's.
   A run begun from the city ends with the way back there, everybody as they came out.
 - **A talk** (`talkBox.ts`, `talk.css`): who speaks, the words as they are said, the answers. The
   desk uses it, and so does `run/scene.ts` for the people met in a dungeon. Time stands still
@@ -837,7 +854,7 @@ the client needs to know something about the rules, add a query to `core`.
   Open Font License, from `@fontsource`). All sizes follow `--u`: a phone held
   sideways has the same interface, smaller, and one held upright a layout of its
   own at the end of the file. Hints speak of taps where fingers play (`byTouch`).
-  `setup.css` dresses the start screen
+  `setup.css` dresses the start screen, the workshop
   and its build editor the same way; where three columns don't fit, the editor
   shows one part at a time behind tabs. The data editor and the character test keep
   the plain look of `style.css`.
@@ -950,11 +967,11 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   seed; "Keep this party" (`run/keep.ts`) saves each member's build as the
   run left it, at the level the summary gives, in the build library (a
   preset becomes a new build of the player's own, a build already theirs is
-  updated) and puts them in the setup slots.
+  updated) and puts them in the workshop's slots.
 - **Deep links** (`params.ts`): `encounter`, `party`, `builds` (the leader
   first, then the companions, `-` for an empty place), `seed` and `auto`. A run has no link
-  yet: it starts from the setup screen. A sandboxed frame gives the page no
-  query string: everything is reachable from the setup screen.
+  yet: it starts from the workshop. A sandboxed frame gives the page no
+  query string: everything is reachable from the start screen. A link with a party or a seed but no encounter opens the workshop.
 - **Checks.** `pnpm test` covers the pure parts: the setup model, skills and
   combos in words, keys, the fight's clock and presses, sounds, and the world
   screen's camera, fog, run log, panels' text and session (on hand-built run
@@ -993,7 +1010,7 @@ dev`, a plain file server) the page has no storage and shows none of this.
 
 ## The data editor
 
-"Edit game data" on the setup screen (`apps/client/src/editor`) edits every
+"Edit game data" in the workshop (`apps/client/src/editor`) edits every
 file of `packages/content/data`: jobs and skills as trees, the rest as lists,
 all with one form.
 

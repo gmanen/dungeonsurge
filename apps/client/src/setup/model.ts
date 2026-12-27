@@ -1,5 +1,5 @@
 /**
- * What the setup screen decides: an encounter, the player's own character, its
+ * What the workshop decides: an encounter, the player's own character, its
  * companions and a seed (D21). Pure, so deep links and the screen share one
  * set of rules for defaults and problems.
  */
@@ -41,14 +41,20 @@ export interface SetupModel {
   territory: string;
 }
 
-/** What the setup screen starts: a dungeon run, or one fight of the sandbox. */
+/** What the workshop starts: a dungeon run, or one fight of the sandbox. */
 export type SetupKind = "run" | "fight";
 
 export const SETUP_KINDS: readonly SetupKind[] = ["run", "fight"];
 
 export const KIND_NAMES: Record<SetupKind, string> = {
-  run: "Dungeon run",
-  fight: "Single fight (sandbox)",
+  run: "Practice run",
+  fight: "Single fight",
+};
+
+/** What there is to choose from for each. */
+export const KIND_LISTS: Record<SetupKind, string> = {
+  run: "Dungeons",
+  fight: "Fights",
 };
 
 export const KIND_TITLES: Record<SetupKind, string> = {
@@ -304,7 +310,7 @@ export function levelText(levels: { min: number; max: number }): string {
 
 /**
  * How many levels a party may be from an encounter's recommended level before
- * the setup screen says so. A hint for the player, not a rule: nothing is blocked.
+ * the workshop says so. A hint for the player, not a rule: nothing is blocked.
  */
 export const LEVEL_GAP_WARNING = 4;
 
