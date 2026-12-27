@@ -76,13 +76,13 @@ def tunic(s):
     p.line([(0.5, 0.0), (0.5005, 0.5), (0.5, 1.0)], 0.0062, SILVER)
     relief.engraved(p, [[(0.4915, 0.0), (0.492, 0.5), (0.4915, 1.0)], [(0.5085, 0.0), (0.509, 0.5), (0.5085, 1.0)]], 0.0035, 1.2, 0.70)
     # It falls a little over the belt.
-    off = 0.007 + 0.012 * np.exp(-(((t - 0.74) / 0.08) ** 2)) * smooth(46, 30, np.abs(a))
+    off = 0.007 + 0.006 * smooth(0.10, 0.0, t) + 0.012 * np.exp(-(((t - 0.74) / 0.08) ** 2)) * smooth(46, 30, np.abs(a))
     q = torso(a * D, hi + (lo - hi) * t, off - relief.creases(a, t, DRAPE, hi - lo))
     q[:, -1] = q[:, 0]
     s.part.grid(q, p, trunk, away=np.stack([q[:, 0, 0] * 0, q[..., 1].mean(1), q[:, 0, 0] * 0], 1))
     c = s.patch(300, 90, NAVY)
     c.rect(0, 0, 1, 0.12, SILVER)
-    s.collar(c, 1.370, 1.448, 0.060, 0.058, gap=0, thick=0.005)
+    s.collar(c, 1.360, 1.448, 0.064, 0.058, gap=0, thick=0.005)
 
     # The front below the belt, to a point over the middle of the thighs.
     a, t = np.meshgrid(np.linspace(-66, 66, 45), np.linspace(0, 1, 15))
@@ -234,6 +234,29 @@ def coat(s):
     for a_ in (124, 236):
         at, f = on_torso(a_ * D, y + 0.003, 0.0340)
         s.knob(at, f, 0.0115, s.plain(SILVER, "metal"), trunk, deep=0.5)
+
+
+def straps(s):
+    """From the belt a strap goes round each hip over the coat to a button of the half belt: on her left the wand hangs from it, on her right the orb."""
+    hide, metal, dark = s.patch(500, 60, "#566a80"), s.plain(SILVER, "metal"), s.plain("#40536a")
+    relief.tooled(hide, SNOW, 0.16, 46)
+    for m in (-1, 1):
+        a = np.linspace(22, 121, 22)
+        y = np.interp(a, [22, 45, 80, 121], [WAIST, WAIST - 0.002, WAIST - 0.003, WAIST + 0.036])
+        y = np.convolve(np.pad(y, 2, "edge"), np.ones(5) / 5, "valid")
+        q = coat_at(a * m, (TOP - y) / (TOP - HEM), 0.0035 + 0.004 * smooth(95, 118, a))
+        # At its front end it goes down over the edge of the coat to the belt.
+        q[0] = on_torso(22 * m * D, WAIST, 0.0235)[0]
+        q = spline(q, 26)
+        out = unit(q * [1, 0, 1] + [0, 0, 0.01])
+        s.band(q, out, 0.021, 0.0045, hide, trunk, whole=True)
+    # The loop that carries the wand's sheath.
+    top = coat_at(97.0, (TOP - WAIST + 0.002) / (TOP - HEM), 0.0115)
+    o = unit(top * [1, 0, 1])
+    s.band(spline(np.array([top + [0, 0.014, 0] - o * 0.004, top + [0, 0.004, 0] + o * 0.0015, top - [0, 0.018, 0] + o * 0.003, top - [0, 0.050, 0] + o * 0.010]), 9), [o] * 9, 0.018, 0.0036, dark, "hips")
+    s.knob(top - [0, 0.012, 0] + o * 0.0062, np.stack([np.cross([0, 1.0, 0], o), [0, 1.0, 0], o]), 0.0060, metal, "hips", deep=0.5)
+    s.bones["belt"] = ("hips", tuple(map(float, top + o * 0.016 - [0, 0.172, 0.022])))
+    s.orb_ring(-84, WAIST - 0.006, metal, dark, off=0.074)
 
 
 # --- the arms -----------------------------------------------------------------------------------------------------
@@ -397,6 +420,7 @@ def outfit():
     lower(s)
     tunic(s)
     coat(s)
+    straps(s)
     arms(s)
     fox(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)

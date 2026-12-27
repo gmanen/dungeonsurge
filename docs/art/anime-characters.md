@@ -749,6 +749,19 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   at the sides shallow, let the lining go with the bones of the cloth outside it (`sheet(..., as_one=True)`) and make the
   cloth thin there (`thick` may differ from place to place). Otherwise the lining folds through itself and shows a dark slit.
 
+### What Isolde taught
+
+- **Long straight hair is one surface, not a bundle of locks** (`mane` in `isolde.py`): a dome of rows from the crown, which goes over into a free fall at the back of the head and never follows the skull in to the neck. It parts into seven strands of different width only near the ends. A darker, longer layer under it shows between them. Locks laid side by side made steps at the temples and a dent in the crown.
+- **All rows of the dome start in one point at the crown,** or a hole is left there that only the game's camera sees.
+- **A lock before the ear is four strands** of different width that end nearly level. One broad blade looked like a board.
+- **A coat is one cloth from the shoulders to the hem** (`coat_at`): the fitted half and the skirt are two formulas, mixed over nine centimetres at the waist. A seam between two parts there always showed.
+- **What hangs between two legs goes with the hips in its middle** (`sags`). Pulled from thigh to thigh it stands over the lap like a tent when she rests.
+- **Under an open coat the tunic may only bulge where the coat is open,** or it comes through the coat's folds at the sides.
+- **Things that hang outside a coat need something outside it to hang from:** a strap from the belt round each hip to the half belt behind carries the wand's sheath and the ring for the orb.
+- **Fur behind long hair is flat.** Thick fur pushed the hair out into a hump.
+- **In the picture tool a runner always moves to the right.** Look at a run from her right side (turn about 1.0): from the other one the wind blows her hair forward through her, which never happens in play.
+- **The chin line is finer on a narrow chin:** the second value of `planes.under_chin`.
+
 ### What Orwen taught
 
 - **Burnt cloth is cut, then painted.** `torn(u, seed, n, deep)` shortens the cloth along its edge in notches of all
