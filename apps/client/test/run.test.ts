@@ -574,11 +574,14 @@ describe("the run log", () => {
       `The party enters the ${roomName(content, state, "r1")}.`,
     );
     expect(groupName(content, state, "g1")).toBe(group);
-    expect(spottedText(content, state, "g1")).toBe(`Spotted by the ${group}!`);
+    const who = index.encounters.get(ENCOUNTER)?.who ?? "?";
+    expect(spottedText(content, state, "g1")).toBe(`Spotted by ${who}!`);
     expect(say({ type: "fightStarted", groups: ["g1"], spottedBy: "g1" })).toBe(
-      `Spotted by the ${group}! The fight begins.`,
+      `Spotted by ${who}! The fight begins.`,
     );
-    expect(say({ type: "fightWon", groups: ["g1"] })).toBe(`The ${group} is beaten.`);
+    expect(say({ type: "fightWon", groups: ["g1"] })).toBe(
+      `The ${who.replace(/^an? /, "")} is beaten.`,
+    );
     expect(say({ type: "escaped", groups: ["g1"], lost: [] })).toMatch(
       /without losing anything from the pack\./,
     );
@@ -617,6 +620,14 @@ describe("the run log", () => {
     expect(say(hask, { type: "fightJoined", group: "g1" })).toBe("Hask joins the fight.");
     expect(say(hask, { type: "fightWon", groups: ["g1"] })).toBe("Hask is beaten.");
     expect(spottedText(content, met("weaver"), "g1")).toBe("Spotted by the Weaver!");
+  });
+
+  it("meets a lone rat, and beats the lone rat", () => {
+    const rat = { ...state, groups: state.groups.map((g) => ({ ...g, encounter: "lone-rat" })) };
+    expect(spottedText(content, rat, "g1")).toBe("Spotted by a lone rat!");
+    expect(describeRunEvent(content, rat, rat, { type: "fightWon", groups: ["g1"] })).toBe(
+      "The lone rat is beaten.",
+    );
   });
 
   it("finds the room a hex is in, or none in a corridor", () => {

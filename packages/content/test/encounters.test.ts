@@ -38,6 +38,15 @@ describe("monsters and their skills", () => {
   });
 });
 
+describe("the words for a fight's monsters", () => {
+  it("fit into a sentence: with an article, or somebody's own name", () => {
+    expect(issuesFor((d) => (d.encounters[0].who = "lone rat"))).toContainEqual(
+      expect.stringContaining('starts with "a", "an" or "the"'),
+    );
+    expect(issuesFor((d) => (d.encounters[0].who = "Hask"))).toEqual([]);
+  });
+});
+
 describe("bosses", () => {
   it("a boss comes in with something it does in the fight as well", () => {
     expect(issuesFor((d) => (byId(d.monsters, "hask").boss.entrance = "pounce"))).toContainEqual(
