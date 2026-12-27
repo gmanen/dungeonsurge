@@ -68,6 +68,8 @@ export const RegistrationSchema = z.strictObject({
       z.strictObject({
         id: Id,
         name: z.string().min(1),
+        /** The cut of the clothes that everybody shares; without it, as they were made. */
+        build: z.enum(["slender"]).optional(),
         hair: z.array(Part).min(1),
         /** Any eyes go with any face; each face comes with these (`gazes`) until others are chosen. */
         faces: z.array(Part.extend({ gaze: Id })).min(1),

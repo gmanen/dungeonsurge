@@ -526,8 +526,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let swung = false;
   let gone = false;
 
-  /** Those drawn on their own wear coats and skirts that stand out from the leg. */
-  const skirted = !!who;
+  /** Those drawn on their own, and whoever the player made, wear coats and skirts that stand out from the leg. */
+  const skirted = !!who || (!!spec.parts && "eyes" in spec.parts && !!spec.parts.eyes);
   const manner = mannerOf(who, stance, gait);
   /** What a hand rests on at the belt, and how far it presses it down. */
   const leant = restsOnHilt(manner)
@@ -960,7 +960,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let resting = 0;
   let lain: number | null = null;
   let waiting = false;
-  const source = spec.parts ?? spec.model;
+  const slung = held.some((h) => h.stow === "back" && !h.floats);
+  const source =
+    slung && spec.parts && "eyes" in spec.parts
+      ? { ...spec.parts, strap: true }
+      : (spec.parts ?? spec.model);
   if (source) {
     waiting = true;
     loadCharacter(source, ink, rig.materials)
@@ -974,6 +978,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const first = rig;
         rig = loaded;
         rig.root.scale.setScalar(spec.scale);
+        // The player's empty loop would hang round the wrist of an arm that hangs.
+        if (!who && !held.some((h) => h.stow === "belt" && !h.floats))
+          frog()?.scale.setScalar(0.001);
         frame = measure(rig, rig.rest ?? body.rest);
         skin = measured();
         const on = armed;

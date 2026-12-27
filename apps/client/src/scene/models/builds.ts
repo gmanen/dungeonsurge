@@ -15,7 +15,8 @@ import {
 } from "three";
 
 export const KIT_BUILDS = ["broad", "stooped"] as const;
-export type KitBuild = (typeof KIT_BUILDS)[number];
+/** `slender`: the cut for the women a player makes. The clothes are laid out for a man's shoulders and arms. */
+export type KitBuild = (typeof KIT_BUILDS)[number] | "slender";
 
 /** Where the arms lie, stretched out, and where they begin. */
 const ARM = { y: 1.336, z: -0.008, from: 0.143, wrist: 0.61 };
@@ -82,12 +83,33 @@ function stooped(p: Vector3): void {
   p.x -= p.x * 0.05 * smooth(p.y, WAIST, 1.1) * (1 - arm) + Math.sign(p.x) * 0.012 * arm;
 }
 
+/** By height: how much narrower. The belt gathers the cloth, and below it the skirt falls as wide as before. */
+const NARROWER = line([[0.9, 0], [1.0, 0.12], [1.08, 0.16], [1.22, 0.08], [1.34, 0.05], [1.39, 0]]); // prettier-ignore
+
+function slender(p: Vector3): void {
+  const x = Math.abs(p.x);
+  const arm = armOf(x, p.y);
+  const less = along(NARROWER, p.y) * (1 - arm);
+  const inwards = 0.012 * smooth(x, 0.07, 0.15) * smooth(p.y, 1.16, 1.28);
+  p.x -= p.x * less + Math.sign(p.x) * inwards;
+  p.z -= p.z * less * 0.5;
+  // Sleeves lose their fullness, most of all above the elbow; hands stay as they are.
+  const thin = 0.24 * arm * (1 - smooth(x, 0.36, 0.58));
+  p.y -= thin * (p.y - ARM.y);
+  p.z -= thin * (p.z - ARM.z);
+}
+
 /** Where a point of the body goes. */
-const GOES: Readonly<Record<KitBuild, (p: Vector3, joint: boolean) => void>> = { broad, stooped };
+const GOES: Readonly<Record<KitBuild, (p: Vector3, joint: boolean) => void>> = {
+  broad,
+  stooped,
+  slender,
+};
 /** How much further the head goes than the collar does: that of the old is carried before the chest. */
 const JUTS: Readonly<Record<KitBuild, readonly [down: number, ahead: number]>> = {
   broad: [0, 0],
   stooped: [-0.018, 0.036],
+  slender: [0, 0],
 };
 
 /** Whether this is of the head, whose shape stays: skin, face, ears and hair. */
