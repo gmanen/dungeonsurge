@@ -12,7 +12,7 @@ import legwear
 import pleats
 import relief
 from body import CHIN, HEAD_Z, angles, hand, head_point, on_torso, ring, sleeve, trunk
-from dorn import beard
+from shaggy import beard
 from drawn import pen, tone, under, wedge
 from hair import Hair
 from maren import sun

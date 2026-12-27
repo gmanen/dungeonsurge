@@ -13,7 +13,7 @@ import planes
 import pleats
 import relief
 from body import CHIN, HEAD_Z, SHOULDER, arm, arm_radius, arm_z, hand, on_torso, ring, sleeve, torso, trunk
-from dorn import skins
+from shaggy import skins
 from drawn import tone, under
 from elin import round_arm, shaded
 import hair as styles
