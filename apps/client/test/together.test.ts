@@ -1,6 +1,14 @@
-import { BoxGeometry, PlaneGeometry } from "three";
+import {
+  BatchedMesh,
+  BoxGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
+  Vector3,
+} from "three";
 import { describe, expect, it } from "vitest";
-import { crosses, outlineOf } from "../src/scene/together.ts";
+import { crosses, outlineOf, Together } from "../src/scene/together.ts";
 
 describe("the town drawn together", () => {
   it("throws the shadow of all paints of a thing as one", () => {
@@ -21,5 +29,26 @@ describe("the town drawn together", () => {
     expect(crosses([0, 0], [0, 0], 5, 5)).toBe(true);
     // Right across, with both ends outside.
     expect(crosses([-8, 1], [16, 0], 5, 5)).toBe(true);
+  });
+  it("knows the ball round all of it as three.js would find it, without looking at every point", () => {
+    const paint = new MeshBasicMaterial();
+    const things = [0, 1, 2].map((i) => {
+      const thing = new Group();
+      const mesh = new Mesh(new BoxGeometry(1 + i, 2, 3), paint);
+      mesh.castShadow = true;
+      thing.add(mesh);
+      thing.position.set(i * 7, i, -i * 3);
+      thing.rotation.y = i;
+      return thing;
+    });
+    const up = new Vector3(0, 1, 0);
+    const batches = new Together(things, 0.6, up, up).children as BatchedMesh[];
+    expect(batches).toHaveLength(2);
+    for (const batch of batches) {
+      const known = batch.boundingSphere!.clone();
+      batch.computeBoundingSphere();
+      expect(known.center.distanceTo(batch.boundingSphere!.center)).toBeLessThan(1e-4);
+      expect(known.radius).toBeCloseTo(batch.boundingSphere!.radius, 4);
+    }
   });
 });
