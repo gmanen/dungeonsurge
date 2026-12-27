@@ -1111,6 +1111,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         seconds,
         view?.aiming() ?? false,
         view?.foe(),
+        view?.otherFoes(),
       );
     camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
