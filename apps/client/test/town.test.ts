@@ -4,7 +4,7 @@ import { loadCity } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import { duskOf } from "../src/scene/daylight.ts";
 import { packedIn, readWorn } from "../src/scene/models/worn.ts";
-import { sceneToTown, shinesOf, townToScene } from "../src/scene/town.ts";
+import { openAt, sceneToTown, shinesOf, townToScene } from "../src/scene/town.ts";
 import {
   Bone,
   BufferGeometry,
@@ -18,6 +18,7 @@ import {
   SkinnedMesh,
   Uint16BufferAttribute,
   Vector3,
+  Vector4,
 } from "three";
 import { standStill } from "../src/scene/bystander.ts";
 import { gatherFolk, moveFolk, peopled, settled } from "../src/town/folk.ts";
@@ -328,6 +329,49 @@ describe("walking in the city", () => {
         ).toBeLessThan(8);
     }
   });
+  it("a party gets out through every gate past its bar, to both sides, and back, and nobody stays behind", () => {
+    const bars = city.background.filter(({ model }) => model === "toll-bar");
+    const gates = city.background.filter(({ model }) => model === "city-gate");
+    expect(bars).toHaveLength(gates.length);
+    for (const { at, turn } of gates) {
+      const a = (turn * Math.PI) / 180;
+      const [bar] = bars.toSorted(
+        (p, q) =>
+          Math.hypot(p.at[0] - at[0], p.at[1] - at[1]) -
+          Math.hypot(q.at[0] - at[0], q.at[1] - at[1]),
+      );
+      const place = (along: number, out: number): Spot =>
+        settle([
+          at[0] + along * Math.cos(a) + out * Math.sin(a),
+          at[1] + along * Math.sin(a) - out * Math.cos(a),
+        ]);
+      // It stands beside the way, not in it.
+      const [dx, dy] = [bar!.at[0] - at[0], bar!.at[1] - at[1]];
+      expect(Math.abs(dx * Math.cos(a) + dy * Math.sin(a))).toBeGreaterThan(4);
+      let party = gather(city, all, place(0, -7), 4);
+      // Once as near to the bar as anybody gets, once on the other side.
+      for (const goal of [
+        place(0, 3),
+        settle([...bar!.at]),
+        place(-3, 3),
+        place(3, 3),
+        place(0, -7),
+      ]) {
+        let way = route(ground, party[0]!.at, goal);
+        for (let t = 0; t < 12; t += 1 / 20) {
+          party = walk(city, all, party, null, way[0] ?? null, 1 / 20);
+          const [x, y] = party[0]!.at;
+          if (way[0] && Math.hypot(way[0][0] - x, way[0][1] - y) < 0.4) way = way.slice(1);
+        }
+        expect(way, `${at.join()} to ${goal.join()}`).toEqual([]);
+        for (const one of party)
+          expect(
+            Math.hypot(one.at[0] - party[0]!.at[0], one.at[1] - party[0]!.at[1]),
+            `${at.join()} to ${goal.join()}`,
+          ).toBeLessThan(6);
+      }
+    }
+  });
   it("no way leads along the foot of the city's wall, only out through its gates", () => {
     const beyond = city.edge.beyond ?? [];
     const gates = city.background.filter(({ model }) => model === "city-gate");
@@ -504,6 +548,21 @@ describe("the city in the evening", () => {
     const fires = shinesOf(models("city").get("cliff")!).filter(({ way }) => !way);
     expect(fires.some(({ at }) => Math.abs(at.x + 4.35) < 0.6)).toBe(true);
     expect(fires.some(({ at }) => Math.abs(at.x - 4.35) < 0.6)).toBe(true);
+  });
+  it("two fires burn on every gate of the city", () => {
+    const fires = shinesOf(models("city").get("city-gate")!).filter(({ way }) => !way);
+    for (const x of [-3.4, 3.4])
+      expect(fires.some(({ at }) => Math.abs(at.x - x) < 0.6)).toBe(true);
+  });
+  it("a flame goes with the gate that opens for somebody behind it, and only then", () => {
+    const eye = new Vector3(0, 0.6, 0.8);
+    const who = (open: number) => [new Vector4(0, 1, 0, open)];
+    const between = [0, 4, 4] as const;
+    expect(openAt(between, who(1), eye)).toBe(1);
+    expect(openAt(between, who(0), eye)).toBe(0);
+    // Beside them, and behind them.
+    expect(openAt([4, 4, 4], who(1), eye)).toBe(0);
+    expect(openAt([0, 0, -2], who(1), eye)).toBe(0);
   });
   it("the inn's windows light what lies before them", () => {
     const windows = shinesOf(streets.get("inn")!).filter(({ way }) => way);

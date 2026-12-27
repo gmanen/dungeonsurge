@@ -659,7 +659,8 @@ The same things, at the same places (`town/use.ts`): nothing is written twice.
   It stands before the middle of a stretch of the city's wall, where `city-gate` takes the stretch's place, and the
   stretch nearer to the camera steps down (`rampart-low`): at its full height of 6.2 it would hide the way. Nothing
   stands within 2.7 of the line from gate to gate, and grass comes up to it on both sides, so that the paving shows it.
-  Outside, `edge.beyond` lets the party a few steps out, up to a guard at a bar (`toll-bar`); the street goes on
+  Outside, `edge.beyond` lets the party a few steps out. The city's bar (`toll-bar`) stands open there beside the guard,
+  its weight down and its end up, well out of the way: a bar across an open street closes nothing. The street goes on
   between a few real houses, and those who live there pass by. Houses on the near side of the street stand farther off.
 - **Ways are found** (`town/way.ts`): a tap beyond a wall leads through the gate. `clear` alone says what is in the
   way. A companion who cannot see the one ahead goes where that one passed. Which squares of the

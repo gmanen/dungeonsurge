@@ -312,10 +312,17 @@ def dummy(x, z, seed):
 def training_yard(seed=83000):
     """Sand within a fence, targets at the far side, men of straw to hit. Open towards the hall's steps."""
     W, D = 5.0, 2.9
-    ground = flat([(-W, 0.05, D), (W, 0.05, D), (W, 0.05, -D), (-W, 0.05, -D)], "#e2c48e", "plain", 40, 24, 0.0, seed, (0, 1, 0))
+    ground = flat([(-W, 0.05, D), (W, 0.05, D), (W, 0.05, -D), (-W, 0.05, -D)], "#e2c48e", "plain", 72, 42, 0.0, seed, (0, 1, 0))
     # Trodden darker before every target and man of straw.
     trod = sum(np.exp(-((ground.p[:, 0] - x) ** 2 + (ground.p[:, 2] - z) ** 2) / 0.7) for x, z in ((-3.4, 1.9), (-0.6, 1.7), (2.4, 1.7), (-3.9, -0.6), (-1.3, -0.6), (1.3, -0.6)))
-    ground.color = ground.color * (1 + 0.18 * noise(ground.p * 0.9, seed) - 0.2 * np.clip(trod, 0, 1))[:, None]
+    # A path worn from the way in to the targets and along them; where men of straw were dragged and people slid; heaps their feet threw up.
+    x, z = ground.p[:, 0], ground.p[:, 2]
+    near = lambda a, b, wide: np.exp(-((np.hypot(x - a[0] - (b[0] - a[0]) * (t := np.clip(((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), 0, 1)), z - a[1] - (b[1] - a[1]) * t) + 0.08 * noise(ground.p * 2.2, seed + 1)) / wide) ** 2)
+    path = np.clip(sum(near(a, b, 0.42) for a, b in (((5, -0.9), (1.4, -0.3)), ((1.4, -0.3), (-4.1, -0.4)), ((-0.6, 1.9), (-1.3, -0.4)), ((2.6, 1.9), (1.4, -0.3)))), 0, 1)
+    drag = np.clip(sum(near(a, b, 0.1) for a, b in (((-3.3, 1.5), (-2.2, 2.4)), ((-3.05, 1.35), (-1.95, 2.25)), ((-0.4, 1.2), (0.9, 2.3)), ((2.7, 1.2), (4.2, 1.0)), ((2.65, 1.45), (4.1, 1.3)), ((3.2, -0.7), (2.1, 0.5)))), 0, 1)
+    thrown = np.clip(sum(near(a, b, 0.16) for a, b in (((-4.1, 1.75), (-3.9, 2.3)), ((-1.35, 1.5), (-1.2, 2.2)), ((1.75, 1.45), (1.8, 2.1)))), 0, 1)
+    ground.color = ground.color * (1 + 0.18 * noise(ground.p * 0.9, seed) + 0.08 * noise(ground.p * 4.5, seed + 2) - 0.2 * np.clip(trod, 0, 1) - 0.2 * path - 0.34 * drag + 0.2 * thrown)[:, None]
+    ground.p[:, 1] += 0.05 * thrown
     out = [ground]
     posts = [(-W, D), (-W + 2.7, D), (0, D), (W - 2.7, D), (W, D), (W, D - 2.2), (W, -D), (W - 2.7, -D), (0, -D), (-W + 2.7, -D), (-W, -D), (-W, 0)]
     for i, (x, z) in enumerate(posts):
@@ -328,6 +335,10 @@ def training_yard(seed=83000):
         out += target(x, -1.75, seed + 40 + 10 * i)
     for i, (x, z) in enumerate(((-3.4, 1.2), (-0.6, 0.9), (2.4, 0.9))):
         out += dummy(x, z, seed + 71 + i)
+    # Who practises after dark has two lanterns, on arms that bring them before the targets.
+    for i, px in enumerate((-W + 2.7, 0)):
+        out += [log((px, 0.9, -D), (px, 2.75, -D), 0.17, 0.17, TIMBER[i], seed + 120 + i, rough=0.012, n=3), log((px, 2.62, -D - 0.12), (px, 2.62, -D + 1.55), 0.1, 0.1, TIMBER[2], seed + 122 + i, rough=0.01), log((px, 1.95, -D + 0.05), (px, 2.58, -D + 0.75), 0.08, 0.08, TIMBER[1], seed + 124 + i, rough=0.008)]
+        out += [log((px, 2.42, -D + 1.45), (px, 2.6, -D + 1.45), 0.03, 0.03, IRON, seed + 126, "iron", rough=0.0)] + lantern((px, 1.85, -D + 1.45), seed + 128 + i, 0.8)
     # Shafts in the targets, more of them in a tub, wooden swords in a stand, small flags on the posts.
     for i, (x, y) in enumerate(((-4.1, 1.55), (-3.75, 1.2), (-1.5, 1.7), (-1.15, 1.32), (-1.32, 1.05), (1.45, 1.4))):
         out += [log((x, y, -1.6), (x + 0.05, y + 0.12, -0.95), 0.035, 0.035, PLANK[2], seed + 90 + i, rough=0.0), hewn(0.13, 0.02, 0.16, ("#c8475c", "#fdf5e2")[i % 2], seed, "plain").put(rot=(math.pi / 2 - 0.18, 0, 0.4)).put((x + 0.045, y + 0.11, -1.02))]
