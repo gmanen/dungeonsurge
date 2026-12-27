@@ -333,7 +333,9 @@ def outfit():
     rope(s)
     keepsakes(s)
     s.bones["belt"] = ("hips", (0.232, 0.935, 0.020))  # where a mace hangs, clear of his girth
-    s.bones["flatback"] = ("chest", (0, 1.25, -0.262))  # what is on his back lies over the hood
+    s.bones["flatback"] = ("chest", (0, 1.25, -0.220))  # a shield lies on the hood
+    # A staff, and which way it points: over the hood, not through it.
+    s.bones["bow"], s.bones["bowfoot"] = ("chest", (0.045, 1.200, -0.243)), ("chest", (0.155, 1.020, -0.243))
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
