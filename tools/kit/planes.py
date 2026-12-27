@@ -361,6 +361,17 @@ def staunch():
 
 
 @lru_cache
+def haughty():
+    """An old man, thin and vain: cheekbones that stand out like edges over hollow cheeks, from there one straight line to the smallest
+    chin of all, which is pushed forward; a long sharp nose with a high bridge, and a forehead that goes straight up."""
+    out = [(0, 0.7), (0.45, 1.6), (0.9, 2.15), (1.7, 2.95), (2.6, 3.8), (3.8, 4.95), (5.5, 6.5), (7.2, 7.9), (8.8, 9.2), (11, 10.9), (13.5, 12.4), (18, 12.8), (24, 13.2), (29, 13.5), (33, 12.8), (36.5, 10.9), (39.6, 7.5), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 11.3), (0.4, 12.8), (1.0, 13.6), (2.0, 13.9), (3.6, 13.6), (6, 13.9), (9, 14.4), (12, 14.3), (15, 13.6), (18, 13.4), (20.5, 14.0), (24, 14.5), (28, 14.4), (32, 13.4), (36, 11.2), (39.6, 7.0), (41.3, 3.5), (42, 0.5)]
+    back = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6), (9, 9.8), (12, 12.3), (15, 13.6), (20, 14.8), (26, 15.2), (32, 14.2), (36.5, 11.5), (39.6, 7.8), (41.3, 4.2), (42, 0.6)]
+    nose = [(10.4, 0), (11.2, 0.6), (12.0, 2.15), (12.7, 3.40), (13.4, 3.65), (14.4, 3.30), (16.0, 2.90), (17.6, 2.25), (19.4, 1.10), (21.8, 0)]
+    return Planes(out, front, back, mouth=7.3, nose=13.1, round=1.80, rise=1.4, cheek=(4.6, 11.6), nosed=nose, breadth=0.95, free=True)
+
+
+@lru_cache
 def tender():
     """A small old woman: the cheeks have come down and lie soft beside the mouth, below the cheekbones they are a little hollow; the lips
     have drawn in, so that chin and nose stand forward; the tip of the nose has sunk and grown round."""
