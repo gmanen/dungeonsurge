@@ -10,11 +10,11 @@ import math
 import numpy as np
 
 import legwear
+import planes
 import relief
 from body import CHIN, HEAD_Z, angles, hand, on_torso, ring, sleeve, trouser, trunk
 from drawn import pen, tone, under, wedge
 from hair import Hair
-from heads import head
 from mesh import TAU, curve, smooth, spline, unit
 from orwen import torn
 from outfits import D, Suit, boots, hip_weights, legs, stitches, weave
@@ -38,33 +38,11 @@ def _wide(y):
     return np.array([0.945, 1, 0.95]) * (1 - k) + k
 
 
-def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
-    if not worn:
-        p = head(p, "young")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    if not worn:
-        # The ears are longer than other people's, and stand further out.
-        far = np.maximum(np.abs(p[..., 0]) - 0.084, 0) * (y > 1.50) * (y < 1.62)
-        p[..., 0] += np.sign(p[..., 0]) * far * 0.90
-        y = y + far * 0.10 + (y - 1.545) * 0.35 * smooth(0, 0.02, far)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
-
-
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
-
-
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    a = np.degrees(np.abs(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    h = p[:, 1] - CHIN
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.37) | ((a > 125) & (h > 0.02))
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+EAR = np.array([0.0880, CHIN + 0.0865, -0.0090])
+JAW = planes.under_chin(planes.sly, 0.0009)
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+surface, build, bare = planes.wearer(planes.sly, _wide, LEG, UP, hairline, breast=1.36)
 
 
 # --- hood and cape ----------------------------------------------------------------------------------------------------
