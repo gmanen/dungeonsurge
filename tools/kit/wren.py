@@ -9,12 +9,12 @@ import math
 import numpy as np
 
 import legwear
+import planes
 import relief
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from corvin import feathers, narrowed
 from drawn import pen, tone, under, wedge
 from hair import Hair, above, scalp
-from heads import head
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, Suit, boots, legs, sling, stitches, weave
 from rhosyn import quiver
@@ -39,28 +39,11 @@ def _wide(y):
     return np.array([0.955, 1, 0.96]) * (1 - k) + k
 
 
-def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
-    if not worn:
-        p = head(p, "young")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
-
-
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.169, 0.155, 0.136, 0.117, 0.109, 0.07, 0.035, 0.028])
-
-
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    h = p[:, 1] - CHIN
-    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.36)
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+EAR = np.array([0.0835, CHIN + 0.0860, -0.0060])
+JAW = planes.under_chin(planes.pert, 0.0010)
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+surface, build, bare = planes.wearer(planes.pert, _wide, LEG, UP, hairline, breast=1.36)
 
 
 # --- tunic --------------------------------------------------------------------------------------------------------------
