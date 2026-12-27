@@ -378,8 +378,8 @@ def feather(s):
 # --- what she carries ----------------------------------------------------------------------------------------------------
 
 
-def quiver(s, hide=HIDE, strapping=STRAP, plumes=CREAM, tip=RUST, band=MOSS, belt=(0.975, 1.015, 0.030), out=0.098):
-    """At her right hip, a little behind, hung from the belt by two straps; seven arrows."""
+def quiver(s, hide=HIDE, strapping=STRAP, plumes=CREAM, tip=RUST, band=MOSS, belt=(0.975, 1.015, 0.030), out=0.098, stand=(0.105, 0.150)):
+    """At her right hip, a little behind, hung from the belt by two straps; seven arrows, which `stand` that far out of it."""
     at, f = on_torso(-108 * D, 0.915, out)
     way = unit(np.array([-0.16, 1.0, 0.30]))
     side = unit(np.cross(way, [0, 0, 1.0]))
@@ -421,7 +421,7 @@ def quiver(s, hide=HIDE, strapping=STRAP, plumes=CREAM, tip=RUST, band=MOSS, bel
         b = k * TAU / 6
         d = (side * math.cos(b) + top * math.sin(b)) * (0.025 if k < 6 else 0)
         v = unit(way + d * 1.5 + side * rng.uniform(-0.03, 0.03))
-        end = high + d + v * rng.uniform(0.105, 0.150)
+        end = high + d + v * rng.uniform(*stand)
         s.part.tube([high + d - way * 0.05, end], 0.0042, shaft, near, sides=5)
         for turn_ in (0.4 + k, 0.4 + k + math.pi / 2):
             o = (side * math.cos(turn_) + top * math.sin(turn_)) * 0.017
