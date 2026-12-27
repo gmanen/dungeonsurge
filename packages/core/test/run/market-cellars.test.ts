@@ -9,6 +9,9 @@ import {
   blankForm,
   createRng,
   generateDungeon,
+  hexKey,
+  hexNeighbors,
+  isWalkable,
   playRun,
   register,
   runSummary,
@@ -83,6 +86,27 @@ describe("the dungeon after the first run", () => {
       );
     }
     expect(seen.size).toBeGreaterThan(30);
+  });
+
+  it("has a chest one can walk up to in every room that promises one", () => {
+    const { rooms, props } = indexContent(content);
+    let promised = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const { map } = generateDungeon(content, cellars.id, createRng(seed));
+      for (const room of Object.values(map.rooms)) {
+        if (rooms.get(room.template)?.chest?.chance !== 1) continue;
+        promised++;
+        const chest = map.props.find(
+          (p) => props.get(p.prop)?.chest && room.hexes.includes(hexKey(p.hex)),
+        );
+        const beside = chest ? hexNeighbors(chest.hex) : [];
+        expect(
+          beside.some((hex) => isWalkable(content, map, hex)),
+          `${room.template}, seed ${seed}`,
+        ).toBe(true);
+      }
+    }
+    expect(promised).toBeGreaterThan(200);
   });
 });
 
