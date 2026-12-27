@@ -182,7 +182,9 @@ def skirt(s):
     tone(p, [under(0.06, 0.01, 5)], SHADE)
     p.rect(0, 0.885, 1, 0.925, (TRIM, 186)).rect(0, 0.965, 1, 1, (MAIN, 128))
     stitches(p, [(0, 0.862), (0.5, 0.862), (1, 0.862)], (TRIM, 214), 0.0024, 96)
-    s.part.sheet(q, 0.006, p, s.low, away=inside(q), lining_patch=lined(s, (MAIN, 108), (MAIN, 196), (WAIST - 0.505) / (WAIST - HEM)), closed=True)
+    # Deep behind the cloth except at both edges: on a small screen the dark hull of the lining came through the folds.
+    deep = 0.006 + 0.018 * smooth(0, 0.12, t) * smooth(1, 0.86, t)
+    s.part.sheet(q, deep[..., None], p, s.low, away=inside(q), lining_patch=lined(s, (MAIN, 108), (MAIN, 196), (WAIST - 0.505) / (WAIST - HEM)), closed=True)
 
 
 def waistband(s):
@@ -255,7 +257,7 @@ def apron(s, work):
 
 def hanging(s):
     """The joints of what hangs from the waist: the same in all four, for they share one file."""
-    return s.drops(WAIST, 0.090, (0.505, 0.20), (0.505, -0.21), HEM, 80, shins=(60, 62))
+    return s.drops(WAIST, 0.090, (0.505, 0.20), (0.505, -0.21), HEM, 80, shins=(60, 62), soft=0.11, sides=(40, 108))
 
 
 def dressed_shirt(s):

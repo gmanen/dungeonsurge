@@ -82,13 +82,15 @@ class Suit:
 
         return near
 
-    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None):
+    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None, belt=None):
         """`hinges` for long cloth, with a second joint where it folds over a knee or on the floor when somebody sits or
         kneels (scene/models/lap.ts). `front` and `rear`: its height and depth in each half, `hem`: how low the cloth
         ends. `shins`: how many hundredths of the way the lower part goes with a bent knee while somebody walks. `sides`: for a wide
         skirt, between which angles round her (0 is in front) the front half gives way to the rear one. Of somebody who sits, one
-        lies on the knees and the other on the floor: where they part within a hand's breadth, the lining comes out in scraps."""
-        self.hinges(top, half, front[1] * 0.6, rear[1] * 0.6, share)
+        lies on the knees and the other on the floor: where they part within a hand's breadth, the lining comes out in scraps.
+        `belt`: how deep the front joint at the belt lies. Deeper than usual, the lap lies lower, under the hands, while the cloth
+        keeps its distance before the shins."""
+        self.hinges(top, half, belt or front[1] * 0.6, rear[1] * 0.6, share)
         for side, m in (("left", 1), ("right", -1)):
             for name, (y, z), shin in (("Front", front, shins[0]), ("Back", rear, shins[1])):
                 self.bones[f"{side}{name}Drop{shin}"] = ("hips", (half * m, y, z))
