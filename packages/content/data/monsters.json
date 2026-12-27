@@ -528,8 +528,8 @@
       "scale": 1.3,
       "skin": "#7d7f6d",
       "colors": { "main": "#34302e", "trim": "#b5a88c", "cape": "#262322" },
-      "gear": ["floor-maul", "plate"],
-      "model": "goblin-chief:chief"
+      "gear": ["floor-maul"],
+      "model": "goblin-chief:hask"
     },
     "level": 15,
     "stats": { "str": 8, "dex": 6, "agi": 4, "con": 18, "int": 2, "spi": 3 },

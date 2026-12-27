@@ -151,7 +151,14 @@ export interface Motion {
   /** Waits with its weapon low, as monsters do. */
   low?: boolean;
   /** What it holds: it shapes the guard. */
-  hold: { style: StrikeStyle; both: boolean; shield: boolean; orb?: boolean };
+  hold: {
+    style: StrikeStyle;
+    both: boolean;
+    shield: boolean;
+    orb?: boolean;
+    /** Its head is too heavy to hold up while waiting: it stands on the floor. */
+    rests?: boolean;
+  };
 }
 
 /** On its back, on its face, on one side, or first to its knees and then on its face or its side. */
@@ -670,7 +677,11 @@ export function poseStooped(m: Motion, crouches = false): Pose {
 function lowGuard(p: Pose, m: Motion): void {
   const { hold } = m;
   const t = p.turns;
-  if (hold.style === "heavy" && hold.both) {
+  if (hold.rests) {
+    // The head of it stands on the floor; walking, they lift it just clear.
+    const on = Math.min(1, m.pace * 3);
+    holdBoth(p, m, [-0.08, -0.6 + 0.01 * on, 0.5], [-0.46, -0.3 + 0.04 * on, 0.8]);
+  } else if (hold.style === "heavy" && hold.both) {
     // Both hands low before the belly, the point ahead of the right foot, just off the floor.
     holdBoth(p, m, [-0.08, -0.72, 0.5], [-0.42, -0.42, 0.8]);
   } else if (hold.shield && hold.style !== "thrust") {
@@ -790,9 +801,12 @@ function alert(p: Pose, m: Motion, k: number): void {
     add(`foot${side}`, -0.1 * give);
   }
   p.lift += Math.max(leg("L"), leg("R")) - before;
-  add("chest", 0.07 * give, 0.13 * slow, 0.05 * Math.sin(m.time * 1.05 + 0.7));
+  // Somebody who leans on what they hold breathes, and does not sway: it would leave the floor.
+  const sway = m.hold.rests ? 0.2 : 1;
+  add("chest", 0.07 * give * sway, 0.13 * slow * sway, 0.05 * Math.sin(m.time * 1.05 + 0.7) * sway);
   const glance = Math.tanh(Math.sin(m.time * 0.9 + 2) * Math.sin(m.time * 0.53) * 4);
   add("head", -0.05 * give, 0.3 * glance - 0.1 * slow);
+  if (m.hold.rests) return;
   add("armR", -0.09 * give, 0, -0.05 * slow);
   add("foreR", 0.1 * Math.sin(m.time * 2.6 + 0.9));
   add("handR", 0.12 * Math.sin(m.time * 2.6 + 0.4));

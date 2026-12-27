@@ -500,7 +500,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   const shield = held.some((h) => h.shield);
   const orb = held.some((h) => h.floats && h.hand === "L");
   const strike: StrikeStyle = style ?? "claw";
-  const holds = { style: strike, both, shield, orb };
+  const rests = both && strike === "heavy" && held.some((h) => h.headUp);
+  const holds = { style: strike, both, shield, orb, rests };
   const torch = spec.body === "human" ? buildTorch(rig.materials) : null;
   if (torch) torch.name = "torch";
   if (orb) root.add(ground.glow);
