@@ -1249,6 +1249,7 @@ async function dataEditor(page, origin) {
   await page.click("#ed-back");
   check((await nameNow()) === "Smoke test", "the game does not use the edit");
   await page.reload();
+  await openWorkshop(page);
   check((await nameNow()) === "Smoke test", "the edit did not survive a reload");
   await page.click("#editor");
   await page.click("#ed-nav-edits");
