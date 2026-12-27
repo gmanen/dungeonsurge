@@ -83,7 +83,7 @@ import {
   tapCommand,
   whereText,
 } from "./status.ts";
-import { LYING, clearOfWords, closeShot, easeShot, type Shot } from "./shots.ts";
+import { burning, easeShot, lying, shotOf, standing, type Shot } from "./shots.ts";
 import { createTalk } from "./talk.ts";
 import { clockText, escapeHint, exploreHint, fightHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
@@ -151,15 +151,14 @@ const WALKED_OFF_MS = 1500;
 const LEARNING = 6;
 /** Whoever talks to the player waits so long at most for their picture to be there. */
 const FACES_MS = 1500;
-/** In a talk the camera comes this much closer, and looks this share of the view past them: the words are below. */
-const CLOSER = 0.3;
+/** In a talk the camera looks this share of the view past them: the words are below. */
 const ABOVE_WORDS = 0.13;
 /** Somebody is spoken to from this near their fire (hexes). */
 const EARSHOT = 3.5;
 /** Whoever steps aside to listen has got there by then, or stays where they are (seconds). */
 const ASIDE = 3;
-/** So much of the view's width and height is for those who talk. */
-const TALK_ROOM = { across: 0.74, up: 0.42 };
+/** Who is farther from the player's character than this (world pixels) is not part of a talk. */
+const TALK_REACH = 8 * WORLD_HEX;
 /** A page that was away does not have to catch up. */
 const LONGEST = 0.1;
 
@@ -576,55 +575,27 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     return Math.hypot(at.x - hearth.x, at.y - hearth.y) / WORLD_HEX;
   }
 
-  /** The zoom at which everybody around the player who talks is in the picture, and its middle. */
-  function talkFrame(at: Point, size: { width: number; height: number }): Shot {
-    const { party, meeting: here } = session.state;
-    const near = [...party, ...(here?.people ?? [])]
-      .map((who) => toPixels(who.pos))
-      .filter((p) => Math.hypot(p.x - at.x, p.y - at.y) < 8 * WORLD_HEX)
-      .map((p) => worldToView({ x: 0, y: 0, width: 0, height: 0, zoom: 1 }, p));
-    const [xs, ys] = [near.map((p) => p.x), near.map((p) => p.y)];
-    const [left, right] = [Math.min(...xs), Math.max(...xs)];
-    // Heads are higher than the ground they stand on.
-    const [top, bottom] = [Math.min(...ys) - WORLD_HEX * 2, Math.max(...ys)];
-    return {
-      middle: viewToWorld(
-        { x: 0, y: 0, width: 0, height: 0, zoom: 1 },
-        { x: (left + right) / 2, y: (top + bottom) / 2 },
-      ),
-      zoom: Math.min(
-        camera.zoom * (1 + CLOSER),
-        (size.width * TALK_ROOM.across) / Math.max(1, right - left),
-        (size.height * TALK_ROOM.up) / Math.max(1, bottom - top),
-      ),
-    };
-  }
-
-  /** Who is there first, then whoever speaks, or what they speak of; nobody stands behind the words. */
-  function talkShot(at: Point, size: { width: number; height: number }): Shot {
-    const { shot, seen, tall } = subjectOf(at, size);
-    if (!scene) return shot;
-    const { party, meeting: here } = session.state;
-    const people = [...party, ...(here?.people ?? [])].map((who) => toPixels(who.pos));
-    const words = scene.element.offsetTop / size.height;
-    return clearOfWords(shot, seen, people, size, { middle: 0.5 - ABOVE_WORDS, words }, tall);
-  }
-
-  function subjectOf(
-    at: Point,
-    size: { width: number; height: number },
-  ): { shot: Shot; seen: Point; tall?: number } {
-    if (!scene || scene.opening) return { shot: talkFrame(at, size), seen: at };
+  /**
+   * Who is there first, then whoever speaks with the player, or with what they speak of and the
+   * fire beside it. Nobody of them is cut off, and none stands behind the words.
+   */
+  function talkShot(at: Point, size: { width: number; height: number }, said: Scene): Shot {
     const { map, party, meeting: here } = session.state;
-    const shown = met && scene.shows && map.props.find((p) => p.prop === scene!.shows);
-    if (shown) {
-      const lies = hexToPixel(shown.hex, WORLD_HEX);
-      return { shot: closeShot(lies, null, size), seen: lies, tall: LYING };
-    }
-    const speaker = [...party, ...(here?.people ?? [])].find((p) => p.build.id === scene!.speaker);
-    if (!speaker) return { shot: talkFrame(at, size), seen: at };
-    const seen = toPixels(speaker.pos);
-    return { shot: closeShot(seen, at, size), seen };
+    const near = [...party.slice(1), ...(here?.people ?? [])].flatMap((who) => {
+      const place = toPixels(who.pos);
+      const apart = Math.hypot(place.x - at.x, place.y - at.y);
+      return apart < TALK_REACH ? [{ id: who.build.id, ...standing(place) }] : [];
+    });
+    const player = standing(at);
+    const on = { middle: 0.5 - ABOVE_WORDS, words: said.element.offsetTop / size.height };
+    const speaker = near.find(({ id }) => id === said.speaker);
+    if (said.opening || !speaker) return shotOf([player, ...near], [], size, on);
+    const others = near.filter((one) => one !== speaker);
+    const shown = met && said.shows && map.props.find((p) => p.prop === said.shows);
+    if (!shown) return shotOf([speaker, player], others, size, on);
+    const about = [speaker, lying(hexToPixel(shown.hex, WORLD_HEX))];
+    if (hearth) about.push(burning(hearth));
+    return shotOf(about, [player, ...others], size, on);
   }
 
   /** Lets the player's character stand where they hide nobody, then goes on with `begin`. */
@@ -1130,7 +1101,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (close === 0) framed = null;
     close = Math.max(0, Math.min(1, close + (scene ? seconds : -seconds) / 0.8));
     if (scene) {
-      const next = talkShot(at, { width, height });
+      const next = talkShot(at, { width, height }, scene);
       framed = framed ? easeShot(framed, next, seconds) : next;
     }
     const center = scene && framed ? framed.middle : at;
