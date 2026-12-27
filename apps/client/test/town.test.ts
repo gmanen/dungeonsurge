@@ -441,6 +441,34 @@ describe("walking in the city", () => {
         expect(openLine(city, all, from, to), `${id} to ${to.join()}`).toBe(true);
       });
   });
+  it("every stall has its seller, and the party gets to it and between them all", () => {
+    const people = settled(city);
+    const near = (at: readonly [number, number], reach: number) =>
+      city.folk.filter((f) => !f.way && Math.hypot(f.at[0] - at[0], f.at[1] - at[1]) < reach);
+    for (const { id, at } of city.stalls) expect(near(at, 3.2).length, id).toBeGreaterThan(0);
+    const [greens, supplies, cloth, potions] = city.stalls.map((s) => s.at);
+    const between = (a: typeof greens, b: typeof greens): Spot => [
+      (a![0] + b![0]) / 2,
+      (a![1] + b![1]) / 2,
+    ];
+    const before = (at: typeof greens): Spot => [at![0], at![1] - 2.5];
+    // In from the square by either gap, along the stalls, and to the one behind them.
+    for (const [from, to] of [
+      [between(greens, supplies), before(supplies)],
+      [between(supplies, cloth), before(cloth)],
+      [before(greens), before(supplies)],
+      [before(cloth), before(potions)],
+    ] as [Spot, Spot][]) {
+      const way = route(new Ground(people, all), from, to);
+      const long = way.reduce((sum, at, i) => {
+        const last = way[i - 1] ?? from;
+        return sum + Math.hypot(at[0] - last[0], at[1] - last[1]);
+      }, 0);
+      const straight = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      expect(long, `${from.join()} to ${to.join()}`).toBeLessThan(straight + 2.5);
+      expect(Math.hypot(way.at(-1)![0] - to[0], way.at(-1)![1] - to[1])).toBeLessThan(1);
+    }
+  });
   it("its people and the party's first place have room", () => {
     for (const { id, at } of [...city.folk, { id: "start", at: city.start }]) {
       const free = clear(city, all, at);
