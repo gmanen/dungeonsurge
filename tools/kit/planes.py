@@ -193,6 +193,16 @@ def gracious():
 
 
 @lru_cache
+def sturdy():
+    """A strong woman of twenty-eight: nearly as wide at the mouth as at the eyes, a round corner to the jaw and from it an even line to a chin that
+    knows its mind; a straight nose with a round tip, a low brow."""
+    out = [(0, 1.7), (0.45, 3.0), (0.9, 3.9), (1.7, 5.3), (2.6, 6.6), (3.8, 8.3), (5.5, 10.2), (7.2, 11.4), (8.8, 12.0), (11, 12.5), (14, 12.9), (18, 13.4), (24, 14.4), (29, 14.6), (33, 13.7), (36.5, 11.4), (39.6, 7.7), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.8), (0.4, 12.1), (1.0, 12.9), (2.0, 13.4), (3.6, 13.6), (6, 14.2), (9, 14.6), (12, 14.4), (15, 13.7), (18, 13.4), (21.5, 14.0), (26, 13.8), (31, 12.8), (36, 10.4), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    nose = [(9.6, 0), (10.6, 0.45), (11.5, 1.45), (12.3, 2.50), (13.1, 2.85), (14.0, 2.60), (15.4, 1.95), (17.2, 1.30), (19.2, 0.60), (21.8, 0)]
+    return Planes(out, front, BACK, mouth=7.1, nose=12.9, round=1.92, rise=0.8, cheek=(7.0, 12.0), nosed=nose)
+
+
+@lru_cache
 def rugged():
     """A man of twenty-five who has been hit before: flat cheeks that go straight down to the corner of the jaw, from there a straight
     line to a broad square chin under the lips; a ridge over the eyes, a long nose with a bone in it, much face below it."""

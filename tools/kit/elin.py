@@ -5,17 +5,21 @@ her back and tied in a bow. A headscarf knotted at the nape, a blond bob under i
 """
 
 import math
+from functools import lru_cache
 
 import numpy as np
+from PIL import Image
 
 import legwear
+import planes
 import relief
+import trailing
 from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
 from drawn import tone, under, wedge
-from heads import head
-from hair import Hair, scalp
+from locks import Locks
 from maren import sun
-from mesh import curve, smooth, spline
+from mesh import curve, smooth, spline, unit
+from planes import U
 from outfits import D, LEATHER_DARK, Suit, boots, guige, legs, lined, stitches, weave
 
 LINEN, LINEN_DARK, STRAW, STRAW_DARK, SUN = "#938773", "#6d6252", "#ad9650", "#7d6a38", "#eadcae"
@@ -36,28 +40,14 @@ def _wide(y):
     return (np.array([1.045, 1, 1.05]) + girth * np.array([0.03, 0, 0.04])) * (1 - k) + k
 
 
-def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
-    if not worn:
-        p = head(p, "woman")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
-
-
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.172, 0.172, 0.166, 0.152, 0.134, 0.116, 0.108, 0.07, 0.035, 0.028])
 
 
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    a = np.degrees(np.abs(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    h = p[:, 1] - CHIN
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.36)
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+EAR = np.array([0.0835, CHIN + 0.0845, -0.0080])
+JAW = planes.under_chin(planes.sturdy)
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+# The shared head, its face and its moods on this one, for play and for close-ups alike.
+surface, build, bare = planes.wearer(planes.sturdy, _wide, LEG, UP, hairline, breast=1.36)
 
 
 # --- the dress ----------------------------------------------------------------------------------------------------
@@ -230,37 +220,79 @@ def arms(s):
     s.part.mirror(m)
 
 
+@lru_cache
+def _skull():
+    return Locks("hair:elin", planes.sturdy())
+
+
+def over(a, h, off):
+    """A place on her finished head: the angle, the height over the chin and how far off, the last two in units of `U`; and which way it faces."""
+    return _skull().skin(a, h, off)
+
+
+# How high the scarf's edge lies round the head: before the crown, over the ears, down to the knot at the nape.
+EDGE = curve([0, 30, 60, 90, 110, 140, 165, 180], [33.6, 32.2, 27.6, 20.8, 16.0, 10.8, 8.4, 8.0])
+
+
+def snug(a, t):
+    """How far off the head the scarf lies, `t` 0 at the crown and 1 at its edge: over the hair, which it presses down at the edge."""
+    b = np.abs(a)
+    full = 3.5 + 0.7 * smooth(60, 120, b) + 1.5 * smooth(110, 165, b) * np.sin(np.pi * np.clip(t, 0, 1) ** 1.6)
+    return full - 0.5 * smooth(0.80, 1.0, t)
+
+
 def scarf(s):
-    """Laid over the hair from the brow to the nape and knotted there; its point falls over the knot."""
-    low = curve([0, 30, 60, 90, 120, 150, 180], [0.197, 0.192, 0.176, 0.150, 0.118, 0.094, 0.086])
-    a = np.linspace(-180, 180, 61)
-    t = np.linspace(0, 1, 15)
-    aa, tt = np.meshgrid(a, t)
-    h = 0.2362 + (low(np.abs(aa)) - 0.2362) * tt**0.9
-    back = smooth(70, 170, np.abs(aa))
-    off = 0.026 + 0.010 * smooth(0.6, 1, tt) * smooth(40, 75, np.abs(aa)) * smooth(165, 130, np.abs(aa)) + 0.018 * np.sin(np.pi * np.clip(tt, 0, 1) ** 0.8) * (0.35 + 0.65 * back) + 0.012 * smooth(0.3, 1, tt) * (1 - 0.6 * back)
-    # Folds run from the temples to the knot.
-    off = off + 0.0035 * np.cos(np.abs(aa) * D * 9 + 3 * tt) * smooth(0.35, 0.9, tt) * smooth(60, 110, np.abs(aa))
-    q = scalp(aa, h, off)
-    crown = q[0].mean(0)
-    q = np.concatenate([np.broadcast_to(crown + [0, 0.0006, 0], q[:1].shape), q])
-    q[:, -1] = q[:, 0]
-    p = s.patch(900, 380, SCARF)
+    """A square of linen folded to a triangle, drawn tight over the hair and knotted at the nape; its point hangs out under the knot."""
+    a, t = np.meshgrid(np.linspace(-180, 180, 121), np.linspace(0, 1, 31))
+    b = np.abs(a)
+    h = 41.7 + (EDGE(b) - 41.7) * t**1.35
+    # It is gathered at the knot: folds run out from there over the back of the head, no two alike, and die away before the brow.
+    turn = np.degrees(np.arctan2(h - 9.0, (180 - b) * 0.27))
+    far = np.hypot(h - 9.0, (180 - b) * 0.27)
+    folds = 0
+    for m, set_ in ((1, ((9, 1.2, 4.0), (24, 1.5, 5.5), (41, 1.4, 5.0), (60, 1.5, 7.0), (82, 1.2, 5.0))), (-1, ((13, 1.7, 4.5), (31, 1.3, 5.0), (50, 1.5, 6.5), (71, 1.3, 6.0)))):
+        for c, deep, wide in set_:
+            gap = (turn - c) / wide
+            folds = folds + (a * m >= 0) * deep * (np.exp(-(gap**2)) - 0.45 * np.exp(-(((np.abs(gap) - 1.7) / 0.8) ** 2)))
+    folds = folds * smooth(3, 10, far) * smooth(36, 13, far) * smooth(12, 30, 180 - b + 14 * smooth(9, 14, h))
+    q, _ = over(a, h, snug(a, t) - folds)
+    q[0], q[:, -1] = q[0].mean(0), q[:, 0]
+    p = s.patch(1000, 420, SCARF)
     weave(p, 51, 0.022)
-    tone(p, [wedge(0.10, 0.98, 0.24, 0.35, 0.04), wedge(0.90, 0.98, 0.76, 0.35, 0.04), wedge(0.05, 0.98, 0.13, 0.4, 0.03), wedge(0.95, 0.98, 0.87, 0.4, 0.03)], SHADE)
-    relief.creased(p, [[(0.10, 0.96), (0.17, 0.7), (0.25, 0.45)], [(0.90, 0.96), (0.83, 0.7), (0.75, 0.45)], [(0.04, 0.96), (0.08, 0.7), (0.14, 0.5)], [(0.96, 0.96), (0.92, 0.7), (0.86, 0.5)]], 8, 1.1, 0.66)
-    p.rect(0, 0.835, 1, 0.925, STRAW)
-    s.part.sheet(q, 0.006, p, "head", away=(0, CHIN + 0.12, HEAD_Z), lining_patch=s.plain(LINEN_DARK), closed=True)
-    knot = scalp(180, 0.092, 0.050)
-    st = s.plain(SCARF)
-    s.part.blob(knot, (0.019, 0.016, 0.014), st, "head", square=(0.8, 0.8), n=7)
-    for m, long in ((-1, 0.115), (1, 0.090)):
-        t = np.linspace(0, 1, 9)
-        line = np.stack([knot[0] + m * (0.006 + 0.034 * t), knot[1] - 0.004 - long * t, knot[2] - 0.004 - 0.030 * np.sin(t * 2.2)], 1)
-        w = np.interp(t, [0, 0.25, 0.8, 1], [0.009, 0.018, 0.023, 0.006])
-        g = np.stack([line + np.array([1, 0, 0]) * (w * u)[:, None] + np.array([0, 0, -1]) * 0.004 * (1 - u * u) for u in np.linspace(-1, 1, 5)], 1)
-        near = s.chains(f"scarf{max(m, 0)}", [[line[k] for k in (0, 3, 5, 8)]], lambda v, line=line: (v[:, 0] * 0, np.clip((line[0, 1] - v[:, 1]) / np.ptp(line[:, 1]), 0, 1) * 3), parent="head", stiff=2.2, gravity=0.6, drag=0.45, radius=0.02)
-        s.part.sheet(g, 0.004, st, near, away=(0, 1.5, 0), lining_patch=s.plain(LINEN_DARK))
+    p.shade(np.asarray(Image.fromarray((1 - 0.22 * np.clip(folds, 0, 1)).astype(np.float32)).resize((p.w, p.h), Image.Resampling.BICUBIC)))
+    s.part.sheet(q, 0.004, p, "head", away=(0, CHIN + 0.12, HEAD_Z), lining_patch=s.plain(LINEN_DARK), closed=True)
+    # Its edge is folded over twice, with a straw yellow ribbon sewn along it.
+    a, v = np.meshgrid(np.linspace(-168, 168, 73), np.linspace(-1, 1, 7))
+    q, _ = over(a, EDGE(np.abs(a)) + 1.0 - 1.35 * v, snug(a, 0.97) + 0.25 + 0.75 * np.sqrt(np.clip(1 - v**2, 0, 1)))
+    r = s.patch(1000, 60, SCARF)
+    weave(r, 52, 0.022)
+    r.rect(0, 0.34, 1, 0.70, STRAW)
+    stitches(r, [(0, 0.29), (0.5, 0.29), (1, 0.29)], LINEN_DARK, 0.003, 60)
+    relief.creased(r, [[(0, 0.34), (0.5, 0.34), (1, 0.34)], [(0, 0.70), (0.5, 0.70), (1, 0.70)]], 3, 0.9, 0.72)
+    s.part.sheet(q, 0.004, r, "head", away=(0, CHIN + 0.12, HEAD_Z), lining_patch=s.plain(LINEN_DARK))
+    # The point, the knot and two short ends.
+    down = lambda x, y, z: np.array([x, CHIN + y * U, z])
+    back = float(over(180, 8.0, 5.2)[0][2])
+    st = s.patch(120, 200, SCARF)
+    tone(st, [wedge(0.32, 0.0, 0.40, 0.9, 0.12), wedge(0.72, 0.0, 0.62, 0.8, 0.10)], SHADE)
+    relief.creased(st, [[(0.32, 0.02), (0.35, 0.4), (0.42, 0.8)], [(0.72, 0.02), (0.68, 0.35), (0.60, 0.7)]], 6, 1.0, 0.68)
+    t = np.linspace(0, 1, 9)
+    line = np.stack([down(0.004 * u, 10.5 - 17.5 * u, back - 0.006 - 0.020 * math.sin(2.2 * u)) for u in t])
+    u = np.linspace(-1, 1, 7)
+    w = np.interp(t, [0, 0.2, 0.75, 1], [0.030, 0.046, 0.024, 0.002])
+    near = s.chains("point", [line[[0, 3, 5, 8]]], lambda v: (v[:, 0] * 0, np.clip((line[0, 1] - v[:, 1]) / np.ptp(line[:, 1]), 0, 1) * 3), parent="head", stiff=2.4, gravity=0.5, drag=0.45, radius=0.015)
+    g = line[:, None] + np.stack([w[:, None] * u, 0 * w[:, None] * u, 0.30 * w[:, None] * u**2 - 0.003 * np.cos(5 * u) * t[:, None]], -1)
+    s.part.sheet(g, 0.004, st, near, away=(0, CHIN, 0.05), lining_patch=s.plain(LINEN_DARK))
+    knot = down(0, 8.4, back - 0.010)
+    s.part.blob(knot, (0.017, 0.0145, 0.012), s.plain(SCARF), "head", square=(0.8, 0.8), n=8)
+    for m, long, wide in ((-1, 0.078, 0.017), (1, 0.060, 0.019)):
+        t = np.linspace(0, 1, 8)
+        line_ = np.stack([knot[0] + m * (0.008 + 0.052 * t**0.8), knot[1] - 0.002 - long * t**1.25, knot[2] - 0.006 - 0.016 * np.sin(t * 2.4)], 1)
+        w = np.interp(t, [0, 0.3, 0.85, 1], [0.006, 0.8 * wide, wide, 0.55 * wide])
+        flat = unit(np.cross(np.gradient(line_, axis=0), [0, 0, -1.0]))
+        g = line_[:, None] + flat[:, None] * (w[:, None] * u)[..., None] - np.array([0, 0, 1.0]) * (0.0045 * (1 - u**2) * np.minimum(1, 3 * t[:, None]))[..., None]
+        near = s.chains(f"scarf{max(m, 0)}", [line_[[0, 3, 7]]], lambda v, line=line_: (v[:, 0] * 0, np.clip((v[:, 0] - line[0, 0]) / (line[-1, 0] - line[0, 0]), 0, 1) * 2), parent="head", stiff=2.6, gravity=0.4, drag=0.45, radius=0.015)
+        s.part.sheet(g, 0.004, st, near, away=(0, CHIN, 0.05), lining_patch=s.plain(LINEN_DARK))
 
 
 def outfit():
@@ -285,31 +317,50 @@ def outfit():
 
 
 def hair():
-    """A blunt bob to the jaw under the scarf, and a short fringe that will not stay under it."""
-    h = Hair("hair:elin", 21, ring=0.150, cap=0.78).cap(0.005, line=hairline).drawn(184, 8, lift=26)
-    how = dict(root=0.60, belly=0.50, thick=0.28, cup=0.30, fine=2.4, n=18, sides=8)
-    for i, a in enumerate(np.linspace(96, 264, 7)):
-        h.blade([(a, 0.120, 0.006), (a, 0.080, 0.016), (a, 0.040, 0.018), (a, 0.012 + 0.006 * (i % 2), 0.014)], 0.036, skin=3, **how)
-    ends = (0.020, 0.010, 0.016, 0.008, 0.014, 0.010, 0.016, 0.008, 0.018)
-    for i, a in enumerate(np.linspace(80, 280, 9)):
-        turn = 1 if a < 180 else -1
-        h.blade([(a, 0.200, 0.012), (a, 0.140, 0.025), (a, 0.090, 0.031), (a + turn, 0.045, 0.030), (a - 3 * turn, ends[i], 0.016)], 0.046, skin=(0, 1, 2)[i % 3], **how)
-    for a, end in ((84, 0.022), (138, 0.018), (222, 0.022), (276, 0.016)):
-        h.blade([(a, 0.170, 0.024), (a + 1, 0.100, 0.036), (a + 4, end, 0.026)], 0.014, skin=2, **{**how, "n": 14, "thick": 0.4, "sides": 6})
-    # The fringe, swept to her right.
-    for a_, end, wd, bend, skin in ((-60, 0.030, 0.0165, -5, 1), (-44, 0.096, 0.0190, -7, 0), (-24, 0.126, 0.0200, -9, 2), (-4, 0.134, 0.0190, -9, 0), (15, 0.138, 0.0190, -8, 1), (34, 0.122, 0.0200, 7, 0), (50, 0.088, 0.0185, 7, 2), (63, 0.022, 0.0160, 4, 1)):
-        h.blade([(a_ - bend * 0.8, 0.210, 0.010), (a_ - bend * 0.2, 0.190, 0.026), (a_ + bend * 0.6, (end + 0.186) / 2, 0.029), (a_ + bend * 1.6, end, 0.023)], wd, n=18, root=0.55, belly=0.45, thick=0.26, cup=0.32, skin=skin, fine=1.6)
-    # Narrow ones over the joins, in the fringe and all round; their ends are not as blunt as the rest.
-    for a_, end, wd, bend, skin in ((-52, 0.060, 0.0090, -7, 3), (-14, 0.138, 0.0090, -11, 3), (25, 0.134, 0.0085, 6, 3), (58, 0.050, 0.0085, 6, 3)):
-        h.blade([(a_ - bend * 0.8, 0.208, 0.016), (a_ - bend * 0.2, 0.188, 0.033), (a_ + bend * 0.6, (end + 0.186) / 2, 0.035), (a_ + bend * 1.6, end, 0.028)], wd, n=16, root=0.45, belly=0.45, thick=0.32, cup=0.25, skin=skin, fine=1.5, sides=6)
-    for i, (a, end) in enumerate(((74, 0.006), (96, 0.026), (117, 0.008), (152, 0.024), (170, 0.004), (194, 0.020), (209, 0.006), (244, 0.024), (262, 0.004), (285, 0.022))):
-        k = (-1) ** i
-        h.blade([(a, 0.176, 0.028), (a + k, 0.120, 0.037), (a + 2 * k, 0.066, 0.039), (a + 6 * k, end, 0.030 + 0.006 * (i % 2))], 0.0115, skin=(1, 3, 0)[i % 3], **{**how, "n": 16, "sides": 6, "thick": 0.36, "fine": 1.7})
-    h.points(most=0.030).loose([
-        ([(-52, 0.176, 0.036), (-70, 0.110, 0.040), (-74, 0.050, 0.038), (-70, 0.002, 0.040)], 0.9),
-        ([(52, 0.176, 0.036), (72, 0.104, 0.042), (78, 0.044, 0.040), (74, -0.004, 0.046)], 0.9),
-        ([(-120, 0.080, 0.044), (-116, 0.030, 0.046), (-104, -0.012, 0.056)], 0.8),
-        ([(140, 0.080, 0.044), (144, 0.028, 0.046), (134, -0.014, 0.058)], 0.8),
-        ([(184, 0.076, 0.044), (180, 0.024, 0.046), (190, -0.016, 0.054)], 0.8),
-    ], past="woman")
+    """
+    Thick straight hair, cut off at the jaw with the kitchen shears: a few broad locks with blunt ends come out from under the scarf. On her
+    left she keeps it behind the ear, on her right it falls before it; the fringe is swept to her right and has never stayed under anything.
+    """
+    h = Locks("hair:elin", planes.sturdy(), 21, base=200)
+    loose = trailing.loose(h, (-150, -84, 84, 150), down=((15, 6), (9, 6.5), (3, 6.5), (-3, 6.5)))
+    # The scalp under all roots; what lies above it is under the scarf.
+    aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 6))
+    rim = np.interp(np.abs(aa), [0, 50, 70, 86, 100, 118, 140, 180], [33, 31, 27, 22, 15, 8, 5, 4])
+    h.part.grid(h.skin(aa, 39 * (1 - k) + rim * k, 1.5 - 1.1 * (k > 0.99))[0], h.picture(60, 60, base=170), "head", away=(0, CHIN + 0.12, 0.0))
+    h._light(h.part.chunks[-1])
+    # Behind: its inside in shade, and over it one quiet surface cut straight.
+    rng = np.random.default_rng(6)
+    hem = lambda a0, a1, n, tip, notch, off: [(a + rng.uniform(-3, 3), (tip if i % 2 == 0 else notch) + rng.uniform(-0.7, 0.7), off) for i, a in enumerate(np.linspace(a0, a1, 2 * n + 1))]
+    h.sheet(hem(104, 256, 5, 3.0, 3.8, 3.0), h.picture(120, 160, base=128), crown=18, near=0.4, mid=1.6, rows=7, per=4, weights=loose)
+    ways = [([(c, 0.52), (c + 0.02, 0.75), (c, 0.97)], 3.0, 0.52) for c in (0.30, 0.71, 1.12, 1.48, 1.80)] + [([(c, 0.60), (c + 0.01, 0.8), (c + 0.02, 0.94)], 2.2, 0.76) for c in (0.14, 0.52, 0.92, 1.30, 1.66)]
+    broad = h.picture(620, 300, lines=ways, lights=[q for c in (0.45, 1.05, 1.6) for q in h.torn(0.62, 0.045, c - 0.15, c + 0.16, 3)])
+    h.sheet(hem(112, 248, 5, 0.6, 2.2, 5.6), broad, crown=18, near=0.8, mid=3.0, rows=11, per=5, weights=loose)
+    # Round the sides, each from under the scarf, which holds it flat. Blunt: they keep their width almost to the end.
+    held = lambda a, *way: [(a, float(EDGE(abs(a) if abs(a) < 180 else 360 - a)) + 5, 0.4), (way[0][0] * 0.4 + a * 0.6, float(EDGE(abs(a) if abs(a) < 180 else 360 - a)) + 0.6, 0.7), *way]
+    cut = dict(whorl=False, tip=3.4, belly=0.40, root=0.80)
+    for path, wide, lines, light, how in [
+        # Down behind, over the join.
+        (held(149, (150, 7.5, 3.6), (149, 4.6, 5.6), (146, 0.2, 6.4)), 3.6, 2, None, cut),
+        (held(207, (207, 7.5, 3.6), (209, 4.6, 5.6), (212, 0.6, 6.4)), 3.8, 2, (0.62, 0.045), cut),
+        # Her left: back behind the ear.
+        (held(74, (86, 21.5, 2.6), (103, 16.0, 4.6), (117, 9.4, 6.4), (121, 4, 6.6), (116, -0.6, 5.8)), 3.3, 2, (0.46, 0.045), cut),
+        (held(104, (113, 14.5, 2.8), (126, 9.5, 5.2), (133, 4.6, 6.6), (131, 0.2, 6.3)), 3.4, 2, None, cut),
+        # Her right: before the ear, over it, and behind.
+        (held(-112, (-114, 13.0, 3.4), (-117, 8, 6.0), (-120, 3.4, 6.7), (-117, -0.4, 6.2)), 3.8, 2, None, cut),
+        (held(-92, (-93, 18.0, 3.4), (-96, 12, 6.2), (-96, 5.4, 6.9), (-90, -0.8, 6.0)), 3.7, 2, (0.44, 0.045), cut),
+        (held(-72, (-74, 23.0, 3.0), (-77, 16.0, 5.0), (-77, 8, 5.6), (-70, 0.4, 4.8)), 3.0, 2, (0.42, 0.045), {**cut, "tip": 2.6}),
+        # One strand on her left that came loose.
+        (held(60, (64, 24.5, 2.9), (69, 17.5, 4.2), (70, 11, 4.4), (65, 5.4, 4.0)), 1.25, 1, None, dict(whorl=False, belly=0.45, root=0.7)),
+    ]:
+        h.lock(path, wide, h.painted(wide, lines, light, 0.8), weights=loose, **how)
+    # The fringe.
+    for path, wide, lines, light in [
+        ([(5, 38, 0.4), (8.0, 34, 0.9), (10.2, 30, 3.0), (12.0, 26, 3.5), (14.0, 22.4, 3.2)], 2.0, 1, None),
+        ([(7, 38, 0.5), (11.0, 33.4, 1.0), (13.6, 29, 3.2), (15.0, 23.5, 3.7), (15.2, 17.4, 3.2)], 2.5, 2, (0.46, 0.05)),
+        ([(-3, 38, 0.5), (-7.4, 34, 0.9), (-11.4, 29.6, 3.2), (-14.6, 24.6, 3.6), (-16.2, 18.6, 3.3)], 2.8, 2, (0.46, 0.05)),
+        ([(7, 38, 0.5), (7.4, 34, 0.9), (6.8, 30, 3.2), (4.8, 26.6, 3.4), (1.2, 23.6, 3.0)], 2.8, 2, (0.48, 0.05)),
+        ([(4, 38, 0.6), (3.0, 34, 1.0), (0.2, 30, 3.2), (-4.0, 26.4, 3.3), (-8.2, 23.4, 3.0)], 3.1, 2, (0.48, 0.055)),
+        ([(0, 38, 0.6), (-2.6, 34, 1.0), (-6.6, 30, 3.4), (-11.0, 26.0, 3.6), (-14.2, 22.2, 3.2)], 2.8, 2, None),
+    ]:
+        h.lock(path, wide, h.painted(wide, lines, light, 0.9), front=True, whorl=False, root=0.85, belly=0.40, tip=1.25)
     return h
