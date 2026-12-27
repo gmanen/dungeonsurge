@@ -1005,13 +1005,13 @@
   {
     "id": "many-candles",
     "name": "candles burning together",
-    "description": "Two dozen stubs, all lit. Nobody has been here for years.",
+    "description": "Two dozen stubs, all lit. The wax is still soft.",
     "lines": [
-      "Two dozen stubs, all lit. Nobody has been here for years.",
+      "Two dozen stubs, all lit. The wax is still soft.",
       "One would do to see by. This was done for somebody."
     ],
     "model": "many-candles",
-    "blocksMove": false,
+    "blocksMove": true,
     "blocksSight": false,
     "light": { "radius": 4 },
     "interests": ["curios"],
@@ -1101,11 +1101,11 @@
   {
     "id": "broken-wall",
     "name": "broken wall",
-    "description": "A doorway, bricked up and knocked through again. The bricks lie on this side.",
+    "description": "A doorway, bricked up long ago and broken open with a pick.",
     "lines": [
-      "The bricks lie on this side.",
-      "Good mortar, laid in a hurry. It did not hold.",
-      "Behind it there is a narrow dark place, and nobody in it."
+      "Pick marks all around the edge. Somebody wanted in.",
+      "Good mortar. It must have cost them half a night.",
+      "They hoped for gold. There is only dust, and their own footprints."
     ],
     "model": "broken-wall",
     "blocksMove": true,
