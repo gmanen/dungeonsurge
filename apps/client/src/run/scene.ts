@@ -13,6 +13,10 @@ export interface Scene {
   readonly speaker: string;
   /** The id of the line being said. */
   readonly line: string;
+  /** The prop the view goes to meanwhile. */
+  readonly shows: string | undefined;
+  /** The first line: who is there is still to be seen. */
+  readonly opening: boolean;
   close(): void;
 }
 
@@ -93,6 +97,12 @@ export function openScene(options: SceneOptions): Scene {
     },
     get line() {
       return lines[at]!.id;
+    },
+    get shows() {
+      return lines[at]!.shows;
+    },
+    get opening() {
+      return at === 0;
     },
     close,
   };

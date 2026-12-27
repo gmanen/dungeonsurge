@@ -43,6 +43,7 @@ import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
 import { darkness, fogOf, lightLevel, lightSources, sourcesKey } from "./fog.ts";
 import { memberKey, monsterKey } from "./keys.ts";
+import { facing } from "./shots.ts";
 
 /** A sentence over a character's head (ambient lines, a word or two). */
 export interface WorldBubble {
@@ -396,10 +397,19 @@ export function createWorldView(
   }
 
   /** Which way to look from a place to another. */
-  const facing = (from: Point, to: Point | null | undefined, otherwise: number): number =>
-    to && Math.hypot(to.x - from.x, to.y - from.y) > 1
-      ? Math.atan2(to.y - from.y, to.x - from.x)
-      : otherwise;
+  const turned = (from: Point, to: Point | null | undefined, otherwise: number): number =>
+    to && Math.hypot(to.x - from.x, to.y - from.y) > 1 ? facing(from, to) : otherwise;
+
+  /** Where whoever speaks stands. */
+  function speakerAt({ state, talk, members }: WorldFrame): Point | null | undefined {
+    if (!talk) return null;
+    const waiting = state.meeting?.people.find((p) => p.build.id === talk.speaker);
+    if (waiting) return toPixels(waiting.pos);
+    return members[state.party.findIndex((m) => m.build.id === talk.speaker)];
+  }
+  /** In a talk whoever speaks looks at the player, and everybody else at them. */
+  const listening = (frame: WorldFrame, id: string, at: Point, otherwise: number): number =>
+    turned(at, id === frame.talk?.speaker ? frame.members[0] : speakerAt(frame), otherwise);
 
   /** Those who have yet to be spoken to, around their fire: the first on their feet, the others sitting. */
   function drawMet(frame: WorldFrame): void {
@@ -414,7 +424,7 @@ export function createWorldView(
         specOf(key, build, () => characterFigure(content, build)),
         {
           ...at,
-          angle: frame.talk ? facing(at, frame.members[0], angle) : angle,
+          angle: frame.talk ? listening(frame, build.id, at, angle) : angle,
           guard: false,
           down: false,
           doing: frame.talk || i === 0 ? null : "sit",
@@ -425,10 +435,7 @@ export function createWorldView(
   }
 
   function drawParty(frame: WorldFrame): void {
-    const { state, talk } = frame;
-    const speaks = talk && state.party.findIndex((m) => m.build.id === talk.speaker);
-    const waiting = talk && state.meeting?.people.find((p) => p.build.id === talk.speaker);
-    const speaker = waiting ? toPixels(waiting.pos) : frame.members[speaks ?? -1];
+    const { talk } = frame;
     const speech: PlateItem[] = [];
     frame.state.party.forEach((member, i) => {
       const at = frame.members[i];
@@ -442,7 +449,7 @@ export function createWorldView(
         angle: around
           ? Math.atan2(around.y - at.y, around.x - at.x)
           : talk
-            ? facing(at, i === 0 ? speaker : frame.members[0], member.angle)
+            ? listening(frame, member.build.id, at, member.angle)
             : member.angle,
         guard: false,
         down: member.downed,

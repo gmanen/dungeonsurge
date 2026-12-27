@@ -25,6 +25,11 @@ describe("people met in the dungeon (meetings.json)", () => {
     refused((m) => (m.after[0].takes = "chief-seat"), "is too big to pick up");
   });
 
+  it("what the view goes to while they talk is there to be seen", () => {
+    refused((m) => (m.talk[0].shows = "crown"), 'shows "crown", which is not in the room');
+    refused((m) => (m.after[0].shows = "cloaked-friend"), "but is said later");
+  });
+
   it("they are companions of the data, each once, and fit into a party with the player", () => {
     refused((m) => (m.members[0].companion = "nobody"), 'unknown companion "nobody"');
     refused((m) => (m.members[1].companion = m.members[0].companion), "lists a companion twice");
@@ -52,7 +57,10 @@ describe("people met in the dungeon (meetings.json)", () => {
     refused((m) => (m.talk[0].to = "nowhere"), 'leads to unknown line "nowhere"');
     refused((m) => (m.talk[3].to = m.talk[0].id), "talk only goes on");
     refused((m) => (m.talk[1].id = m.talk[0].id), "two lines have the same id");
-    refused((m) => (m.talk[2].to = m.talk[4].id), "has answers, so they say what follows");
+    refused(
+      (m) => (m.talk.find((l: any) => l.replies).to = m.talk[4].id),
+      "has answers, so they say what follows",
+    );
     refused((m) => (m.resume = "nowhere"), 'goes on from unknown line "nowhere"');
     refused((m) => (m.talk[0].text = "Hello {you}."), 'nothing is known to put in for "{you}"');
   });

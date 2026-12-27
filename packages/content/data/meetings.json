@@ -43,7 +43,6 @@
     ],
     "talk": [
       { "id": "stop", "who": "finch", "text": "Stop there! ...You're not a goblin." },
-      { "id": "bow-down", "who": "odo", "text": "Put the bow down, Finch." },
       {
         "id": "alone",
         "who": "dorn",
@@ -61,12 +60,14 @@
       {
         "id": "her-name",
         "who": "odo",
+        "shows": "cloaked-friend",
         "text": "Her name is Jorun. She led us. Since the day we signed up, she always went in first.",
         "to": "wrong-side"
       },
       {
         "id": "who-is-she",
         "who": "odo",
+        "shows": "cloaked-friend",
         "text": "Jorun. She led us. Since the day we signed up, she always went in first."
       },
       {
@@ -90,7 +91,6 @@
         "who": "dorn",
         "text": "He took her guild card. He has a whole string of them. He wears them."
       },
-      { "id": "not-without", "who": "finch", "text": "I'm not going home without it." },
       {
         "id": "ask",
         "who": "dorn",

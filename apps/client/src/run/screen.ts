@@ -83,6 +83,7 @@ import {
   tapCommand,
   whereText,
 } from "./status.ts";
+import { closeShot, easeShot, type Shot } from "./shots.ts";
 import { createTalk } from "./talk.ts";
 import { clockText, escapeHint, exploreHint, fightHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
@@ -240,7 +241,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let facesSince = 0;
   /** From 0, the usual view, to 1, as close as in a talk. */
   let close = 0;
-  let framed: { middle: Point; zoom: number } | null = null;
+  let framed: Shot | null = null;
 
   // --- elements -------------------------------------------------------------------
 
@@ -578,7 +579,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   }
 
   /** The zoom at which everybody around the player who talks is in the picture, and its middle. */
-  function talkFrame(at: Point, size: { width: number; height: number }) {
+  function talkFrame(at: Point, size: { width: number; height: number }): Shot {
     const { party, meeting: here } = session.state;
     const near = [...party, ...(here?.people ?? [])]
       .map((who) => toPixels(who.pos))
@@ -599,6 +600,16 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         (size.height * TALK_ROOM.up) / Math.max(1, bottom - top),
       ),
     };
+  }
+
+  /** Who is there first, then whoever speaks, or what they speak of. */
+  function talkShot(at: Point, size: { width: number; height: number }): Shot {
+    if (!scene || scene.opening) return talkFrame(at, size);
+    const { map, party, meeting: here } = session.state;
+    const shown = met && scene.shows && map.props.find((p) => p.prop === scene!.shows);
+    if (shown) return closeShot(hexToPixel(shown.hex, WORLD_HEX), null, size);
+    const speaker = [...party, ...(here?.people ?? [])].find((p) => p.build.id === scene!.speaker);
+    return speaker ? closeShot(toPixels(speaker.pos), at, size) : talkFrame(at, size);
   }
 
   /** Lets the player's character stand where they hide nobody, then goes on with `begin`. */
@@ -1101,8 +1112,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       lean = easeLean(lean, towards, seconds);
     }
     // In a talk: whoever talks around the fire, over what is said.
+    if (close === 0) framed = null;
     close = Math.max(0, Math.min(1, close + (scene ? seconds : -seconds) / 0.8));
-    if (scene) framed = talkFrame(at, { width, height });
+    if (scene) {
+      const next = talkShot(at, { width, height });
+      framed = framed ? easeShot(framed, next, seconds) : next;
+    }
     const center = scene && framed ? framed.middle : at;
     const zoom = camera.zoom + ((framed?.zoom ?? camera.zoom) - camera.zoom) * close;
     const under = scene
