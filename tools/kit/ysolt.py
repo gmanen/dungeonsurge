@@ -151,7 +151,7 @@ def flap(s, lo, hi, seed, folds):
     g = np.stack([x, BELT + 0.004 - d, z], -1)
     if seed == 11:  # torn once on a gate, and mended with what there was
         relief.mended(p, [(0.07, 0.56), (0.235, 0.53), (0.25, 0.79), (0.085, 0.82)], HIDE, THREAD)
-    s.part.sheet(g, 0.010, p, s.low, away=np.stack([t * 0, BELT - d.mean(1), t * 0], 1), lining_patch=s.plain(STONE_DARK))
+    s.part.sheet(g, 0.017, p, s.low, away=np.stack([t * 0, BELT - d.mean(1), t * 0], 1), lining_patch=s.plain(STONE_DARK))
     relief.cushions(s.part.chunks[-3], 5, 3)
     # Bound in a darker cord down both edges and along the hem.
     edge = np.vstack([g[:, 0], g[-1, 1:-1], g[::-1, -1]])
