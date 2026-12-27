@@ -78,6 +78,8 @@ export interface FightView {
   partyPoints(): Point[];
   /** The enemy to keep in sight, of those the party sees. */
   foe(): Foe | null;
+  /** Every enemy the party sees. */
+  foes(): Foe[];
   /** The other enemies the party sees. Only for fingers, whose buttons take up more of the view. */
   otherFoes(): Point[];
   /** Where the fallen enemy nearest to the player's character lies. */
@@ -708,6 +710,7 @@ export function createFightView(options: FightViewOptions): FightView {
       const from = positions.get(leaderId);
       return from ? foeToWatch(from, foesInSight()) : null;
     },
+    foes: foesInSight,
     otherFoes() {
       const from = positions.get(leaderId);
       if (!touching || !from) return [];

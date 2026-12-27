@@ -98,6 +98,8 @@ export interface Fire {
   hand?: boolean;
   /** No plain flame: its light has another colour. */
   hue?: Hue;
+  /** From 0 to 1: how much of its light is there. All of it when left out. */
+  share?: number;
   /** Dropped: its light stays the same one while it falls. */
   lying?: boolean;
   /** A small lamp on a wall that faces this way: painted light, not one of the few real ones. */
@@ -852,7 +854,8 @@ export function createStage(): Stage {
       );
       // One held up has the floor further below it.
       light.distance = reachOf(f.hand ? 5 : f.radius);
-      light.intensity = (9 + f.radius * 3) * (f.hand ? 1.35 : 1) * flicker * lamp.lit;
+      light.intensity =
+        (9 + f.radius * 3) * (f.hand ? 1.35 : 1) * (f.share ?? 1) * flicker * lamp.lit;
     });
     fires.forEach((f, i) => {
       const [x, y, z] = f.at;

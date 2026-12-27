@@ -59,6 +59,8 @@ export interface WorldFrame {
   /** Where each party member is drawn this frame (world pixels); null: not drawn (in a fight). */
   members: Array<Point | null>;
   bubbles: readonly WorldBubble[];
+  /** Where the fight is (world pixels): the leader, and whoever they fight. */
+  fighting: Point | null;
   /** The party rests: everybody who stands sits down, facing the camp (world pixels) or the leader. */
   rest: { around: Point | null } | null;
   /** Somebody talks to the leader: who (a companion's id), and they look at each other. */
@@ -68,6 +70,15 @@ export interface WorldFrame {
   /** Where the leader walks to (a click), in world pixels. */
   goal: Point | null;
   now: number;
+}
+
+/** Light that goes with a fight: none this near the torch on the floor (hexes), and most of it farther than that. */
+const LIGHT_ALONG = { near: 2.5, far: 5.5, most: 0.7, height: 1.2 };
+/** How much light goes along with a fight this far from the torch, from 0 to 1. */
+export function lightAlong(far: number): number {
+  const { near, far: all, most } = LIGHT_ALONG;
+  const t = Math.max(0, Math.min(1, (far - near) / (all - near)));
+  return most * t * t * (3 - 2 * t);
 }
 
 export interface WorldView {
@@ -373,7 +384,22 @@ export function createWorldView(
         hex: hexKey(hex),
       };
     }
-    if (!at) stage.lay(dropped.at, dropped.angle, frame.visible.has(dropped.hex));
+    if (at) return;
+    stage.lay(dropped.at, dropped.angle, frame.visible.has(dropped.hex));
+    if (!frame.fighting) return;
+    // A fight that moves away from it takes some light along, or it would be fought in the dark.
+    const [x, z] = [frame.fighting.x / WORLD_HEX, frame.fighting.y / WORLD_HEX];
+    const share = lightAlong(Math.hypot(x - dropped.at[0], z - dropped.at[1]));
+    if (share > 0)
+      stage.fire({
+        at: [x, LIGHT_ALONG.height, z],
+        size: 0,
+        radius: 3,
+        weight: 3,
+        hand: true,
+        covered: true,
+        share,
+      });
   }
 
   let before = 0;
