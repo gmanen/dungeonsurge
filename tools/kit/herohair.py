@@ -63,10 +63,10 @@ class Wig(Locks):
         self._light(self.part.chunks[-1])
         self.part.chunks[-1][5] = 0.0
 
-    def fall(self, seams, hems, off=((0, 3.4), (10, 3.7), (22, 3.7), (33, 3.2), (42, 3.0)), swell=0.9, front=34.0, lights=((0.36, 0.72), (1.22, 1.64))):
+    def fall(self, seams, hems, off=((0, 3.4), (10, 3.7), (22, 3.7), (33, 3.2), (42, 3.0)), swell=0.9, flat=1.3, front=34.0, lights=((0.36, 0.72), (1.22, 1.64))):
         """Straight heavy hair all round the back as one surface, from the crown to a cut hem, so that no edge of a lock shows on it.
         `seams`: the angles, 0 to 360, at which one sheet lies against the next, `hems`: how far down each sheet reaches; between them
-        the hair swells by `swell`. In front of the outer seams it goes on under the fringe down to `front`, lower at the temples."""
+        the hair swells by `swell`; straight behind it lies closer by `flat`, or the head gets too deep in profile. In front of the outer seams it goes on under the fringe down to `front`, lower at the temples."""
         n, m = (11, 46) if hair.CLOSE else (7, 26)
         s = np.linspace(0, 1, n)
         s = 0.5 * s + 0.5 * (0.5 - 0.5 * np.cos(np.pi * s))
@@ -75,20 +75,20 @@ class Wig(Locks):
         joined = [hems[0], *(0.5 * (x + y) for x, y in zip(hems, hems[1:])), hems[-1]]
         end = np.interp(a, sorted([*seams, *(0.5 * (x + y) for x, y in zip(seams, seams[1:]))]), [h for x, y in zip(joined, [*hems, 0]) for h in (x, y)][:-1])
         end = end + 1.3 * np.abs(c) ** 3
-        lift = lambda y: np.interp(y, *zip(*off))
+        lift = lambda a, y: np.interp(y, *zip(*off)) - flat * np.clip(-np.cos(np.radians(a)), 0, 1) ** 1.5 * smooth(41, 30, y) * smooth(4, 14, y)
 
         def over(a, end, c, m):
             # Close together over the dome, further apart where it hangs.
             k = np.linspace(0, 1, m)[:, None]
             y = np.where(k < 0.42, 41.9 - 11.9 * (1 - np.cos(k / 0.42 * np.pi / 2)), 30 + (end - 30) * (k - 0.42) / 0.58)
             grow = smooth(37, 26, y)
-            q = self.skin(a, y, lift(y) + swell * grow * (np.sqrt(np.clip(1 - c * c, 0, 1)) - 0.35))[0]
+            q = self.skin(a, y, lift(a, y) + swell * grow * (np.sqrt(np.clip(1 - c * c, 0, 1)) - 0.35))[0]
             return y, q
 
         y, q = over(a, end, c, m)
         top = np.repeat(q[:1].mean(1, keepdims=True) + [0, 0.10 * U, 0], len(a), 1)
         # At the hem it turns in, so that it has a thickness.
-        turn = [self.skin(a, end + u, lift(end) - d)[0] for u, d in ((0.3, 1.0), (2.6, 1.8))]
+        turn = [self.skin(a, end + u, lift(a, end) - d)[0] for u, d in ((0.3, 1.0), (2.6, 1.8))]
         q = np.concatenate([top, q, *(t[None] for t in turn)])
         long = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[:-2], axis=0), axis=-1).mean(1))]
         vs = np.r_[long / long[-1] * 0.985, 0.995, 1.0]
@@ -106,7 +106,7 @@ class Wig(Locks):
         self.part.grid(q, self.picture(1000, 470, tones, lines, shine), "head", (0, 0, SHOWS, 1), away=(0, CHIN + 0.12, 0), vs=vs)
         self._light(self.part.chunks[-1])
         a = np.linspace(seams[-1] - 360, seams[0], 19)
-        low = np.interp(np.abs(a), [0, 44, 60, 72], [front, front, front - 9, front - 15])
+        low = np.interp(np.abs(a), [0, 44, 62, 80], [front, front, front - 9, front - 15])
         q = over(a, low, a * 0 + 1, 14)[1]
         self.part.grid(np.concatenate([np.repeat(top[:1, :1], 19, 1), q]), self.picture(60, 60), "head", away=(0, CHIN + 0.12, 0))
         self._light(self.part.chunks[-1])
