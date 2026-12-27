@@ -301,7 +301,7 @@ def noble():
 def stately():
     """A tall strong woman of thirty: a high clear brow, cheekbones high up, and from there one long line to a firm small chin; a straight
     nose with a strong bridge that begins between the brows."""
-    out = [(0, 0.8), (0.45, 1.75), (0.9, 2.4), (1.7, 3.3), (2.6, 4.2), (3.8, 5.35), (5.5, 6.95), (7.2, 8.4), (8.8, 9.75), (11, 11.4), (14, 12.9), (18, 13.5), (24, 14.0), (29, 14.2), (33, 13.5), (36.5, 11.3), (39.6, 7.7), (41.3, 4.3), (42, 0.6)]
+    out = [(0, 0.5), (0.45, 1.4), (0.9, 2.0), (1.7, 2.95), (2.6, 3.9), (3.8, 5.15), (5.5, 6.8), (7.2, 8.3), (8.8, 9.7), (11, 11.4), (14, 12.9), (18, 13.5), (24, 14.0), (29, 14.2), (33, 13.5), (36.5, 11.3), (39.6, 7.7), (41.3, 4.3), (42, 0.6)]
     front = [(0, 11.0), (0.4, 12.3), (1.0, 13.0), (2.0, 13.4), (3.6, 13.5), (6, 14.2), (9, 14.6), (12, 14.4), (15, 13.8), (18, 13.6), (22, 14.1), (26, 14.1), (31, 13.2), (36, 10.8), (39.6, 7.0), (41.3, 3.5), (42, 0.5)]
     nose = [(9.9, 0), (10.8, 0.45), (11.6, 1.55), (12.4, 2.75), (13.1, 3.00), (14.0, 2.50), (15.5, 1.75), (17.4, 1.05), (19.4, 0.45), (21.8, 0)]
     return Planes(out, front, BACK, mouth=7.4, nose=13.0, round=1.82, rise=0.85, cheek=(5.0, 12.8), nosed=nose, free=True)
@@ -317,11 +317,13 @@ def seasoned():
     return Planes(out, front, BACK, mouth=7.3, nose=12.8, round=1.80, rise=0.9, cheek=(7.0, 12.5), nosed=nose, free=True)
 
 
-def under_chin(head, fine=0.0015):
+def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
     from the front the two have the same tone, and the chin melted into the neck; the outline runs dry there, as it ends in skin.
-    `fine`: half the breadth of the line; a narrow chin shows more of it.
+    `fine`: half the breadth of the line; a narrow chin shows more of it. `ends`: how far
+    round the line is gone, and up to where it has its full breadth; on a head held high it hooks down at its ends if it goes on too long.
+    `lean`: how steeply the edge climbs towards the ears, for a head held high: there the jaw beside the chin sinks, and the chin looks cut off.
     """
 
     def paint(skin, p):
@@ -337,7 +339,7 @@ def under_chin(head, fine=0.0015):
             edge = np.convolve(np.concatenate([edge[1:2], edge, edge[-1:]]), (0.25, 0.5, 0.25), "valid")
         edge = np.minimum(edge + 0.0011, 0.0150)  # a little above it, or nobody would see it
         steep = np.interp(x, at, np.gradient(edge, at))
-        above = (y - np.interp(x, at, edge)) / np.sqrt(1 + steep**2)
+        above = (y - np.interp(x, at, edge) - lean * np.maximum(q[1:4, :, 2].max() - q[..., 2] - 0.004, 0)) / np.sqrt(1 + steep**2)
         # Measured half as seen from the front, half along the skin, or the line would be broad from the side.
         n = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0))
         n = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-12)
@@ -357,7 +359,7 @@ def under_chin(head, fine=0.0015):
             i, j = r.astype(int), c.astype(int)
             s, t = r - i, c - j
             here = (above[i, j] * (1 - t) + above[i, j + 1] * t) * (1 - s) + (above[i + 1, j] * (1 - t) + above[i + 1, j + 1] * t) * s
-            wide = fine * smooth(90, 48, np.abs(u - 0.5) * 360)
+            wide = fine * smooth(*ends, np.abs(u - 0.5) * 360)
             line = smooth(0.0003, -0.0002, np.abs(here) - wide) * smooth(88, 66, np.abs(u - 0.5) * 360)
             return (1 - 0.24 * smooth(0.0002, -0.0002, here)) * (1 - 0.80 * line)
 

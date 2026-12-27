@@ -1208,9 +1208,10 @@ What Veska, short hair and scales, taught:
 ### What Dame Ysolt, long hair over a shoulder, taught
 
 - **Long hair needs a reason to lie where it lies.** Loose hair that parts round a shoulder, half before and half behind, looked glued on. Now all of it goes one way: round the skull to one place low behind the ear (`gathered`), over the shoulder as one bundle, and a band on the breast holds it. The hammer behind her is free as well.
+- **Show where it comes from.** A thick level roll that begins under the ear reads as a scarf. The strands on the head run down to one place at the nape, narrow there, and four of them go on through it into the bundle. The bundle is thinnest at that place (a quarter of its breadth), lies flat with its broad side up on the shoulder, and is widest only below the band.
 - The bundle waves as a whole, along its middle line; the single locks stray from that only a little. Above the band they lie together, below it each goes its own way.
 - **A fringe swept to one side makes a woman older, a row of points makes her a girl.** Broad locks from the parting that overlap in one curve, and one or two thin ones that will not stay in it.
-- Who carries the head high shows the underside of the chin. Such a face needs narrower cheeks low down, a finer line under the chin (0.0007) and a little more smile than others, or the smile is lost from below.
+- Who carries the head high shows the underside of the chin. Such a face needs narrower cheeks low down, a line under the chin that stops early and climbs towards the ears (`under_chin(..., ends=(60, 20), lean=0.21)`), or the chin looks cut off with a hook at each corner, and a little more smile than others, or the smile is lost from below.
 
 ## The people in the street
 

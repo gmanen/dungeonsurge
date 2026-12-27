@@ -53,7 +53,7 @@ def _wide(y):
 
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.176, 0.174, 0.166, 0.150, 0.130, 0.112, 0.104, 0.066, 0.034, 0.026])
 EAR = np.array([0.0785, CHIN + 0.0880, -0.0095])
-JAW = planes.under_chin(planes.stately, 0.0007)
+JAW = planes.under_chin(planes.stately, 0.0009, ends=(60, 20), lean=0.21)
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
 surface, build, bare = planes.wearer(planes.stately, _wide, LEG, UP, hairline, breast=1.33)
 
@@ -312,24 +312,26 @@ def hair():
     h.gathered(START, PAST, KNOT, (0, 0.17, 0.33, 0.48, 0.65, 0.82, 1.0), off=3.4, swell=1.1)
     tie = h.skin(KNOT[0], KNOT[1], 4.0)[0]
     on = lambda a, y, off: on_torso(a * D, y, off)[0]
-    over = np.array([0.066, CHIN + 0.012, -0.100])
-    points = np.array([tie - unit(over - tie) * 0.010, tie + unit(over - tie) * 0.012, over, [0.104, CHIN - 0.016, -0.070], [0.134, CHIN - 0.028, -0.022], [0.136, CHIN - 0.048, 0.030], on(43, CHIN - 0.090, 0.066), on(33, CHIN - 0.165, 0.063), on(28, CHIN - 0.245, 0.062), on(26, CHIN - 0.330, 0.066)])
+    over = np.array([0.070, CHIN + 0.010, -0.088])
+    points = np.array([tie - unit(over - tie) * 0.010, tie + unit(over - tie) * 0.012, over, [0.096, CHIN - 0.008, -0.056], [0.112, CHIN - 0.018, -0.016], [0.119, CHIN - 0.042, 0.028], on(41, CHIN - 0.090, 0.064), on(33, CHIN - 0.165, 0.062), on(28, CHIN - 0.245, 0.062), on(26, CHIN - 0.330, 0.066)])
     w = h.chain("tail", points, rest=5, stiff=5.0, gravity=1.6, drag=0.7, radius=0.024)
     line = spline(points, 48)
     # The whole of it lies in long waves, not each hair for itself.
     turn = np.linspace(0, 1, 48)[:, None]
-    line = line + unit(np.cross(unit(line * [1, 0, 1]), [0, 1.0, 0])) * 0.011 * np.sin(turn * 17 + 0.4) * smooth(0.30, 0.45, turn) * np.interp(turn, [0, 0.58, 0.66, 0.74, 1], [1, 1, 0.2, 1, 1.3])
+    line = line + unit(np.cross(unit(line * [1, 0, 1]), [0, 1.0, 0])) * 0.011 * np.sin(turn * 17 + 0.4) * smooth(0.40, 0.52, turn) * np.interp(turn, [0, 0.58, 0.66, 0.74, 1], [1, 1, 0.2, 1, 1.3])
     t = unit(np.gradient(line, axis=0))
-    out = unit(line * [1, 0, 1] - [0, 0, -0.02])
+    # It lies flat on what it lies on: at the nape against the neck, on the shoulder with its broad side up, then against the breast.
+    up = smooth(0.03, 0.14, turn) * smooth(0.50, 0.36, turn)
+    out = unit(unit(line * [1, 0, 1] - [0, 0, -0.02]) * (1 - 0.75 * up) + np.array([0.25, 1.0, 0]) * up)
     side = unit(np.cross(out, t))
     out = np.cross(t, side)
     s = np.linspace(0, 1, 48)
     HELD = 0.66  # where along it the band sits
-    broad = lambda k: np.interp(k, [0, 0.06, 0.16, 0.36, 0.52, HELD - 0.03, HELD + 0.03, 0.78, 0.92, 1], [0.55, 0.72, 0.95, 1.20, 1.05, 0.46, 0.46, 1.05, 1.15, 0.80])
+    broad = lambda k: np.interp(k, [0, 0.06, 0.16, 0.30, 0.45, HELD - 0.03, HELD + 0.03, 0.78, 0.92, 1], [0.24, 0.30, 0.42, 0.58, 0.72, 0.46, 0.46, 1.10, 1.25, 0.90])
     # Large locks, middling ones that lie on them, loose hairs. Above the band they lie together, below it each goes its own way.
     for across, off, long, wd, skin, wave, phase in (
-        (-0.017, 0.000, 0.95, 0.034, 2, 0.004, 0.0), (0.018, 0.002, 1.00, 0.034, 0, 0.004, 0.9), (0.000, -0.012, 0.88, 0.032, 3, 0.004, 0.4),
-        (-0.027, 0.008, 0.84, 0.023, 1, 0.006, 0.6), (0.006, 0.013, 0.92, 0.025, 1, 0.006, 1.6), (0.031, 0.006, 0.86, 0.021, 3, 0.006, 2.2),
+        (-0.017, 0.000, 0.95, 0.026, 2, 0.004, 0.0), (0.018, 0.002, 1.00, 0.026, 0, 0.004, 0.9), (0.000, -0.008, 0.88, 0.025, 3, 0.004, 0.4),
+        (-0.027, 0.006, 0.84, 0.018, 1, 0.006, 0.6), (0.006, 0.010, 0.92, 0.020, 1, 0.006, 1.6), (0.031, 0.005, 0.86, 0.017, 3, 0.006, 2.2),
         (-0.040, 0.006, 0.92, 0.0080, 1, 0.009, 1.2), (0.043, 0.000, 0.94, 0.0080, 0, 0.009, 2.6),
     ):
         n = 44 if wd > 0.01 else 30
@@ -338,7 +340,23 @@ def hair():
         o = broad(k)[:, None]
         way = pick(line) + pick(side) * (across * o + wave * np.sin(k * 15 + phase)[:, None] * (smooth(0.08, 0.3, k) * np.interp(k, [0, HELD - 0.08, HELD, HELD + 0.08, 1], [1, 1, 0, 1, 1.6]))[:, None]) + pick(out) * off * np.minimum(o, 1)
         h.skins = [h.painted(3.0, 1 if wd > 0.01 else 0, ((0.30, 0.05), None, (0.26, 0.05), None)[skin], 0.8)]
-        h.blade(way, wd, raw=True, up=pick(out), weights=w, root=0.60, belly=0.30, thick=0.40, cup=0.2, fine=1.8, n=n, sides=8 if wd > 0.01 else 5)
+        h.blade(way, wd, raw=True, up=pick(out), weights=w, root=0.30, belly=0.42, thick=0.40, cup=0.2, fine=1.8, n=n, sides=8 if wd > 0.01 else 5)
+    # Where it comes from: the strands on the head run down to that one place, narrow there, and go on in the bundle.
+    for way, across, off, long, wd in (
+        ([(104, 25.0, 2.6), (118, 19.0, 4.2), (134, 12.5, 4.4), (145, 8.0, 4.2)], -0.010, 0.010, 0.44, 0.0150),
+        ([(128, 29.0, 2.6), (136, 21.5, 4.2), (144, 13.5, 4.5), (149, 8.4, 4.4)], 0.002, 0.013, 0.50, 0.0165),
+        ([(160, 28.0, 2.4), (161, 20.0, 4.0), (158, 12.5, 4.5), (153, 8.2, 4.6)], 0.012, 0.010, 0.46, 0.0160),
+        ([(-166, 22.0, 2.4), (178, 14.5, 4.0), (166, 9.6, 4.5), (156, 7.0, 4.6)], 0.020, 0.004, 0.42, 0.0140),
+    ):
+        k = np.linspace(0.07, long, 9)
+        pick = lambda q: np.stack([np.interp(k, s, q[:, j]) for j in range(3)], 1)
+        o = broad(k)[:, None]
+        head_ = np.stack([h.skin(*q)[0] for q in way])
+        rest = pick(line) + pick(side) * across * o + pick(out) * off * np.minimum(o * 1.3, 1)
+        path = np.vstack([head_, rest])
+        away = np.vstack([unit(head_ - [0, CHIN + 0.12, 0]), pick(out)])
+        h.skins = [h.painted(2.4, 2, None, 0.75)]
+        h.blade(path, wd, raw=True, up=spline(away, 40), weights=w, root=0.25, belly=0.22, tip=0.10, thick=0.42, cup=0.2, fine=2.4, n=40, sides=8)
     # The band: beaten copper, as broad as two fingers.
     i = int(HELD * 47)
     c, ahead, u1, u2 = line[i] + out[i] * 0.002, t[i], side[i], out[i]
