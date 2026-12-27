@@ -125,7 +125,9 @@ def robe(s):
     s.collar(c, 1.392, 1.446, 0.078, 0.076, gap=0, thick=0.007, flare=0.004)
     a, t = np.linspace(-180, 180, 97), np.linspace(0, 1, 22)
     aa, tt = np.meshgrid(a, t)
-    q = skirt_at(aa, BELT - (BELT - HEM) * tt * pleats.hem(aa, 2.2, 0.020, FOLDS))
+    y = BELT - (BELT - HEM) * tt * pleats.hem(aa, 2.2, 0.020, FOLDS)
+    # Behind the rose band it steps back, or its folds come through where the bend of a knee pulls both.
+    q = skirt_at(aa, y, -0.018 * smooth(17, 11, np.abs(aa)) * smooth(0.40, 0.50, y) * smooth(BELT, BELT - 0.06, y))
     q[:, -1] = q[:, 0]
     k = s.patch(1500, 760, IVORY)
     weave(k, 5, 0.006)
@@ -135,7 +137,10 @@ def robe(s):
     relief.mended(k, [(0.545, 0.60), (0.592, 0.585), (0.598, 0.70), (0.55, 0.715)], ROSE, IVORY_DARK, 0.34)
     k.rect(0, 0.950, 1, 1, IVORY_DARK)
     k.emboss(lambda u, v: 1.6 * smooth(0.946, 0.950, v) - 1.5 * np.exp(-(((v - 0.962) / 0.0035) ** 2)) * smooth(-0.2, 0.3, np.cos(u * TAU * 150)))
-    s.part.sheet(q, 0.008, k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(IVORY_DARK), closed=True)
+    # The lining lies deep behind the cloth, except at both edges: in the short list for playing distance (far.mjs) the folds are plainer,
+    # and its dark hull came through them.
+    deep = 0.008 + 0.018 * smooth(0, 0.12, tt) * smooth(1, 0.86, tt)
+    s.part.sheet(q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(IVORY_DARK), closed=True)
 
 
 def band(s):

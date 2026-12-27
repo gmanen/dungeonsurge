@@ -370,16 +370,16 @@ EYES["kindly"] = {
 # the brows are raised: seen from above they came down over the nose, and she looked stern.
 EYES["motherly"] = {
     **EYES["kindly"],
-    "size": 0.0232,
-    "tall": 1.0,
+    "size": 0.0244,
+    "tall": 1.12,
     "lid": [(-228, 6), (-184, 52), (-104, 80), (0, 84), (108, 68), (194, 32), (250, -18)],
     "foot": [(236, -34), (206, -66), (150, -100), (60, -116), (-50, -116), (-134, -88), (-192, -38)],
-    "heavy": 40,
+    "heavy": 66,
     "iris": (0, -2, 142, 144),
     "fold": ([(-160, 132), (-40, 160), (96, 142), (214, 78), (288, -6)], [2, 11, 15, 16, 3]),
     "hood": [(-120, 146), (-20, 158), (96, 142), (214, 78), (288, -6), (252, -8), (196, 46), (108, 84), (0, 100)],
     "brow": ([(-226, 204), (-104, 250), (84, 264), (262, 222)], [8, 18, 16, 3]),
-    "ash": 118,
+    "ash": 78,
     "points": [(1.0, (30, -10), 24)],
 }
 # Quick and clear, the corner a little up: a scout who has seen it before the others. Leaf green that turns to yellow.
