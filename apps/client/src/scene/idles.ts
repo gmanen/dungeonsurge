@@ -262,15 +262,16 @@ export function idlePose(p: Pose, m: Motion): void {
       break;
     }
     case "brood": {
-      // Both knees drawn up, arms round them, the head hanging; now and then it is shaken.
+      // The knees up, the forearms on them, the head hanging; now and then it is shaken. With the feet any nearer the
+      // thighs come up through a coat.
       p.lift = seat;
       const no = spell(since + 5, 11, 7, 1.6) * Math.sin(m.time * 3.4) * 0.16;
-      t.chest = [0.34 + breath * 0.014, 0, 0];
-      t.head = [0.5, no, 0];
-      foot("L", [0.13, 0, f.thigh * 0.88], [0.2, 1, 0.3]);
-      foot("R", [-0.12, 0, f.thigh * 0.8], [-0.2, 1, 0.3]);
-      handAt("L", [0.02, f.thigh * 0.5, f.thigh * 1.08], [1, -0.3, 0]);
-      handAt("R", [-0.03, f.thigh * 0.42, f.thigh * 1.04], [-1, -0.3, 0]);
+      t.chest = [0.3 + breath * 0.014, 0, 0];
+      t.head = [0.52, no, 0];
+      foot("L", [0.15, 0, f.thigh * 1.42], [0.3, 1, 0.3]);
+      foot("R", [-0.14, 0, f.thigh * 1.32], [-0.3, 1, 0.3]);
+      handAt("L", [0.03, f.thigh * 0.74, f.thigh * 1.08], [1, 0.25, 0]);
+      handAt("R", [-0.03, f.thigh * 0.66, f.thigh * 1.04], [-1, 0.25, 0]);
       break;
     }
     case "ache": {
@@ -278,9 +279,9 @@ export function idlePose(p: Pose, m: Motion): void {
       p.lift = seat;
       t.chest = [0.3 + breath * 0.02, 0.05, -0.1];
       t.head = [0.52, 0.12, -0.06];
-      foot("L", [0.15, 0, f.thigh * 0.85], [0.3, 1, 0.3]);
+      foot("L", [0.16, 0, f.thigh * 1.3], [0.35, 1, 0.3]);
       foot("R", [-0.2, 0, f.thigh + f.shin * 0.8], [-0.3, 1, 0.1], -0.35);
-      handAt("L", [0.16, f.thigh * 0.7, f.thigh * 0.86], [1, -0.4, 0], 0.4);
+      handAt("L", [0.12, f.thigh * 0.8, f.thigh * 1.02], [1, 0.1, 0], 0.4);
       hand("R", [0.02, 0.06, 0.17], [-1, -0.7, 0.2]);
       break;
     }

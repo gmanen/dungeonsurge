@@ -122,6 +122,7 @@ export function laps(
     const ground = floor + OVER_FLOOR * scale;
     for (const { front, above, drop, long, hem, thigh, shin } of quarters) {
       let short = false;
+      let steep = 1;
       thigh.getWorldQuaternion(turn);
       above.updateWorldMatrix(true, false);
       pivot.setFromMatrixPosition(above.matrixWorld);
@@ -147,6 +148,9 @@ export function laps(
       // Over a lowered thigh the front hangs as well.
       if (front && up > 0) {
         shin.updateWorldMatrix(true, false);
+        // Before a shin that slants forward the cloth lies on it, or the shin would come through.
+        const slant = Math.max(0, way.copy(DOWN).transformDirection(shin.matrixWorld).dot(ahead));
+        steep = MathUtils.lerp(1, Math.sqrt(Math.max(0, 1 - slant * slant)), up);
         knee.setFromMatrixPosition(shin.matrixWorld);
         knee.y += OVER_KNEE * scale;
         // A coat that ends before the knee lies along the thigh.
@@ -168,7 +172,7 @@ export function laps(
           .lerp(under, below * up)
           .normalize();
       const upper = short ? probe.copy(end).sub(pivot).normalize() : null;
-      const lies = upper ? way.copy(upper) : hang(end, hem * scale, ground);
+      const lies = upper ? way.copy(upper) : hang(end, hem * scale, ground, steep);
       const flat = upper ? 0 : 1 - Math.max(0, -lies.y);
       turn.setFromUnitVectors(DOWN, lies).multiply(over);
       lay(drop, end, turn, MathUtils.lerp(1, GATHERED, flat), low);
