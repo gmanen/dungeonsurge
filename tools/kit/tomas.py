@@ -68,10 +68,14 @@ def over(a, t):
     return 0.024 + 0.012 * np.exp(-((a / 70) ** 2)) * np.exp(-(((t - 0.45) / 0.30) ** 2)) + 0.008 * np.exp(-(((t - 0.88) / 0.07) ** 2))
 
 
+# His own, like the ones Odo's robe once had: with a shallower fold at -84 the cloth opens at his right when he sits.
+FOLDS = ((-158, 0.040, 0.02, 1, 9), (-118, 0.022, 0.0, 0.62, -5), (-84, 0.044, 0.04, 1, 8), (-40, 0.018, 0.38, 1, -6), (-6, 0.026, 0.02, 1, 7), (44, 0.020, 0.0, 0.55, 6), (66, 0.034, 0.05, 1, -9), (112, 0.030, 0.30, 1, 7), (146, 0.040, 0.02, 1, -6))
+
+
 def skirt(a, y, out=0.0):
     """The habit below the rope, with room for his knees in front."""
     room = 0.032 * np.exp(-((np.asarray(a, float) / 62) ** 2)) * smooth(0.98, 0.74, np.asarray(y, float))
-    return skirt_at(a, y, out + room)
+    return skirt_at(a, y, out + room, FOLDS)
 
 
 def habit(s):
@@ -91,8 +95,6 @@ def habit(s):
     k = s.patch(1400, 560, HABIT)
     weave(k, 5, 0.020)
     shade, ink = [], []
-    from odo import FOLDS
-
     for i, (c, *_) in enumerate(FOLDS):
         u0, u1 = (c + 180) / 360, (c + 4 * (-1) ** i + 180) / 360
         for turn in (0, 1, -1):
