@@ -40,9 +40,9 @@ import {
   placeMaterials,
   UNSHADED,
   type Place,
-  type PlaceLook,
   type PlaceMaterials,
 } from "./dungeon.ts";
+import type { PlaceLook } from "./stonework.ts";
 import { createFigure, type Figure, type FigureState } from "./figure.ts";
 import { lastArrival } from "../files.ts";
 import { coverPage } from "./cover.ts";

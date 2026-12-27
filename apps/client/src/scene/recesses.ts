@@ -12,7 +12,7 @@ import {
   type HexKey,
 } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../layout.ts";
-import { isLowWall } from "./dungeon.ts";
+import { isLowWall } from "./stonework.ts";
 import { AWAY } from "./iso.ts";
 import { RECESS_MODELS } from "./models/recesses.ts";
 import { scatter } from "./shapes.ts";
