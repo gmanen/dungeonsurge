@@ -253,9 +253,17 @@ export function openDesk(
   mirror.className = "desk-mirror";
   /** How far they stand turned in it: a little, so that a tail shows and a face has a shape. A finger turns them further. */
   let aslant = 0.55;
-  mirror.addEventListener("pointerdown", (e) => mirror.setPointerCapture(e.pointerId));
+  /** Where the finger was: phones don't agree on what `movementX` counts in. */
+  let held = 0;
+  mirror.addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary) return;
+    mirror.setPointerCapture(e.pointerId);
+    held = e.clientX;
+  });
   mirror.addEventListener("pointermove", (e) => {
-    if (mirror.hasPointerCapture(e.pointerId)) aslant += e.movementX * 0.012;
+    if (!mirror.hasPointerCapture(e.pointerId)) return;
+    aslant += (e.clientX - held) * 0.012;
+    held = e.clientX;
   });
   let shown: Figure | null = null;
   /** The next one, not shown before all its parts are there. */
