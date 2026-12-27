@@ -17,10 +17,10 @@ REACH = np.array([14.4, 19.0, 15.8]) * U
 
 
 class Wig(Locks):
-    """`rim`: how far down the short hair under it reaches, by the angle."""
+    """`rim`: how far down the short hair under it reaches, by the angle. `head`: of somebody with one of their own."""
 
-    def __init__(self, name, seed, rim, base=196, ground=160):
-        super().__init__(f"hair:{name}", heroes.widest(), seed, base=base)
+    def __init__(self, name, seed, rim, base=196, ground=160, head=None):
+        super().__init__(f"hair:{name}", head or heroes.widest(), seed, base=base)
         aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 11))
         edge = np.interp(np.abs(aa), [0, 50, 66, 80, 96, 112, 136, 180], rim)
         self.rim = rim
