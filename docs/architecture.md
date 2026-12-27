@@ -975,6 +975,16 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   data name), or null for `fight`, whose events show on screen.
   `test/run.test.ts` lists every run event type: a new one fails to compile
   there until it has words.
+- **The player's fall** (`run/fall.ts`, pure): the run is already over, or a
+  newcomer already awake at the last fire, when their character goes down.
+  `run/screen.ts` keeps drawing the run as it was last (`drawn`) for two
+  seconds, the view goes to whoever lies there and it grows dark, with
+  `endings.caught` as the last thing a newcomer notices; a tap or a key skips
+  it. Then comes the end of the run, with the portraits it already has, or the
+  dark lifts from the place where the newcomer wakes.
+- **A win**: the banner says `endings.beaten` of the place. Once the finds
+  have been seen, the way out is the one bright button, named by
+  `endings.beaten.home`; what else there is to use stays, less bright.
 - **End of a run** (`run/end.ts`, from `runSummary`): how it ended in the
   place's own words (`endings` in territories.json: won, left, lost, lost with
   the boss already beaten; `quiet` for a win after which nobody cheers), what

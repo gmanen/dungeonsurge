@@ -87,6 +87,7 @@ import { burning, easeShot, lying, shotOf, standing, type Shot } from "./shots.t
 import { createTalk } from "./talk.ts";
 import { clockText, escapeHint, exploreHint, fightHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
+import { createFall, FALLING_PACE, type Fall } from "./fall.ts";
 import { createWorldView, figureKeys, figureTurns, groupTurns, memberPoint } from "./world.ts";
 
 export interface WorldScreenOptions {
@@ -99,8 +100,8 @@ export interface WorldScreenOptions {
   /** The game plays the player's character in fights. */
   auto: boolean;
   onAuto(auto: boolean): void;
-  /** The run has an outcome: the caller shows its end. Called once. */
-  onEnd(): void;
+  /** The run has an outcome: the caller shows its end. Called once, with the portraits there are, in party order. */
+  onEnd(faces: Array<HTMLCanvasElement | null>): void;
   /** Out of the run, back `home`: nothing is banked. */
   onAbandon(): void;
   home: "city" | "workshop";
@@ -126,15 +127,19 @@ const NOTICE_MS = 3200;
 /** How long the name of a room stays, and the last line of the log. */
 const ROOM_SECONDS = 3;
 const LINE_MS = 4000;
+/** Seconds the dark takes to lift from whoever wakes. */
+const LIFTING = 0.9;
 /** After the last fight of a run the world stands and time runs slowly for so long, then the party cheers. */
 const TRIUMPH = 1.3;
 const SLOW = 0.35;
 /** The party sits down for so long when it rests, unless the player walks on. */
 const RESTING = 3.6;
+const LEAVE = "Leave the dungeon";
 /** Not said under the room as well: a room has its title, a fight its banner, a find its drawing. */
 const SHOWN_OTHERWISE: ReadonlySet<RunEvent["type"]> = new Set([
   "roomEntered",
   "fightStarted",
+  "fightWon",
   "ambient",
   "propUsed",
   "lookedAt",
@@ -142,6 +147,7 @@ const SHOWN_OTHERWISE: ReadonlySet<RunEvent["type"]> = new Set([
   "xpGained",
   "rested",
   "healed",
+  "runComplete",
 ]);
 /** Half the dungeon has something to look at: it is only offered to whoever has stood still for so many seconds. */
 const STOPS = 0.25;
@@ -195,6 +201,18 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** And how far it gives way, so that no panel hides the party in a fight. */
   let give = { x: 0, y: 0 };
   let view: FightView | null = null;
+  /** The player's character has just fallen: what follows waits until one has seen it. */
+  let fall: Fall | null = null;
+  /** And then the dark lifts: from 1 to 0. */
+  let lifting = 0;
+  /** The run as it was drawn last: while somebody falls it is already elsewhere. */
+  let drawn = {
+    state: session.state,
+    visible: session.visible(),
+    lit: session.lit(),
+    explored: session.explored(),
+  };
+  const shownState = (): RunState => (session.state.fight ? session.state : drawn.state);
   let ended = false;
   const talk = createTalk();
   /** Until when the banner stays (`performance.now`). */
@@ -213,6 +231,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let roomLeft = 0;
   /** Seconds the last blow of the run still has to itself. */
   let triumph = 0;
+  /** The win and what it brought are still to be looked at: the way home waits for that. */
+  let savouring = false;
   /** Seconds the party still sits, and what it sits around (world pixels). */
   let restLeft = 0;
   let restAt: Point | null = null;
@@ -260,7 +280,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       attrs: { type: "button", "data-run": "extract" },
       on: { click: () => send({ type: "extract" }) },
     },
-    "Leave the dungeon",
+    LEAVE,
+  );
+
+  const fallWords = h("p", null);
+  const fallVeil = h(
+    "div",
+    { class: "run-fall", attrs: { hidden: true }, on: { pointerdown: () => fall?.skip() } },
+    fallWords,
   );
 
   const panels = createRunPanels(
@@ -459,6 +486,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     ),
     roomTitle,
     banner,
+    fallVeil,
     h("div", { class: "world-bottom" }, lastLine, noticeLine, offers, hint),
     things,
     pausePanel,
@@ -687,6 +715,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     restLeft = 0;
     line = null;
     notice = null;
+    // Its name would be old by the time the fight is over.
+    roomLeft = 0;
     fights++;
     const inFight = Object.entries(session.state.fight?.units ?? {});
     const fight = startFight(content, runFight(session), auto);
@@ -705,9 +735,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           return card ? [[id, card]] : [];
         }),
       ),
-      figures: () => figureKeys(session.state),
-      turns: () => figureTurns(session.state),
-      hidden: () => hiddenUnits(session.state, session.visible(), session.explored()),
+      figures: () => figureKeys(shownState()),
+      turns: () => figureTurns(shownState()),
+      hidden: () => hiddenUnits(shownState(), session.visible(), session.explored()),
     });
     replace(fightLayer, view.flash, view.boss, view.opening, view.bar);
     element.classList.add("is-fighting");
@@ -722,6 +752,37 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     looking = heldOn = false;
     panelsDirty = true;
     renderHint();
+  }
+
+  /** `words`: what they still notice. */
+  function startFall(words = ""): void {
+    fall = createFall();
+    setText(fallWords, words);
+    // Whoever is caught sinks into something warm.
+    fallVeil.classList.toggle("is-caught", words !== "");
+    lifting = 0;
+    fallVeil.hidden = false;
+    fallVeil.style.opacity = "0";
+    element.classList.add("is-falling");
+    fallVeil.classList.remove("is-lifting");
+    talk.hush();
+    stick?.release();
+  }
+
+  function endFall(): void {
+    fall = null;
+    element.classList.remove("is-falling");
+    closeFight();
+    const { outcome, party } = session.state;
+    if (outcome !== null) return;
+    // They wake somewhere else, and the dark lifts from there.
+    camera = { ...camera, ...toPixels(party[0]?.pos ?? { x: 0, y: 0 }) };
+    lean = give = { x: 0, y: 0 };
+    lifting = 1;
+    fallVeil.classList.add("is-lifting");
+    setText(fallWords, "");
+    // What was said about it in the dark has not been read.
+    if (line) line.until = performance.now() + LINE_MS;
   }
 
   function closeFight(): void {
@@ -802,16 +863,17 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           if (meeting && !scene)
             upcoming ??= { lines: meeting.talk, ...(thinking && { from: meeting.resume }) };
           break;
+        case "runEnded":
+          if (event.outcome === "wiped" && view) startFall();
+          break;
         case "rescued":
+          if (view) startFall(territory?.endings.caught);
           if (meeting && isTogether(session.state) && !session.state.complete)
             upcoming = { lines: [{ id: "again", ...meeting.again }] };
           break;
         case "runComplete":
           if (meeting && isTogether(session.state)) upcoming = { lines: meeting.after };
-          showBanner(
-            `${capital(the(roomName(content, session.state, event.room)))} is won!`,
-            "The run is complete",
-          );
+          if (territory) showBanner(territory.endings.beaten.title, territory.endings.beaten.text);
           triumph = TRIUMPH;
           roomLeft = 0;
           break;
@@ -889,7 +951,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const look = stood >= STOPS && !scene ? lookOffer(content, state) : null;
     const list = [...propOffers(content, state), ...(look ? [look] : [])];
     // Whoever asked for a moment says when they are ready.
-    const won = state.complete && !upcoming && !scene;
+    const won = state.complete && !upcoming && !scene && !savouring;
     const ready = thinking && isWithThem(state) && meeting;
     const key = [...list.map((o) => o.label + o.prop), won, Boolean(ready)].join(",");
     if (key === shownOffers) return;
@@ -911,7 +973,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         h(
           "button",
           {
-            class: offer === look ? "run-use" : "run-use primary",
+            // Nothing is as bright as the way home.
+            class: offer === look || won ? "run-use" : "run-use primary",
             attrs: { type: "button", "data-use-prop": offer.prop, tabindex: -1 },
             title: offer.title,
             on: pressed(() => use(offer.command)),
@@ -923,7 +986,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       // Once the run is won the way out is what comes next.
       won && leaveButton,
     );
-    leaveButton.classList.toggle("primary", won && list.length === 0);
+    leaveButton.classList.toggle("primary", won);
+    leaveButton.classList.toggle("run-home", won);
+    setText(leaveButton, (won && territory?.endings.beaten.home) || LEAVE);
   }
 
   function renderLog(): void {
@@ -959,6 +1024,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   function onKeyDown(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (fall) return void (e.repeat || fall.skip());
     if (isPauseKey(e.code)) {
       if (e.repeat) return;
       if (browsing) browse(false);
@@ -1071,11 +1137,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** Puts the fight on screen or takes it off as the run says; true when the run has ended. */
   function follow(): boolean {
     const { state } = session;
-    if (view && !state.fight) closeFight();
+    if (view && !state.fight && !fall) closeFight();
+    if (fall) return false;
     if (state.outcome !== null) {
       if (!ended) {
         ended = true;
-        options.onEnd();
+        options.onEnd(cards.map((c) => c.copy()));
       }
       return true;
     }
@@ -1084,7 +1151,14 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   }
 
   function draw(seconds: number): void {
-    const { state } = session;
+    if (!fall)
+      drawn = {
+        state: session.state,
+        visible: session.visible(),
+        lit: session.lit(),
+        explored: session.explored(),
+      };
+    const { state, visible } = drawn;
     // The last step went from `before` to now in `ticks`: we are in its last tick.
     const t = (last.ticks - 1 + carry / tickSeconds) / last.ticks;
     const leader = state.party[0];
@@ -1126,8 +1200,24 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     const coming = view?.coming() ?? null;
     element.classList.toggle("is-boss-coming", coming !== null);
-    const seen = towardsBoss({ ...camera, zoom }, coming, { width, height });
+    const from = { ...camera, zoom };
+    if (fall) {
+      // Whoever has fallen is in the middle, wherever the fight had drawn the view.
+      from.x += (at.x - from.x) * fall.centred;
+      from.y += (at.y - from.y) * fall.centred;
+    }
+    const fallen = fall && { at, size: 1, close: fall.close };
+    const seen = towardsBoss(from, fallen || coming, { width, height });
     renderer.setCamera({ ...seen, x: seen.x + jolt.x, y: seen.y + jolt.y });
+    if (fall) {
+      if (!paused) renderer.setTimeScale(FALLING_PACE);
+      fallVeil.style.opacity = String(fall.dark);
+    }
+    if (lifting > 0) {
+      lifting = Math.max(0, lifting - seconds / LIFTING);
+      fallVeil.style.opacity = String(lifting);
+      fallVeil.hidden = lifting === 0;
+    }
     if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : triumph > 0 ? SLOW : 1);
 
     const fighting = new Set(
@@ -1136,12 +1226,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       ),
     );
     const now = performance.now();
-    const visible = session.visible();
     world.draw({
       state,
       visible,
-      lit: session.lit(),
-      explored: session.explored(),
+      lit: drawn.lit,
+      explored: drawn.explored,
       members: state.party.map((m, i) =>
         fighting.has(i) ? null : memberPoint(last.before[i], m.pos, t),
       ),
@@ -1154,8 +1243,13 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     });
     element.classList.toggle("is-resting", restLeft > 0);
     finds.follow((place) => renderer.pagePoint(place));
-    minimap.draw(state, session.explored(), visible);
+    minimap.draw(state, drawn.explored, visible);
     renderRoom(state);
+    const still = state.complete && (triumph > 0 || now < finds.until);
+    if (still !== savouring) {
+      savouring = still;
+      panelsDirty = true;
+    }
     if (panelsDirty) {
       panelsDirty = false;
       renderPanels(state);
@@ -1165,7 +1259,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     roomTitle.classList.toggle("is-on", free && roomLeft > 0);
     if (free) roomLeft -= seconds;
     renderNotice();
-    const said = line && performance.now() < line.until && logPanel.hidden ? line.text : "";
+    const said =
+      !fall && line && performance.now() < line.until && logPanel.hidden ? line.text : "";
     setText(lastLine, said);
     people.forEach((build, i) => {
       const look = JSON.stringify((state.party[i]?.build ?? build).equipment);
@@ -1175,6 +1270,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   const stopFrames = renderer.onFrame((deltaMs) => {
     try {
+      if (fall && !paused && !noting) fall.pass(Math.min(deltaMs, 250) / 1000);
+      if (fall?.over) endFall();
       if (follow()) return;
       startTalk(performance.now());
       if (view) view.frame(deltaMs);
