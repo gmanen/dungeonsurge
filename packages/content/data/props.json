@@ -983,7 +983,7 @@
   {
     "id": "strap-hooks",
     "name": "straps on pegs",
-    "description": "Belts, a satchel, and guild cards on a cord.",
+    "description": "Belts and a satchel, each from somebody else. Two of the pegs are bare.",
     "model": "strap-hooks",
     "blocksMove": true,
     "blocksSight": false,
