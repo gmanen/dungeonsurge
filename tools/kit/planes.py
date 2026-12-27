@@ -317,6 +317,16 @@ def seasoned():
     return Planes(out, front, BACK, mouth=7.3, nose=12.8, round=1.80, rise=0.9, cheek=(7.0, 12.5), nosed=nose, free=True)
 
 
+@lru_cache
+def gaunt():
+    """A man of thirty-five who forgets to eat: a long narrow face, cheekbones that stand out over hollow cheeks, a long jaw to a small blunt
+    chin; a thin nose with a bend high up, and a low brow over deep eyes."""
+    out = [(0, 1.7), (0.45, 2.9), (0.9, 3.55), (1.7, 4.45), (2.6, 5.3), (3.8, 6.4), (5.5, 7.8), (7.2, 8.9), (8.8, 9.9), (11, 11.5), (13.5, 13.0), (18, 13.3), (24, 13.6), (29, 13.8), (33, 13.0), (36.5, 11.0), (39.6, 7.5), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.4), (0.4, 11.8), (1.0, 12.6), (2.0, 13.1), (3.6, 13.1), (6, 13.7), (9, 14.3), (12, 14.3), (15, 13.7), (18, 13.3), (21.5, 14.3), (25, 14.2), (30, 13.3), (36, 10.6), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    nose = [(10.9, 0), (11.7, 0.5), (12.5, 1.9), (13.2, 3.0), (13.9, 3.1), (14.8, 2.75), (16.2, 2.45), (17.6, 1.9), (19.4, 0.8), (22.0, 0)]
+    return Planes(out, front, BACK, mouth=7.6, nose=13.6, round=1.88, rise=0.8, cheek=(5.0, 11.0), nosed=nose, free=True)
+
+
 def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
