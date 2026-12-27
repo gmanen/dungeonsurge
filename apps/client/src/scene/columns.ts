@@ -2,7 +2,8 @@
  * Whether something stands between somebody and the camera, asked every frame.
  * The buildings have tens of thousands of triangles, far too many to try one by
  * one on a phone. So each shape is boiled down once to columns on a fine grid,
- * from its lowest to its highest point there, and only those are asked.
+ * from its lowest to its highest point there, and only those are asked. That
+ * is done when a line first comes over the shape: most are never asked.
  */
 import { InstancedMesh, Matrix4, Vector3, type BufferGeometry, type Mesh } from "three";
 
@@ -17,21 +18,46 @@ export interface Columns {
   nz: number;
   /** The highest point of all. */
   high: number;
-  from: Float32Array;
-  to: Float32Array;
+  readonly from: Float32Array;
+  readonly to: Float32Array;
 }
 
 const known = new WeakMap<BufferGeometry, Columns>();
 export function columnsOf(geometry: BufferGeometry): Columns {
   const before = known.get(geometry);
   if (before) return before;
-  const at = geometry.getAttribute("position");
-  const index = geometry.getIndex();
   if (!geometry.boundingBox) geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox!;
   const [nx, nz] = [min.x, min.z].map(
     (low, i) => Math.floor(((i ? max.z : max.x) - low) / WIDE) + 1,
   ) as [number, number];
+  let made: ReturnType<typeof heights> | undefined;
+  const all: Columns = {
+    x: min.x,
+    z: min.z,
+    nx,
+    nz,
+    high: max.y,
+    get from() {
+      return (made ??= heights(geometry, nx, nz)).from;
+    },
+    get to() {
+      return (made ??= heights(geometry, nx, nz)).to;
+    },
+  };
+  known.set(geometry, all);
+  return all;
+}
+
+/** From where to where each column goes. */
+function heights(
+  geometry: BufferGeometry,
+  nx: number,
+  nz: number,
+): { from: Float32Array; to: Float32Array } {
+  const at = geometry.getAttribute("position");
+  const index = geometry.getIndex();
+  const { min } = geometry.boundingBox!;
   const from = new Float32Array(nx * nz).fill(Infinity);
   const to = new Float32Array(nx * nz).fill(-Infinity);
   const reach = (i: number, j: number, y: number): void => {
@@ -72,9 +98,7 @@ export function columnsOf(geometry: BufferGeometry): Columns {
         );
       }
   }
-  const all: Columns = { x: min.x, z: min.z, nx, nz, high: max.y, from, to };
-  known.set(geometry, all);
-  return all;
+  return { from, to };
 }
 
 /**

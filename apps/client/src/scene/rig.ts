@@ -168,14 +168,28 @@ function dress(geometry: BufferGeometry, color: Paint, options: PartOptions): Bu
   return flat;
 }
 
-/** Which way each point of the outline's hull goes; nowhere for the parts without one. */
-function outlined(geometry: BufferGeometry): Float32Array {
-  const hull = hullNormals(geometry);
+/**
+ * Which way each point of the outline's hull goes; nowhere for the parts without one. Worked out when it is first
+ * drawn: most bodies only stand in for a model behind a cover, and are never seen. `split`: see `hullNormals`.
+ */
+function outlined(geometry: BufferGeometry, split = 0): BufferAttribute {
   const line = geometry.getAttribute("line");
-  for (let i = 0; i < hull.length; i++)
-    hull[i] = (hull[i] as number) * line.getX(Math.floor(i / 3));
   geometry.deleteAttribute("line");
-  return hull;
+  return new Late(line.count, () =>
+    hullNormals(geometry, split).map((n, i) => n * line.getX(Math.floor(i / 3))),
+  );
+}
+
+/** Three numbers for each point, made when somebody asks for them. */
+class Late extends BufferAttribute {
+  constructor(count: number, make: () => Float32Array) {
+    super(new Float32Array(0), 3);
+    let made: Float32Array | undefined;
+    Object.defineProperties(this, {
+      count: { value: count },
+      array: { get: () => (made ??= make()) },
+    });
+  }
 }
 
 /** Collects the parts of one rigid thing (a sword, a shield). */
@@ -203,27 +217,19 @@ export class PropBuilder {
   }
 
   build(materials: FigureMaterials): Group {
-    const drawn = [...ATTRIBUTES, ["uv", 2], ["grain", 3]] as const;
+    const geometry = join(this.parts, [...ATTRIBUTES, ["uv", 2], ["grain", 3]]);
+    const whole = this.parts
+      .slice(0, this.split)
+      .reduce((n, part) => n + part.getAttribute("position").count, 0);
     // Each list has a hull of its own, or the points they share would pull at each other's.
-    const made = (parts: BufferGeometry[]): BufferGeometry => {
-      const one = join(parts, drawn);
-      return one.setAttribute("hull", new BufferAttribute(outlined(one), 3));
-    };
-    const lists = this.split
-      ? [made(this.parts.slice(0, this.split)), made(this.parts.slice(this.split))]
-      : [made(this.parts)];
-    const geometry =
-      lists.length > 1
-        ? join(lists, [...drawn.filter(([name]) => name !== "line"), ["hull", 3]])
-        : (lists[0] as BufferGeometry);
+    geometry.setAttribute("hull", outlined(geometry, whole));
     const group = new Group();
     const mesh = new Mesh(geometry, materials.held);
     mesh.castShadow = true;
     const line = new Mesh(geometry, materials.line);
     addEdge(line, materials.rim, materials.edges);
     group.add(mesh, line);
-    if (this.split)
-      either(group, geometry, (lists[0] as BufferGeometry).getAttribute("position").count);
+    if (this.split) either(group, geometry, whole);
     return group;
   }
 }
@@ -328,7 +334,7 @@ export class RigBuilder {
     const joined = join(this.parts, [...ATTRIBUTES, ["skinIndex", 4], ["skinWeight", 4]]);
     const index = joined.getAttribute("skinIndex");
     joined.setAttribute("skinIndex", new Uint16BufferAttribute(Uint16Array.from(index.array), 4));
-    joined.setAttribute("hull", new BufferAttribute(outlined(joined), 3));
+    joined.setAttribute("hull", outlined(joined));
     const materials = figureMaterials(ink, cel);
     const bones = this.order.map((name) => this.bones.get(name) as Bone);
     const root = new Group();
