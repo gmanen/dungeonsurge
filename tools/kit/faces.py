@@ -366,6 +366,22 @@ EYES["kindly"] = {
     "points": [(1.0, (52, -4), 34)],
     "shut": ([(-240, 0), (-116, -58), (38, -76), (184, -58), (276, -18)], [5, 18, 27, 23, 3]),
 }
+# Older still and smaller: a soft fold of the upper lid sinks over its outer corner, short lashes, thin brows gone grey. The inner ends of
+# the brows are raised: seen from above they came down over the nose, and she looked stern.
+EYES["motherly"] = {
+    **EYES["kindly"],
+    "size": 0.0244,
+    "tall": 1.12,
+    "lid": [(-228, 6), (-184, 52), (-104, 80), (0, 84), (108, 68), (194, 32), (250, -18)],
+    "foot": [(236, -34), (206, -66), (150, -100), (60, -116), (-50, -116), (-134, -88), (-192, -38)],
+    "heavy": 66,
+    "iris": (0, -2, 142, 144),
+    "fold": ([(-160, 132), (-40, 160), (96, 142), (214, 78), (288, -6)], [2, 11, 15, 16, 3]),
+    "hood": [(-120, 146), (-20, 158), (96, 142), (214, 78), (288, -6), (252, -8), (196, 46), (108, 84), (0, 100)],
+    "brow": ([(-226, 204), (-104, 250), (84, 264), (262, 222)], [8, 18, 16, 3]),
+    "ash": 78,
+    "points": [(1.0, (30, -10), 24)],
+}
 # Quick and clear, the corner a little up: a scout who has seen it before the others. Leaf green that turns to yellow.
 EYES["brisk"] = {
     "deep": True,
@@ -736,7 +752,7 @@ MOODS = {
 CLOSED = dict(mouth="soft", smile=0.0046)
 FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="silent", mouth="still", deep=dict(lid=6), pleased=dict(mouth="soft", smile=0.0030, wide=1.25, deep=dict(lid=14, rise=46, pupil=1.1, glint=1.3)), nose="drawn", brows=(14, 6, -4), smirk=-0.0004, wide=1.1, blush=0.0),
-    "anselma": dict(x=0.0376, y=0.0935, eyes="kindly", mouth="soft", smile=0.0040, wide=1.25, deep=dict(rise=20), nose="drawn", brows=(12, 24, 22), blush=0.14, lines="kind"),
+    "anselma": dict(x=0.0378, y=0.0932, eyes="motherly", mouth="soft", smile=0.0032, wide=1.45, deep=dict(lid=4, rise=20), pleased=dict(mouth="soft", smile=0.0058, wide=1.66, brows=(-8, 36, 34), blush=0.18, deep=dict(lid=10, rise=64, pupil=1.1, glint=1.4)), nose="drawn", brows=(-10, 30, 26), blush=0.14, lines="kind"),
     "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(lid=8, rise=8), pleased=dict(mouth="soft", smile=0.0036, wide=1.35, deep=dict(lid=12, rise=60, pupil=1.1, glint=1.4)), nose="drawn", lines="led", lips=0.62, lit=0.55, nick=-1, nicked=(52, 0.0030, 0.00095), brows=(22, 6, -2), smile=0.0010, smirk=0.0012, wide=1.35, blush=0.0),
     "ysolt": dict(x=0.0380, y=0.0938, eyes="tender", mouth="soft", nose="drawn", brows=(10, 18, 10), smile=0.0052, wide=1.38, deep=dict(lid=7, tilt=4, rise=16), pleased=dict(smile=0.0034, wide=1.40, deep=dict(lid=14, rise=52, pupil=1.12, glint=1.4)), lips=0.45, blush=0.08),
     "aldric": dict(x=0.0382, y=0.0945, eyes="earnest", mouth="soft", deep=dict(lid=-6, rise=8), nose="strong", brows=(20, -2, -4), smile=0.0042, wide=1.42, blush=0.0, pleased=dict(mouth="soft", smile=0.0062, wide=1.55, brows=(4, 14, 8), blush=0.0, deep=dict(lid=8, rise=56, pupil=1.1, glint=1.4))),
@@ -808,7 +824,7 @@ for _how, _who in HURT.items():
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
 CROWD = ("elder", "granny", "heavy", "matron", "lad", "lass")  # who is only met in the street (crowd.py)
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", "tomas", "corvin", *CHOSEN, *CROWD)
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", "tomas", "corvin", "anselma", *CHOSEN, *CROWD)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
@@ -1043,7 +1059,7 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     if squeeze in (m, 2):  # the brow is pulled down on the eye that is pressed shut
         up, fall = up - 62, 46
     brow = [(a, b + up - fall * max(0, -a) / 265) for a, b in curve]
-    ink = 46 if "dyed" in e else 66  # a player may have any skin: their brows are darker than all of them
+    ink = 46 if "dyed" in e else e.get("ash", 66)  # a player may have any skin: their brows are darker than all of them
     c.lay(line(brow, widths), (ink,) * 3, HAIR)
     if close and not e.get("neat"):
         for u, w in ((0.10, 9), (0.24, 8), (0.62, 8)):  # a few hairs leave its upper edge
@@ -1081,6 +1097,8 @@ def deep_eye(c, m, x, y, e, shut, brows, mood, squeeze, close=False):
     c.lay(round_, (220, 184, 176), SKIN, 0.26)
     c.lay(soft(shape(disc(236, 34, 74, 62)), 13), (214, 160, 150), SKIN, 0.45)
     c.lay(line(upper(e["fold"][0], 0.75), e["fold"][1]), (122, 110, 110), SKIN, 0.85)
+    if "hood" in e:  # the skin between the fold and the lashes lies in its shade
+        c.lay(soft(shape(upper(e["hood"], 0.75)), 3), (206, 176, 170), SKIN, 0.6)
     white = shape(opening)
     c.lay(white, "#f3edef")
     ix, iy, rx, ry = e["iris"]
@@ -1269,8 +1287,13 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
             c.lay(c.shape(stroke([(m * 0.0175, 0.0560), (m * 0.0205, 0.0520), (m * 0.0215, 0.0478)], [0.0002, 0.0009, 0.0002])), (150, 150, 150), SKIN, 0.75)
             c.lay(c.shape(stroke([(m * 0.0250, 0.0772), (m * 0.0340, 0.0740), (m * 0.0440, 0.0758)], [0.0002, 0.0009, 0.0002])), (150, 150, 150), SKIN, 0.75)
     if f.get("lines") == "kind":
-        # Seventy years of smiling: a stroke beside the mouth, one at the outer corner of each eye. No more.
+        # Seventy years of smiling: a stroke beside the mouth, one at the outer corner of each eye. No more. The rest is flat soft
+        # shade: under the cheekbone, below the eye, and where the cheek hangs beside the chin.
+        melt = lambda s, r: s.filter(ImageFilter.GaussianBlur(r * SOFT))
         for m in (-1, 1):
+            c.lay(melt(c.shape(stroke([(m * 0.0660, 0.0690), (m * 0.0590, 0.0600), (m * 0.0500, 0.0520), (m * 0.0430, 0.0470)], [0.0004, 0.0030, 0.0024, 0.0002])), 2), (176, 168, 168), SKIN, 0.48)
+            c.lay(melt(c.shape([(m * 0.0235, 0.0800), (m * 0.0345, 0.0768), (m * 0.0480, 0.0800), (m * 0.0415, 0.0738), (m * 0.0330, 0.0724), (m * 0.0262, 0.0750)]), 2), (184, 176, 176), SKIN, 0.6)
+            c.lay(melt(c.shape(stroke([(m * 0.0262, 0.0370), (m * 0.0296, 0.0290), (m * 0.0286, 0.0210)], [0.0002, 0.0018, 0.0002])), 2), (170, 160, 160), SKIN, 0.55)
             c.lay(c.shape(stroke([(m * 0.0155, 0.0585), (m * 0.0212, 0.0525), (m * 0.0230, 0.0465)], [0.0002, 0.0011, 0.0002])), (132, 132, 132), SKIN, 0.85)
             c.lay(c.shape(stroke([(m * 0.0600, 0.0875), (m * 0.0650, 0.0850), (m * 0.0690, 0.0810)], [0.0002, 0.0010, 0.0002])), (112, 112, 112), SKIN, 0.85)
     if f.get("hard"):

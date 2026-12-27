@@ -985,7 +985,7 @@ Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are
 A phone draws ten figures at once. Four things keep that cheap, and a new figure gets them without work:
 
 - **One mesh for each kind of paint, one for the outline** (`scene/models/joined.ts`): the parts of a figure are joined when it is loaded, on one picture and one skeleton.
-- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. Every quality draws it while people are less than about 240 pixels high on the screen (`fromAfar`), which is so in every fight and at the usual distance in rooms and in the town; grain, relief and the movement of hair and cloth stay. The whole list is for near views. The two lower qualities always draw the short one, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
+- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. Wide cloth over the legs keeps more of its triangles, and a stole or panel in front of it keeps all: otherwise fringes and borders use them up, dark patches of the lining come through the folds, and a panel of a few long strips can't follow a bent knee. Every quality draws it while people are less than about 240 pixels high on the screen (`fromAfar`), which is so in every fight and at the usual distance in rooms and in the town; grain, relief and the movement of hair and cloth stay. The whole list is for near views. The two lower qualities always draw the short one, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
 - **Bones that did not move are left alone**: fingers turn only when a hand opens or closes. At the lower qualities hair and cloth swing every other frame.
 - **The dead lie still** (`COMES_TO_REST` in `scene/figure.ts`, `scene/still.ts`): four seconds after a monster has come to rest it is no longer posed, its bones are no longer sent to the graphics chip, and what it held is drawn as one piece. Whatever changes about it wakes it.
 
@@ -1259,6 +1259,19 @@ What Veska, short hair and scales, taught:
 - **Where locks part to both sides of the crown, a hole opens behind.** One broad lock lies under the parting, close to the skin, or the outline gets a bump.
 - **A boot that comes through a long robe when somebody sits** is a matter of the robe's front joint (`drops`): the nearer it lies to the leg, the further the cloth stands off the shin. Too near, and the forearm on the knee sinks into the cloth. Look at `sit`, `brood` and `ache`.
 - **The ends of a sash go with the cloth they lie on.** On chains of their own they went through the robe at a run. Their line is laid on the robe's surface, and only a trace of wind is left to them.
+
+### What Mother Anselma, an old face and a fringe, taught
+
+- **An old woman's age is in the shape** (`tender`): hollows below the cheekbones, cheeks that lie low and soft, lips drawn in, so that chin and nose come forward. The lines stay few. The chin stays small.
+- **From the front, age is in the eyes and the outline:** smaller eyes, a fold of the upper lid that sinks over the outer corner (`hood`), short lashes, thin grey brows (`ash`), and a soft bend in the outline where the cheek hangs beside the mouth. With smooth cheeks and a girl's eyes she looked forty, whatever her profile said.
+- Shade under a cheekbone is a thin slanting stroke, melted a little at its edge. A flat patch looks like a smudge, and one that reaches the outline spills over it.
+- Grey hair in warm light needs a cool grey for its colour. A brownish one reads as blonde.
+- Brows that fall towards the nose look stern from above, however kind they are from in front. Raise their inner ends (`EYES["motherly"]`) and look from the game's camera.
+- **A fringe is thread beside thread** (`fringe` in `anselma.py`): about a centimetre apart, blunt at the end, not quite equally long, every third one darker. Thick ones that taper look like teeth.
+- **Look at a fringe from playing distance too.** Hundreds of threads leave fewer triangles for the skirt (see the short list above), and an old face with thin pale lashes has no eyes there. Hers are a little larger and darker than they look right from near.
+- **A border is sewn on:** two cords, and between them a stem that winds with a leaf in each bend, all as thick as thread really lies.
+- A circlet follows the hair, not the skull: measure it at the brow, the temple and the back, and let no lock cross it.
+- **Cloth over the arms is weighted for each side by itself.** She leans back on her right hand, and the cape went with that arm until the robe came through; on her left the mace needs the room.
 
 ## The people in the street
 
