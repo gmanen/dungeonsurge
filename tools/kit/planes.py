@@ -206,8 +206,8 @@ def sturdy():
 def refined():
     """A cool, tall woman of twenty-seven: a long oval without a corner anywhere, a high brow that goes straight up, and a long thin nose
     that runs down from it in one line; much room between nose and eyes, a small chin that keeps back."""
-    out = [(0, 1.1), (0.45, 2.3), (0.9, 3.1), (1.7, 4.3), (2.6, 5.4), (3.8, 6.8), (5.5, 8.5), (7.2, 9.9), (8.8, 10.9), (11, 11.8), (14, 12.6), (18, 13.1), (24, 13.9), (29, 14.2), (33, 13.5), (36.5, 11.4), (39.6, 7.8), (41.3, 4.3), (42, 0.6)]
-    front = [(0, 10.6), (0.4, 11.9), (1.0, 12.6), (2.0, 13.1), (3.6, 13.4), (6, 14.0), (9, 14.4), (12, 14.3), (15, 13.8), (18, 13.5), (22, 13.9), (26, 14.1), (31, 13.4), (36, 11.0), (39.6, 7.1), (41.3, 3.6), (42, 0.5)]
+    out = [(0, 1.4), (0.45, 2.6), (0.9, 3.45), (1.7, 4.6), (2.6, 5.6), (3.8, 6.9), (5.5, 8.5), (7.2, 9.9), (8.8, 10.9), (11, 11.8), (14, 12.6), (18, 13.1), (24, 13.9), (29, 14.2), (33, 13.5), (36.5, 11.4), (39.6, 7.8), (41.3, 4.3), (42, 0.6)]
+    front = [(0, 10.8), (0.4, 12.1), (1.0, 12.8), (2.0, 13.2), (3.6, 13.4), (6, 14.0), (9, 14.4), (12, 14.3), (15, 13.8), (18, 13.5), (22, 13.9), (26, 14.1), (31, 13.4), (36, 11.0), (39.6, 7.1), (41.3, 3.6), (42, 0.5)]
     nose = [(10.2, 0), (11.0, 0.35), (11.8, 1.35), (12.5, 2.70), (13.1, 3.10), (13.9, 2.80), (15.4, 2.05), (17.4, 1.35), (20.0, 0.70), (23.5, 0)]
     return Planes(out, front, BACK, mouth=7.5, nose=13.1, round=1.82, rise=0.8, nosed=nose)
 
@@ -223,10 +223,11 @@ def rugged():
     return Planes(out, front, BACK, mouth=7.7, nose=14.0, round=1.9, rise=0.7, cheek=(4.5, 10.5), nosed=nose)
 
 
-def under_chin(head):
+def under_chin(head, fine=0.0015):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
     from the front the two have the same tone, and the chin melted into the neck; the outline runs dry there, as it ends in skin.
+    `fine`: half the breadth of the line; a narrow chin shows more of it.
     """
 
     def paint(skin, p):
@@ -262,7 +263,7 @@ def under_chin(head):
             i, j = r.astype(int), c.astype(int)
             s, t = r - i, c - j
             here = (above[i, j] * (1 - t) + above[i, j + 1] * t) * (1 - s) + (above[i + 1, j] * (1 - t) + above[i + 1, j + 1] * t) * s
-            wide = 0.0015 * smooth(90, 48, np.abs(u - 0.5) * 360)
+            wide = fine * smooth(90, 48, np.abs(u - 0.5) * 360)
             line = smooth(0.0003, -0.0002, np.abs(here) - wide) * smooth(88, 66, np.abs(u - 0.5) * 360)
             return (1 - 0.24 * smooth(0.0002, -0.0002, here)) * (1 - 0.80 * line)
 
