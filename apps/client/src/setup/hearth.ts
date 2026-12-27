@@ -177,6 +177,8 @@ function openHearth(
   /** How long everybody has been there. */
   let settled = 0;
   let taking = false;
+  /** Time stands still for the still picture: then nobody is caught with their eyes shut. */
+  let held = false;
   let inSight = true;
   let closed = false;
 
@@ -205,6 +207,7 @@ function openHearth(
     // The picture before stays until there is a new one.
     if (stage.lively) still?.remove();
     fresh = false;
+    held = false;
     settled = 0;
     if (inSight) renderer.mount(host);
   }
@@ -297,7 +300,7 @@ function openHearth(
     const scale = Math.min((width - left) / WIDE, Math.max(1, height - top - bottom) / HIGH);
     const up = ABOVE + (top - bottom) / 2 / scale;
     const middle = screenToGround({ x: -left / 2 / scale, y: -up / Math.sin(ELEVATION) });
-    renderer.setTimeScale(1);
+    renderer.setTimeScale(held ? 0 : 1);
     renderer.setCamera({
       x: middle.x * WORLD_HEX,
       y: middle.y * WORLD_HEX,
@@ -328,7 +331,10 @@ function openHearth(
     settled = waiting ? 0 : settled + seconds;
     const posing = !waiting && takeFace(seconds);
     // The still picture ends the frames, and with them the portraits.
-    if (!stage.lively && settled >= STILL_AFTER && !posing && !taking) void takeStill();
+    const ready = !stage.lively && settled >= STILL_AFTER && !posing && !taking;
+    if (ready && held) void takeStill();
+    if (ready || !taking) held = ready;
+    if (held) renderer.setTimeScale(0);
   });
 
   return {
