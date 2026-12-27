@@ -9,6 +9,7 @@ import { DESK_FILES } from "./guild/desk.ts";
 import { groupTurns } from "./run/world.ts";
 import { characterFigure, monsterFigure } from "./scene/appearance.ts";
 import type { FigureSpec } from "./scene/appearance.ts";
+import { isCovered } from "./scene/cover.ts";
 import { characterUrl, closeupUrl, filesOf } from "./scene/models/character.ts";
 import { shapesNamed } from "./scene/models/needs.ts";
 import { wornFiles } from "./scene/models/worn.ts";
@@ -37,13 +38,16 @@ export function cityAhead(): void {
   fetchAhead([...townFiles(town.files), ...figureFiles(town.folk.map(folkFigure))]);
 }
 
-/** A dungeon that is known already: whoever is met there, and what stands in it. */
-export function dungeonAhead(content: Content, state: RunState): void {
+/**
+ * A dungeon that is known already: whoever is met there, and what stands in it. What its props are made of takes a slow
+ * phone a moment to find out: one kind at a time, so that the city goes on meanwhile, and not while the player still
+ * waits for it.
+ */
+export async function dungeonAhead(content: Content, state: RunState): Promise<void> {
   const { map, groups, party, meeting } = state;
   const people = [...party, ...(meeting?.people ?? [])];
-  const models = new Map(content.props.map((prop) => [prop.id, prop.model]));
   fetchAhead([
-    ...wornFiles(shapesNamed(map.props.flatMap(({ prop }) => models.get(prop) ?? []))),
+    ...surfaceFiles(ALL_SURFACES),
     ...figureFiles(people.map(({ build }) => characterFigure(content, build))),
     ...figureFiles(
       groups.flatMap((group) => {
@@ -51,6 +55,11 @@ export function dungeonAhead(content: Content, state: RunState): void {
         return group.monsters.map((m, i) => monsterFigure(content, m.monster, false, turns[i]));
       }),
     ),
-    ...surfaceFiles(ALL_SURFACES),
   ]);
+  const models = new Map(content.props.map((prop) => [prop.id, prop.model]));
+  for (const model of new Set(map.props.flatMap(({ prop }) => models.get(prop) ?? []))) {
+    do await new Promise((done) => setTimeout(done, 30));
+    while (isCovered());
+    fetchAhead(wornFiles(shapesNamed([model])));
+  }
 }

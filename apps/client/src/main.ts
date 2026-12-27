@@ -149,11 +149,11 @@ async function boot(
   }
 
   /** Does something for the next place once this screen has settled, if it is still open. */
-  function whileIn(place: { close(): void }, act: () => void): void {
-    setTimeout(() => {
+  function whileIn(place: { close(): void }, act: () => void | Promise<void>): void {
+    setTimeout(async () => {
       if (screen !== place) return;
       try {
-        act();
+        await act();
       } catch (error) {
         // The next place finds out for itself what is wrong, and says so.
         console.warn("Nothing is fetched ahead:", error);

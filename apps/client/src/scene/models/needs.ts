@@ -3,7 +3,7 @@ import { DRESSING } from "./dressing.ts";
 import { LANDMARK_MODELS } from "./landmarks.ts";
 import { PROP_MODELS } from "./props.ts";
 import { RECESS_MODELS } from "./recesses.ts";
-import type { PropModel, SceneryBuilder } from "./scenery.ts";
+import { onlyNoting, type PropModel, type SceneryBuilder } from "./scenery.ts";
 
 const MODELS: Record<string, PropModel | undefined> = {
   ...DRESSING,
@@ -29,7 +29,7 @@ export function shapesOf(model: PropModel): Set<string> {
     for (const other of [front, joined, alone, downhill, hung?.standing])
       note(other as PropModel | undefined);
   };
-  note(model);
+  onlyNoting(() => note(model));
   return names;
 }
 
