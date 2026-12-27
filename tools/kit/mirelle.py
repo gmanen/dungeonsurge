@@ -206,7 +206,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:mirelle")
-    s.low = s.drops(WAIST, 0.090, (0.505, 0.20), (0.505, -0.21), HEM, 80, shins=(60, 62), soft=0.11, sides=(40, 108))
+    s.low = s.drops(WAIST, 0.090, (0.505, 0.165), (0.625, -0.21), HEM, 80, shins=(60, 92), soft=0.11, sides=(40, 108), belt=0.135)
     for right in (False, True):
         m = s.part.mark()
         legwear.stocking(s, right, HOSE, top=0.45)

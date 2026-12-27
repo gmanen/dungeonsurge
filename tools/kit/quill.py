@@ -497,7 +497,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:quill")
-    s.low = trailing.hem(s, s.drops(BELT, 0.090, (0.560, 0.19), (0.560, -0.19), HEM, 80, shins=(75, 50), soft=0.09))
+    s.low = trailing.hem(s, s.drops(BELT, 0.090, (0.560, 0.19), (0.640, -0.19), HEM, 80, shins=(75, 85), soft=0.09))
     lower(s)
     robe(s)
     girdle(s)

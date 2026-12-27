@@ -1254,7 +1254,9 @@ What Veska, short hair and scales, taught:
 - **A pointed beard is strands, not a cone.** Each starts at a height of its own, thin at the root and inside the short beard (on bare skin the roots look like claws); most meet in one point, the outer ones end sooner.
 - **Grey hair needs a light tone of its own.** The dye alone, in shade, came out nearly black; the white streak then looked like paint on it. The streak is one lock and its neighbour, not a row of them.
 - **Where locks part to both sides of the crown, a hole opens behind.** One broad lock lies under the parting, close to the skin, or the outline gets a bump.
-- **A boot that comes through a long robe when somebody sits** is a matter of the robe's front joint (`drops`): the nearer it lies to the leg, the further the cloth stands off the shin. Too near, and the forearm on the knee sinks into the cloth. Look at `sit`, `brood` and `ache`.
+- **A boot that comes through a long robe when somebody sits** is a matter of the robe's front joint (`drops`): the nearer it lies to the leg, the further the cloth stands off the shin. Too near, and the forearm on the knee sinks into the cloth. Look at `sit`, `brood` and `ache`. If the hands sink into the lap, set the joint at the belt deeper (`belt`), not the one at the knee.
+- **A boot that comes through the back of a long robe when somebody runs:** the raised shin is as thick as it is, so the rear joint lies a hand above the knee, and the cloth goes almost all the way with the shin (0.96).
+- **Long hair that goes over a collar and down a cape** needs its chain to rest on the collar (`rest`): hung from the head alone, it stands up like a plume as soon as the head is bowed.
 - **The ends of a sash go with the cloth they lie on.** On chains of their own they went through the robe at a run. Their line is laid on the robe's surface, and only a trace of wind is left to them.
 
 ### What Mother Anselma, an old face and a fringe, taught
