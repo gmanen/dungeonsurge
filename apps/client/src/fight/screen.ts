@@ -164,6 +164,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       fight.paused ? 0 : deltaMs / 1000,
       view.aiming(),
       view.foe(),
+      view.otherFoes(),
     );
     const coming = view.coming();
     element.classList.toggle("is-boss-coming", coming !== null);
