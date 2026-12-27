@@ -114,7 +114,12 @@ Each step hides the faults of the one after it, so go in this order.
 ## Props (`tools/props/`)
 
 Run `blender --background --factory-startup --python build.py` in `tools/props`.
-It writes `public/props/worn.glb`; a model uses a prop with `b.worn(name)`.
+It writes `public/props/worn*.glb`; a model uses a prop with `b.worn(name)`.
+
+A new prop also needs a line in `apps/client/src/scene/models/wornFiles.json`, which
+shares the props out among files so that a dungeon fetches only its own: `worn` for what
+stands everywhere, the others for what only some dungeons have. When a prop moves to
+another file, `python tools/props/split.py` is enough, without Blender.
 
 - Every part holds something. The builder checks it: each part must touch another, all
   of them must hang together with one that stands on the floor or the wall, and both

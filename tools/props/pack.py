@@ -7,6 +7,7 @@ import zlib
 import numpy as np
 
 from shapes import UV_SCALE
+from split import container
 
 # To a unit: of a position, a normal, a place on the surface, the root of a colour.
 STEPS = np.array([4000] * 3 + [63] * 3 + [4096] * 2 + [255] * 3)
@@ -41,16 +42,6 @@ def steps(numbers):
     """The steps from one number to the next, small ones either way as small numbers."""
     d = np.diff(numbers, prepend=0)
     return np.where(d < 0, -2 * d - 1, 2 * d)
-
-
-def container(data):
-    """The data as the one buffer of a valid, empty glTF file: hosts that only offer unknown types for download serve it."""
-    text = json.dumps({"asset": {"version": "2.0", "generator": "dungeonsurge tools/props"},
-                       "buffers": [{"byteLength": len(data)}]}, separators=(",", ":")).encode()
-    text += b" " * (-len(text) % 4)
-    data += b"\0" * (-len(data) % 4)
-    return (struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(data)) + struct.pack("<I4s", len(text), b"JSON") + text
-            + struct.pack("<I4s", len(data), b"BIN\0") + data)
 
 
 def pack(meshes, sizes=STEPS):
