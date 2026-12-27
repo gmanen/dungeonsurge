@@ -166,7 +166,7 @@ export function describeRunEvent(
         : `${itemLabel(content, event.item).name} is broken down, and nothing could be saved.`;
     }
     case "runComplete":
-      return `${capital(room(event.room))} is won: the run is complete. Leave the dungeon to keep what you found.`;
+      return `${index.territories.get(after.territory)?.endings.beaten.title ?? "The boss is beaten"}. The way back is open.`;
     case "runEnded":
       return event.outcome === "extracted"
         ? "The party leaves the dungeon with everything in the pack."

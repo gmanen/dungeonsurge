@@ -391,6 +391,8 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       err(`${where}: has no filler, but some of its rooms are not named`);
     if (!t.newcomers && !(t.endings.lost && t.endings.lostLate))
       err(`${where}: a run can be lost here, but no ending says so (lost, lostLate)`);
+    if (t.newcomers && !t.endings.caught)
+      err(`${where}: newcomers fall here and wake again, but no ending says how (caught)`);
     if (t.next !== undefined && !c.territories.some((o) => o.id === t.next))
       err(`${where}: leads to unknown territory "${t.next}"`);
     if (t.next === t.id) err(`${where}: leads to itself`);

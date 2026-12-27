@@ -33,6 +33,8 @@ export interface RunEndOptions {
   territory: string;
   /** The members as the run left them, in party order. */
   party: readonly CharacterBuild[];
+  /** Their portraits from the run, to be there at once; by the fire they get new ones. */
+  faces?: ReadonlyArray<HTMLCanvasElement | null> | undefined;
   /** The party as it went in: what they wear now and did not then is what they take home. */
   before: readonly CharacterBuild[];
   /** The place the city's door leads to from now on, when it is another one. */
@@ -185,8 +187,8 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
         options.onNewRun,
       );
 
-  const faces = summary.party.map(() =>
-    h("span", { class: "card-face", attrs: { "aria-hidden": "true" } }),
+  const faces = summary.party.map((_, i) =>
+    h("span", { class: "card-face", attrs: { "aria-hidden": "true" } }, options.faces?.[i]),
   );
   const party = summary.party.map((member, i) =>
     h(
@@ -340,7 +342,8 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
     ...((lost || territory?.endings.quiet) && {
       beaten: summary.party.map((member) => lost && member.injuries.length > 0),
     }),
-    onFace: (i, face) => faces[i]?.replaceChildren(...(face ? [face] : [])),
+    together: true,
+    onFace: (i, face) => face && faces[i]?.replaceChildren(face),
   });
   replace(options.root, element);
   hearth.show(options.party);

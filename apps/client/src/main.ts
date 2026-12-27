@@ -422,7 +422,7 @@ async function boot(
         onAuto: (auto) => {
           model = { ...model, auto };
         },
-        onEnd: () => showRunEnd(run),
+        onEnd: (faces) => showRunEnd(run, faces),
         onAbandon: () => {
           if (!story) return showSetup();
           void goOn(isWon(run) ? afterRun(story, run) : story);
@@ -444,7 +444,7 @@ async function boot(
   const afterRun = (before: Story, run: RunSession): Story =>
     storyAfter(content, before, run.state, realRunCore.runSummary(content, run.state));
 
-  function showRunEnd(run: RunSession): void {
+  function showRunEnd(run: RunSession, faces?: Array<HTMLCanvasElement | null>): void {
     screen?.close();
     fightScreen = null;
     runScreen = null;
@@ -469,6 +469,7 @@ async function boot(
       summary,
       territory: run.state.territory,
       party: run.state.party.map((member) => member.build),
+      faces,
       before,
       onward: content.territories.find((t) => t.id === onward)?.name,
       pack: run.state.pack,

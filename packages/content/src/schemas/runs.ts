@@ -464,8 +464,12 @@ export const TerritorySchema = z.strictObject({
   meeting: Id.optional(),
   /** The territory the city's door leads to once this one's boss is beaten. */
   next: Id.optional(),
-  /** What the screen after a run says. */
+  /** What is said as a run ends here, and on the screen after it. */
   endings: z.strictObject({
+    /** The boss has just been beaten. `home`: the button that leads out. */
+    beaten: EndingSchema.extend({ home: z.string().min(1) }),
+    /** For newcomers: what they still notice as they fall, before they wake. */
+    caught: z.string().min(1).optional(),
     /** The boss is beaten, and the party is out. */
     won: EndingSchema,
     /** The party went before it had beaten the boss. */

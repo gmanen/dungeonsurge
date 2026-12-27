@@ -432,9 +432,15 @@
   transition: opacity 0.2s;
 }
 
-.is-boss-coming
+/* Nor when the player's character has just fallen. */
+:is(.is-boss-coming, .is-falling)
   :is(.world-left, .party-cards, .world-right, .fight-top, .fight-bar, .stick, .world-bottom) {
   opacity: 0;
+}
+
+.is-falling :is(.arena-hud, .world-banner) {
+  opacity: 0;
+  transition: opacity 0.2s;
 }
 
 /* In a fight only the way to pause stays of all this. */
@@ -533,6 +539,12 @@
   pointer-events: auto;
 }
 
+/* The way home, once the run is won. */
+.world-offers .run-home {
+  padding: calc(9 * var(--u)) calc(26 * var(--u));
+  font-size: 1.15em;
+}
+
 /* What one stands beside can be used, in the town and in the dungeon. */
 .town-use kbd,
 .run-use kbd {
@@ -548,6 +560,7 @@
 @media (pointer: coarse) {
   /* For a thumb. */
   .world-offers .town-use,
+  .world-offers .run-home,
   .world-offers .run-use {
     min-width: 168px;
     min-height: 56px;
@@ -654,6 +667,24 @@
   pointer-events: none;
 }
 
+/* The player's character has fallen: it grows dark around them, then altogether. */
+.run-fall {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  background: #0d0908;
+}
+
+/* Somebody has caught them. */
+.run-fall.is-caught {
+  background: radial-gradient(ellipse 90% 60% at 50% 52%, #4a2a14, #1c0f08 75%);
+}
+
+.run-fall.is-lifting {
+  pointer-events: none;
+}
+
+.run-fall p,
 .run-rest p {
   position: absolute;
   top: 13%;
@@ -668,6 +699,10 @@
     0 2px 3px #000,
     0 0 18px #000;
   transform: translateX(-50%);
+}
+
+.run-fall p {
+  top: 30%;
 }
 
 .is-resting .run-rest {
