@@ -9,8 +9,16 @@ import {
   type CharacterBuild,
   type Content,
 } from "@dungeonsurge/content";
-import { nearestOpen, type HexKey, type WalkGrid } from "../grid.ts";
-import { hexDistance, hexFromKey, hexKey, hexNeighbors, type Hex } from "../hex.ts";
+import { isOpen, nearestOpen, type HexKey, type WalkGrid } from "../grid.ts";
+import {
+  hexAdd,
+  hexDistance,
+  hexEquals,
+  hexFromKey,
+  hexKey,
+  hexNeighbors,
+  type Hex,
+} from "../hex.ts";
 import { hexToWorld, worldToHex, type Vec } from "../space.ts";
 import { walkGrid } from "./paths.ts";
 import { newMember } from "./party.ts";
@@ -28,23 +36,29 @@ export function hearthOf(content: Content, map: DungeonMap, room: Room): Hex {
   );
 }
 
-/** Places for so many people around a fire, everybody facing it. */
+/** Places for so many people around a fire, everybody facing it: those they `want` first, where they are free. */
 export function aroundFire(
   grid: WalkGrid,
   fire: Hex,
   count: number,
   fallback: Hex,
+  want: ReadonlyArray<Hex | undefined> = [],
 ): Array<{ pos: Vec; angle: number }> {
   const taken: Hex[] = [];
   const to = hexToWorld(fire);
-  return Array.from({ length: count }, () => {
+  return Array.from({ length: count }, (_, i) => {
     const free = (apart: number) =>
       nearestOpen(
         grid,
         fire,
         (h) => hexDistance(h, fire) > 0 && taken.every((t) => hexDistance(t, h) >= apart),
       );
-    const spot = free(APART) ?? free(1) ?? fallback;
+    const own = want[i];
+    const spot =
+      (own && isOpen(grid, own) && !taken.some((t) => hexEquals(t, own)) ? own : null) ??
+      free(APART) ??
+      free(1) ??
+      fallback;
     taken.push(spot);
     const pos = hexToWorld(spot);
     return { pos, angle: Math.atan2(to.y - pos.y, to.x - pos.x) };
@@ -67,7 +81,8 @@ export function prepareMeeting(
   if (meeting.members.some((m) => party.some((build) => build.id === m.companion))) return null;
   const builds = meetingBuilds(content, meeting);
   const fire = hearthOf(content, map, room);
-  const spots = aroundFire(walkGrid(content, map), fire, builds.length, room.centre);
+  const want = meeting.members.map(({ at }) => at && hexAdd(fire, at));
+  const spots = aroundFire(walkGrid(content, map), fire, builds.length, room.centre, want);
   const people = builds.map((build, i): MetPerson => ({ build, ...spots[i]! }));
   return { id: meeting.id, room: room.id, people };
 }

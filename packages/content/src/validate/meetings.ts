@@ -14,6 +14,15 @@ export const checkMeetings: Checker = (ctx) => {
     const who = m.members.map((x) => x.companion);
     for (const id of who) if (!ids.companions.has(id)) err(`${where}: unknown companion "${id}"`);
     if (new Set(who).size < who.length) err(`${where}: lists a companion twice`);
+    const spots = m.members.flatMap((x) => (x.at ? [`${x.at.q},${x.at.r}`] : []));
+    if (new Set(spots).size < spots.length) err(`${where}: two of them stand in the same place`);
+    const full = new Set(
+      (room?.furniture ?? [])
+        .filter((f) => c.props.find((p) => p.id === f.prop)?.blocksMove)
+        .map((f) => `${f.at.q},${f.at.r}`),
+    ).add("0,0");
+    if (spots.some((spot) => full.has(spot)))
+      err(`${where}: one of them stands in the fire or in the furniture`);
     if (1 + who.length > c.rules.party.size)
       err(
         `${where}: ${1 + who.length} members with the player, but a party holds ${c.rules.party.size}`,
@@ -23,6 +32,14 @@ export const checkMeetings: Checker = (ctx) => {
     if (!who.includes(m.again.who)) err(`${where}.again: "${m.again.who}" is not one of them`);
     checkTalk(m, "talk", err);
     checkTalk(m, "after", err);
+    for (const line of [...m.talk, ...m.after]) {
+      const prop = c.props.find((p) => p.id === line.takes);
+      if (line.takes !== undefined && !prop)
+        err(`${where}: "${line.id}" takes unknown prop "${line.takes}"`);
+      // What blocks the way would go on doing so.
+      else if (prop?.blocksMove)
+        err(`${where}: "${line.id}" takes the ${prop.name}, which is too big to pick up`);
+    }
     const from = m.talk.findIndex((line) => line.id === m.resume);
     if (from < 0) err(`${where}: goes on from unknown line "${m.resume}"`);
   }

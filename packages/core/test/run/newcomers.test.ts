@@ -6,6 +6,8 @@ import {
   createRng,
   createRun,
   hearthOf,
+  hexAdd,
+  hexToWorld,
   isWithThem,
   memberMaxHp,
   playFrom,
@@ -196,6 +198,15 @@ describe("the people by the last fire", () => {
       meeting!.members.map((m) => m.companion),
     );
     expect(s.map.rooms[s.meeting!.room]!.template).toBe(meeting!.room);
+  });
+
+  it("each have their own place around it, whatever the dungeon looks like", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const state = begin(seed);
+      expect(state.meeting!.people.map((p) => p.pos)).toEqual(
+        meeting!.members.map((m) => hexToWorld(hexAdd(fire(state), m.at!))),
+      );
+    }
   });
 
   it("are as good as their level allows, and no better", () => {

@@ -811,8 +811,114 @@
   background: #0d0908b8;
 }
 
-.play .card-view > button {
+.card-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(10 * var(--u));
+  justify-content: center;
+}
+
+.play .card-buttons button {
   min-height: calc(44 * var(--u));
+}
+
+/* So many points wait to be spent. */
+.card-points:not([hidden]) {
+  display: inline-block;
+  min-width: calc(20 * var(--u));
+  margin-left: calc(7 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: #d9ab45;
+  color: #33261f;
+  line-height: calc(20 * var(--u));
+  text-align: center;
+}
+
+/* --- skills to learn, on the other side of the card ------------------------------------ */
+
+.points-page {
+  display: block;
+  padding-bottom: calc(14 * var(--u));
+}
+
+.guild-card .points-left {
+  min-height: calc(30 * var(--u));
+  margin: calc(12 * var(--u)) calc(22 * var(--u)) calc(4 * var(--u));
+  color: var(--guild-deep);
+  font: 600 calc(24 * var(--u)) / 1.2 var(--display);
+}
+
+.guild-card .points-left.is-none {
+  color: var(--guild-faint);
+  font-size: calc(18 * var(--u));
+}
+
+.guild-card .points-skills {
+  margin: 0 calc(22 * var(--u));
+}
+
+.guild-card .points-skills li {
+  align-items: center;
+  gap: calc(12 * var(--u));
+  margin: 0;
+  padding: calc(9 * var(--u)) 0;
+  border-top: calc(1 * var(--u)) solid #7d665055;
+  font-weight: 500;
+}
+
+.points-skills li > div:not(.points-change) {
+  flex: 1;
+  min-width: 0;
+}
+
+.points-skills b {
+  display: inline-block;
+  margin-right: calc(9 * var(--u));
+  font: 600 calc(20 * var(--u)) / 1.1 var(--display);
+}
+
+.points-skills small {
+  white-space: nowrap;
+}
+
+.points-skills p {
+  font-size: calc(15 * var(--u));
+  line-height: 1.3;
+}
+
+.guild-card .points-skills .pass-symbol {
+  align-self: start;
+  width: calc(42 * var(--u));
+  height: calc(42 * var(--u));
+}
+
+.points-skills li:not(.is-known) .pass-symbol {
+  background: #8d8272;
+  box-shadow: inset 0 0 0 calc(2 * var(--u)) #b7a98f;
+}
+
+.points-change {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+
+.play .points-change button {
+  width: calc(44 * var(--u));
+  min-height: calc(44 * var(--u));
+  padding: 0;
+  border: calc(2 * var(--u)) solid var(--guild-gold);
+  border-image: none;
+  border-radius: calc(5 * var(--u));
+  background: var(--guild-blue);
+  color: #fbf3e2;
+  font-size: calc(24 * var(--u));
+  line-height: 1;
+}
+
+.play .points-change button:disabled {
+  border-color: #7d665055;
+  background: none;
+  color: #7d665088;
 }
 
 /* Coming out of the guild: nothing to press yet. */

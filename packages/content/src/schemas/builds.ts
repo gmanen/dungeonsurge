@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Color, Id, PositiveInt } from "./common.ts";
+import { Color, Id, NonNegInt, PositiveInt } from "./common.ts";
 import { ItemInstanceSchema } from "./gear.ts";
 
 /** The ways to stand at rest; what each looks like is in the client's `scene/stances.ts`. */
@@ -96,6 +96,8 @@ export const CharacterBuildSchema = z.strictObject({
   rank: z.string().min(1).max(3).optional(),
   /** One point to spend per level (D8). */
   level: PositiveInt,
+  /** Earned on earlier runs towards the next level. */
+  xp: NonNegInt.optional(),
   /** Jobs held, in the order they were taken. Starts with the root job; a companion holds only its companion job. */
   jobs: z.array(Id).min(1),
   /** Points spent per skill id (D9). A job's points are the sum over its skills. */

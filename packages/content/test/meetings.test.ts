@@ -20,10 +20,21 @@ describe("people met in the dungeon (meetings.json)", () => {
     }, "is not on its main path");
   });
 
+  it("what somebody picks up while they talk is a prop, and small enough", () => {
+    refused((m) => (m.after[0].takes = "crown"), 'takes unknown prop "crown"');
+    refused((m) => (m.after[0].takes = "chief-seat"), "is too big to pick up");
+  });
+
   it("they are companions of the data, each once, and fit into a party with the player", () => {
     refused((m) => (m.members[0].companion = "nobody"), 'unknown companion "nobody"');
     refused((m) => (m.members[1].companion = m.members[0].companion), "lists a companion twice");
     refused((m) => m.members.push({ ...m.members[0], companion: "brakk" }), "but a party holds");
+  });
+
+  it("each has a place of their own by the fire", () => {
+    refused((m) => (m.members[0].at = m.members[1].at), "stand in the same place");
+    refused((m) => (m.members[0].at = { q: 0, r: 0 }), "stands in the fire");
+    refused((m) => (m.members[0].at = { q: 2, r: -2 }), "or in the furniture");
   });
 
   it("what they can do and wear is in the data", () => {

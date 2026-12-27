@@ -3,7 +3,7 @@
  * is said when they are found, and what is said once the boss is beaten.
  */
 import { z } from "zod";
-import { Id, PositiveInt } from "./common.ts";
+import { HexSchema, Id, PositiveInt } from "./common.ts";
 import { ItemInstanceSchema } from "./gear.ts";
 
 export const MeetingLineSchema = z.strictObject({
@@ -12,6 +12,8 @@ export const MeetingLineSchema = z.strictObject({
   who: Id,
   /** What is said. `{name}` is the player's character. */
   text: z.string().min(1),
+  /** A prop lying about (props.json) that whoever speaks has picked up: from now on it is gone. */
+  takes: Id.optional(),
   /** The line that follows, when it is not the next one. */
   to: Id.optional(),
   /**
@@ -39,6 +41,8 @@ export const MeetingSchema = z.strictObject({
     .array(
       z.strictObject({
         companion: Id,
+        /** Where they are found, from the fire; anywhere around it when left out or not free. */
+        at: HexSchema.optional(),
         level: PositiveInt,
         skills: z.record(z.string(), PositiveInt),
         loadout: z.array(Id),

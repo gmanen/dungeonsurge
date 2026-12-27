@@ -1,6 +1,6 @@
 /** What a run brings home. */
 import type { Content } from "@dungeonsurge/content";
-import { levelWith } from "./party.ts";
+import { levelWith, xpToNext } from "./party.ts";
 import { copyOf } from "./shared.ts";
 import type { RunState, RunSummary } from "./types.ts";
 
@@ -16,10 +16,12 @@ export function runSummary(content: Content, state: RunState): RunSummary {
     materials: banked ? { ...state.pack.materials } : {},
     surveys: banked ? state.pack.surveys : 0,
     party: state.party.map((member) => {
-      const { level } = levelWith(content, member.build.level, member.xp);
+      const earned = (member.build.xp ?? 0) + member.xp;
+      const { level, rest } = levelWith(content, member.build.level, earned);
       return {
         name: member.build.name,
         xp: member.xp,
+        towardsNext: { xp: rest, of: xpToNext(content, level) },
         levelsGained: level - member.build.level,
         level,
         injuries: member.injuries.map((injury) => ({ ...injury })),

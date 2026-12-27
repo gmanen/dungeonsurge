@@ -924,6 +924,7 @@ describe("keeping the party after a run", () => {
     party: state.party.map((m, i) => ({
       name: m.build.name,
       xp: 120,
+      towardsNext: { xp: 5, of: 130 },
       levelsGained: (levels[i] ?? m.build.level) - m.build.level,
       level: levels[i] ?? m.build.level,
       injuries: [],

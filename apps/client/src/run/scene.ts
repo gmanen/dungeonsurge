@@ -26,6 +26,8 @@ export interface SceneOptions {
   who(companion: string): { name: string; face: HTMLElement | null };
   /** Something lies over the talk, such as the pause: taps and keys are not for it. */
   busy(): boolean;
+  /** This line is being said now. */
+  onLine?(line: MeetingLine): void;
   /** It is over; `left`: the player broke it off. */
   onEnd(left: boolean): void;
 }
@@ -43,6 +45,7 @@ export function openScene(options: SceneOptions): Scene {
   function say(next: number): void {
     at = next;
     const line = lines[at]!;
+    options.onLine?.(line);
     box.say({
       ...options.who(line.who),
       text: line.text.replaceAll("{name}", options.name),

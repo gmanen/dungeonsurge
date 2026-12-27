@@ -542,5 +542,141 @@
     "steady": true,
     "skills": ["hammer-fall"],
     "tags": ["goblin"]
+  },
+  {
+    "id": "cellar-spider",
+    "name": "Cellar Spider",
+    "figure": {
+      "body": "spider",
+      "scale": 0.8,
+      "skin": "#6b3a3c",
+      "colors": { "main": "#3e3745", "trim": "#6a5674" },
+      "gear": [],
+      "model": "cave-spider:plain",
+      "variants": [
+        {
+          "scale": 0.84,
+          "skin": "#5e4030",
+          "colors": { "main": "#5a4430", "trim": "#86704c" },
+          "gear": [],
+          "model": "cave-spider:brood"
+        },
+        {
+          "scale": 0.76,
+          "skin": "#5a3030",
+          "colors": { "main": "#2f3236", "trim": "#94702f" },
+          "gear": [],
+          "model": "cave-spider:thorned"
+        }
+      ]
+    },
+    "level": 5,
+    "stats": { "str": 2, "dex": 5, "agi": 7, "con": 6, "int": 0, "spi": 1 },
+    "attack": { "move": "spider-bite", "damage": 3, "stat": "dex" },
+    "speed": 2.9,
+    "every": 3.2,
+    "distance": 1.0,
+    "toughness": 1.4,
+    "skills": ["web-spit"],
+    "tags": ["beast"]
+  },
+  {
+    "id": "loose-bones",
+    "name": "Loose Bones",
+    "figure": {
+      "body": "skeleton",
+      "scale": 1,
+      "skin": "#b3a98f",
+      "colors": { "main": "#4a3d33", "trim": "#6b7078" },
+      "gear": ["chipped-sword", "broken-shield", "helm"],
+      "model": "skeletons:warrior",
+      "variants": [
+        {
+          "scale": 1.04,
+          "skin": "#a89a7c",
+          "colors": { "main": "#3d444d", "trim": "#3f4c5c" },
+          "gear": ["notched-falchion", "hewn-shield", "helm"],
+          "model": "skeletons:footman"
+        },
+        {
+          "scale": 0.95,
+          "skin": "#bdb8a6",
+          "colors": { "main": "#57392e", "trim": "#5d5245" },
+          "gear": ["bent-sabre", "dented-buckler"],
+          "model": "skeletons:straggler"
+        }
+      ]
+    },
+    "level": 6,
+    "stats": { "str": 5, "dex": 4, "agi": 3, "con": 9, "int": 0, "spi": 0 },
+    "armor": 2,
+    "attack": { "move": "bone-sword", "damage": 4, "stat": "str" },
+    "speed": 1.8,
+    "every": 3.6,
+    "distance": 1.2,
+    "toughness": 1.4,
+    "skills": [],
+    "tags": ["undead"]
+  },
+  {
+    "id": "crooked-archer",
+    "name": "Crooked Archer",
+    "figure": {
+      "body": "skeleton",
+      "scale": 0.97,
+      "skin": "#a89f86",
+      "colors": { "main": "#38413a", "trim": "#6d5638" },
+      "gear": ["longbow"],
+      "model": "skeletons:archer",
+      "variants": [
+        {
+          "scale": 1.0,
+          "skin": "#aea07e",
+          "colors": { "main": "#7d6440", "trim": "#4d4a3a" },
+          "gear": ["rib-bow"],
+          "model": "skeletons:hunter"
+        },
+        {
+          "scale": 0.93,
+          "skin": "#b5ad98",
+          "colors": { "main": "#94702e", "trim": "#4a4640" },
+          "gear": ["bog-bow"],
+          "model": "skeletons:pincushion"
+        }
+      ]
+    },
+    "level": 6,
+    "stats": { "str": 2, "dex": 5, "agi": 4, "con": 6, "int": 0, "spi": 0 },
+    "armor": 0,
+    "attack": { "move": "bone-arrow", "damage": 4, "stat": "dex" },
+    "speed": 1.9,
+    "every": 4.6,
+    "distance": 5.5,
+    "toughness": 1.4,
+    "skills": [],
+    "tags": ["undead"]
+  },
+  {
+    "id": "weaver",
+    "name": "The Weaver",
+    "figure": {
+      "body": "spider",
+      "scale": 2,
+      "skin": "#6a4a44",
+      "colors": { "main": "#4d4a52", "trim": "#b9ab8c" },
+      "gear": [],
+      "model": "cave-spider:plain"
+    },
+    "level": 14,
+    "stats": { "str": 4, "dex": 8, "agi": 6, "con": 18, "int": 0, "spi": 3 },
+    "attack": { "move": "spider-bite", "damage": 4, "stat": "dex" },
+    "speed": 2.4,
+    "every": 3.2,
+    "distance": 1.6,
+    "toughness": 3.8,
+    "skills": ["pounce", "web-spit"],
+    "tags": ["beast"],
+    "armor": 1,
+    "steady": true
   }
 ]
