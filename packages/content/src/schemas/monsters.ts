@@ -93,6 +93,8 @@ export const ArenaSchema = z.strictObject({
 export const EncounterSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
+  /** The name is somebody's own: "Spotted by Hask!", not "by the Hask". */
+  properName: z.boolean().optional(),
   description: z.string().min(1),
   /** Party level this fight is tuned for. Encounters with the same value form a difficulty tier. */
   recommendedLevel: PositiveInt.optional(),

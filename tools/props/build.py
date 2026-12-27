@@ -2000,7 +2000,7 @@ def main():
     for name in asked or props:
         began = time.time()
         pieces = props[name]()
-        said = unheld(pieces, floor=not name.startswith(("lantern-", "niche", "trophy", "card-cord")))
+        said = unheld(pieces, floor=not name.startswith(("lantern-", "niche", "trophy")))
         for s in said:
             print(f"{name}: {s}")
         faults += len(said)

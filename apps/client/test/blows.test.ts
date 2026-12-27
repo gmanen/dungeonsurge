@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { momentOf } from "../src/scene/blows.ts";
 import { FRAME } from "../src/scene/idles.ts";
 import type { StrikeStyle } from "../src/scene/models/gear.ts";
-import { backAcross, poseHumanoid, type Motion, type Pose } from "../src/scene/pose.ts";
+import {
+  backAcross,
+  poseHumanoid,
+  poseStooped,
+  type Motion,
+  type Pose,
+} from "../src/scene/pose.ts";
 
 const motion = (style: StrikeStyle, t: number, more: Partial<Motion> = {}): Motion => ({
   time: 0,
@@ -37,6 +43,20 @@ const FLOOR = FRAME.hip - FRAME.drop - FRAME.thigh - FRAME.shin;
 const STYLES: StrikeStyle[] = ["slash", "heavy", "thrust", "magic", "claw"];
 
 describe("blows with the whole body", () => {
+  it("a hammer too heavy to hold up stands still while its owner breathes; a sword moves with them", () => {
+    const hold = { style: "heavy" as const, both: true, shield: false };
+    const hands = (rests: boolean) =>
+      [0, 0.4, 0.8, 1.2, 1.6].map(
+        (time) =>
+          poseStooped(
+            motion("heavy", 0, { time, gesture: null, low: true, hold: { ...hold, rests } }),
+          ).turns.handR![0],
+      );
+    const moved = (turns: number[]) => Math.max(...turns) - Math.min(...turns);
+    expect(moved(hands(true))).toBeCloseTo(0);
+    expect(moved(hands(false))).toBeGreaterThan(0.05);
+  });
+
   it.each(STYLES)("%s: the back foot stays where it is while the front one steps in", (style) => {
     for (const beat of [0, 1]) {
       const start = poseHumanoid(motion(style, 0, { beat }));
@@ -97,6 +117,41 @@ describe("being struck", () => {
     expect(left.aside).toBeLessThan(-0.1);
     expect(ankle(from, "R").z).toBeLessThan(ankle(struck(0, 1, 0), "R").z - 0.15);
     expect(ankle(behind, "L").z).toBeGreaterThan(ankle(struck(0, 1, 0), "L").z + 0.15);
+  });
+
+  it("a hammer too heavy to hold up stays on the floor, from wherever its owner is struck", () => {
+    const hold = { style: "heavy" as const, both: true, shield: false, rests: true };
+    /** How high the far end of what the right hand holds is. */
+    const head = (more: Partial<Motion>) => {
+      const p = poseStooped(motion("heavy", 0, { gesture: null, low: true, hold, ...more }));
+      const at = new Matrix4().makeTranslation(0, FRAME.hip + p.lift, 0);
+      const joints: Array<[string, number, number]> = [
+        ["hips", 0, 0],
+        ["chest", 0, FRAME.chest],
+        ["armR", -FRAME.wide, FRAME.shoulder],
+        ["foreR", 0, -FRAME.upper],
+        ["handR", 0, -FRAME.fore],
+      ];
+      for (const [name, x, y] of joints) {
+        const turn = new Quaternion().setFromEuler(new Euler(...(p.turns[name] ?? [0, 0, 0])));
+        at.multiply(new Matrix4().compose(new Vector3(x, y, 0), turn, new Vector3(1, 1, 1)));
+      }
+      return new Vector3(0, 0, 1).applyMatrix4(at).y;
+    };
+    const rest = head({});
+    for (const [ahead, left] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const)
+      for (const t of [0.1, 0.2, 0.3, 0.5, 0.7]) {
+        const hit = head({
+          gesture: { kind: "hit", style: "heavy", t },
+          blow: { ahead, left, hard: 1.3 },
+        });
+        expect(Math.abs(hit - rest), `${ahead} ${left} ${t}`).toBeLessThan(0.15);
+      }
   });
 
   it("does not hide a blow that is being drawn back", () => {
