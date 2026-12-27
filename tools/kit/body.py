@@ -502,23 +502,30 @@ def ears_part(kind, drawn=False, at=(0.0785, CHIN + 0.084, -0.004)):
         # The fold inside the rim, and a short one in the hollow.
         from drawn import pen
 
-        pen(skin, [[(0.20, 0.40), (0.45, 0.42), (0.68, 0.41), (0.86, 0.38)], [(0.34, 0.30), (0.50, 0.22), (0.62, 0.30)]], 9, (0.62,) * 3)
+        if kind == "round":
+            pen(skin, [[(0.20, 0.40), (0.45, 0.42), (0.68, 0.41), (0.86, 0.38)], [(0.34, 0.30), (0.50, 0.22), (0.62, 0.30)]], 9, (0.62,) * 3)
+        else:
+            pen(skin, [[(0.56, 0.36), (0.68, 0.40), (0.82, 0.41), (0.93, 0.38)], [(0.14, 0.36), (0.26, 0.40), (0.40, 0.38)], [(0.62, 0.26), (0.76, 0.20), (0.90, 0.26)]], 8, (0.62,) * 3)
     start = part.mark()
     # An outline in the ear's own plane, thickened: height along y, depth along z.
     if kind == "round":
         rim = [(0.0, -0.022), (0.006, -0.027), (0.0, -0.031), (-0.012, -0.02), (-0.021, 0.004), (-0.021, 0.022), (-0.012, 0.031), (0.0, 0.029), (0.006, 0.015)]
         lean = -0.5
     else:
-        rim = [(0.0, -0.022), (0.004, -0.026), (-0.006, -0.026), (-0.022, -0.008), (-0.048, 0.022), (-0.088, 0.052), (-0.052, 0.038), (-0.018, 0.031), (0.004, 0.018)]
+        # A round lobe, from there a line that swings in and out to the tip; the upper edge is one soft bow.
+        under = [(0.002, -0.012), (0.001, -0.024), (-0.007, -0.0305), (-0.017, -0.026), (-0.027, -0.012), (-0.042, 0.003), (-0.062, 0.019), (-0.081, 0.036), (-0.099, 0.058)]
+        above = [(-0.099, 0.058), (-0.083, 0.0585), (-0.060, 0.0560), (-0.036, 0.0485), (-0.013, 0.0340), (0.003, 0.0145), (0.002, -0.012)]
         lean = -0.62
-    outline = spline([*rim, rim[0]], 25)
-    mid = outline[:-1].mean(0) + (np.array([0.006, 0]) if kind == "round" else np.array([0.012, 0]))
+    outline = spline([*rim, rim[0]], 25) if kind == "round" else np.concatenate([spline(under, 21)[:-1], spline(above, 20)])
+    mid = outline[:-1].mean(0) + (np.array([0.006, 0]) if kind == "round" else np.array([0.014, -0.004]))
     base = np.array(at)
     back = turn((0, 1, 0), lean) @ turn((0, 0, 1), -0.12)
     rows = []
     for grow, deep in ((0.02, 0.002), (0.55, -0.003), (0.82, 0.0035), (1.0, 0.0035), (1.0, -0.0035), (0.6, -0.008), (0.02, -0.01)):
         q = mid + (outline - mid) * grow
-        row = np.stack([np.full(25, deep), q[:, 1], q[:, 0]], -1) @ back.T + base
+        # A long one is thin at its tip, and that turns a little back to the head.
+        far = q[:, 0] * 0 if kind == "round" else smooth(-0.030, -0.096, q[:, 0])
+        row = np.stack([deep * (1 - 0.75 * far) - 0.010 * far**2, q[:, 1], q[:, 0]], -1) @ back.T + base
         # Its front edge lies in the cheek, or a splinter of it would stand off the face at the lobe.
         row[:, 0] -= 0.010 * smooth(-0.012, 0.003, q[:, 0]) * smooth(-0.010, -0.022, q[:, 1])
         rows.append(row)
