@@ -130,6 +130,8 @@ export function createPace(level: number, bare: number, last: number): Pace {
       }
       lag = took > LAG_MS ? lag + Math.min(took, HITCH_MS) : Math.max(0, lag - 2 * took);
       if (lag < LAG_FOR || recent.length < CRAWL_FRAMES || wanted !== null) return;
+      // A halt on a quick machine: the frames around it are short.
+      if (usual("took") <= LAG_MS) return;
       lag = 0;
       wanted = simpler();
     },

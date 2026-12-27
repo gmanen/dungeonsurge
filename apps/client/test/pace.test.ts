@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPace } from "./pace.ts";
+import { createPace } from "../src/scene/pace.ts";
 
 /** What a frame takes on a machine: for its processor and for its graphics chip, the slower of the two counts. */
 type Machine = (level: number, tense: boolean) => { page: number; chip: number };
@@ -114,6 +114,14 @@ describe("the quality a machine can keep up with", () => {
     expect(game.went).toEqual([]);
     game.go(3);
     expect(game.went).toEqual([1]);
+  });
+
+  it("does not mind a halt of two seconds on a quick machine", () => {
+    const pace = createPace(0, 2, 3);
+    for (let i = 0; i < 1000; i++) {
+      pace.frame(i % 250 >= 245 ? 420 : 16, 5, false);
+      expect(pace.wanted).toBeNull();
+    }
   });
 
   it("does not mind one long frame, nor somebody who was away", () => {
