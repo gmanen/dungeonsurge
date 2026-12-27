@@ -282,16 +282,16 @@ def outfit():
     belt(s)
     gauntlets(s)
     collar(s)
-    # For the spear: a strap from under the collar to her left side and down to the belt, so that nothing crosses the heron.
+    # For the spear: a strap from under the collar to her left side and down round the belt, so that nothing crosses the heron.
     sling(s, 0.72, HIDE, HIDE_DARK, s.plain(STEEL_WORN, "metal"), PIPING, grip=GRIP, foot=(0.104, 0.985), slit=False, bend=0.0,
-          way=[(0.088, 1.378), (0.113, 1.325), (0.129, 1.250), GRIP, (0.112, 1.075), (0.110, 1.046)])
+          way=[(0.080, 1.388), (0.108, 1.335), (0.129, 1.250), GRIP, (0.112, 1.075), (0.108, 1.004)])
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
 # --- hair -----------------------------------------------------------------------------------------------------------------
 
 
-KNOT = (212, 4.0)  # where it is tied: angle and height over the chin
+KNOT = (210, 6.6)  # where it is tied: angle and height over the chin
 # The hairline, from the nape over the ear to the brow, and back along the parting.
 START = [(172, 2.6), (146, 3.8), (122, 8.0), (108, 17.0), (98, 24.0), (82, 25.0), (70, 25.4), (60, 27.6), (40, 29.6), (20, 31.0), (9, 32.0), (1.5, 34.2), (-2, 38.6), (-20, 41.5), (-168, 41.2), (-172, 36.0)]
 PAST = [(178, 3.4), (164, 4.6), (150, 7.0), (140, 12.0), (134, 16.0), (128, 18.0), (124, 20.0), (120, 23.0), (112, 28.0), (104, 31.0), (101, 32.4), (100, 33.0), (110, 34.0), (136, 33.4), (168, 30.0), (186, 25.0)]
@@ -302,12 +302,13 @@ def hair():
     """Parted in the middle, combed close to the head and tied low; the long tail lies over her right shoulder."""
     h = Wig("ilse", 7, [33.0, 31.5, 28, 23.5, 21, 14, 6.5, 4.6], base=200, ground=182, head=planes.noble())
     h.gathered(START, PAST, KNOT, (0, 0.14, 0.30, 0.46, 0.62, 0.80, 1.0))
-    h.gathered([(-a, y) for a, y in START], PAST_RIGHT, KNOT, (0, 0.17, 0.33, 0.48, 0.65, 0.82, 1.0))
-    tie = h.skin(KNOT[0], KNOT[1], 3.0)[0]
-    # The tail: from the tie over her right shoulder, on which it lies, and down the breast.
+    h.gathered([(-a, y) for a, y in START], PAST_RIGHT, KNOT, (0, 0.17, 0.33, 0.48, 0.65, 0.82, 1.0), off=3.3)
+    tie = h.skin(KNOT[0], KNOT[1], 4.4)[0]
+    # The tail: from the tie over the edge of the steel collar and her right shoulder, on which it lies, and down the breast.
     on = lambda a, y, off: on_torso(a * D, y, off)[0]
-    points = np.array([tie, tie + [-0.014, -0.030, -0.008], [-0.084, CHIN - 0.034, -0.062], [-0.122, CHIN - 0.044, -0.020], [-0.132, CHIN - 0.060, 0.022], on(-45, CHIN - 0.090, 0.056), on(-34, CHIN - 0.165, 0.053), on(-29, CHIN - 0.245, 0.052), on(-27, CHIN - 0.325, 0.056)])
-    w = h.chain("tail", points, rest=4, stiff=5.0, gravity=1.6, drag=0.7, radius=0.022)
+    over = np.array([-0.054, CHIN + 0.014, -0.104])
+    points = np.array([tie - unit(over - tie) * 0.010, tie + unit(over - tie) * 0.012, [-0.054, CHIN + 0.014, -0.104], [-0.092, CHIN - 0.020, -0.078], [-0.124, CHIN - 0.038, -0.028], [-0.133, CHIN - 0.058, 0.020], on(-45, CHIN - 0.090, 0.056), on(-34, CHIN - 0.165, 0.053), on(-29, CHIN - 0.245, 0.052), on(-27, CHIN - 0.325, 0.056)])
+    w = h.chain("tail", points, rest=5, stiff=5.0, gravity=1.6, drag=0.7, radius=0.022)
     line = spline(points, 40)
     t = unit(np.gradient(line, axis=0))
     out = unit(line * [1, 0, 1] - [0, 0, -0.02])
@@ -323,17 +324,19 @@ def hair():
         n = 34 if wd > 0.01 else 24
         k = np.linspace(0, long, n)
         pick = lambda q: np.stack([np.interp(k, s, q[:, j]) for j in range(3)], 1)
-        open_ = np.interp(k, [0, 0.08, 0.30, 0.7, 1], [0.15, 0.55, 0.85, 1.05, 1.35])[:, None]
+        open_ = np.interp(k, [0, 0.05, 0.12, 0.30, 0.7, 1], [0.20, 0.34, 0.60, 0.85, 1.05, 1.35])[:, None]
         way = pick(line) + pick(side) * (across * open_ + wave * np.sin(k * 9 + phase)[:, None] * smooth(0.1, 0.5, k)[:, None]) + pick(out) * off * np.minimum(open_, 1)
         h.skins = [h.painted(3.0 if wd > 0.02 else 1.8, 2 if wd > 0.01 else 0, ((0.30, 0.05), None, (0.26, 0.05), None)[skin], 0.8)]
         h.blade(way, wd, raw=True, up=pick(out), weights=w, root=0.42, belly=0.40, thick=0.38, cup=0.2, fine=1.6, n=n, sides=8 if wd > 0.01 else 5)
     cord = h.part.atlas.patch(60, 60).fill("#5d4c2c")  # not the trim, which changes with her work
     a = np.linspace(0, TAU, 13)[:-1]
-    ahead = unit(points[1] - points[0])
+    ahead = unit(over - tie)
     u1 = unit(np.cross(ahead, [0, 0, 1.0]))
     u2 = np.cross(ahead, u1)
+    # Under the cord the hair is bound tight: nobody looks into a ring.
+    h.part.blob(tie + ahead * 0.006, (0.0205, 0.0205, 0.0125), cord, "head", axes=np.stack([u1, u2, ahead]), n=9)
     for k in (0, 1, 2):
-        c = tie + ahead * (0.007 + 0.0085 * k)
+        c = tie + ahead * (-0.002 + 0.0085 * k)
         h.part.tube(c + np.cos(a)[:, None] * u1 * 0.021 + np.sin(a)[:, None] * u2 * 0.021, 0.0050, cord, "head", loop=True, up=ahead, sides=6)
     # In front it is parted. On both sides out of the parting: a broad lock past the temple, down beside the cheek, with a finer one on it, and a
     # short one over the brow; no two end at one height.
