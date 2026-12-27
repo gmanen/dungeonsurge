@@ -1187,6 +1187,16 @@ What Shade, straight black hair and grey wool, taught:
 - **Bands round an arm** are a step that winds along it (`wound`): each turn rises from under its neighbour and ends in an edge.
 - **Black needs a lighter dye than it looks.** With her hair colour a base of 208 shows the grooves; at 196 the hair is one dark shape.
 
+## The people in the street
+
+Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.
+
+- **Age and sex are in the outline.** From the game's camera a face is a few pixels: a beard, a bun, a moustache, hair on the shoulder, a tail say who it is. White hair on a boy's head stays a boy.
+- **Half the net is enough**: 41 points round a head instead of 65, locks of nine rows, a picture of 512 for the hair. With its hair such a head has 9,500 to 12,200 triangles, where the older ones have 24,000 to 28,000.
+- **They fit every town outfit**, for a head changes nothing below the collar. A build of the body must leave what lies above it alone.
+- **Eyes for many people have no colour of their own** (`any-…` in `faces.py`): the second light in the eyes of a companion is fixed and shows through another dye.
+- **None has the face of a companion.** Three take the shape of a head the player may choose, three have their own.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).

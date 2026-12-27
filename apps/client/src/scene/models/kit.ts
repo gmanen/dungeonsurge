@@ -20,6 +20,9 @@ export type KitArmor = (typeof KIT_ARMOR)[number];
 export const KIT_TOWN = ["town:shirt", "town:apron", "town:skirt", "town:housework"] as const;
 export type KitWear = KitArmor | (typeof KIT_TOWN)[number];
 
+/** Heads of the people in the street (`tools/kit/crowd.py`): the name of the face brings head, ears and hair of its own. */
+export const KIT_CROWD = ["elder", "granny", "heavy", "matron", "lad", "lass"] as const;
+
 /** The end of the name of a face with closed eyes. */
 export const SHUT = ":shut";
 /** The same for eyes on their way to being closed: not every file has it. */
@@ -98,6 +101,12 @@ export function kitParts(look: KitLook): string[] {
       `face:${look.who}${SHUT}`,
       `hair:${look.who}`,
       `outfit:${look.who}`,
+    ];
+  if ((KIT_CROWD as readonly string[]).includes(look.face))
+    return [
+      ...["body", "ears", "face", "hair"].map((part) => `${part}:${look.face}`),
+      `face:${look.face}${SHUT}`,
+      worn(look),
     ];
   return [
     "body",

@@ -46,6 +46,15 @@ def make(name):
     close = hair.CLOSE = name.endswith(":close")  # a part of the head for close-ups
     name = name.removesuffix(":close")
     kind, _, rest = name.partition(":")
+    if rest.partition(":")[0] in faces.CROWD and kind in ("body", "ears", "hair", "face"):
+        import crowd
+
+        if kind != "face":
+            return {"body": crowd.skin, "ears": crowd.ears, "hair": crowd.hair}[kind](rest)
+        look, _, shut = rest.partition(":")
+        part = faces.face_part(look, shut == "shut", (37, 31))
+        part.atlas.final = 640
+        return crowd.placed(Entry(name, part, ["eyes", "hair", "skin"], body.JAW, paint=True, face=True), look)
     if kind == "body":
         who = rest.removeprefix("drawn").strip(":")
         one = importlib.import_module(who) if who else None
@@ -102,6 +111,7 @@ def names():
         "body", "ears:round", "ears:pointed",
         *(f"face:{f}{s}" for f in faces.FACES if f not in ALONE and f not in faces.CHOSEN for s in ("", ":shut")),
         *(f"hair:{s}" for s in hair.STYLES),
+        *(f"{part}:{who}" for who in faces.CROWD for part in ("body", "ears", "hair")),
         *outfits.NAMES,
     ]
 

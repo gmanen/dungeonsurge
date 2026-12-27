@@ -110,7 +110,11 @@ def bare(entry):
 
 def builder(name):
     """What `pack.write` does with the points of a hero with this head."""
-    one, thick = HEADS[name], NECKS[name]
+    return fitted(HEADS[name], NECKS[name])
+
+
+def fitted(one, thick):
+    """Moves the shared head onto the head `one`, with `thick` as much of a grown man's neck."""
 
     def build(p, worn=False):
         p = np.asarray(p, float) * 1.0

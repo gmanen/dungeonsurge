@@ -441,14 +441,14 @@ def round_face(p, n, begins=(0.02, 0.05)):
     return n * (1 - front) + egg * front
 
 
-def head_part(drawn=False, pate=None, chin=None, jaw=None):
+def head_part(drawn=False, pate=None, chin=None, jaw=None, net=65):
     """The head and its neck. `drawn`: the neck is a little slimmer in the middle and shows two faint muscles. `pate`: paints a bald head, by the angle and the height over the chin. `chin`: closer rows there, for a small one. `jaw`: paints
-    the underside of the chin (`planes.under_chin`)."""
+    the underside of the chin (`planes.under_chin`). `net`: how many points go round it."""
     part = Part(Atlas(1024, 512))
     skin = part.atlas.patch(1000, 600).fill((0, 200))
     # Warm on the cheeks, the tip of the nose lit, shadow under the jaw.
     h = np.concatenate([chin or [0, 0.003, 0.008, 0.0135], MOUTH, np.linspace(0.0820, 0.203, 21), [0.213, 0.222, 0.229, 0.234, 0.237]])
-    aa, hh = np.meshgrid(angles(65), h)
+    aa, hh = np.meshgrid(angles(net), h)
     p = head_point(aa, hh)
     # A head's shape lifts the jaw up to the ear and leaves what lies behind it (`head` in heads.py), hair as well: the
     # skull's lower edge would hang there like a flap. So the skin alone goes on in that line to the nape.
@@ -456,7 +456,7 @@ def head_part(drawn=False, pate=None, chin=None, jaw=None):
     p[..., 1] += 0.036 * gone * smooth(-0.135, -0.075, p[..., 2]) * smooth(0.085, 0.020, hh)
     # Closed under the chin, where the first ring would leave a small dark hole.
     h = np.concatenate([[0], h])
-    p = np.concatenate([np.broadcast_to(p[0, 32] if chin else p[0].mean(0), (1, 65, 3)), p])
+    p = np.concatenate([np.broadcast_to(p[0, net // 2] if chin else p[0].mean(0), (1, net, 3)), p])
     centre = np.stack([h * 0, h + CHIN, np.interp(h, [0, 0.03, 0.05], [0.055, 0.03, 0.0])], 1)
     if pate:
         rows = np.linspace(1, 0, len(h))
@@ -464,14 +464,14 @@ def head_part(drawn=False, pate=None, chin=None, jaw=None):
     dry = jaw(skin, p) if jaw else 1
     lit = (lambda q, n: round_face(q + [0, 0.006, 0], n, (-0.050, -0.030))) if chin else round_face  # the light goes round the tip of a small chin
     part.grid(p, skin, mouth, (0.003, 1, 0.997, 0) if pate else (0, 1, 1, 0), away=centre, normals=lit)
-    thin = np.repeat(np.concatenate([[1, 1] if jaw else [0, 0.4], h[2:] * 0 + 1])[:, None], 65, 1) * dry
+    thin = np.repeat(np.concatenate([[1, 1] if jaw else [0, 0.4], h[2:] * 0 + 1])[:, None], net, 1) * dry
     # A thinner line round the lips, or it would fill the crease between them.
-    q = p.reshape(-1, 65, 3)
+    q = p.reshape(-1, net, 3)
     thin = thin * (1 - 0.5 * smooth(0.030, 0.012, np.abs(q[..., 0])) * (q[..., 2] > 0.05) * smooth(0.012, 0.020, h)[:, None] * smooth(0.054, 0.046, h)[:, None])
     part.chunks[-1][5] = thin.reshape(-1)
     if pate:
         # Without hair the seam at the back shows: both its sides take the light alike.
-        n = part.chunks[-1][1].reshape(-1, 65, 3)
+        n = part.chunks[-1][1].reshape(-1, net, 3)
         n[:, 0] = n[:, -1] = unit(n[:, 0] + n[:, -1])
     neck = part.atlas.patch(300, 200).fill((0, 200))
     # The head's shadow on the neck, with an edge, as it would be drawn: lower in front.

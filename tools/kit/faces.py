@@ -716,6 +716,8 @@ EYES["direct"] = {
     "points": [(1.0, (56, 18), 38)],
     "shut": ([(-248, -18), (-116, -62), (44, -72), (192, -44), (288, 10)], [4, 19, 27, 24, 4]),
 }
+# The same eyes for many people: the light below in them has the colour of the dye, not one of its own.
+EYES |= {f"any-{k}": {**EYES[k], "second": "#dfe8ee", "dyed": GLASS} for k in ("patient", "kindly", "tender")}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right, 2 both.
 MOODS = {
@@ -763,6 +765,13 @@ FACES = {
     "she-still": dict(lit=0.8, x=0.0396, y=0.0935, eyes="still", mouth="soft", deep=dict(), smile=0.0014, wide=1.20, nose="drawn", brows=(0, 4, 0), blush=0.16),
     "she-feline": dict(lit=0.8, x=0.0394, y=0.0932, eyes="feline", mouth="still", deep=dict(), smirk=0.0020, wide=1.20, nose="drawn", brows=(10, 6, -4), blush=0.10),
     "she-bold": dict(lit=0.8, x=0.0394, y=0.0935, eyes="direct", mouth="soft", deep=dict(), smile=0.0032, wide=1.35, nose="drawn", brows=(6, 10, 2), blush=0.14),
+    # Whoever is met in the street, by the dozen (crowd.py).
+    "elder": dict(x=0.0380, y=0.0940, eyes="any-patient", mouth="calm", deep=dict(rise=14), smile=0.0020, wide=1.4, nose="strong", brows=(-8, 12, 10), blush=0.0, lines="weathered"),
+    "granny": dict(x=0.0380, y=0.0935, eyes="any-kindly", mouth="soft", deep=dict(rise=20), smile=0.0036, wide=1.25, nose="drawn", brows=(10, 22, 20), blush=0.16, lines="kind"),
+    "heavy": dict(x=0.0382, y=0.0940, eyes="frank", mouth="calm", deep=dict(rise=16), smile=0.0022, wide=1.45, nose="strong", brows=(4, 12, 6), blush=0.10, broad=1.35),
+    "matron": dict(x=0.0388, y=0.0935, eyes="any-tender", mouth="soft", deep=dict(rise=8), smile=0.0030, wide=1.30, nose="drawn", brows=(6, 10, 6), blush=0.18),
+    "lad": dict(x=0.0392, y=0.0935, eyes="hopeful", mouth="still", deep=dict(), smirk=0.0026, wide=1.45, nose="strong", brows=(-4, 14, 6), blush=0.08),
+    "lass": dict(x=0.0398, y=0.0932, eyes="dewy", mouth="soft", deep=dict(), smile=0.0030, wide=1.20, nose="drawn", brows=(-4, 10, 6), blush=0.26),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
     "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
     "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
@@ -798,7 +807,8 @@ for _how, _who in HURT.items():
 # Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", *CHOSEN)
+CROWD = ("elder", "granny", "heavy", "matron", "lad", "lass")  # who is only met in the street (crowd.py)
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", *CHOSEN, *CROWD)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
