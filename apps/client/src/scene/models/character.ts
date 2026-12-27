@@ -72,6 +72,7 @@ import {
   halve,
   putDown,
 } from "./joined.ts";
+import { assembled, hang, heroFiles, heroUrl, type Piece } from "./heroes.ts";
 import { speech } from "./speech.ts";
 import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
 import { laps, sleeves, trains } from "./lap.ts";
@@ -203,25 +204,6 @@ async function nearHead(who: string): Promise<{ file: ArrayBuffer; names: string
   }
 }
 
-/** Hangs the surfaces of one file on the bones of another, which has bones of the same names in the same places. */
-function hang(from: Object3D, on: Object3D): void {
-  const parts: SkinnedMesh[] = [];
-  from.traverse((o) => {
-    if (o instanceof SkinnedMesh) parts.push(o);
-  });
-  for (const part of parts) {
-    const bones = part.skeleton.bones.map(({ name }) => {
-      const bone = on.getObjectByName(name);
-      if (!(bone instanceof Bone)) throw new Error(`the body has no bone "${name}"`);
-      return bone;
-    });
-    const inverses = part.skeleton.boneInverses;
-    part.skeleton.dispose();
-    on.add(part);
-    part.bind(new Skeleton(bones, inverses), part.bindMatrix);
-  }
-}
-
 /** Lets the page draw a frame, if one is due. */
 const breath = (): Promise<void> => new Promise((go) => setTimeout(go));
 
@@ -230,7 +212,8 @@ async function load(source: CharacterSource): Promise<Loaded> {
   // Both at once; whether the body came shows below.
   if (kit?.close && kit.who) download(kit.who).catch(() => {});
   const near = kit?.close && kit.who ? await nearHead(kit.who) : null;
-  const [{ GLTFLoader }, { VRMLoaderPlugin }, file] = await Promise.all([
+  const hero = kit && heroFiles(kit);
+  const [{ GLTFLoader }, { VRMLoaderPlugin }, file, ...pieces] = await Promise.all([
     import("three/addons/loaders/GLTFLoader.js"),
     import("@pixiv/three-vrm"),
     typeof source === "string"
@@ -245,6 +228,7 @@ async function load(source: CharacterSource): Promise<Loaded> {
             const other = all.filter((name) => !near?.names.includes(name));
             return pickParts(kit, other, all);
           }),
+    ...(hero ?? []).map((name) => download(name, heroUrl(name))),
   ]);
   const pictures: ImageBitmap[] = [];
   const loader = new GLTFLoader();
@@ -260,10 +244,23 @@ async function load(source: CharacterSource): Promise<Loaded> {
     await shortLists(head);
     hang(head.scene, gltf.scene);
   }
+  const springs = (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null;
+  if (hero) {
+    const piece = async (file: ArrayBuffer): Promise<Piece> => {
+      const own = new GLTFLoader();
+      own.register(texturesFromMemory(pictures));
+      own.register((parser) => new VRMLoaderPlugin(parser));
+      const part = await own.parseAsync(file, "");
+      await shortLists(part);
+      return { scene: part.scene, springs: part.userData.vrmSpringBoneManager ?? null };
+    };
+    const [head, eyes, hair] = await Promise.all(pieces.map(piece));
+    assembled([head!, eyes!, hair!], gltf.scene, springs);
+  }
   return {
     scene: gltf.scene,
     vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
-    springs: (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null,
+    springs,
     pictures,
   };
 }
@@ -679,7 +676,9 @@ export async function loadCharacter(
   };
   humanoid
     .getRawBoneNode("head")
-    ?.scale.setScalar(creature ? 1 : typeof source !== "string" && source.who ? OWN_HEAD : HEAD);
+    ?.scale.setScalar(
+      creature ? 1 : typeof source !== "string" && (source.who || source.eyes) ? OWN_HEAD : HEAD,
+    );
   const hipsAt = joint("hips");
   const rest = hipsAt.y * scale;
   const hips = add("hips", null, 0, rest, 0);

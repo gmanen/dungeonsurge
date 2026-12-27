@@ -198,10 +198,19 @@
 .form-looks {
   display: grid;
   grid-template-columns: calc(178 * var(--u)) 1fr;
-  gap: calc(16 * var(--u));
+  column-gap: calc(16 * var(--u));
+}
+
+.form-top {
+  display: contents;
+}
+
+.form-looks .choice-line {
+  grid-column: 2;
 }
 
 .form-mirror {
+  grid-row: 1 / span 12;
   position: sticky;
   top: 0;
   align-self: start;
@@ -276,6 +285,30 @@
 .play .choice.swatch[aria-checked="true"]:hover:not(:disabled) {
   border-color: var(--guild-paper);
   background: var(--swatch);
+  box-shadow: 0 0 0 calc(3 * var(--u)) var(--guild-blue);
+}
+
+.play .choice:has(> img) {
+  padding: 0;
+  overflow: hidden;
+  background: #c3cfd4;
+}
+
+.choice img {
+  display: block;
+  width: calc(52 * var(--u));
+  height: calc(52 * var(--u));
+  object-fit: cover;
+  pointer-events: none;
+}
+
+[data-row="eyes"] img {
+  height: calc(27 * var(--u));
+}
+
+.play .choice[aria-checked="true"]:has(> img) {
+  border-color: var(--guild-paper);
+  background: #c3cfd4;
   box-shadow: 0 0 0 calc(3 * var(--u)) var(--guild-blue);
 }
 
@@ -651,15 +684,22 @@
   }
 
   .form-looks {
+    display: block;
+    padding: 0 calc(14 * var(--u));
+  }
+
+  /* The mirror and the first two questions stay while the rest goes past under them. */
+  .form-top {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: grid;
     grid-template-columns: calc(124 * var(--u)) 1fr;
     grid-template-rows: auto 1fr;
     gap: 0 calc(12 * var(--u));
-    padding-inline: calc(14 * var(--u));
-  }
-
-  /* Beside the mirror the first two questions; below it there is room for a row of colours. */
-  .form-lines {
-    display: contents;
+    margin: 0 calc(-14 * var(--u)) calc(4 * var(--u));
+    padding: calc(12 * var(--u)) calc(14 * var(--u)) 0;
+    background: linear-gradient(var(--guild-paper) 94%, transparent);
   }
 
   .form-mirror {
@@ -668,8 +708,28 @@
     margin-bottom: calc(10 * var(--u));
   }
 
-  .choice-line:nth-child(n + 3) {
-    grid-column: 1 / -1;
+  /* Three hairstyles beside the mirror, however narrow; faces and eyes over all of the width, and larger. */
+  [data-row="hair"] .choice-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, calc(62 * var(--u))));
+  }
+
+  .choice img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  :is([data-row="face"], [data-row="eyes"]) .choice {
+    width: calc(70 * var(--u));
+  }
+
+  [data-row="eyes"] img {
+    aspect-ratio: 2.1;
+  }
+
+  .form-looks .choice-line {
+    margin-bottom: calc(7 * var(--u));
   }
 
   .desk-mirror {
