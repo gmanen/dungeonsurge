@@ -274,6 +274,16 @@ def benign():
     return Planes(out, front, BACK, mouth=7.5, nose=13.1, round=2.0, rise=0.7, cheek=(6.0, 11.5), nosed=nose, breadth=1.75)
 
 
+@lru_cache
+def still():
+    """A woman of thirty who listens: long and narrow, high cheekbones with flat cheeks under them that run straight to a narrow, level chin;
+    a long thin nose without any bend, a flat high brow."""
+    out = [(0, 1.8), (0.45, 3.0), (0.9, 3.7), (1.7, 4.65), (2.6, 5.5), (3.8, 6.6), (5.5, 8.0), (7.2, 9.3), (8.8, 10.3), (11, 11.5), (14, 12.9), (18, 13.6), (24, 13.9), (29, 14.0), (33, 13.2), (36.5, 11.1), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.7), (0.4, 12.0), (1.0, 12.8), (2.0, 13.2), (3.6, 13.3), (6, 13.9), (9, 14.3), (12, 14.2), (15, 13.6), (18, 13.3), (22, 13.8), (26, 14.0), (31, 13.2), (36, 10.8), (39.6, 7.0), (41.3, 3.5), (42, 0.5)]
+    nose = [(10.6, 0), (11.4, 0.45), (12.1, 1.60), (12.8, 2.60), (13.4, 2.80), (14.4, 2.40), (16.0, 1.80), (18.0, 1.20), (20.4, 0.55), (23.0, 0)]
+    return Planes(out, front, BACK, mouth=7.5, nose=13.2, round=1.90, rise=0.9, cheek=(6.5, 12.0), nosed=nose)
+
+
 def under_chin(head, fine=0.0015):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
