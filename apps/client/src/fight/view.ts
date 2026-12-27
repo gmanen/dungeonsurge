@@ -11,6 +11,7 @@ import type { Mixer } from "../audio/mixer.ts";
 import { h } from "../dom.ts";
 import { unitLabels } from "../labels.ts";
 import type { Point } from "../layout.ts";
+import type { Coming } from "../run/camera.ts";
 import { screenToGround, toPixels, UNIT, WORLD_HEX } from "../scene/iso.ts";
 import { skillTooltip } from "../skillText.ts";
 import { THEME } from "../theme.ts";
@@ -65,8 +66,8 @@ export interface FightView {
   readonly flash: HTMLElement;
   /** The name and the health of a boss. */
   readonly boss: HTMLElement;
-  /** A boss is coming in, and the fight waits: where it stands, and how far the view has gone there (0 to 1). */
-  coming(): { at: Point; close: number } | null;
+  /** A boss is coming in, and the fight waits. */
+  coming(): Coming | null;
   /** Moves the clock on and draws. */
   frame(deltaMs: number): void;
   /** Where the player's character is drawn. */
@@ -645,7 +646,8 @@ export function createFightView(options: FightViewOptions): FightView {
     boss: plate.element,
     coming() {
       const at = entrance && boss && positions.get(boss.id);
-      return at ? { at, close: entrance!.close } : null;
+      const size = monsters.get(boss?.sourceId ?? "")?.figure.scale ?? 1;
+      return at ? { at, size, close: entrance!.close } : null;
     },
     frame(deltaMs) {
       const waits = entrance !== null;

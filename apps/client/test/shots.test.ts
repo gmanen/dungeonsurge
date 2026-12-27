@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeShot, easeShot, facing } from "../src/run/shots.ts";
+import { clearOfWords, closeShot, easeShot, facing } from "../src/run/shots.ts";
 import { screenToGround, UNIT, worldToView } from "../src/scene/iso.ts";
 
 const PHONE = { width: 390, height: 780 };
@@ -34,6 +34,17 @@ describe("a talk as it is seen", () => {
     expect(feet.x).toBeGreaterThan(PHONE.width * 0.2);
     expect(feet.x).toBeLessThan(PHONE.width * 0.8);
     expect(feet.y - head.y).toBeGreaterThan(PHONE.height * 0.15);
+  });
+
+  it("nobody stands behind the words, on a wide screen either", () => {
+    const wide = { width: 1280, height: 720 };
+    const on = { middle: 0.37, words: 0.76 };
+    const nearer = towards(0.2, 0.9);
+    const shot = clearOfWords(closeShot(here, nearer, wide), here, [here, nearer], wide, on);
+    const view = { ...shot.middle, width: 0, height: 0, zoom: shot.zoom };
+    const y = (tall: number, p = here) => worldToView(view, p, tall).y + wide.height * on.middle;
+    expect(y(0, nearer)).toBeLessThan(wide.height * on.words);
+    expect(y(1.8 * UNIT)).toBeGreaterThan(0);
   });
 
   it("the view glides from one to the next", () => {
