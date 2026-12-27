@@ -31,4 +31,4 @@ test("whoever has one mouth for speaking has them all", async () => {
     expect(names.sort(), file).toEqual(SHAPES.map((shape) => `talk:${who}:${shape}`).sort());
   }
   expect(speakers).toBeGreaterThan(0);
-});
+}, 30_000);

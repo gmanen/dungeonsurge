@@ -41,6 +41,7 @@ def _wide(y):
 
 
 EAR = np.array([0.0835, CHIN + 0.0830, -0.0110])
+JAW = planes.under_chin(planes.young)
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
 
 

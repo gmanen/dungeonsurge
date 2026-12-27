@@ -8,6 +8,7 @@ import { moveOf, type CombatState, type UnitId } from "@dungeonsurge/core";
 import type { Point } from "../layout.ts";
 import { toPixels, UNIT } from "../scene/iso.ts";
 import { THEME } from "../theme.ts";
+import { bearingOf } from "./bearing.ts";
 import type { FightRenderer, Placed, Windup } from "./renderer.ts";
 import type { PlateRect } from "../scene/hud.ts";
 import { createWarnings } from "./warnings.ts";
@@ -94,10 +95,10 @@ export function createFightOverlay(renderer: FightRenderer) {
         if (move.struck) continue;
         const whole = move.hitsAt - move.startedAt;
         const t = whole <= 0 ? 1 : Math.max(0, Math.min(1, (time - move.startedAt) / whole));
+        const bearing = bearingOf(f.content, move.id, rules);
         if (unit.role !== "leader")
           windups.set(unit.id, {
-            // Magic that is struck with the weapon is drawn back like any blow.
-            skill: (rules.magic === true && rules.shape.type !== "arc") || rules.shot === "magic",
+            spell: bearing === "strike" ? null : bearing,
             t,
             ...(rules.long &&
               rules.shape.type === "spot" && {
