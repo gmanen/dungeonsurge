@@ -1205,6 +1205,13 @@ What Veska, short hair and scales, taught:
 - **What is mended with another metal** must be lighter than what it mends: a darker plate looks like a hole in the shade.
 - **Nothing round lies under folded cloth.** The strip of hide on the edge of the skirt came through every fold of the sash; where cloth covers an edge, leave the strip out.
 
+### What Dame Ysolt, long hair over a shoulder, taught
+
+- **Long hair needs a reason to lie where it lies.** Loose hair that parts round a shoulder, half before and half behind, looked glued on. Now all of it goes one way: round the skull to one place low behind the ear (`gathered`), over the shoulder as one bundle, and a band on the breast holds it. The hammer behind her is free as well.
+- The bundle waves as a whole, along its middle line; the single locks stray from that only a little. Above the band they lie together, below it each goes its own way.
+- **A fringe swept to one side makes a woman older, a row of points makes her a girl.** Broad locks from the parting that overlap in one curve, and one or two thin ones that will not stay in it.
+- Who carries the head high shows the underside of the chin. Such a face needs narrower cheeks low down, a finer line under the chin (0.0007) and a little more smile than others, or the smile is lost from below.
+
 ## The people in the street
 
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.
