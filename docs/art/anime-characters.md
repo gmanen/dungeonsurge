@@ -1250,6 +1250,15 @@ What Veska, short hair and scales, taught:
 - A bracer round a bare wrist stands open like a bucket. Something soft has to fill it: here quilted linen that turns out at the hand.
 - Dents are soft (`relief.dents` at 0.7 to 0.8). Deeper ones look like holes.
 
+### What Mother Anselma, an old face and a fringe, taught
+
+- **An old woman's age is in the shape** (`tender`): hollows below the cheekbones, cheeks that lie low and soft, lips drawn in, so that chin and nose come forward. The lines stay few. The chin stays small.
+- Brows that fall towards the nose look stern from above, however kind they are from in front. Raise their inner ends (`EYES["motherly"]`) and look from the game's camera.
+- **A fringe is thread beside thread** (`fringe` in `anselma.py`): about a centimetre apart, blunt at the end, not quite equally long, every third one darker. Thick ones that taper look like teeth.
+- **A border is sewn on:** two cords, and between them a stem that winds with a leaf in each bend, all as thick as thread really lies.
+- A circlet follows the hair, not the skull: measure it at the brow, the temple and the back, and let no lock cross it.
+- **Cloth over the arms is weighted for each side by itself.** She leans back on her right hand, and the cape went with that arm until the robe came through; on her left the mace needs the room.
+
 ## The people in the street
 
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.
