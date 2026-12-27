@@ -1518,6 +1518,9 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
         beside_, d = np.stack([-run[:, 1], run[:, 0]], 1), run[-1]
         side = beside_[-1]
     low = np.array([min(z(*(q + e * w)) for w in (-0.017, 0, 0.017)) for q, e in zip(line, beside_)])
+    if way is not None:  # in under the rim of a collar, not over it
+        in_ = line[:, 1] > 1.372
+        low[in_] = low[~in_][0] + (line[in_, 1] - 1.372) * 1.7
     hull = []
     for p in zip(u, low):
         while len(hull) > 1 and (hull[-1][1] - hull[-2][1]) * (p[0] - hull[-2][0]) >= (p[1] - hull[-2][1]) * (hull[-1][0] - hull[-2][0]):

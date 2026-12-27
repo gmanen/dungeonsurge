@@ -1190,7 +1190,7 @@ What Shade, straight black hair and grey wool, taught:
 What Ilse, hair combed back to a tie and a picture on her back, taught:
 
 - **Hair combed to one place is one surface too.** `Wig.gathered` (`herohair.py`) takes it from the hairline and the parting to the tie. Every strand needs a place it passes on the way (`PAST` in `ilse.py`): the shortest way from the brow to the nape leads across the face.
-- **A tail brought forward is tied on that side**, behind the ear. Tied at the middle of the nape it has to run sideways first, and looks like a handle.
+- **A tail brought forward is tied on that side**, behind the ear. Tied at the middle of the nape it has to run sideways first, and looks like a handle. Over a steel collar the tie sits high enough that the tail runs out of it and across the edge in sight.
 - **A forehead without a fringe looks higher than it is.** Two or three strands that fall into the brow, further on one side, keep the frame.
 - **Nothing crosses a picture that is worn.** The strap for the spear comes out from under the collar and runs down beside the heron (`way` in `sling`, `outfits.py`), and no fold runs into it.
 - **A steel rim that lies on a shoulder** drops less at the sides than in front, or the mail comes through it.
