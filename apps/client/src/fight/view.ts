@@ -14,6 +14,7 @@ import type { Point } from "../layout.ts";
 import { screenToGround, toPixels, UNIT } from "../scene/iso.ts";
 import { skillTooltip } from "../skillText.ts";
 import { THEME } from "../theme.ts";
+import { bearingOf } from "./bearing.ts";
 import { foeToWatch, type Foe } from "./clear.ts";
 import type { Fight } from "./fight.ts";
 import {
@@ -267,7 +268,7 @@ export function createFightView(options: FightViewOptions): FightView {
       const nth = Math.max(...content.combat.styles.map((s) => s.chain.indexOf(e.move)));
       renderer.gesture(
         e.unit,
-        move.brace ? "block" : move.power === 0 ? helps(move) : "strike",
+        move.brace ? "block" : bearingOf(content, e.move, move),
         Math.max(0.3, move.windup / SWING),
         nth < 0 ? undefined : nth,
       );
@@ -290,12 +291,6 @@ export function createFightView(options: FightViewOptions): FightView {
   const isBlunt = (move: ReturnType<typeof moveOf>): boolean =>
     !move.shot && !move.magic && move.power > 0;
 
-  /** What does not hurt is cast, or shouted where there is no magic in it (a war cry, a challenge). */
-  const helps = (move: ReturnType<typeof moveOf>): "cast" | "shout" =>
-    shapeOf(move.look) === "sweep" && !(move.side === "allies" && move.shape.type === "single")
-      ? "shout"
-      : "cast";
-
   const shapeOf = (look: string | undefined) => looks.get(look ?? "")?.shape;
   /** Whoever has this status takes less damage. */
   const isGuard = (id: string): boolean =>
@@ -313,10 +308,7 @@ export function createFightView(options: FightViewOptions): FightView {
     const friendly = unit.team === "players";
     const from = toPixels(body.pos);
     if (e.unit !== leaderId && !move.brace)
-      renderer.gesture(
-        e.unit,
-        move.power === 0 ? helps(move) : move.shot === "magic" ? "cast" : "strike",
-      );
+      renderer.gesture(e.unit, bearingOf(content, e.move, move));
     const quiet = e.unit !== leaderId;
     const style = { look: move.look, heavy: move.heavy === true, quiet, rough: !friendly };
     const blunt = isBlunt(move);

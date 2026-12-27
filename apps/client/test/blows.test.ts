@@ -100,6 +100,39 @@ describe("blows with the whole body", () => {
   });
 });
 
+/** Where the right hand is, over the figure's own place (its weapon's grip). */
+function hand(p: Pose): Vector3 {
+  const at = new Matrix4().makeTranslation(0, FRAME.hip + p.lift, p.forward);
+  const bone = (name: string, x: number, y: number) => {
+    const turn = new Quaternion().setFromEuler(new Euler(...(p.turns[name] ?? [0, 0, 0])));
+    at.multiply(new Matrix4().compose(new Vector3(x, y, 0), turn, new Vector3(1, 1, 1)));
+  };
+  bone("hips", p.aside ?? 0, 0);
+  bone("chest", 0, FRAME.chest);
+  bone("armR", -FRAME.wide, FRAME.shoulder);
+  bone("foreR", 0, -FRAME.upper);
+  bone("handR", 0, -FRAME.fore);
+  return new Vector3().setFromMatrixPosition(at);
+}
+
+describe("spells", () => {
+  const over = (kind: "cast" | "bless") =>
+    hand(
+      poseHumanoid(
+        motion("slash", 0, {
+          gesture: { kind, style: "slash", t: 0.4, seconds: 0.7, wound: true },
+          hold: { style: "slash", both: false, shield: true },
+        }),
+      ),
+    );
+
+  it("one at an enemy ends out in front, one for a friend up high", () => {
+    const [cast, bless] = [over("cast"), over("bless")];
+    expect(cast.z).toBeGreaterThan(bless.z + 0.2);
+    expect(bless.y).toBeGreaterThan(cast.y + 0.3);
+  });
+});
+
 describe("being struck", () => {
   const struck = (t: number, ahead: number, left: number, more: Partial<Motion> = {}) =>
     poseHumanoid(
