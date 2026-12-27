@@ -28,10 +28,11 @@ class Planes:
     their heights; everything above the nose moves with it, so a grown face has both a little higher. `round`: how round the jaw is
     seen from below, 2 an ellipse, less a wedge. `bridge`: 0 a child's nose, a small tip on a face without a bridge; 1 a straight one from the brow.
     `tip`: how far it stands out. `cheek`: between which heights the flat planes of the eyes run out below; lower, the cheek is flat too.
-    `nosed`: a nose of its own instead, how far it stands out by the height; `breadth`: how broad that is.
+    `nosed`: a nose of its own instead, how far it stands out by the height; `breadth`: how broad that is. `free`: the skin of the jaw
+    follows this head beside the neck too; without it a narrow jaw keeps the shared head's width there, and shows a ledge beside the chin.
     """
 
-    def __init__(self, out, front, back, mouth=7.0, nose=12.2, round=1.78, crown=2.75, rise=1.6, bridge=0.0, tip=1.0, cheek=(9.5, 13.5), nosed=None, breadth=1.15):
+    def __init__(self, out, front, back, mouth=7.0, nose=12.2, round=1.78, crown=2.75, rise=1.6, bridge=0.0, tip=1.0, cheek=(9.5, 13.5), nosed=None, breadth=1.15, free=False):
         self.out = np.array(out, float)
         self.front, self.back = (curve(*zip(*q)) for q in (front, back))
         self.marks = [0.0, round_(mouth * U, 4), round_((nose + 0.3) * U, 4), 0.2368]
@@ -41,7 +42,7 @@ class Planes:
             self.nose = curve(*zip(*nosed))
         self.lips = curve([mouth - 4.0, mouth - 2.6, mouth - 1.2, mouth - 0.1, mouth + 1.0, mouth + 2.2, mouth + 3.6, mouth + 5.0], [0, 0.18, 0.55, 0.42, 0.92, 0.82, 0.55, 0])
         self.spans = (*((nosed[0][0], nosed[-1][0]) if nosed else (nose - 3.6, nose + 4.8 + 2.4 * bridge)), mouth - 4.0, mouth + 5.0)
-        self.breadth = breadth
+        self.breadth, self.free = breadth, free
         self.round, self.crown, self.rise, self.cheek = round, crown, rise, cheek
         self.wide = self.out[:, 1].copy()
         self._fit()
@@ -144,6 +145,8 @@ class Planes:
         q = q + n * off[:, None]
         q[:, 1] += h - on
         neck = smooth(0.052, 0.046, np.hypot(p[:, 0], p[:, 2] + 0.018)) * smooth(0.080, 0.070, h)
+        if self.free:
+            neck = neck * (np.abs(off) > 2e-4)
         stays = np.maximum(np.maximum(smooth(-0.012, -0.022, off), smooth(-0.002, -0.012, h)), neck)[:, None]
         return q * (1 - stays) + p * stays
 
@@ -286,12 +289,12 @@ def still():
 
 @lru_cache
 def seasoned():
-    """A woman of forty who has led others: broad high cheekbones with a hollow under them, a strong jaw that narrows to a square little chin;
+    """A woman of forty who has led others: broad high cheekbones with a hollow under them, a jaw that narrows to one small round chin;
     a short straight nose, low in its bridge and broad at the tip, full lips."""
-    out = [(0, 1.5), (0.45, 2.55), (0.9, 3.2), (1.7, 4.2), (2.6, 5.1), (3.8, 6.4), (5.5, 8.1), (7.2, 9.7), (8.8, 11.0), (11, 12.6), (14, 13.7), (18, 13.7), (24, 13.9), (29, 14.1), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    out = [(0, 0.9), (0.45, 1.95), (0.9, 2.65), (1.7, 3.7), (2.6, 4.7), (3.8, 5.95), (5.5, 7.6), (7.2, 9.1), (8.8, 10.4), (11, 12.0), (14, 13.3), (18, 13.6), (24, 13.9), (29, 14.1), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
     front = [(0, 11.0), (0.4, 12.3), (1.0, 13.0), (2.0, 13.4), (3.6, 13.6), (6, 14.4), (9, 14.7), (12, 14.4), (15, 13.8), (18, 13.5), (22, 14.0), (26, 13.9), (31, 13.0), (36, 10.6), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
     nose = [(9.8, 0), (10.7, 0.55), (11.5, 1.75), (12.3, 2.70), (13.1, 2.80), (14.1, 2.25), (15.6, 1.50), (17.4, 0.90), (19.4, 0.35), (21.8, 0)]
-    return Planes(out, front, BACK, mouth=7.3, nose=12.8, round=1.90, rise=0.8, cheek=(7.0, 12.5), nosed=nose)
+    return Planes(out, front, BACK, mouth=7.3, nose=12.8, round=1.80, rise=0.9, cheek=(7.0, 12.5), nosed=nose, free=True)
 
 
 def under_chin(head, fine=0.0015):

@@ -732,7 +732,7 @@ CLOSED = dict(mouth="soft", smile=0.0046)
 FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="silent", mouth="still", deep=dict(lid=6), pleased=dict(mouth="soft", smile=0.0030, wide=1.25, deep=dict(lid=14, rise=46, pupil=1.1, glint=1.3)), nose="drawn", brows=(14, 6, -4), smirk=-0.0004, wide=1.1, blush=0.0),
     "anselma": dict(x=0.0376, y=0.0935, eyes="kindly", mouth="soft", smile=0.0040, wide=1.25, deep=dict(rise=20), nose="drawn", brows=(12, 24, 22), blush=0.14, lines="kind"),
-    "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(lid=8, rise=8), pleased=dict(mouth="soft", smile=0.0036, wide=1.35, deep=dict(lid=12, rise=60, pupil=1.1, glint=1.4)), nose="drawn", lines="led", lips=0.62, lit=0.55, nick=-1, brows=(22, 6, -2), smile=0.0010, smirk=0.0012, wide=1.35, blush=0.0),
+    "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(lid=8, rise=8), pleased=dict(mouth="soft", smile=0.0036, wide=1.35, deep=dict(lid=12, rise=60, pupil=1.1, glint=1.4)), nose="drawn", lines="led", lips=0.62, lit=0.55, nick=-1, nicked=(52, 0.0030, 0.00095), brows=(22, 6, -2), smile=0.0010, smirk=0.0012, wide=1.35, blush=0.0),
     "ysolt": dict(x=0.0378, y=0.0935, eyes="tender", mouth="soft", nose="drawn", brows=(16, 4, 4), smile=0.0035, wide=1.22, deep=dict(), blush=0.16, pleased=CLOSED),
     "aldric": dict(x=0.0360, y=0.0940, eyes="earnest", mouth="still", deep=dict(), nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0, pleased=CLOSED),
     "tomas": dict(x=0.0382, y=0.0940, eyes="shelter", mouth="calm", deep=dict(rise=14), smile=0.0022, wide=1.35, nose="strong", brows=(18, 10, 4), blush=0.0),
@@ -1266,7 +1266,8 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         k = EYES[f["eyes"]]["size"] / 280
         up = f.get("brows", (0, 0, 0))[1 if m > 0 else 2] + f.get("deep", {}).get("brow", 0)
         at = lambda a, b: (m * (f["x"] + a * k), f["y"] + (b + up) * k * EYES[f["eyes"]]["tall"])
-        c.lay(c.shape(stroke([at(136, 312), at(172, 238), at(192, 176)], [0.0002, 0.0014, 0.0002])), (216, 216, 216), SKIN)
+        inward, breadth, end = f.get("nicked", (0, 0.0014, 0.0002))
+        c.lay(c.shape(stroke([at(136 - inward, 312), at(172 - inward, 238), at(192 - inward, 176)], [end, breadth, end])), (216, 216, 216), SKIN)
     if f.get("mole"):
         x, y = f["mole"]
         c.lay(c.shape(disc(x, y, 0.0011, 0.0011)), (84, 84, 84), SKIN, 0.95)

@@ -23,7 +23,7 @@ from ysolt import loop
 NECK = True
 BRONZE, BRONZE_LOW, BRONZE_PALE, BRONZE_CUT = "#7c6447", "#64503a", "#a58c66", "#33281f"
 BRONZE_EDGE = "#8f7856"
-IRON = "#5c6066"
+IRON = "#98948a"
 METALS.update((IRON, BRONZE_EDGE, "#8a7250", BRONZE, BRONZE_LOW, BRONZE_PALE))
 JADE, JADE_DARK = "#54705f", "#3c5246"
 HIDE, HIDE_DARK, TROUSERS, BOOT = "#523d2f", "#38291f", "#484a50", "#4a372c"
@@ -71,7 +71,7 @@ def vest(s):
     edge = lambda a: 1.372 - 0.030 * np.exp(-((a / 34) ** 2)) - 0.030 * np.exp(-(((np.abs(a) - 90) / 32) ** 2))
     bow = lambda a, t: 0.015 + 0.016 * np.exp(-((a / 66) ** 2)) * np.exp(-(((t - 0.62) / 0.34) ** 2))
     g = s.wrap(BELT - 0.01, edge, bow, s.plain(BRONZE_CUT), rows=14, cols=49, thick=0.008, lining=s.plain(HIDE_DARK))
-    relief.scales(s.part, relief.Surface(g), 18, 7, s.bronze, trunk, seed=4, loop=True, other=[(2, 10, s.iron), (3, 10, s.iron), (4, 6, s.iron)])
+    relief.scales(s.part, relief.Surface(g), 18, 7, s.bronze, trunk, seed=4, loop=True, other=[(2, 10, s.iron), (3, 10, s.iron)])
     top = g[0] if g[0, :, 1].mean() > g[-1, :, 1].mean() else g[-1]
     s.rim(top + unit(top * [1, 0, 1]) * 0.006, 0.0085, s.plain(HIDE), trunk)
 
@@ -204,7 +204,7 @@ def outfit():
     s = Suit("outfit:veska")
     s.bronze = bronze_scales(s)
     s.iron = s.patch(64, 96, IRON)  # what a smith on the road had instead
-    s.iron.rect(0, 0, 1, 0.42, "#777c82").rect(0, 0, 1, 0.20, BRONZE_CUT)
+    s.iron.rect(0, 0, 1, 0.42, "#bdb8aa").rect(0, 0, 1, 0.20, BRONZE_CUT)
     s.iron.emboss(lambda u, v: u * 0)
     s.low = s.drops(BELT, 0.090, (0.74, 0.17), (0.78, -0.18), 0.66, 74, sides=(40, 108))
     legwear.tucked(s, TROUSERS, 0.400, loose=0.6, bulge=0.7)

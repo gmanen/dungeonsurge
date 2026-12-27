@@ -1193,6 +1193,8 @@ What Veska, short hair and scales, taught:
 - **Forty is two thin strokes on each side**: a short light fold beside the mouth, a thread under the eye (`led`). The folds that suit somebody in the street (dark, from the nose down) make a companion sixty.
 - **Hair thrown over from a parting** is six locks, the longest first; the last ones end on the brow. A strand of grey lies on top of them, thin, only a little lighter than the rest.
 - **A sash wound twice** is one band whose rolls run slanting round the body, with the ink in the grooves.
+- **A ledge beside the chin is not in the numbers.** Beside the neck the skin of the jaw used to stay as wide as on the shared head. A head with a narrow jaw says `free=True` (`Planes`, `planes.py`), and the line runs on to one small chin.
+- **What is mended with another metal** must be lighter than what it mends: a darker plate looks like a hole in the shade.
 - **Nothing round lies under folded cloth.** The strip of hide on the edge of the skirt came through every fold of the sash; where cloth covers an edge, leave the strip out.
 
 ## The mouth and the nose from the side
