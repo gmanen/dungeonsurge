@@ -600,7 +600,8 @@ grown another way, each in a file of its own. A fight downloads only the ones in
 - **What lies on the back starts on the hump** (`on_hump`): rows that only go round the trunk leave a bald
   spot that no view from the front shows.
 - **A weapon too heavy to hold up rests** (`rests` in `pose.ts`): its head stands on the floor while its owner
-  waits, and the arms stop moving, or it would sink in and lift off with every breath.
+  waits, and the arms stop moving, or it would sink in and lift off with every breath. Struck, the body reels and the
+  head of it stays where it is, or it would fly up at every hit as if it weighed nothing.
 - **A bow is alive** (`strung` in `gear.ts`): the string follows the fingers, the wood gives, the arrow lies on
   it. All archers have this, and it tells a player what is coming before the red line does.
 
