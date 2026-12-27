@@ -20,7 +20,5 @@ export const CELLARS: Readonly<Record<string, PropModel>> = {
   /** Hams, garlic, sausages and a pot, out of reach of the rats. */
   "hanging-stores": { wall: true, build: (b) => void b.worn("hanging-stores") },
   /** One is open, and whoever lived in it sits before the bowl. */
-  "rat-cages": { wall: true, build: (b) => void b.worn("rat-cages") },
-  /** A bricked-up doorway, knocked through from the other side. */
-  "broken-wall": { wall: true, build: (b) => void b.worn("broken-wall") },
+  "rat-cages": { angled: 0.12, build: (b) => void b.worn("rat-cages") },
 };

@@ -575,9 +575,10 @@ def rat(seed, coat="#7d706c"):
 def wicker(seed, wide=0.44, high=0.4, deep=0.4, open_=False):
     """A cage of withes with a door to +z, its foot at the origin. The withes go through one another."""
     r = np.random.default_rng(seed)
-    pale, dark = "#d8ac68", "#a87a42"
+    # Pale, for withes are thin and their shadows many.
+    pale, dark = "#f4d294", "#d4a868"
     x, z = wide / 2, deep / 2
-    out = [block_(wide + 0.03, 0.035, deep + 0.03, seed, "#8a6038", tris=80)]
+    out = [block_(wide + 0.03, 0.035, deep + 0.03, seed, "#a87a4c", tris=80)]
     # Round at its corners.
     round_ = lambda a: np.array([math.copysign(abs(math.cos(a)) ** 0.5, math.cos(a)) * x, 0, math.copysign(abs(math.sin(a)) ** 0.5, math.sin(a)) * z])
     door = lambda a: math.sin(a) > 0 and abs(round_(a)[0]) < x * 0.62
@@ -595,7 +596,7 @@ def wicker(seed, wide=0.44, high=0.4, deep=0.4, open_=False):
             a = np.linspace(math.radians(127), math.radians(413), 33)
         # Two over one another, in and out by turns.
         for up in (-1, 1):
-            q = rope([round_(t) * (1.02 + 0.03 * up * (-1) ** k) + [0, y + up * thick * 0.55, 0] for k, t in enumerate(a)], thick * 0.72, pale if up > 0 else "#c0924e", seed + 30 + up, twist=0, matter="wood", steps=len(a), around=5)
+            q = rope([round_(t) * (1.02 + 0.03 * up * (-1) ** k) + [0, y + up * thick * 0.55, 0] for k, t in enumerate(a)], thick * 0.72, pale if up > 0 else "#e0b878", seed + 30 + up, twist=0, matter="wood", steps=len(a), around=5)
             q.ends = None
             out.append(q)
     # The lid, a mat of them, and a loop to carry it by.
@@ -645,7 +646,7 @@ def broken_wall(seed=6400):
     """A doorway bricked up long ago and knocked through since, from the other side: the bricks lie on this one."""
     r = np.random.default_rng(seed)
     out = []
-    back, half, spring = -0.56, 0.56, 1.36
+    back, half, spring = -0.5, 0.56, 1.36
     stones = ("#a39686", "#8f8375", "#b1a392")
     # The old doorway: jambs of big stones, and a round head of seven.
     for s in (-1, 1):
@@ -663,7 +664,8 @@ def broken_wall(seed=6400):
         rad = half + (0.38 if i == 3 else 0.31)
         shape = [(math.cos(a) * half, math.sin(a) * half), (math.cos(a) * rad, math.sin(a) * rad), (math.cos(b) * rad, math.sin(b) * rad), (math.cos(b) * half, math.sin(b) * half)]
         out.append(block(shape, 0.46 if i == 3 else 0.42, seed + 40 + i, stones[i % 3], tris=230).put((0, spring, back)))
-    out.append(Piece("plain", *flat_arch(half + 0.05, spring, back - 0.2), linear("#080607")))
+    # Well before the wall of the recess, whose stones stand out.
+    out.append(Piece("plain", *flat_arch(half + 0.05, spring, back - 0.11), linear("#080607")))
     # What still stands of the bricks. The hole is as somebody came through it: wide at the shoulders.
     row = 0
     while row * 0.128 < spring + half:

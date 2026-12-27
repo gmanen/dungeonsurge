@@ -688,13 +688,20 @@ The hammer (`floor-maul`) and the sword (`kept-sword`) are held things, in `mode
 
 The rooms of the Market cellars each have a landmark of their own (`tools/props/cellars.py`,
 `models/cellars.ts`): stolen goods with a goose in a cage, a table with bread and stuck
-knives, and a slit sack that runs out in a golden heap.
+knives beside hanging hams, a slit sack that runs out in a golden heap, wicker cages with
+rats, and a bricked-up doorway knocked through from within.
 
 - **One bright spot in a clear outline.** On a phone the whole prop is as high as a
   thumbnail. The white goose, the clock's pale face and the yellow grain are seen first;
   everything round them is wood and sackcloth. Things on a table are a third larger than life.
 - **Place it towards the middle of the room**, one hex in from the furniture on the far
   wall. Against the wall it is out of the picture for whoever has just come in.
+- **What belongs in the wall** (the broken wall) goes in `RECESS_MODELS` and one hex outside
+  the room, or the rock is not opened and hides it. The dark in it stands at z = -0.62:
+  further back the stones of the wall poke through. Scatter what fell out of it into the
+  room, for a phone shows the back wall only once one stands before it.
+- **Thin things** (wicker, wire) are drawn mostly by their own shadows: paint them two steps
+  paler than they should look, and stand a lamp before them, not behind.
 - **Warm the cloth.** A grey beige turns to mossy green by torchlight.
 - **Patterns painted by point** (carpets, the painting) need soft edges (`over`), or every
   triangle shows as a step.
