@@ -674,13 +674,13 @@ export function poseStooped(m: Motion, crouches = false): Pose {
  * Monsters wait with their weapon low and out to the side: nothing hides the face, and a blow that
  * is drawn back lifts it all the way up.
  */
-function lowGuard(p: Pose, m: Motion): void {
+function lowGuard(p: Pose, m: Motion, from?: Pose): void {
   const { hold } = m;
   const t = p.turns;
   if (hold.rests) {
     // The head of it stands on the floor; walking, they lift it just clear.
     const on = Math.min(1, m.pace * 3);
-    holdBoth(p, m, [-0.08, -0.6 + 0.01 * on, 0.5], [-0.46, -0.3 + 0.04 * on, 0.8]);
+    holdBoth(p, m, [-0.08, -0.6 + 0.01 * on, 0.5], [-0.46, -0.3 + 0.04 * on, 0.8], from);
   } else if (hold.style === "heavy" && hold.both) {
     // Both hands low before the belly, the point ahead of the right foot, just off the floor.
     holdBoth(p, m, [-0.08, -0.72, 0.5], [-0.42, -0.42, 0.8]);
@@ -965,6 +965,7 @@ function play(p: Pose, m: Motion): void {
       // It comes all at once, and is slow to go.
       const k = ease(Math.min(1, g.t / 0.25)) * (1 - ease(Math.max(0, (g.t - 0.4) / 0.6)));
       const j = k * hard;
+      const before = { ...p, turns: { ...t } };
       const [x, y, z] = t.chest ?? [0, 0, 0];
       t.chest = [
         x - (ahead > 0 ? 0.42 : 0.34) * ahead * j,
@@ -975,6 +976,8 @@ function play(p: Pose, m: Motion): void {
       // Whoever draws back for a blow keeps to it: others have to see it coming.
       if (!m.windup) reelWith(p, m, k, from);
       else p.forward -= 0.1 * ahead * j;
+      // The body reels; what is too heavy to hold up stays on the floor.
+      if (m.low && m.hold.rests && m.guard && !m.windup) lowGuard(p, m, before);
       break;
     }
     case "block":
