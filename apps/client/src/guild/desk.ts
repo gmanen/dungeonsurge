@@ -247,6 +247,12 @@ export function openDesk(
   behind.add(window_, new HemisphereLight("#f4f1f4", "#b59a8c", 2.3));
   const mirror = document.createElement("canvas");
   mirror.className = "desk-mirror";
+  /** How far they stand turned in it: a little, so that a tail shows and a face has a shape. A finger turns them further. */
+  let aslant = 0.55;
+  mirror.addEventListener("pointerdown", (e) => mirror.setPointerCapture(e.pointerId));
+  mirror.addEventListener("pointermove", (e) => {
+    if (mirror.hasPointerCapture(e.pointerId)) aslant += e.movementX * 0.012;
+  });
   let shown: Figure | null = null;
   /** The next one, not shown before all its parts are there. */
   let next: Figure | null = null;
@@ -336,11 +342,19 @@ export function openDesk(
   }
 
   /** Draws whoever is in the mirror into a corner of the canvas, and copies that. */
-  function reflectOn(picture: HTMLCanvasElement, tall: number, middle_: number): void {
+  function reflectOn(
+    picture: HTMLCanvasElement,
+    tall: number,
+    middle_: number,
+    slant: number,
+  ): void {
     const { width, height } = picture;
     const [w, h] = [width / pixels, height / pixels];
     near.aspect = width / height;
-    near.position.set(0.1, middle_ + 0.06, 6);
+    // The eye and the light go round them, so that their hair hangs still.
+    const [ahead, aside] = [Math.cos(slant), Math.sin(slant)];
+    near.position.set(0.1 * ahead - 6 * aside, middle_ + 0.06, 6 * ahead + 0.1 * aside);
+    window_.position.set(-2.6 * ahead - 4.4 * aside, 4, 4.4 * ahead - 2.6 * aside);
     near.lookAt(0, middle_, 0);
     near.fov = (2 * Math.atan(tall / 2 / 6) * 180) / Math.PI;
     near.updateProjectionMatrix();
@@ -366,7 +380,7 @@ export function openDesk(
       if (wide > 0 && high_ > 0) {
         if (mirror.width !== wide || mirror.height !== high_)
           [mirror.width, mirror.height] = [wide, high_];
-        reflectOn(mirror, 0.86, 1.68);
+        reflectOn(mirror, 0.86, 1.68, aslant);
       }
     }
     renderer.clear();
@@ -406,7 +420,7 @@ export function openDesk(
       const fits = Math.min(1, canvas.width / width, canvas.height / height);
       picture.width = Math.round(width * fits);
       picture.height = Math.round(height * fits);
-      reflectOn(picture, 0.78, 1.66);
+      reflectOn(picture, 0.78, 1.66, 0);
       render();
       return picture;
     },
