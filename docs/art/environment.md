@@ -129,6 +129,9 @@ another file, `python tools/props/split.py` is enough, without Blender.
   swords on a wall with nothing to carry them.
 - The check cannot tell whether a part makes sense, nor see models written in
   TypeScript. Look at each strap, hinge, chain and bracket and name what it holds.
+- What lies right under a flame is lit almost white, however dark its colour. Coals (`remade.py`) are
+  `glow`, which takes no light, with their light and soot in their own colours, and only the splits and the
+  gaps between them burn. `burns = True` keeps `shade` from darkening what glows.
 - To hang things, make what they hang from first: two pegs for a sword's guard, a board
   nailed to the wall for a trophy. `settle` lets a loose board drop onto the others.
 - Thin iron goes black before a dark floor. Give bars and chains a lighter colour
