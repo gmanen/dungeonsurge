@@ -70,6 +70,8 @@ export interface FightView {
   partyPoints(): Point[];
   /** The enemy to keep in sight, of those the party sees. */
   foe(): Foe | null;
+  /** The other enemies the party sees. Only for fingers, whose buttons take up more of the view. */
+  otherFoes(): Point[];
   /** Where the fallen enemy nearest to the player's character lies. */
   fallenPoint(): Point | null;
   /** The player is pointing at something or striking: what is under the pointer must stay there. */
@@ -199,6 +201,14 @@ export function createFightView(options: FightViewOptions): FightView {
     h("span", { class: "slot-face" }, weapon ? drawThing(weapon.symbol) : drawSymbol("smash")),
     h("span", { class: "slot-name" }, "Strike"),
   );
+  function foesInSight(): Foe[] {
+    const unseen = options.hidden?.();
+    return Object.values(fight.state.units).flatMap((u) => {
+      const at = positions.get(u.id);
+      if (!at || u.team === "players" || u.downed || unseen?.has(u.id)) return [];
+      return [{ at, size: monsters.get(u.sourceId)?.figure.scale ?? 1 }];
+    });
+  }
   function letGo(): void {
     striking = null;
     strike.classList.remove("is-held");
@@ -603,14 +613,14 @@ export function createFightView(options: FightViewOptions): FightView {
     },
     foe() {
       const from = positions.get(leaderId);
-      const unseen = options.hidden?.();
-      if (!from) return null;
-      const foes = Object.values(fight.state.units).flatMap((u) => {
-        const at = positions.get(u.id);
-        if (!at || u.team === "players" || u.downed || unseen?.has(u.id)) return [];
-        return [{ at, size: monsters.get(u.sourceId)?.figure.scale ?? 1 }];
-      });
-      return foeToWatch(from, foes);
+      return from ? foeToWatch(from, foesInSight()) : null;
+    },
+    otherFoes() {
+      const from = positions.get(leaderId);
+      if (!touching || !from) return [];
+      const foes = foesInSight();
+      const watched = foeToWatch(from, foes);
+      return foes.flatMap((foe) => (foe === watched ? [] : [foe.at]));
     },
     fallenPoint() {
       const from = positions.get(leaderId);
