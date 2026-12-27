@@ -1241,6 +1241,16 @@ What Veska, short hair and scales, taught:
 - **Fur is clumps with a direction**, here from the breast back over the shoulders, each with two or three drawn hairs. Tufts of one hair's width, strewn over it, stand off the shoulders like straw. Beside the throat the clumps are narrower.
 - A strap that ends at the belt ends in nothing: lead it over the hip to the other half. A cord goes round the neck of its button.
 
+## What Corvin, a sharp face and long hair over a collar, taught
+
+- **Thin and old is drawn by the outline, not by more lines.** Cheekbones at the height of the ears, one straight line from there to the smallest chin of all, a high bridge on the nose. The folds stay as few as on anybody.
+- **Long hair that is swept back follows the skull before it falls.** Led straight from the crown to the back it stands off like a board. It goes down the back of the head, over the collar in one bend, into the hollow behind it, and then lies on the cape: measure where collar and cape are and lead the joints of its chains a finger's breadth above them. The collar is cut lower behind, so that the hair has a way out.
+- **A pointed beard is strands, not a cone.** Each starts at a height of its own, thin at the root and inside the short beard (on bare skin the roots look like claws); most meet in one point, the outer ones end sooner.
+- **Grey hair needs a light tone of its own.** The dye alone, in shade, came out nearly black; the white streak then looked like paint on it. The streak is one lock and its neighbour, not a row of them.
+- **Where locks part to both sides of the crown, a hole opens behind.** One broad lock lies under the parting, close to the skin, or the outline gets a bump.
+- **A boot that comes through a long robe when somebody sits** is a matter of the robe's front joint (`drops`): the nearer it lies to the leg, the further the cloth stands off the shin. Too near, and the forearm on the knee sinks into the cloth. Look at `sit`, `brood` and `ache`.
+- **The ends of a sash go with the cloth they lie on.** On chains of their own they went through the robe at a run. Their line is laid on the robe's surface, and only a trace of wind is left to them.
+
 ## The people in the street
 
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.
