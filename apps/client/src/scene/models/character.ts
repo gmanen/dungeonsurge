@@ -747,7 +747,9 @@ async function loadOne(
     add(name, parent, gap.x, gap.y, gap.z);
   }
   // Things stowed: on the back, at the belt, clear of a coat.
-  add("back", "chest", 0, 0.1, vrm.scene.getObjectByName("cloaked") ? -0.25 : -0.2);
+  // Somebody whose back is flat says with a bone how close they lie.
+  const close = vrm.scene.getObjectByName("flatback")?.getWorldPosition(new Vector3()).z;
+  add("back", "chest", 0, 0.1, close ?? (vrm.scene.getObjectByName("cloaked") ? -0.25 : -0.2));
   // A strap for a bow or a staff has loops for it: where its grip lies in them, and a place further down its line.
   const chestAt = places.get("chest");
   for (const name of ["bow", "bowfoot"]) {
