@@ -1241,6 +1241,15 @@ What Veska, short hair and scales, taught:
 - **Fur is clumps with a direction**, here from the breast back over the shoulders, each with two or three drawn hairs. Tufts of one hair's width, strewn over it, stand off the shoulders like straw. Beside the throat the clumps are narrower.
 - A strap that ends at the belt ends in nothing: lead it over the hip to the other half. A cord goes round the neck of its button.
 
+### What Brother Tomas, cropped hair and a full beard, taught
+
+- **Three beards must be three outlines:** Dorn's is broad and square down to the collar, Rurik's short and gathered to one end, Tomas's follows the jaw closely and ends in one calm curve. Decide the outline before the locks.
+- A moustache may run into the beard if the mouth has room under it: the halves pass well outside its corners, and the lower lip stays free. Let the halves meet under the nose, or they begin like two cut ends.
+- **Cropped hair is cropped behind too:** lift the edge at the neck (the last numbers of `rim`, the `hairline`, `nape`) together, or it hangs like a bob. The upper layer ends at the top of the ear.
+- Hair brushed up from the brow starts close to the skin and stands off only at its tips. Too much room at its root rolls it into a quiff. No single pale lock in the middle: it looks like a tooth.
+- A bracer round a bare wrist stands open like a bucket. Something soft has to fill it: here quilted linen that turns out at the hand.
+- Dents are soft (`relief.dents` at 0.7 to 0.8). Deeper ones look like holes.
+
 ## The people in the street
 
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.
