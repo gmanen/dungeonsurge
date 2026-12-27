@@ -486,8 +486,13 @@ def outfit():
     return Entry(w.name, w.part, ["main", "trim", "skin"], w.bones, w.springs, both=True, kind="monster")
 
 
-PARTS = [n for n in goblin.PARTS if not n.startswith("outfit")] + ["outfit:chief"]
+PARTS = [n for n in goblin.PARTS if not n.startswith("outfit")] + ["outfit:chief", "outfit:hask"]
+FORM["outfit:hask:skull"] = ((1.95, 1.95, 1.95), (0.006, 0.012, 0))
 
 
 def make(name):
+    if name == "outfit:hask":
+        import hask
+
+        return hask.outfit()
     return outfit() if name.startswith("outfit") else body() if name == "body" else goblin.make(name)

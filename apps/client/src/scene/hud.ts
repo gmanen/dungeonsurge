@@ -21,7 +21,7 @@ export interface HudPen {
   text(text: string, at: Point, ink: HudInk): void;
   /**
    * A plate with text in it, its bottom edge centred on `at`. Lines longer
-   * than `wrap` pixels are broken. Returns the y of its top edge.
+   * than `wrap` pixels are broken. Returns its place.
    */
   plate(
     text: string,
@@ -35,7 +35,7 @@ export interface HudPen {
       wrap?: number;
       tail?: boolean;
     },
-  ): number;
+  ): PlateRect;
   /**
    * Several plates at once (speech bubbles) that push each other apart: a
    * plate that would overlap one nearer its anchor moves up above it, so
@@ -198,7 +198,7 @@ export function createHud(): Hud {
       lines.forEach((line, i) =>
         ctx.fillText(line, x, top + pad * 0.7 + lineHeight * (i + 0.5) + ink.size * 0.05),
       );
-      return top;
+      return { x, bottom: at.y, w, h };
     },
     plates(items, taken = []) {
       const sized = items.map((item) => {
