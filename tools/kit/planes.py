@@ -218,13 +218,22 @@ def under_chin(head):
         far = x[1:16][:, ahead].max(1)
         at = np.linspace(0, far[-1], 60)
         edge = np.interp(at, np.maximum.accumulate(far), y[1:16][:, ahead].max(1))
-        # A little above it, or nobody would see it; and it ends in the shade of the hair.
-        edge = np.minimum(edge + 0.0011, 0.0150)
-        above = (y - np.interp(x, at, edge)) * np.cos(np.arctan(np.interp(x, at, np.gradient(edge, at))))
-        above[0] = above[1]
-        # Below the edge the skin runs nearly level: there it is measured along the skin, or the line would be broad from the side.
+        for _ in range(40):  # one bow, also under a square chin
+            edge = np.convolve(np.concatenate([edge[1:2], edge, edge[-1:]]), (0.25, 0.5, 0.25), "valid")
+        edge = np.minimum(edge + 0.0011, 0.0150)  # a little above it, or nobody would see it
+        steep = np.interp(x, at, np.gradient(edge, at))
+        above = (y - np.interp(x, at, edge)) / np.sqrt(1 + steep**2)
+        # Measured half as seen from the front, half along the skin, or the line would be broad from the side.
         n = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0))
-        flat = np.sqrt(1 - np.minimum(1, (n[..., 1] / np.maximum(np.linalg.norm(n, axis=2), 1e-12)) ** 2))
+        n = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-12)
+        across = (n[..., 1] - n[..., 0] * np.sign(q[..., 0]) * steep) / np.sqrt(1 + steep**2)
+        above = above / np.maximum(np.sqrt(1 - np.minimum(across**2, 1)), 0.16) ** 0.6
+        above[0] = above[1]
+        # Beside the neck all is in the shade up to the corner of the jaw, or a pale speck is left between the line and the outline.
+        beside = smooth(66, 80, np.abs(np.linspace(-180, 180, cols)))
+        above = above * (1 - beside) + np.minimum(above, y - 0.0185) * beside
+        # Below the edge the skin runs nearly level, and still less of that belongs to the line.
+        flat = np.sqrt(1 - np.minimum(1, n[..., 1] ** 2))
         above = np.where(above < 0, above * 0.6 / np.maximum(flat, 0.2), above)
 
         def tone(u, v):
@@ -233,9 +242,9 @@ def under_chin(head):
             i, j = r.astype(int), c.astype(int)
             s, t = r - i, c - j
             here = (above[i, j] * (1 - t) + above[i, j + 1] * t) * (1 - s) + (above[i + 1, j] * (1 - t) + above[i + 1, j + 1] * t) * s
-            wide = 0.0014 * smooth(82, 44, np.abs(u - 0.5) * 360)
-            line = smooth(0.0003, -0.0002, np.abs(here) - wide) * (wide > 0)
-            return (1 - 0.24 * smooth(0.0002, -0.0002, here)) * (1 - 0.72 * line)
+            wide = 0.0015 * smooth(90, 48, np.abs(u - 0.5) * 360)
+            line = smooth(0.0003, -0.0002, np.abs(here) - wide) * smooth(88, 66, np.abs(u - 0.5) * 360)
+            return (1 - 0.24 * smooth(0.0002, -0.0002, here)) * (1 - 0.80 * line)
 
         skin.shade(tone)
         # No outline from below: it came through the neck in dashes.
