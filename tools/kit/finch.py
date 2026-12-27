@@ -275,7 +275,7 @@ def outfit():
     vest(s)
     sash(s)
     cape(s)
-    quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK, band=MUSTARD)
+    quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK, band=MUSTARD, belt=(WAIST - 0.050, WAIST + 0.042, 0.038))
     sling(s, 0.48, STRAP, HIDE, s.plain(BRASS, "metal"), MUSTARD)
     m = len(s.part.chunks)
     earring(s)

@@ -394,7 +394,7 @@ def outfit():
     tunic(s)
     sash(s)
     arms(s)
-    quiver(s, hide=HIDE, strapping=HIDE_DARK, plumes="#cfbd9c", tip=FEATHER[0], band=FAWN)
+    quiver(s, hide=HIDE, strapping=HIDE_DARK, plumes="#cfbd9c", tip=FEATHER[0], band=FAWN, belt=(0.996, 1.070, 0.041))
     cape(s)
     sling(s, 0.68, HIDE, HIDE_DARK, s.plain("#8d8a86", "metal"), FAWN, foot=(0.150, 1.010), slit=False)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
