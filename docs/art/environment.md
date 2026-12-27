@@ -73,7 +73,7 @@ Each step hides the faults of the one after it, so go in this order.
   in slow banks (`scene/murk.ts`), the same behind the place and over it, so that
   no unseen wall shows against it. It gives depth for almost nothing.
 
-## Stone (`look/carve.ts`, `scene/masonry.ts`, `scene/dungeon.ts`)
+## Stone (`look/carve.ts`, `scene/masonry.ts`, `scene/stonework.ts`)
 
 - Carve the height first and paint from it, then bake: `node look/bake.mjs slabs`.
   Look at any floor in any room with `/look/?scene=<room id>&floor=cobbles`.
@@ -400,7 +400,7 @@ sense from every side: a doorway standing alone there did not.
 
 ## Where a corridor opens into a room
 
-`openings` (`scene/dungeon.ts`) finds the gates. Each gets a pier at both ends of the
+`openings` (`scene/stonework.ts`) finds the gates. Each gets a pier at both ends of the
 wall, a little higher than it and mostly inside it, or the stump of one where the wall
 is cut low for the camera, and worn stones straight across the floor. Never put
 anything overhead: whoever stands under it could not be seen.

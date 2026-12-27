@@ -20,16 +20,12 @@ import { createShaft, paintLamps } from "../src/scene/lamplight.ts";
 import {
   drains,
   foreground,
-  HIGH_WALL,
-  isLowWall,
   MIDDLE,
-  openings,
   rockAround,
   stretches,
-  TALL_WALL,
-  WALL_HEIGHT,
   wallMount,
 } from "../src/scene/dungeon.ts";
+import { HIGH_WALL, isLowWall, openings, TALL_WALL, WALL_HEIGHT } from "../src/scene/stonework.ts";
 import { blocks } from "../src/scene/masonry.ts";
 import { PALE, struckLook } from "../src/scene/struck.ts";
 import { createPools } from "../src/scene/cel.ts";

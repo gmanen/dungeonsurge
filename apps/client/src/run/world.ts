@@ -21,6 +21,7 @@ import type { FightRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
 import { foreground, rockAround } from "../scene/dungeon.ts";
+import type { Site } from "../scene/stoneAhead.ts";
 import { activityOf } from "../scene/idles.ts";
 import {
   groundToScreen,
@@ -144,19 +145,10 @@ export function monsterShown(
 /** The colour a remembered place keeps: a little, the rest is grey. */
 const MEMORY_COLOR = 0.12;
 
-export function createWorldView(
-  content: Content,
-  renderer: FightRenderer,
-  start: RunState,
-): WorldView {
-  const { stage } = renderer;
-  const { hud, view, fog } = stage;
+/** How a dungeon is laid out as a place: what its stone is laid from, and what else follows from it. */
+export function planPlace(content: Content, map: RunState["map"]) {
   const index = indexContent(content);
-  const map = start.map;
   const biome = index.biomes.get(map.biome) ?? content.biomes[0]!;
-
-  // --- the place ----------------------------------------------------------------
-
   const floor = new Set<HexKey>(map.floor);
   // What was put in the rock hangs on it.
   const hung = map.props.map((p) => hexKey(p.hex)).filter((key) => !floor.has(key));
@@ -203,7 +195,7 @@ export function createWorldView(
     })),
   ].map((h) => ({ ...h, key: seenWith.get(h.key) ?? h.key }));
   const pools = map.props.filter((p) => p.prop === "still-water").map((p) => p.hex);
-  const place = stage.buildPlace(
+  const site: Site = [
     drawn,
     new Set([...rock, ...beyond.keys()]),
     {
@@ -228,7 +220,28 @@ export function createWorldView(
       pools,
     },
     new Set(hung),
+  ];
+  return { site, floor, landmarks, found, seenWith, drawn, rock, all, pools };
+}
+
+export function createWorldView(
+  content: Content,
+  renderer: FightRenderer,
+  start: RunState,
+): WorldView {
+  const { stage } = renderer;
+  const { hud, view, fog } = stage;
+  const index = indexContent(content);
+  const map = start.map;
+  const biome = index.biomes.get(map.biome) ?? content.biomes[0]!;
+
+  // --- the place ----------------------------------------------------------------
+
+  const { site, floor, landmarks, found, seenWith, drawn, rock, all, pools } = planPlace(
+    content,
+    map,
   );
+  const place = stage.buildPlace(...site);
   // Rats live where no monster does.
   const homes = new Set(start.groups.flatMap((g) => g.monsters.map((m) => hexKey(m.home))));
   const rats = createRats(
