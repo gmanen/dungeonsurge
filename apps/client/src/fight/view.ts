@@ -666,6 +666,7 @@ export function createFightView(options: FightViewOptions): FightView {
       }
       place();
       renderer.setPositions(positions);
+      renderer.setBars(!waits || entrance!.leaving);
       show(events);
       renderer.setTimeScale(fight.paused ? 0 : 1);
       const now = performance.now();
