@@ -305,7 +305,7 @@ def collar(s, dark):
             side = np.array([math.cos(b * D), 0, -math.sin(b * D)])
             foot = r * [0.081, 0, 0.074] + [0, 1.405 - 0.022 * math.exp(-((f / 40) ** 2)), -0.012]
             k = LONG
-            high = rise * rng.uniform(0.9, 1.1) * (1 - 0.35 * math.exp(-((f / 45) ** 2)))
+            high = rise * rng.uniform(0.9, 1.1) * (1 - 0.05 * math.exp(-((f / 45) ** 2)))
             mid = foot + r * (lean * k**1.1)[:, None] + np.array([0, 1.0, 0]) * (high * np.sin(k * 2.35) / 0.71)[:, None] + side * rng.uniform(-0.006, 0.006) * k[:, None]
             up = unit(np.cross(np.gradient(mid, axis=0), side))
             up = up * np.sign((up @ (r * 0.3 + [0, 1, 0])))[:, None]
