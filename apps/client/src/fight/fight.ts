@@ -58,7 +58,25 @@ export function runFight(session: RunSession): Source {
     },
     step(input) {
       const step = session.step(input ? { fight: input } : {}, { autoLeader: input === null });
-      return step.events.flatMap((e) => (e.type === "fight" ? e.events : []));
+      const events = step.events.flatMap((e) => (e.type === "fight" ? e.events : []));
+      // The run lets go of a fight with its last tick: whoever fell in that one lies there as well, and no blow is
+      // on its way any more.
+      if (!session.state.fight && last) {
+        const { units } = last;
+        const fell = events.flatMap((e) => (e.type === "downed" ? (units[e.unit] ?? []) : []));
+        const lying = fell.map((unit) => [unit.id, { ...unit, hp: 0, downed: true }]);
+        const still = Object.entries(last.bodies).map(([id, body]) => [
+          id,
+          { ...body, move: null },
+        ]);
+        if (fell.length > 0)
+          last = {
+            ...last,
+            units: { ...units, ...Object.fromEntries(lying) },
+            bodies: Object.fromEntries(still),
+          };
+      }
+      return events;
     },
   };
 }

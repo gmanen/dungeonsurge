@@ -196,6 +196,9 @@ describe("territories", () => {
   it("a place where a run can be lost says how that ends", () => {
     fires((d) => delete territory(d).endings.lost, "a run can be lost here, but no ending says so");
     fires((d) => delete territory(d).endings.lostLate, "no ending says so");
+    fires((d) => {
+      delete d.territories.find((t: { newcomers?: boolean }) => t.newcomers)!.endings.caught;
+    }, "no ending says how (caught)");
   });
 
   it("an unknown entrance, forced or filler room is refused", () => {
