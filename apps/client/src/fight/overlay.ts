@@ -142,7 +142,8 @@ export function createFightOverlay(renderer: FightRenderer) {
         if (!rules.long && !help && !(hostile && big)) continue;
         const head = renderer.headPoint(unit.id);
         if (!head) continue;
-        const y = head.y - 9 * k;
+        // Up at the edge the name would slip under the boss's bar: it stays below.
+        const y = Math.max(head.y - 9 * k, f.top + 26 * k);
         hud.add(2, (pen) => {
           pen.bar({ x: head.x, y }, 74 * k, 7 * k, t, color);
           // Shouted, it need not be written as well.
