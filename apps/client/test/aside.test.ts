@@ -38,4 +38,11 @@ describe("where the player listens from", () => {
     const first = standAside(() => true, nearest(fire)[0]!, fire, [hex(0, -2)])!;
     expect(standAside(() => true, first, fire, [hex(0, -2)])).toBeNull();
   });
+
+  it("they stand among the others rather than far out to a side: an upright phone is narrow", () => {
+    const people = [hex(-2, 1), hex(0, -1), hex(2, -1)];
+    const left = Math.min(...people.map((h) => onScreen(h).x));
+    const spot = standAside(() => true, hex(-2, -1), fire, people);
+    expect(onScreen(spot!).x).toBeGreaterThanOrEqual(left - 1);
+  });
 });

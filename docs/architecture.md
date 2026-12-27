@@ -584,6 +584,20 @@ the client needs to know something about the rules, add a query to `core`.
     without a graphics card and steps down when frames lag. `?quality=0`
     (best) to `3` in the address fixes the level. A phone's small screen gets
     at least so many pixels (`least`), or the simple levels would be a blur there.
+  - `pace.ts` (pure) decides when frames lag and which level to try: a slow
+    graphics chip goes down step by step, a slow processor straight to the
+    first level without shadows. A level that does not make frames clearly
+    shorter is left again, and not tried again in places of that kind.
+    Another level means other shaders for everything that is lit, seconds of
+    work. The stage has them made while the game goes on in the old level
+    (`shadersFor`) and changes at the start of a frame when all are there,
+    but not as a fight breaks out (`Stage.tense`).
+  - `remembered.ts` (pure but for the storage it is given) keeps the level that
+    was found in `localStorage` (`dungeonsurge.quality.v1`), and the next visit
+    begins with it behind the cover. A day later a visit begins one level
+    better, so that one bad moment does not leave a good machine with a poor
+    picture; each try that fails doubles the wait, up to 16 days. A level asked
+    for in the address is not kept.
   - Getting ready (`Stage.prepare`, called by every screen through
     `ArenaRenderer.prepare` once its canvas is in place): shaders, textures and
     character models take seconds the first time, so they are made behind a
@@ -786,9 +800,11 @@ the client needs to know something about the rules, add a query to `core`.
   meanwhile, the camera takes everybody who talks into the picture, and their faces are beside the
   words. The first time it begins a few steps from their fire; "Give me a moment" leaves a button
   to come back to it. The view (`run/shots.ts`) shows
-  everybody for the first line and then goes close to whoever speaks, never so that
-  somebody stands behind the words (`clearOfWords`); they look at each other,
-  but never away from the camera.
+  everybody for the first line and then goes as close as whoever speaks and the player allow, or
+  whoever speaks, the prop they speak of (`shows`) and the fire. These are always whole and clear of
+  the words, on an upright phone too; others nearby come in where it costs little (`shotOf`). For
+  that the people met stand near their fire (`at`), and the player walks up beside them first
+  (`run/aside.ts`). They look at each other, but never away from the camera.
 - **The sign to the dungeon** (`town/sign.ts`, pure; `signFor` in `story.ts`): in a story's city a
   board at the edge of the picture points to the door, and stands over it once that is in sight; a
   tap walks there. Only until the first run is done, and after that until the party has been once

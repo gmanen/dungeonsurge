@@ -118,6 +118,7 @@ export function createFightView(options: FightViewOptions): FightView {
   const { content, renderer, mixer, host, fight } = options;
   const { skills, looks, statuses, monsters, items } = indexContent(content);
   const overlay = createFightOverlay(renderer);
+  renderer.stage.tense = true;
   const units = Object.values(fight.state.units);
   const me = units.find((u) => u.role === "leader");
   if (!me) throw new Error("the fight has no player's character");
@@ -666,6 +667,7 @@ export function createFightView(options: FightViewOptions): FightView {
       }
       place();
       renderer.setPositions(positions);
+      renderer.setBars(!waits || entrance!.leaving);
       show(events);
       renderer.setTimeScale(fight.paused ? 0 : 1);
       const now = performance.now();
@@ -737,6 +739,7 @@ export function createFightView(options: FightViewOptions): FightView {
     },
     release,
     close() {
+      renderer.stage.tense = false;
       window.removeEventListener("pointerdown", onSkip, true);
       window.removeEventListener("keydown", onSkip, true);
       window.removeEventListener("keydown", onKeyDown);
