@@ -1222,6 +1222,15 @@ What Veska, short hair and scales, taught:
 - **A fringe swept to one side makes a woman older, a row of points makes her a girl.** Broad locks from the parting that overlap in one curve, and one or two thin ones that will not stay in it.
 - **Who carries the head high shows the underside of the chin,** and the jaw beside it sinks below it: from the front the chin ends in a wave as broad as the neck. Lift the jaw itself (`rise=2.1` in the head) and let the shaded edge climb on beside the chin (`under_chin(..., ends=(60, 20), lean=0.30, high=0.0265)`), until one curve is left, lowest in the middle. Look at it from the front and close. Such a face also needs narrower cheeks low down and a little more smile than others, or the smile is lost from below.
 
+### What Ser Aldric, short tidy hair and full plate, taught
+
+- **Tidy hair turns into a helmet from the side** when one layer runs from the crown to the neck. Cut it in two steps: a layer close to the neck, over it a longer one whose ends turn out by three more units, and an uneven edge at the neck. If the outline stays round, it is the skull: give the head a flatter `back` of its own.
+- **Look at the forehead with the head level** (`fold-arms` holds it so). A head held high makes every forehead slope, and hides whether the forehead itself does. Steep from a small dip at the root of the nose is right.
+- **Stern is the inner end of the brows, a little lower and closer, and a lighter upper lid.** A heavy lid on a raised head looks sleepy or smug. Try the brows from the game's camera too: from above they look much steeper than from the front.
+- **Under a raised chin, let the shade begin low at the sides** (`lean=0.20, high=0.0130`), or it eats the corners of the jaw and the face looks short. The slim look comes from the head: straight sides from the mouth to a chin narrower than the neck.
+- **Large plates need three kinds of break:** laps that slide over each other, a border in a second metal, and one trace of its owner on one side only (a riveted repair, a sign laid in gold). Put the sign where no strap crosses it. Gold work thinner than half a centimetre falls apart into pixels.
+- Every strap ends in a rivet or a buckle on the plate it holds, also behind and in the bend of the arm.
+
 ### What Rurik, black hair and a wolf's fur, taught
 
 - **Black hair needs tones that lie close together** (a base of 192 to 214). Lighter ones turn into grey stripes, one single tone into a black lump without a shape. Only the few strands that lift get the light one.

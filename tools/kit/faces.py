@@ -311,11 +311,11 @@ EYES["earnest"] = {
     "tall": 1.07,
     "lid": [(-234, -14), (-188, 44), (-104, 80), (6, 92), (120, 92), (210, 76), (264, 40)],
     "foot": [(248, 6), (218, -50), (156, -104), (60, -134), (-50, -132), (-136, -100), (-198, -52)],
-    "heavy": 62,
+    "heavy": 54,
     "iris": (0, 6, 150, 160),
     "second": "#6fb2e6",
     "fold": ([(-150, 136), (-42, 158), (88, 164), (226, 144)], [1, 8, 9, 1]),
-    "brow": ([(-290, 176), (-128, 204), (98, 222), (324, 184)], [48, 74, 56, 5]),
+    "brow": ([(-316, 166), (-140, 200), (98, 226), (324, 192)], [50, 76, 56, 5]),
     "points": [(1.0, (50, 20), 38)],
     "shut": ([(-242, -14), (-114, -58), (44, -70), (188, -46), (280, 6)], [5, 20, 28, 24, 4]),
 }
@@ -739,7 +739,7 @@ FACES = {
     "anselma": dict(x=0.0376, y=0.0935, eyes="kindly", mouth="soft", smile=0.0040, wide=1.25, deep=dict(rise=20), nose="drawn", brows=(12, 24, 22), blush=0.14, lines="kind"),
     "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(lid=8, rise=8), pleased=dict(mouth="soft", smile=0.0036, wide=1.35, deep=dict(lid=12, rise=60, pupil=1.1, glint=1.4)), nose="drawn", lines="led", lips=0.62, lit=0.55, nick=-1, nicked=(52, 0.0030, 0.00095), brows=(22, 6, -2), smile=0.0010, smirk=0.0012, wide=1.35, blush=0.0),
     "ysolt": dict(x=0.0380, y=0.0938, eyes="tender", mouth="soft", nose="drawn", brows=(10, 18, 10), smile=0.0052, wide=1.38, deep=dict(lid=7, tilt=4, rise=16), pleased=dict(smile=0.0034, wide=1.40, deep=dict(lid=14, rise=52, pupil=1.12, glint=1.4)), lips=0.45, blush=0.08),
-    "aldric": dict(x=0.0360, y=0.0940, eyes="earnest", mouth="still", deep=dict(), nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0, pleased=CLOSED),
+    "aldric": dict(x=0.0382, y=0.0945, eyes="earnest", mouth="soft", deep=dict(lid=-6, rise=8), nose="strong", brows=(20, -2, -4), smile=0.0042, wide=1.42, blush=0.0, pleased=dict(mouth="soft", smile=0.0062, wide=1.55, brows=(4, 14, 8), blush=0.0, deep=dict(lid=8, rise=56, pupil=1.1, glint=1.4))),
     "tomas": dict(x=0.0382, y=0.0940, eyes="shelter", mouth="calm", deep=dict(rise=14), smile=0.0022, wide=1.35, nose="strong", brows=(18, 10, 4), blush=0.0),
     "rurik": dict(x=0.0384, y=0.0935, eyes="hearty", mouth="soft", deep=dict(rise=8), nose="strong", brows=(22, 14, -4), smile=0.0046, smirk=0.0052, wide=1.62, blush=0.0, cut=True, pleased=dict(mouth="soft", smile=0.0070, smirk=0.0050, wide=1.85, brows=(6, 24, 6), blush=0.0, deep=dict(lid=6, rise=62, pupil=1.1, glint=1.4))),
     "ilse": dict(x=0.0377, y=0.0935, eyes="aloof", mouth="still", deep=dict(), pleased=dict(mouth="soft", smile=0.0036, wide=1.3, deep=dict(lid=10, rise=62, pupil=1.12, glint=1.4)), nose="drawn", brows=(34, 0, -8), smirk=0.0002, wide=1.3, blush=0.0),
@@ -808,7 +808,7 @@ for _how, _who in HURT.items():
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
 CROWD = ("elder", "granny", "heavy", "matron", "lad", "lass")  # who is only met in the street (crowd.py)
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "rurik", *CHOSEN, *CROWD)
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", *CHOSEN, *CROWD)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
