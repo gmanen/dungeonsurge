@@ -1178,6 +1178,15 @@ What Odo, an old man without hair, taught:
 - **A hood that lies on the shoulders** hangs in bows before, one below the other, and runs into a point behind (`ROLL` in `odo.py`); its folds go in square to the cloth, not towards the neck.
 - **A deep fold at the side of a robe lets the calf through.** Under 1.5 cm there, deep ones before and behind.
 
+What Shade, straight black hair and grey wool, taught:
+
+- **Straight heavy hair is one surface, not locks.** On hair this plain every edge of a lock shows as a step, from above most of all. `Wig.fall` (`herohair.py`) lays it from the crown to a cut hem; between the seams it swells, straight behind it lies closer to the head. The fringe and the strands before the ears stay separate and come out from under it. What lies below for depth starts at ear height, or it comes through the crown.
+- **In profile the eye and the cheek stay free.** Side hair that starts at 72 degrees closes like a curtain; at 82 it frames.
+- **Two layers of cloth share their folds.** With `FALLS` (`shade.py`) at the same angles and depths in both, neither comes through the other.
+- **Cloth over cloth folds less than the gap between them**, and its folds run to where it is tied, not straight down.
+- **Bands round an arm** are a step that winds along it (`wound`): each turn rises from under its neighbour and ends in an edge.
+- **Black needs a lighter dye than it looks.** With her hair colour a base of 208 shows the grooves; at 196 the hair is one dark shape.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).
