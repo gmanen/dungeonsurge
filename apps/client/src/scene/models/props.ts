@@ -753,6 +753,7 @@ export const LOW_PROPS: ReadonlySet<string> = new Set([
   "pallet",
   "papers",
   "pew",
+  "rat-cages",
   "rat-heap",
   "rubble",
   "rug",
