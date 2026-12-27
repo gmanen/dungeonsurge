@@ -9,13 +9,13 @@ import math
 import numpy as np
 
 import legwear
+import planes
 import relief
 import hale
-from body import CHIN, HEAD_Z, hand, on_torso, ring, sleeve, trunk
+from body import CHIN, hand, on_torso, ring, sleeve, trunk
 from brakk import roll
 from drawn import pen, tone, under, wedge
-from hair import Hair, scalp
-from heads import head
+from herohair import Wig
 from mesh import curve, smooth, spline, unit
 from outfits import D, Suit, boots, legs, stitches, weave
 from veska import BELT, hang
@@ -39,28 +39,11 @@ def _wide(y):
     return (np.array([0.97, 1, 0.97]) + chest * np.array([1, 0, 0.4])) * (1 - k) + k
 
 
-def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
-    if not worn:
-        p = head(p, "lean")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
-
-
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.168, 0.152, 0.132, 0.112, 0.106, 0.060, 0.032, 0.024])
-
-
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    h = p[:, 1] - CHIN
-    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.36)
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.176, 0.176, 0.170, 0.152, 0.128, 0.108, 0.100, 0.060, 0.032, 0.024])
+EAR = np.array([0.0800, CHIN + 0.0870, -0.0090])
+JAW = planes.under_chin(planes.still, 0.0011)
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+surface, build, bare = planes.wearer(planes.still, _wide, LEG, UP, hairline, breast=1.36)
 
 
 # --- the tunic --------------------------------------------------------------------------------------------------------------
@@ -288,45 +271,33 @@ def outfit():
 
 
 def hair():
-    """Straight, cut off at the jaw; from a parting on the left the front falls low over the right brow."""
-    h = Hair("hair:shade", 9, ring=0.178, cap=0.78).cap(0.006, line=hairline).drawn(194, 6, lift=17)
-    how = dict(root=0.55, belly=0.60, tip=0.30, thick=0.24, cup=0.28, fine=2.6, n=24, sides=8)
-    # Under layer, then upper layer, all round to the nape.
-    for i, a in enumerate(np.linspace(84, 276, 11)):
-        b = a if a <= 180 else a - 360
-        end = 0.022 + 0.007 * (i % 2) + 0.016 * math.exp(-(((a - 180) / 50) ** 2))
-        h.blade([(b, 0.170, 0.008), (b, 0.120, 0.020), (b, 0.066, 0.024), (b, end, 0.026)], 0.030, skin=3 if i % 2 else 2, **how)
-    for i, a in enumerate(np.linspace(72, 288, 12)):
-        b = a if a <= 180 else a - 360
-        end = 0.034 + 0.008 * ((i + 1) % 2) + 0.016 * math.exp(-(((a - 180) / 50) ** 2))
-        h.blade([(b, 0.232, 0.008), (b, 0.206, 0.026), (b, 0.150, 0.032), (b, 0.086, 0.032), (b, end, 0.030)], 0.034, skin=(0, 1, 2, 1)[i % 4], **how)
-    # Before the ears.
-    for m, end in ((-1, 0.000), (1, 0.012)):
-        h.blade([(m * 44, 0.214, 0.008), (m * 56, 0.190, 0.028), (m * 63, 0.130, 0.030), (m * 63, 0.070, 0.028), (m * 59, end, 0.026)], 0.0230, skin=1, **{**how, "tip": 0.10}, past="lean")
-        h.blade([(m * 52, 0.216, 0.008), (m * 70, 0.186, 0.026), (m * 77, 0.120, 0.031), (m * 76, 0.064, 0.031), (m * 74, end + 0.012, 0.030)], 0.0250, skin=0, **how, past="lean")
-    # Narrow ones over the joins, all round.
-    for i, (a, end) in enumerate(((88, 0.030), (112, 0.046), (138, 0.038), (164, 0.054), (190, 0.044), (216, 0.056), (242, 0.036), (268, 0.044))):
-        b = a if a <= 180 else a - 360
-        h.blade([(b, 0.216, 0.030), (b, 0.160, 0.040), (b, 0.094, 0.040), (b, end, 0.034)], 0.0125, skin=(1, 0, 3)[i % 3], **{**how, "sides": 6, "n": 18})
-    # Behind the front the hair rises from its line, or the scalp would show there as a band.
-    for i, a in enumerate((-40, -28, -16, -4, 8, 20, 32, 44)):
-        low, m = float(hairline(abs(a))), 1 if a > 18 else -1
-        h.blade([(a, low - 0.004 - 0.003 * (i % 2), 0.002), (a + m * 4, low + 0.014, 0.010), (a + m * 9, low + 0.032, 0.013), (a + m * 14, low + 0.046, 0.004)], 0.0150, skin=(2, 3)[i % 2], **{**how, "root": 0.12, "belly": 0.45, "tip": 0.4, "n": 12, "sides": 6})
-        h.made.pop()
-    # The front: over the right brow, its tip beside the eye; the eye stays free.
-    sweep = {**how, "tip": 0.0, "belly": 0.45, "fine": 1.4, "n": 28}
-    h.blade([(18, 0.214, 0.006), (-2, 0.216, 0.034), (-24, 0.192, 0.038), (-43, 0.142, 0.030), (-51, 0.088, 0.027), (-49, 0.040, 0.028)], 0.0270, skin=0, **sweep, past="lean")
-    h.blade([(18, 0.208, 0.006), (0, 0.206, 0.031), (-17, 0.178, 0.034), (-30, 0.132, 0.025), (-35, 0.094, 0.024)], 0.0190, skin=1, **sweep)
-    h.blade([(18, 0.204, 0.005), (6, 0.196, 0.026), (-6, 0.168, 0.028), (-15, 0.132, 0.021)], 0.0135, skin=2, **sweep)
-    h.blade([(20, 0.214, 0.006), (34, 0.208, 0.028), (47, 0.170, 0.030), (54, 0.116, 0.024), (54, 0.066, 0.025)], 0.0210, skin=0, **sweep)
-    h.blade([(20, 0.206, 0.005), (28, 0.192, 0.024), (36, 0.158, 0.025), (41, 0.122, 0.020)], 0.0120, skin=1, **sweep)
-    # The crown.
-    for x, wd, skin in ((-0.040, 0.030, 1), (0.044, 0.030, 2), (0.004, 0.034, 0)):
-        h.blade([[x + 0.010, CHIN + 0.232, 0.050], [x, CHIN + 0.2455, 0.000], [x, CHIN + 0.236, -0.058], [x * 1.1, CHIN + 0.196, -0.108], [x * 1.1, CHIN + 0.150, -0.124]], wd, raw=True, up=[x * 4, 1.0, -0.5], skin=skin, **how)
-    h.points().loose([
-        ([(14, 0.206, 0.036), (-12, 0.190, 0.044), (-38, 0.142, 0.038), (-46, 0.092, 0.034)], 0.8),
-        ([(56, 0.190, 0.032), (66, 0.120, 0.038), (66, 0.050, 0.036), (58, 0.004, 0.032)], 0.8),
-        ([(-150, 0.150, 0.040), (-152, 0.080, 0.042), (-146, 0.024, 0.044)], 0.8),
-        ([(140, 0.150, 0.040), (142, 0.080, 0.042), (150, 0.020, 0.044)], 0.8),
-    ], past="lean")
+    """
+    Straight and heavy, cut off level at the jaw, a little shorter at the nape; from a parting on her left the front falls over the right
+    brow in one broad sheet, whose edge she looks past.
+    """
+    h = Wig("shade", 9, [32, 30, 27, 22, 14, 7.5, 6.0, 5.2], base=208, ground=178, head=planes.still())
+    # The layer below, for depth at the hem.
+    h.base = 180
+    for a, end in ((180, 3.6), (150, 3.0), (-150, 3.2), (121, 2.0), (-121, 1.8)):
+        h.put([(a, 26, 0.6), (a, 18, 1.8), (a, 9, 2.4), (a, end, 2.8)], 4.7, 1, None, 0.6, belly=0.84, tip=2.2, rows=12, whorl=False, root=0.9)
+    h.base = 208
+    # Over it one heavy surface from the crown to the hem; no two sheets of it end at one height, but all of them near one line.
+    h.fall((71, 97, 124, 149, 172, 201, 230, 262, 289), (1.4, 1.6, 2.0, 2.7, 3.0, 2.3, 1.5, 0.4), lights=((0.10, 0.34), (0.62, 0.98), (1.40, 1.74)))
+    # Before the ears, longest of all: two of different breadth, out from under the front.
+    side = dict(whorl=False, root=0.75, rows=20)
+    for m, d in ((1, 1.2), (-1, 0.0)):
+        h.put([(m * 58, 36.5, 1.4), (m * 67, 30, 3.3), (m * 72, 20.0, 3.9), (m * 72, 9.0, 3.5), (m * 67, -2.4 + d, 3.0)], 2.6, 1, None, 0.7, belly=0.60, tip=1.6, **side)
+        h.put([(m * 48, 36.0, 1.8), (m * 57, 28.0, 3.6), (m * 64, 19.0, 3.4), (m * 65, 10.0, 2.9), (m * 60, 3.0 + d, 2.5)], 0.95, 1, None, 0.6, belly=0.55, tip=1.2, **side)
+    # The front, from the parting: over to her right brow, and a short part to the left.
+    root = dict(front=True, whorl=False, root=0.62, belly=0.45, tip=1.3)
+    for path, wide, lines, light in [
+        ([(5.6, 40.2, 1.6), (5.6, 38.6, 3.6), (10.4, 34.6, 4.2), (13.4, 29.6, 4.2), (14.8, 24.4, 3.8), (15.6, 18.6, 3.2)], 3.0, 2, None),
+        ([(5.2, 40.2, 1.6), (5.0, 38.6, 3.6), (7.4, 34.6, 4.0), (10.2, 30.0, 4.1), (11.8, 26.4, 3.4)], 1.8, 1, None),
+        ([(4.9, 40.2, 1.6), (4.8, 38.6, 3.4), (4.6, 35.4, 4.0), (5.6, 31.6, 3.8), (7.4, 28.2, 3.0)], 2.0, 1, None),
+        ([(4.0, 40.4, 1.6), (3.4, 39.0, 3.6), (-6.6, 36.8, 4.2), (-12.8, 31.4, 4.3), (-15.2, 25.4, 4.0), (-16.6, 17.4, 3.2)], 3.3, 2, None),
+        ([(4.4, 40.4, 1.6), (4.0, 39.0, 3.7), (-3.0, 36.0, 4.4), (-8.6, 30.8, 4.5), (-12.2, 24.6, 4.1), (-13.9, 18.4, 3.3)], 3.0, 2, (0.44, 0.05)),
+        ([(4.8, 40.4, 1.6), (4.4, 39.0, 3.7), (-0.6, 35.2, 4.3), (-5.2, 30.0, 4.4), (-8.6, 24.6, 4.0), (-10.4, 19.8, 3.2)], 2.7, 1, (0.45, 0.05)),
+        ([(5.0, 40.2, 1.6), (4.6, 38.6, 3.5), (1.6, 34.4, 4.0), (-1.8, 29.6, 4.1), (-4.4, 25.4, 3.6), (-6.2, 21.8, 2.9)], 2.0, 2, None),
+    ]:
+        h.put(path, wide, lines, light, 0.8, **root)
     return h

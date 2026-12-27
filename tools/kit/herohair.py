@@ -4,11 +4,12 @@ import math
 
 import numpy as np
 
+import hair
 import heroes
 import planes
 from body import CHIN
 from locks import SHOWS, Locks
-from mesh import TAU, spline, unit
+from mesh import TAU, smooth, spline, unit
 from planes import EAR, U
 
 TOP = CHIN + 42 * U
@@ -61,6 +62,54 @@ class Wig(Locks):
         self.part.grid(np.stack([r * np.sin(a), TOP + high * U * np.sin(e), r * np.cos(a) - 0.004], -1), paint, "head", (0, 0, SHOWS, 1), away=(0, CHIN + 0.12, 0))
         self._light(self.part.chunks[-1])
         self.part.chunks[-1][5] = 0.0
+
+    def fall(self, seams, hems, off=((0, 3.4), (10, 3.7), (22, 3.7), (33, 3.2), (42, 3.0)), swell=0.9, front=34.0, lights=((0.36, 0.72), (1.22, 1.64))):
+        """Straight heavy hair all round the back as one surface, from the crown to a cut hem, so that no edge of a lock shows on it.
+        `seams`: the angles, 0 to 360, at which one sheet lies against the next, `hems`: how far down each sheet reaches; between them
+        the hair swells by `swell`. In front of the outer seams it goes on under the fringe down to `front`, lower at the temples."""
+        n, m = (11, 46) if hair.CLOSE else (7, 26)
+        s = np.linspace(0, 1, n)
+        s = 0.5 * s + 0.5 * (0.5 - 0.5 * np.cos(np.pi * s))
+        a = np.concatenate([lo + (hi - lo) * s[:-1] for lo, hi in zip(seams, seams[1:])] + [[seams[-1]]])
+        c = np.concatenate([2 * s[:-1] - 1 for _ in hems] + [[1.0]])
+        joined = [hems[0], *(0.5 * (x + y) for x, y in zip(hems, hems[1:])), hems[-1]]
+        end = np.interp(a, sorted([*seams, *(0.5 * (x + y) for x, y in zip(seams, seams[1:]))]), [h for x, y in zip(joined, [*hems, 0]) for h in (x, y)][:-1])
+        end = end + 1.3 * np.abs(c) ** 3
+        lift = lambda y: np.interp(y, *zip(*off))
+
+        def over(a, end, c, m):
+            # Close together over the dome, further apart where it hangs.
+            k = np.linspace(0, 1, m)[:, None]
+            y = np.where(k < 0.42, 41.9 - 11.9 * (1 - np.cos(k / 0.42 * np.pi / 2)), 30 + (end - 30) * (k - 0.42) / 0.58)
+            grow = smooth(37, 26, y)
+            q = self.skin(a, y, lift(y) + swell * grow * (np.sqrt(np.clip(1 - c * c, 0, 1)) - 0.35))[0]
+            return y, q
+
+        y, q = over(a, end, c, m)
+        top = np.repeat(q[:1].mean(1, keepdims=True) + [0, 0.10 * U, 0], len(a), 1)
+        # At the hem it turns in, so that it has a thickness.
+        turn = [self.skin(a, end + u, lift(end) - d)[0] for u, d in ((0.3, 1.0), (2.6, 1.8))]
+        q = np.concatenate([top, q, *(t[None] for t in turn)])
+        long = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[:-2], axis=0), axis=-1).mean(1))]
+        vs = np.r_[long / long[-1] * 0.985, 0.995, 1.0]
+
+        rng, at = self.rng, lambda x: 2 * (x - seams[0]) / (seams[-1] - seams[0])
+        tones, lines = [], []
+        for lo, hi in zip(seams, seams[1:]):
+            x, w = at(lo), at(hi) - at(lo)
+            tones.append([(x + w, 0.30), *((x + w * (1 - d), t) for d, t in ((0.10, 0.45), (0.24, 0.70), (0.34, 0.99))), (x + w, 0.99)])
+            lines.append(([(x + w, 0.27), (x + w, 0.6), (x + w, 1.0)], 5, 0.46))
+            for v in np.linspace(0.16, 0.80, 4):
+                v, t = v + rng.uniform(-0.06, 0.06), rng.uniform(0.40, 0.66)
+                lines.append(([(x + w * v, t), (x + w * (v + 0.01), (t + 0.97) / 2), (x + w * v, rng.uniform(0.93, 1.0))], 3.0 if v < 0.6 else 4.0, 0.66))
+        shine = [band for x, z in lights for band in self.torn(0.47, 0.045, x, z, 3)]
+        self.part.grid(q, self.picture(1000, 470, tones, lines, shine), "head", (0, 0, SHOWS, 1), away=(0, CHIN + 0.12, 0), vs=vs)
+        self._light(self.part.chunks[-1])
+        a = np.linspace(seams[-1] - 360, seams[0], 19)
+        low = np.interp(np.abs(a), [0, 44, 60, 72], [front, front, front - 9, front - 15])
+        q = over(a, low, a * 0 + 1, 14)[1]
+        self.part.grid(np.concatenate([np.repeat(top[:1, :1], 19, 1), q]), self.picture(60, 60), "head", away=(0, CHIN + 0.12, 0))
+        self._light(self.part.chunks[-1])
 
     def nape(self, ends=((174, 3.6, 2.6), (156, 4.4, 2.6), (138, 6.0, 2.6), (120, 9.6, 2.5), (108, 19.6, 2.2)), before=12.6):
         """Cropped and darker: the nape, round the ears, and a short broad point before each."""
