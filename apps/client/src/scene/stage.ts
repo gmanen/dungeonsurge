@@ -17,6 +17,8 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshLambertMaterial,
+  MeshToonMaterial,
   NeutralToneMapping,
   OrthographicCamera,
   PCFShadowMap,
@@ -26,6 +28,7 @@ import {
   SpriteMaterial,
   Vector3,
   WebGLRenderer,
+  type Material,
   type Object3D,
   type Texture,
 } from "three";
@@ -57,6 +60,7 @@ import { hurryCharacter } from "./models/character.ts";
 import { newPlace, wornLoaded } from "./models/worn.ts";
 import { pickFigure, pickPlace, type Spot } from "./pick.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
+import { createPace } from "./pace.ts";
 import { createParticles, type Particles } from "./particles.ts";
 import { createPool, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
@@ -162,6 +166,8 @@ export interface Stage {
   timeScale: number;
   /** Everything goes on, but only a `picture` asked for is drawn: drawing is what a weak machine has no time for. */
   unseen: boolean;
+  /** A fight is on: the picture does not change its quality as it breaks out. */
+  tense: boolean;
   /** Before the frame is put together. */
   onFrame(draw: (deltaMs: number) => void): () => void;
   /** The last to draw, after every `onFrame`. */
@@ -207,6 +213,20 @@ interface Quality {
    */
   figures: "whole" | "short shadows" | "short";
 }
+
+/** A shader as three.js keeps it: whether the graphics driver has finished it can be asked without waiting. */
+interface Shader {
+  isReady(): boolean;
+  getUniforms(): unknown;
+}
+const needsLights = (material: Material): boolean =>
+  material instanceof MeshLambertMaterial ||
+  material instanceof MeshToonMaterial ||
+  (material as { lights?: boolean }).lights === true;
+/** For so many milliseconds a frame asks for shaders that are not needed yet, or for this share of a long one. */
+const ASKING_MS = 4;
+const ASKING_SHARE = 0.1;
+
 const QUALITIES: readonly Quality[] = [
   {
     ratio: 2,
@@ -253,9 +273,6 @@ const QUALITIES: readonly Quality[] = [
 const ASKED = /[?&]quality=([0-3])/.exec(globalThis.location?.search ?? "")?.[1];
 /** How tall people are, in the units of the view. */
 const PERSON = 2 * WORLD_HEX;
-/** Slower than this many milliseconds a frame, for a while: one step down. */
-const LAG_MS = 36;
-const LAG_FRAMES = 45;
 
 /**
  * Fires make the picture: what they do not reach is left to a faint night
@@ -340,6 +357,11 @@ export function createStage(): Stage {
   const software = drawnInSoftware(renderer);
   let level = ASKED !== undefined ? Number(ASKED) : software ? QUALITIES.length - 1 : 0;
   const quality = (): Quality => QUALITIES[level] as Quality;
+  const pace = createPace(
+    level,
+    QUALITIES.findIndex((q) => q.shadows === 0),
+    QUALITIES.length - 1,
+  );
   renderer.toneMapping = NeutralToneMapping;
   renderer.setOpaqueSort(inTurn);
   renderer.toneMappingExposure = 1.05;
@@ -474,15 +496,25 @@ export function createStage(): Stage {
     if (surfaces) surfaces.surfaces.deep.value = q.deep ? 1 : 0;
     shaft.fine.value = q.deep ? 1 : 0;
     life.stir.value = level < QUALITIES.length - 1 ? 1 : 0;
-    // The shaders are made for a number of lights: it changes only here.
+    // The shaders are made for a number of lights: it changes only here, and `shadersFor` has them made before.
     if (level < QUALITIES.length - 1) scene.add(spark);
     else spark.removeFromParent();
+    // Those near the middle of the view go on burning as they are.
+    const off = ({ light: { position } }: Lamp): number =>
+      Math.hypot(position.x - view.x / WORLD_HEX, position.z - view.y / WORLD_HEX);
+    const burning = lamps.filter((lamp) => lamp.lit > 0).sort((a, b) => off(a) - off(b));
     for (const { light } of lamps) {
       light.removeFromParent();
       light.dispose();
     }
     lamps = Array.from({ length: q.lights }, (_, i) => {
       const light = new PointLight(FIRE, 0, 10, 1.25);
+      const { light: old, fire = null, lit = 0 } = burning[i] ?? {};
+      if (old) {
+        light.color.copy(old.color);
+        light.position.copy(old.position);
+        [light.intensity, light.distance] = [old.intensity, old.distance];
+      }
       if (i < q.casting) {
         light.castShadow = true;
         light.shadow.mapSize.set(512, 512);
@@ -503,10 +535,85 @@ export function createStage(): Stage {
         shadow.camera.layers.set(BY_FIRE);
       }
       scene.add(light);
-      return { light, fire: null, lit: 0, stale: true };
+      return { light, fire, lit, stale: true };
     });
   }
   applyQuality();
+
+  /**
+   * Has the shaders of another quality made while the picture goes on in this one. Returns what to ask once a frame
+   * until it says they are all there: the page would stand still for seconds if it drew with them before.
+   */
+  function shadersFor(to: number): (took: number) => boolean {
+    const q = QUALITIES[to] as Quality;
+    const stand = Array.from({ length: q.lights }, (_, i) => {
+      const light = new PointLight();
+      light.castShadow = i < q.casting;
+      return light;
+    });
+    const asked = new Map<Material, Set<string>>();
+    const waiting: Shader[] = [];
+
+    /** What needs other shaders with other lights, and has not been asked for. */
+    function missing(): Mesh[] {
+      const found: Mesh[] = [];
+      scene.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        for (const material of [o.material as Material | Material[]].flat()) {
+          if (!needsLights(material)) continue;
+          const kind = `${o.type} ${o.receiveShadow}`;
+          const kinds = asked.get(material) ?? new Set();
+          if (kinds.has(kind)) continue;
+          asked.set(material, kinds.add(kind));
+          found.push(o);
+        }
+      });
+      return found;
+    }
+
+    /** Asks for their shaders, in the lights of that quality; what is on the screen stays as it is. */
+    function ask(meshes: readonly Mesh[]): void {
+      const programs = (): Shader[] => renderer.info.programs as unknown as Shader[];
+      const known = new Set(programs());
+      const now = [spark, ...lamps.map(({ light }) => light)];
+      const seen = now.map((light) => light.visible);
+      for (const light of now) light.visible = false;
+      spark.visible = to < QUALITIES.length - 1;
+      for (const light of stand) scene.add(light);
+      const { enabled } = renderer.shadowMap;
+      renderer.shadowMap.enabled = moon.castShadow = q.shadows > 0;
+      const reliefs = meshes.flatMap(({ material }) => {
+        const m = material as MeshToonMaterial;
+        return m.userData?.relief ? [{ m, bump: m.bumpMap }] : [];
+      });
+      for (const { m } of reliefs) m.bumpMap = q.figures === "short" ? null : m.userData.relief;
+      const some = {
+        traverse: (visit: (o: Object3D) => void) => meshes.forEach(visit),
+        traverseVisible: () => {},
+      };
+      renderer.compile(some as unknown as Object3D, camera, scene);
+      for (const { m, bump } of reliefs) m.bumpMap = bump;
+      renderer.shadowMap.enabled = moon.castShadow = enabled;
+      for (const light of stand) light.removeFromParent();
+      now.forEach((light, i) => (light.visible = seen[i]!));
+      waiting.push(...programs().filter((program) => !known.has(program)));
+    }
+
+    let left = missing();
+    return (took) => {
+      const until = performance.now() + Math.max(ASKING_MS, took * ASKING_SHARE);
+      while (left.length > 0 && performance.now() < until) ask(left.splice(0, 4));
+      if (left.length > 0) return false;
+      // The first use of one has its cost as well.
+      while (waiting[0]?.isReady() && performance.now() < until) waiting.shift()!.getUniforms();
+      if (waiting.length > 0) return false;
+      // Somebody may have come in meanwhile.
+      left = missing();
+      if (left.length > 0) return false;
+      for (const light of stand) light.dispose();
+      return true;
+    };
+  }
 
   // --- the camera ------------------------------------------------------------------
 
@@ -779,7 +886,10 @@ export function createStage(): Stage {
   const frames = createFrameList();
   let last: ((deltaMs: number) => void) | null = null;
   let before = performance.now();
-  let slow = 0;
+  /** The next frame is the first in the wanted quality. */
+  let due = false;
+  /** The shaders of the quality to come, while they are made. */
+  let coming: ((took: number) => boolean) | null = null;
 
   // --- getting ready ---------------------------------------------------------------
 
@@ -832,7 +942,6 @@ export function createStage(): Stage {
       over = true;
       endPreparing = null;
       phase = "play";
-      slow = 0;
       for (const step of undo) step();
     };
     endPreparing = end;
@@ -1060,6 +1169,7 @@ export function createStage(): Stage {
     trails,
     timeScale: 1,
     unseen: false,
+    tense: false,
     onLost: null,
     resize(width, height) {
       view.width = width;
@@ -1081,6 +1191,7 @@ export function createStage(): Stage {
       }
       surfaces.surfaces.only(ALL_SURFACES);
       newPlace();
+      arrive("dungeon");
       setTones(tones, look.biome);
       const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
@@ -1091,6 +1202,7 @@ export function createStage(): Stage {
       surfaces ??= placeMaterials(fog, renderer, software, life);
       surfaces.surfaces.only(TOWN_SURFACES);
       newPlace();
+      arrive("town");
       const { figures: lit } = light;
       const night = [sky.color.getHex(), sky.groundColor.getHex(), sky.intensity] as const;
       const before = [moon.color.getHex(), moon.intensity] as const;
@@ -1178,13 +1290,42 @@ export function createStage(): Stage {
     stage.onLost?.();
   });
 
+  function arrive(kind: string): void {
+    pace.arrive(kind);
+    due = false;
+    coming = null;
+  }
+
+  /** A machine that cannot keep up gets a simpler picture, once it can be drawn without a halt. */
+  function keepUp(took: number, worked: number): void {
+    if (pace.wanted === null) return pace.frame(took, worked, stage.tense);
+    coming ??= shadersFor(pace.wanted);
+    if (!coming(took)) return pace.pass(took, stage.tense);
+    // Only what is drawn as ever shows how long a frame takes.
+    pace.frame(took, worked, stage.tense);
+    due = pace.fits;
+  }
+
+  /** Before a frame is drawn, never after it: the canvas is empty when its size has changed. */
+  function change(): void {
+    due = false;
+    if (pace.wanted === null) return;
+    level = pace.wanted;
+    coming = null;
+    applyQuality();
+    renderer.setSize(view.width, view.height);
+    pace.changed();
+  }
+
   function frame(now: number): void {
     if (lost) return;
+    const began = performance.now();
     requestAnimationFrame(frame);
     const passed = Math.max(0, now - before);
     before = now;
     if (phase === "wait" && canvas.isConnected) return;
     const delta = phase === "play" ? passed : 0;
+    if (due && phase === "play") change();
     frames.run(delta);
     if (!canvas.isConnected) {
       requests.clear();
@@ -1234,14 +1375,7 @@ export function createStage(): Stage {
     // While the canvas still has this frame.
     if (phase === "play") for (const take of pictures.splice(0)) take();
 
-    // A machine that cannot keep up gets a simpler picture (not one that just came back to the tab).
-    slow = delta > LAG_MS && delta < 400 ? slow + 1 : Math.max(0, slow - 2);
-    if (ASKED === undefined && slow > LAG_FRAMES && level < QUALITIES.length - 1) {
-      level++;
-      slow = 0;
-      applyQuality();
-      renderer.setSize(view.width, view.height);
-    }
+    if (ASKED === undefined && phase === "play") keepUp(delta, performance.now() - began);
   }
   requestAnimationFrame(frame);
   return stage;
