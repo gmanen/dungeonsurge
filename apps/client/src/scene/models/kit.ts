@@ -14,13 +14,15 @@ export const KIT_FILE = "people";
 
 export const KIT_ARMOR = ["plain", "cloth", "leather", "plate"] as const;
 export type KitArmor = (typeof KIT_ARMOR)[number];
-/** What the people of the town wear besides: "town:apron" is the shirt under an apron, "town:housework" the skirt under one, "town:tunic" has the colours of a guild. */
+/** What the people of the town wear besides: "town:apron" is the shirt under an apron, "town:housework" the skirt under one, the last three have the colours of a guild. */
 export const KIT_TOWN = [
   "town:shirt",
   "town:apron",
   "town:skirt",
   "town:housework",
   "town:tunic",
+  "town:jerkin",
+  "town:guard",
 ] as const;
 export type KitWear = KitArmor | (typeof KIT_TOWN)[number];
 

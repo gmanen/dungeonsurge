@@ -1270,7 +1270,7 @@ OUTFITS = {
 # What carries a shield, a bow or a long weapon on the back, over each of these: a part of its own, shown with such a thing only
 # (`STRAPPED` in scene/models/kit.ts).
 STRAPS = {"plain": "starter", "cloth:common": "gown", "leather:common": "hide", "plate:common": "mail"}
-FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework", "town:tunic")  # folk.py
+FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework", "town:tunic", "town:jerkin", "town:guard")  # folk.py, guild.py
 NAMES = [f"outfit:{n}" for n in (*OUTFITS, *FOLK, *(f"strap:{o}" for o in STRAPS))]
 
 
@@ -1291,8 +1291,9 @@ def make(name):
         del s.part.chunks[: len(worn.part.chunks)]
     elif name_ in FOLK:
         import folk
+        import guild
 
-        folk.OUTFITS[name_](s)
+        {**folk.OUTFITS, **guild.OUTFITS}[name_](s)
     else:
         OUTFITS[name_](s)
     return Entry(name, s.part, ["main", "trim", "skin"], s.bones, s.springs)

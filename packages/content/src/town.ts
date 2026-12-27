@@ -103,6 +103,8 @@ const FolkSchema = z
       "town:skirt",
       "town:housework",
       "town:tunic",
+      "town:jerkin",
+      "town:guard",
     ]),
     colors: z.strictObject({
       skin: Color,

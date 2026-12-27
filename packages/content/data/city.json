@@ -2251,7 +2251,7 @@
       "holds": ["sword"],
       "face": "lad",
       "tall": 0.98,
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#c98e64",
         "hair": "#5a4632",
@@ -2313,7 +2313,7 @@
       "holds": ["dagger"],
       "face": "lass",
       "tall": 1.02,
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#7a3c26",
@@ -2333,7 +2333,7 @@
       "face": "heavy",
       "build": "broad",
       "tall": 1.06,
-      "wears": "plate",
+      "wears": "town:guard",
       "colors": {
         "skin": "#c98e64",
         "hair": "#3a2a22",
@@ -2351,7 +2351,7 @@
       "doing": "scan",
       "holds": ["longbow"],
       "face": "lad",
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#f0c49c",
         "hair": "#d8b45c",
@@ -2389,7 +2389,7 @@
       "holds": ["mace"],
       "face": "lass",
       "build": "broad",
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#f4d2b8",
         "hair": "#a8442c",
@@ -2408,7 +2408,7 @@
       "holds": ["shortbow"],
       "face": "lass",
       "tall": 0.96,
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#2c2a33",
@@ -2428,7 +2428,7 @@
       "face": "heavy",
       "build": "broad",
       "tall": 1.04,
-      "wears": "plate",
+      "wears": "town:guard",
       "colors": {
         "skin": "#c98e64",
         "hair": "#8a8c94",
@@ -2464,7 +2464,7 @@
       "holds": ["greatsword"],
       "face": "elder",
       "tall": 1.04,
-      "wears": "plate",
+      "wears": "town:guard",
       "colors": {
         "skin": "#8c5a3c",
         "hair": "#e0dcd4",
@@ -2579,7 +2579,7 @@
       "face": "elder",
       "build": "broad",
       "tall": 0.99,
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#e8b48c",
         "hair": "#8a8c94",
@@ -2598,7 +2598,7 @@
       "holds": ["greatsword"],
       "face": "lad",
       "tall": 1.06,
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#f4d2b8",
         "hair": "#d8b45c",
@@ -2636,7 +2636,7 @@
       "doing": "fold-arms",
       "holds": ["spear"],
       "face": "elder",
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#c98e64",
         "hair": "#e0dcd4",
@@ -2655,7 +2655,7 @@
       "holds": ["shortbow"],
       "face": "lass",
       "tall": 0.95,
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#8c5a3c",
         "hair": "#2c2a33",
@@ -2820,7 +2820,7 @@
       "doing": "fold-arms",
       "holds": ["hammer"],
       "face": "heavy",
-      "wears": "leather",
+      "wears": "town:jerkin",
       "colors": {
         "skin": "#f0c49c",
         "hair": "#a8442c",
