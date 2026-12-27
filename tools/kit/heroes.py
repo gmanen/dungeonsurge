@@ -136,3 +136,8 @@ def widest():
     """What hair lies on: the skull, with the fullest cheeks any of them has."""
     jaw = (3.0, 4.2, 5.0, 6.2, 7.4, 9.0, 11.0, 12.2, 12.9, 13.3, 13.6)
     return head(jaw, [(0, 10.6), (0.4, 12.0), (1.0, 12.7), (2.0, 13.2), (3.6, 13.6), (6, 14.2), (9, 14.7), (12, 14.5), (15, 13.8)], 14.4)
+
+
+def jaw(name):
+    """What paints the underside of this head's chin, for `head_part`."""
+    return planes.under_chin(HEADS[name])
