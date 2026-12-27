@@ -1222,6 +1222,16 @@ What Veska, short hair and scales, taught:
 - **A fringe swept to one side makes a woman older, a row of points makes her a girl.** Broad locks from the parting that overlap in one curve, and one or two thin ones that will not stay in it.
 - **Who carries the head high shows the underside of the chin,** and the jaw beside it sinks below it: from the front the chin ends in a wave as broad as the neck. Lift the jaw itself (`rise=2.1` in the head) and let the shaded edge climb on beside the chin (`under_chin(..., ends=(60, 20), lean=0.30, high=0.0265)`), until one curve is left, lowest in the middle. Look at it from the front and close. Such a face also needs narrower cheeks low down and a little more smile than others, or the smile is lost from below.
 
+### What Rurik, black hair and a wolf's fur, taught
+
+- **Black hair needs tones that lie close together** (a base of 192 to 214). Lighter ones turn into grey stripes, one single tone into a black lump without a shape. Only the few strands that lift get the light one.
+- Hair combed back shows the whole forehead: give its edge few, wide points and one at each temple, or the forehead looks like a rectangle.
+- Hair that ends on a strong neck has to be led off the neck early, or the locks sink into it and end in a square cut.
+- A beard gathers towards the chin into one blunt end, a little to one side. Points of one length look like a comb.
+- A moustache grows from under the nose and lies on the cheek; only the last bit turns up. If it runs into the beard, it makes a ring round the mouth.
+- **Fur is clumps with a direction**, here from the breast back over the shoulders, each with two or three drawn hairs. Tufts of one hair's width, strewn over it, stand off the shoulders like straw. Beside the throat the clumps are narrower.
+- A strap that ends at the belt ends in nothing: lead it over the hip to the other half. A cord goes round the neck of its button.
+
 ## The people in the street
 
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.
