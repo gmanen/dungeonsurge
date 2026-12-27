@@ -1575,6 +1575,9 @@ export function buildPlace(
             "papers",
             "rug",
             "buttress",
+            "fallen-card",
+            "strap-hooks",
+            "struck-floor",
           ].includes(kind) &&
           !RECESS_MODELS[kind] &&
           !LANDMARK_MODELS[kind]

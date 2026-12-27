@@ -2200,5 +2200,26 @@
     "use": {
       "when": "open"
     }
+  },
+  {
+    "id": "pounce",
+    "name": "Pounce",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Draws in its legs, then leaps through everybody in a line.",
+    "move": {
+      "shape": { "type": "dash", "length": 5, "width": 1 },
+      "power": 1.2,
+      "windup": 1.3,
+      "recover": 1.5,
+      "cooldown": 10,
+      "stagger": 0.4,
+      "push": 0.8,
+      "heavy": true,
+      "look": "fangs"
+    },
+    "use": { "when": "attack" },
+    "after": 3
   }
 ]

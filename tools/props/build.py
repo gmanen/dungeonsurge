@@ -1992,10 +1992,14 @@ PROPS = {
 def main():
     asked = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     done, faults = {}, 0
-    for name in asked or PROPS:
+    # It is made of parts from here, so it comes last.
+    import fallen
+
+    props = {**PROPS, **fallen.PROPS}
+    for name in asked or props:
         began = time.time()
-        pieces = PROPS[name]()
-        said = unheld(pieces, floor=not name.startswith(("lantern-", "niche", "trophy")))
+        pieces = props[name]()
+        said = unheld(pieces, floor=not name.startswith(("lantern-", "niche", "trophy", "card-cord")))
         for s in said:
             print(f"{name}: {s}")
         faults += len(said)
@@ -2012,4 +2016,5 @@ def main():
     print(f"{path.name}: {path.stat().st_size / 1e6:.2f} MB")
 
 
-main()
+if __name__ == "__main__":
+    main()

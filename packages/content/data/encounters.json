@@ -1157,5 +1157,170 @@
         ]
       }
     ]
+  },
+  {
+    "id": "grain-rats",
+    "name": "Rat pack",
+    "description": "Four rats, two of them on the far side of the sacks.",
+    "recommendedLevel": 2,
+    "arena": "cellar",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 1, "r": -3 },
+      { "q": 1, "r": 0 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "cellar-rat", "position": { "q": 2, "r": -1 } },
+      { "monster": "cellar-rat", "position": { "q": 3, "r": 0 } },
+      { "monster": "cellar-rat", "position": { "q": 4, "r": -3 } },
+      { "monster": "cellar-rat", "position": { "q": 2, "r": 2 } }
+    ]
+  },
+  {
+    "id": "goblin-thieves",
+    "name": "Goblin gang",
+    "description": "One holds the way with half a door while two others shoot past him.",
+    "recommendedLevel": 2,
+    "arena": "camp",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 0, "r": -2 },
+      { "q": 1, "r": 1 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "goblin-doorkeeper", "position": { "q": 1, "r": -1 } },
+      { "monster": "goblin-lookout", "position": { "q": 4, "r": -3 } },
+      { "monster": "goblin-lookout", "position": { "q": 4, "r": 0 } }
+    ]
+  },
+  {
+    "id": "cellar-webs",
+    "name": "Spider brood",
+    "description": "Three small spiders. Their webs hold whoever walks in a straight line.",
+    "recommendedLevel": 2,
+    "arena": "hollow",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 1, "r": -3 },
+      { "q": 0, "r": 1 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "cellar-spider", "position": { "q": 2, "r": -2 } },
+      { "monster": "cellar-spider", "position": { "q": 4, "r": -1 } },
+      { "monster": "cellar-spider", "position": { "q": 3, "r": 1 } }
+    ]
+  },
+  {
+    "id": "loose-bones",
+    "name": "Heap of bones",
+    "description": "Two dead men with swords and one with a bow. Somebody had walled them in.",
+    "recommendedLevel": 2,
+    "arena": "crypt",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 1, "r": -3 },
+      { "q": -1, "r": 2 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "loose-bones", "position": { "q": 1, "r": -1 } },
+      { "monster": "loose-bones", "position": { "q": 1, "r": 1 } },
+      { "monster": "crooked-archer", "position": { "q": 4, "r": -1 } }
+    ]
+  },
+  {
+    "id": "weaver",
+    "name": "Weaver",
+    "description": "A spider as large as a cart. She leaps in a straight line, and is slow to turn afterwards.",
+    "recommendedLevel": 2,
+    "arena": "hollow",
+    "arenaRadius": 5,
+    "blocked": [{ "q": 1, "r": -3 }],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [{ "monster": "weaver", "position": { "q": 2, "r": -1 } }],
+    "waves": [
+      {
+        "hurt": 0.5,
+        "monsters": [
+          { "monster": "cellar-spider", "position": { "q": 4, "r": -4 } },
+          { "monster": "cellar-spider", "position": { "q": 5, "r": -2 } }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rat-keeper",
+    "name": "Rat keeper's pack",
+    "description": "A goblin who feeds the rats, and three rats who know it.",
+    "recommendedLevel": 2,
+    "arena": "cellar",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 1, "r": -3 },
+      { "q": 1, "r": 0 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "cellar-rat", "position": { "q": 2, "r": -1 } },
+      { "monster": "cellar-rat", "position": { "q": 1, "r": 1 } },
+      { "monster": "cellar-rat", "position": { "q": 3, "r": 1 } },
+      { "monster": "goblin-lookout", "position": { "q": 4, "r": -3 } }
+    ]
+  },
+  {
+    "id": "loot-guards",
+    "name": "Loot guard",
+    "description": "Two half doors side by side, and an archer who trusts them.",
+    "recommendedLevel": 2,
+    "arena": "camp",
+    "arenaRadius": 5,
+    "blocked": [
+      { "q": 0, "r": -2 },
+      { "q": 1, "r": 2 }
+    ],
+    "playerStarts": [
+      { "q": -4, "r": 1 },
+      { "q": -4, "r": 2 },
+      { "q": -3, "r": 3 },
+      { "q": -5, "r": 3 }
+    ],
+    "monsters": [
+      { "monster": "goblin-doorkeeper", "position": { "q": 1, "r": -1 } },
+      { "monster": "goblin-doorkeeper", "position": { "q": 1, "r": 0 } },
+      { "monster": "goblin-lookout", "position": { "q": 4, "r": -2 } }
+    ]
   }
 ]

@@ -775,7 +775,7 @@ describe("any sequence of accepted changes", () => {
     it(`keeps a legal build legal, never touches its input, and matches the options (${label})`, () => {
       let accepted = 0;
       const reached = { secondJob: false, evolution: false, fullLoadout: false, twoRings: false };
-      for (let seed = 1; seed <= 20; seed++) {
+      for (let seed = 1; seed <= 30; seed++) {
         const rng = createRng(seed);
         let build = frozen(emptyBuild(c, { id: "walker", name: "Walker", level: 20 }));
         for (let step = 0; step < 800; step++) {

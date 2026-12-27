@@ -5,6 +5,7 @@
     "members": [
       {
         "companion": "dorn",
+        "at": { "q": -2, "r": 1 },
         "level": 3,
         "skills": { "guard-leader": 1, "shield-wall": 1, "exploit-weakness": 1 },
         "loadout": ["shield-wall", "exploit-weakness"],
@@ -17,6 +18,7 @@
       },
       {
         "companion": "finch",
+        "at": { "q": -1, "r": -1 },
         "level": 3,
         "skills": { "suppressing-fire": 1, "mark-target": 1, "leave-him-alone": 1 },
         "loadout": ["leave-him-alone", "mark-target", "suppressing-fire"],
@@ -28,6 +30,7 @@
       },
       {
         "companion": "odo",
+        "at": { "q": 2, "r": 0 },
         "level": 3,
         "skills": { "mend": 2, "rebuke": 1 },
         "loadout": ["mend", "rebuke"],
@@ -124,6 +127,7 @@
       {
         "id": "the-card",
         "who": "finch",
+        "takes": "fallen-card",
         "text": "Here it is. It's scratched. You can still read her name."
       },
       { "id": "home", "who": "odo", "text": "Then we can take her home." },

@@ -21,9 +21,9 @@ export const meetingBuilds = (
   content: Pick<Content, "companions">,
   meeting: Meeting,
 ): CharacterBuild[] =>
-  meeting.members.flatMap(({ companion, ...now }) => {
+  meeting.members.flatMap(({ companion, level, skills, loadout, equipment }) => {
     const known = content.companions.find((c) => c.id === companion);
-    return known ? [{ ...companionBuild(known), ...now }] : [];
+    return known ? [{ ...companionBuild(known), level, skills, loadout, equipment }] : [];
   });
 
 /** Every ready-made build: the presets of the player's character, then the companions. */
