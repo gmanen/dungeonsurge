@@ -592,6 +592,12 @@ the client needs to know something about the rules, add a query to `core`.
     work. The stage has them made while the game goes on in the old level
     (`shadersFor`) and changes at the start of a frame when all are there,
     but not as a fight breaks out (`Stage.tense`).
+  - `remembered.ts` (pure but for the storage it is given) keeps the level that
+    was found in `localStorage` (`dungeonsurge.quality.v1`), and the next visit
+    begins with it behind the cover. A day later a visit begins one level
+    better, so that one bad moment does not leave a good machine with a poor
+    picture; each try that fails doubles the wait, up to 16 days. A level asked
+    for in the address is not kept.
   - Getting ready (`Stage.prepare`, called by every screen through
     `ArenaRenderer.prepare` once its canvas is in place): shaders, textures and
     character models take seconds the first time, so they are made behind a

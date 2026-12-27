@@ -69,6 +69,15 @@ describe("the quality a machine can keep up with", () => {
     expect(game.went).toEqual([2, 3, 2]);
   });
 
+  it("keeps the coarsest picture only where it helps a good deal", () => {
+    const tenth = play((level) => ({ page: [70, 65, 50, 44][level]!, chip: 8 }));
+    tenth.go(120);
+    expect(tenth.went).toEqual([2, 3, 2]);
+    const third = play((level) => ({ page: [70, 65, 50, 33][level]!, chip: 8 }));
+    third.go(120);
+    expect(third.went).toEqual([2, 3]);
+  });
+
   it("goes back to the better picture where a simpler one does not help, and does not try again", () => {
     const game = play(stubborn);
     game.go(300);
