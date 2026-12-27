@@ -73,6 +73,7 @@ import {
   halve,
   putDown,
 } from "./joined.ts";
+import { rebuild } from "./builds.ts";
 import { assembled, hang, heroFiles, heroUrl, type Piece } from "./heroes.ts";
 import { speech } from "./speech.ts";
 import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
@@ -627,6 +628,10 @@ async function loadOne(
   // The first came to nothing: this one has all of its own.
   const share = shared?.first || from ? shared : null;
   const { scene, vrm, springs, pictures: unpacked } = await load(source, from !== null);
+  if (typeof source !== "string" && "build" in source && source.build) {
+    rebuild(scene, source.build);
+    springs?.setInitState();
+  }
   const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
   /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
   const sides: Array<{ mesh: Object3D; shows: string }> = [];

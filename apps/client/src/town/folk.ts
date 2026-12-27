@@ -86,13 +86,22 @@ export const peopled = (town: Town, folk: readonly Passer[]): Town => ({
   props: [...town.props, ...folk.map(({ at }) => ({ model: "someone", at, turn: 0 }))],
 });
 
-export function folkFigure({ hair, face, wears, colors, holds = [] }: TownFolk): PersonSpec {
+export function folkFigure({ face, build, tall, wears, colors, holds = [] }: TownFolk): PersonSpec {
   return {
     body: "human",
-    scale: 1,
+    scale: tall ?? 1,
     skin: colors.skin,
     colors: { main: colors.main, trim: colors.trim },
     gear: holds,
-    parts: { hair, face, ears: "round", armor: wears, fine: false, colors, passing: true },
+    parts: {
+      hair: face,
+      face,
+      build,
+      ears: face,
+      armor: wears,
+      fine: false,
+      colors,
+      passing: true,
+    },
   };
 }

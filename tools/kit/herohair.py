@@ -52,7 +52,7 @@ class Wig(Locks):
         p = self.over(*np.array(way, float).T)
         self.skins = [self.painted(wide / U / 2, lines, light, dark)]
         out = unit((p - CROWN) / REACH**2)
-        self.blade(p, wide, raw=True, up=spline(out, 40), fine=1.6, n=n, sides=8, **{"root": 0.7, "belly": 0.45, "tip": 0.04, "thick": 0.42, "cup": 0.25, **o})
+        self.blade(p, wide, raw=True, up=spline(out, 40), fine=1.6, n=n, **{"sides": 8, "root": 0.7, "belly": 0.45, "tip": 0.04, "thick": 0.42, "cup": 0.25, **o})
 
     def cap(self, wide=10.0, high=3.6):
         """The crown: the roots of all locks close over one small swell."""

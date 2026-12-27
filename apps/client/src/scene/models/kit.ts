@@ -1,24 +1,25 @@
 /**
  * Swappable characters: one file (`public/characters/people.glb`, built by
  * `tools/kit/build.py`) holds one skeleton and many parts: a head, ears,
- * faces, hairstyles and outfits. A character shows a few of them, dyed in its
+ * faces, hair and outfits. A character shows a few of them, dyed in its
  * own colours. The file is a VRM like the characters made in VRoid Studio, so
  * `character.ts` moves both the same way.
  */
 import type { Gait, StanceId } from "@dungeonsurge/content";
 import { CanvasTexture, SRGBColorSpace, type MeshStandardMaterial } from "three";
+import type { KitBuild } from "./builds.ts";
 import { dyeOnChip } from "./dyer.ts";
 
 export const KIT_FILE = "people";
 
-export const KIT_HAIR = ["tousled", "spiky", "ponytail", "flowing", "bob"] as const;
-export const KIT_FACES = ["calm", "bright", "stern"] as const;
-export const KIT_EARS = ["round", "pointed"] as const;
 export const KIT_ARMOR = ["plain", "cloth", "leather", "plate"] as const;
 export type KitArmor = (typeof KIT_ARMOR)[number];
 /** What the people of the town wear besides: "town:apron" is the shirt under an apron, "town:housework" the skirt under one. */
 export const KIT_TOWN = ["town:shirt", "town:apron", "town:skirt", "town:housework"] as const;
 export type KitWear = KitArmor | (typeof KIT_TOWN)[number];
+
+/** The heads in the file (`tools/kit/crowd.py`), of people met in the street: the name of the face brings ears and hair of its own. */
+export const KIT_CROWD = ["elder", "granny", "heavy", "matron", "lad", "lass"] as const;
 
 /** The end of the name of a face with closed eyes. */
 export const SHUT = ":shut";
@@ -51,6 +52,8 @@ export interface KitLook {
   close?: boolean | undefined;
   /** Painted at half the size, a quarter of the memory: for the many who are only ever seen in passing. */
   passing?: boolean | undefined;
+  /** Another build than the usual one: `builds.ts`. */
+  build?: KitBuild | undefined;
   hair: string;
   face: string;
   ears: string;
@@ -100,11 +103,8 @@ export function kitParts(look: KitLook): string[] {
       `outfit:${look.who}`,
     ];
   return [
-    "body",
-    `ears:${look.ears}`,
-    `face:${look.face}`,
+    ...["body", "ears", "face", "hair"].map((part) => `${part}:${look.face}`),
     `face:${look.face}${SHUT}`,
-    `hair:${look.hair}`,
     worn(look),
   ];
 }

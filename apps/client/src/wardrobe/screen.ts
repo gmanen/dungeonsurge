@@ -6,7 +6,8 @@
 import { createRng } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
 import { HELD } from "../scene/models/gear.ts";
-import { KIT_ARMOR, KIT_EARS, KIT_FACES, KIT_HAIR, type KitLook } from "../scene/models/kit.ts";
+import { KIT_BUILDS } from "../scene/models/builds.ts";
+import { KIT_ARMOR, KIT_CROWD, type KitLook } from "../scene/models/kit.ts";
 import { chanceLook, CLOTHS, EYES, FIRST_LOOK, HAIRS, SKINS } from "./looks.ts";
 import { createWardrobeView, ACTS, type Shot, type WardrobeView } from "./view.ts";
 
@@ -150,19 +151,17 @@ export function openWardrobe(root: HTMLElement, onBack: () => void): WardrobeScr
         ),
       ),
       row(
-        "Hair",
-        ...KIT_HAIR.map((s) => choice(s, look.hair === s, () => show({ ...look, hair: s }))),
+        "Head",
+        ...KIT_CROWD.map((f) => choice(f, look.face === f, () => show({ ...look, face: f }))),
+      ),
+      row(
+        "Build",
+        ...[undefined, ...KIT_BUILDS].map((b) =>
+          choice(b ?? "usual", look.build === b, () => show({ ...look, build: b })),
+        ),
       ),
       colorRow("Hair colour", "hair", HAIRS),
-      row(
-        "Face",
-        ...KIT_FACES.map((f) => choice(f, look.face === f, () => show({ ...look, face: f }))),
-      ),
       colorRow("Eyes", "eyes", EYES),
-      row(
-        "Ears",
-        ...KIT_EARS.map((e) => choice(e, look.ears === e, () => show({ ...look, ears: e }))),
-      ),
       colorRow("Skin", "skin", SKINS),
       row(
         "View",

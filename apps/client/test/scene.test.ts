@@ -47,9 +47,7 @@ import {
 import { MODEL_BONES } from "../src/scene/models/character.ts";
 import {
   KIT_ARMOR,
-  KIT_EARS,
-  KIT_FACES,
-  KIT_HAIR,
+  KIT_CROWD,
   creatureParts,
   kitParts,
   partNames,
@@ -1149,14 +1147,21 @@ describe("characters made of parts", () => {
   const wearing = (item: string, rarity: string) =>
     characterFigure(content, { ...somebody, equipment: [{ item, rarity, affixes: [] }] }).parts;
 
-  it("every hairstyle, face, pair of ears and armour that can be chosen is in the file", () => {
+  it("every armour that can be worn is in the file", () => {
     const names = partNames(kit);
     for (const armor of KIT_ARMOR)
       for (const fine of [false, true])
         expect(names).toEqual(expect.arrayContaining(kitParts({ ...FIRST_LOOK, armor, fine })));
-    for (const hair of KIT_HAIR) expect(names).toContain(`hair:${hair}`);
-    for (const face of KIT_FACES) expect(names).toContain(`face:${face}`);
-    for (const ears of KIT_EARS) expect(names).toContain(`ears:${ears}`);
+  });
+
+  it("whoever is met in the street has a head, ears, hair and a face that blinks of one name", () => {
+    const names = partNames(kit);
+    for (const face of KIT_CROWD) {
+      const parts = kitParts({ ...FIRST_LOOK, face, armor: "town:shirt" });
+      expect(parts).toHaveLength(6);
+      expect(parts).not.toContain("body");
+      expect(names).toEqual(expect.arrayContaining(parts));
+    }
   });
 
   it("the preset characters made of parts name parts that exist", () => {

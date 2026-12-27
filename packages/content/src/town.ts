@@ -73,6 +73,11 @@ export const FOLK_HOLDS = [
   "round-shield",
 ] as const;
 
+/** The heads there are for them, by age and build: each with ears, a face and hair of its own. */
+export const FOLK_FACES = ["elder", "granny", "heavy", "matron", "lad", "lass"] as const;
+/** What else than the usual build they may have. */
+export const FOLK_BUILDS = ["broad", "stooped"] as const;
+
 /** Somebody who lives here: one of the general bodies, dressed for the work. */
 const FolkSchema = z
   .strictObject({
@@ -84,8 +89,10 @@ const FolkSchema = z
     holds: z.array(z.enum(FOLK_HOLDS)).min(1).max(2).optional(),
     /** Walks there and back, by these places, instead of standing. */
     way: z.array(Place).min(1).optional(),
-    hair: z.string(),
-    face: z.string(),
+    face: z.enum(FOLK_FACES),
+    build: z.enum(FOLK_BUILDS).optional(),
+    /** How tall, beside most people: children do not work here, and nobody is a giant. */
+    tall: z.number().min(0.88).max(1.08).optional(),
     wears: z.enum([
       "plain",
       "cloth",
