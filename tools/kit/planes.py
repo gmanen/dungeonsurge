@@ -318,6 +318,17 @@ def seasoned():
 
 
 @lru_cache
+def upright():
+    """A knight of thirty: a long even face, straight sides down to a clear corner of the jaw, from there one straight line to a chin that is
+    narrow and level; a straight nose whose bridge begins at the brow, and a high forehead."""
+    out = [(0, 0.8), (0.45, 1.75), (0.9, 2.35), (1.7, 3.25), (2.6, 4.2), (3.8, 5.45), (5.5, 7.1), (7.2, 8.6), (8.8, 9.8), (11, 11.2), (14, 12.6), (18, 13.3), (24, 13.8), (29, 14.0), (33, 13.2), (36.5, 11.1), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.9), (0.4, 12.3), (1.0, 13.1), (2.0, 13.5), (3.6, 13.4), (6, 14.0), (9, 14.5), (12, 14.4), (15, 13.8), (18, 13.4), (19.6, 13.5), (22, 14.4), (26, 14.7), (31, 14.1), (36, 11.5), (39.6, 6.9), (41.3, 3.4), (42, 0.5)]
+    nose = [(10.6, 0), (11.4, 0.55), (12.2, 1.9), (12.9, 2.9), (13.6, 3.0), (14.5, 2.65), (16.0, 2.1), (17.8, 1.35), (19.4, 0.6), (21.4, 0)]
+    back = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6), (9, 9.8), (12, 12.4), (15, 14.0), (20, 15.6), (26, 16.0), (32, 14.9), (36.5, 12.0), (39.6, 8.0), (41.3, 4.2), (42, 0.6)]
+    return Planes(out, front, back, mouth=7.5, nose=13.3, round=1.92, rise=2.0, cheek=(5.0, 11.5), nosed=nose, free=True)
+
+
+@lru_cache
 def gaunt():
     """A man of thirty-five who forgets to eat: a long narrow face, cheekbones that stand out over hollow cheeks, a long jaw to a small blunt
     chin; a thin nose with a bend high up, and a low brow over deep eyes."""

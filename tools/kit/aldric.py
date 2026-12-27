@@ -9,20 +9,22 @@ import math
 import numpy as np
 
 import hale
+import planes
 import relief
-from body import CHIN, HEAD_Z, SHOULDER, angles, arm_radius, arm_z, boot_point, hand, leg, leg_x, on_torso, sleeve, trunk
+from body import CHIN, SHOULDER, angles, arm_radius, arm_z, boot_point, hand, leg, leg_x, on_torso, sleeve, trunk
 from drawn import pen, tone, under, wedge
 from hale import BELT, INSIDE, STEEL_WORN, panel
-from hair import Hair, scalp
-from heads import head
-from ilse import collar, shirt
+from herohair import Wig
+from ilse import MAIL, collar, shirt
+from planes import U
 from mesh import METALS, curve, smooth, spline, unit
-from outfits import D, Suit, boots, guige, legs, weave
+from outfits import D, TAU, Suit, boots, guige, legs, weave
 
 STEEL, STEEL_LOW, GOLD, GOLD_LOW = "#7f8b98", "#626d79", "#b98f42", "#80602f"
 THREAD, GROUND = "#c79b4a", "#7a5a2c"
 METALS.update((STEEL, STEEL_LOW, GOLD, THREAD))
 IVORY, IVORY_LOW = "#c9bda2", "#a3977f"
+HANGER = "#5a3d2c"
 HIDE, STRAP, TROUSERS, GLOVE, UNDER = "#322b2d", "#3d2b23", "#38363b", "#41332d", "#3a3538"
 SHADE, INK = (0.78, 0.73, 0.76), (0.56, 0.48, 0.48)
 LEG, UP = 1.050, 0.95 * 0.050
@@ -37,41 +39,57 @@ def _wide(y):
     return (np.array([1.10, 1, 1.12]) + chest * np.array([1, 0, 0.4])) * (1 - k) + np.array([1.0, 1, 1.0]) * k
 
 
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.178, 0.178, 0.172, 0.156, 0.137, 0.116, 0.108, 0.068, 0.036, 0.027])
+EAR = np.array([0.0800, CHIN + 0.0890, -0.0100])
+JAW = planes.under_chin(planes.upright, 0.0010, ends=(46, 14), lean=0.20, high=0.0130)
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+surface, _build, bare = planes.wearer(planes.upright, _wide, LEG, UP, hairline, breast=1.34)
+
+
 def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
+    """The neck of a man who wears a helmet all day."""
+    q = _build(p, worn)
     if not worn:
-        p = head(p, "lean")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    if not worn:
-        ahead = smooth(0.05, 0.075, p[..., 2]) * (y > 1.447)
-        g = lambda h0, sx, sh: np.exp(-((p[..., 0] / sx) ** 2) - ((y - 1.452 - h0) / sh) ** 2)
-        p[..., 0] *= 1 + 0.12 * np.exp(-(((y - 1.468) / 0.014) ** 2)) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
-        p[..., 2] += ahead * (0.0032 * g(0.076, 0.007, 0.010) + 0.0014 * g(0.012, 0.022, 0.012))
-        p[..., 0] *= 1 + 0.12 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
-
-
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.170, 0.170, 0.167, 0.155, 0.137, 0.117, 0.112, 0.07, 0.035, 0.026])
-
-
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    h = p[:, 1] - CHIN
-    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.38) | ((p[:, 1] < 1.445) & (np.abs(p[:, 0]) > 0.052))
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+        y = q[..., 1] - UP
+        k = smooth(1.33, 1.38, y) * smooth(1.470, 1.445, y)
+        q[..., 0] *= 1 + 0.13 * k
+        q[..., 2] = -0.018 + (q[..., 2] + 0.018) * (1 + 0.07 * k)
+    return q
 
 
 # --- plate ----------------------------------------------------------------------------------------------------------------
 
 
+def oak_leaf(at, way, long):
+    """The outline of an oak leaf, in metres: from its stalk at `at` along `way`, three round lobes on each side."""
+    t = np.linspace(0, 1, 34)
+    wide = long * 0.30 * np.sin(math.pi * t**0.8) ** 0.7 * (0.80 + 0.26 * np.sin(t * math.tau * 3.0 - 1.2))
+    d = np.array([math.cos(way), math.sin(way)])
+    n = np.array([-d[1], d[0]])
+    mid = np.asarray(at) + d * (t * long)[:, None]
+    return np.concatenate([mid + n * wide[:, None], (mid - n * wide[:, None])[::-1]]), [mid[2], mid[-4]]
+
+
+def twig(p, at, m=1):
+    """His sign, laid into the steel in gold: a twig of oak that climbs from the middle of the breast to the shoulder. `at`: (x, y) in metres to (u, v)."""
+    stem = spline(np.array([(0.006, 0.002), (0.034, 0.024), (0.072, 0.034), (0.116, 0.056)]) * [m, 1], 24)
+    leaves = [(3, 1.70, 0.044), (7, -0.55, 0.036), (11, 1.35, 0.050), (15, -0.50, 0.036), (19, 1.35, 0.040), (23, 0.45, 0.050)]
+    shapes = [oak_leaf(stem[i], a if m > 0 else math.pi - a, long) for i, a, long in leaves]
+
+    def draw(q):
+        side = unit(np.gradient(stem, axis=0))[:, ::-1] * [-1, 1] * np.linspace(0.0040, 0.0022, len(stem))[:, None]
+        q.poly([tuple(at(*c)) for c in np.concatenate([stem + side, (stem - side)[::-1]])], GOLD)
+        for edge, _ in shapes:
+            q.poly([tuple(at(*c)) for c in edge], GOLD)
+
+    relief.sewn(p, draw, 2.2, 0.0)
+    ribs = [[tuple(at(*c)) for c in mid] for _, mid in shapes]
+    relief.engraved(p, ribs, 3 / p.w, 1.4, 0.55)
+    return relief.engraved(p, [[tuple(at(*c)) for c in (*edge, edge[0])] for edge, _ in shapes], 2.5 / p.w, 1.0, 0.60)
+
+
 def breastplate(s):
-    p = s.patch(1400, 585, STEEL)
+    p = s.patch(1840, 700, STEEL)
     # The plate of the belly comes up to a point over the breast, and lies on it.
     edge = lambda u: 0.44 + 0.30 * np.abs(np.sin(np.clip((u - 0.5) / 0.23, -1, 1) * math.pi / 2)) ** 1.3
     front = lambda u: smooth(0.236, 0.244, u) * smooth(0.764, 0.756, u)
@@ -86,8 +104,11 @@ def breastplate(s):
     for m in (-1, 1):
         way = spline(np.array([(0.5 + m * 0.150, 0.075), (0.5 + m * 0.158, 0.20), (0.5 + m * 0.185, 0.34), (0.5 + m * 0.222, 0.43)]), 30)
         relief.engraved(p, [[tuple(q) for q in way]], 7 / p.w, 1.3, 0.62)
-    p.rect(0, 0, 1, 0.050, GOLD)
-    relief.engraved(p, [[(0, 0.066), (1, 0.066)], [(0, 0.925), (1, 0.925)]], 6 / p.w)
+    p.rect(0, 0, 1, 0.060, GOLD)
+    relief.engraved(p, [[(u - 0.0068, 0.033), (u, 0.013), (u + 0.0068, 0.033), (u, 0.053), (u - 0.0068, 0.033)] for u in np.linspace(0.012, 0.988, 42)], 5 / p.w, 1.2, 0.58)
+    # On the side that the strap of his shield leaves free.
+    twig(p, lambda x, y: (0.5 + x / 1.02, 0.395 - y / 0.315), -1)
+    relief.engraved(p, [[(0, 0.074), (1, 0.074)], [(0, 0.925), (1, 0.925)]], 6 / p.w)
     for u in (0.252, 0.748):  # where the front meets the back, under the arms
         relief.engraved(p, [[(u, 0.06), (u, 0.95)]], 7 / p.w, 1.6, 0.5)
         for v in (0.40, 0.62, 0.82):
@@ -97,6 +118,15 @@ def breastplate(s):
     for m in (0, 1):
         x = lambda u: u if m == 0 else 1 - u
         relief.engraved(p, [[(x(0.006), 0.10), (x(0.020), 0.40), (x(0.010), 0.90)], [(x(0.200), 0.30), (x(0.120), 0.56), (x(0.026), 0.62)]], 6 / p.w, 1.6, 0.55)
+    # Below the blades three laps slide over each other, so that he can bend.
+    for v in (0.68, 0.785, 0.89):
+        p.emboss(lambda a, b, v=v: (1.5 * smooth(-0.004, 0.004, b - v) - 0.75) * smooth(0.235, 0.228, np.minimum(a, 1 - a)))
+        relief.engraved(p, [[(0, v), (0.232, v)], [(0.768, v), (1, v)]], 6 / p.w, 1.1, 0.60)
+    # Where a lance went through once: a piece of darker steel over the hole, a rivet at each corner.
+    piece = np.array([(0.318, 0.655), (0.366, 0.640), (0.374, 0.775), (0.326, 0.800)])
+    p.poly([tuple(q) for q in piece], STEEL_LOW)
+    relief.engraved(p, [[tuple(q) for q in (*piece, piece[0])]], 5 / p.w, 1.6, 0.50)
+    relief.studs(p, [tuple(q + (piece.mean(0) - q) * 0.26) for q in piece], 0.0040, 2.2, STEEL_WORN)
     # Grooves fan out over the belly from the waist, longest in the middle.
     fan = [[(0.5 + 0.030 * k, 0.905), (0.5 + 0.044 * k, 0.79), (0.5 + 0.062 * k, 0.715 - 0.022 * abs(k) + 0.012 * k * k)] for k in (-3, -2, -1, 1, 2, 3)]
     relief.engraved(p, fan, 7 / p.w, 1.6, 0.60)
@@ -117,9 +147,12 @@ def breastplate(s):
     polished(s.part.chunks[m], 22, 81)
     strap, iron = s.plain(STRAP), s.plain(STEEL_WORN, "metal")
     for m in (1, -1):
-        s.strap([(33 * m, 1.346), (44 * m, 1.374), (90 * m, 1.402), (136 * m, 1.374), (147 * m, 1.346)], 0.030, 0.006, 0.040, strap, n=16)
+        s.strap([(29 * m, 1.322), (35 * m, 1.350), (46 * m, 1.376), (90 * m, 1.402), (134 * m, 1.376), (145 * m, 1.350), (151 * m, 1.322)], 0.030, 0.006, 0.040, strap, n=16)
         at, f = on_torso(35 * m * D, 1.349, 0.046)
         s.buckle(at, f, 0.017, 0.014, iron, trunk, 0.0030)
+        for a in (30, 150):  # each end is riveted to the plate
+            at, f = on_torso(a * m * D, 1.329, 0.047)
+            s.knob(at, f, 0.0062, iron, trunk)
 
 
 def shoulders(s):
@@ -164,6 +197,9 @@ def arms(s):
     g = at + np.stack([k * half, rr * np.cos(around + math.pi / 2), rr * np.sin(around + math.pi / 2)], -1)
     bend = lambda v: {"leftUpperArm": np.full(len(v), 0.5), "leftLowerArm": np.full(len(v), 0.5)}
     s.part.sheet(g, 0.006, q, bend, away=at, lining_patch=s.plain(INSIDE))
+    b = (np.linspace(92, 268, 13) + 180 - 35) * D  # a strap in the bend of the arm holds it
+    out = np.stack([b * 0, np.cos(b + math.pi / 2), np.sin(b + math.pi / 2)], 1)
+    s.band(at + out * (r + 0.001), out, 0.017, 0.004, s.plain(STRAP), bend)
     leather = s.patch(180, 180, GLOVE).shade(lambda u, v: 1.05 - 0.2 * np.abs(u - 0.5))
     hand(s.part, leather, 0.0022)
     steel = s.plain(STEEL, "metal")
@@ -203,10 +239,9 @@ def tabard(s, lo, hi, long, off, seed, folds):
 
 
 def skirts(s):
-    k = s.patch(900, 330, UNDER)
-    weave(k, 53, 0.02)
-    tone(k, [wedge(c, 0.10, c + 0.01, 1.0, 0.035) for c in np.linspace(0.04, 0.96, 13)], SHADE)
-    panel(s, -180, 180, 0.330, 0.006, k, s.plain("#2a262a"), thick=0.005)
+    # The skirt of his mail comes out below the steel.
+    k = relief.mail(s.patch(800, 250, MAIL), 54, 22, 0.42)
+    panel(s, -180, 180, 0.330, 0.006, k, s.plain("#2a262a"), thick=0.005, folds=(-0.80, -0.42, 0.42, 0.80))
     # Steel over the hips, two plates at each side that slide over each other.
     for m in (1, -1):
         for lo, hi, long, off, seed in ((88, 146, 0.235, 0.018, 1), (34, 96, 0.250, 0.024, 2)):
@@ -227,6 +262,23 @@ def ridged(p):
     relief.engraved(p, [[(0.5 + m * 0.10, 0.86), (0.5 + m * 0.125, 0.55), (0.5 + m * 0.20, 0.27)] for m in (-1, 1)], 5 / p.w, 1.5, 0.60)
     relief.engraved(p, [[(0.5 - x, y - 0.10), (0.5, y), (0.5 + x, y - 0.10)] for x, y in ((0.30, 0.20), (0.33, 0.165))], 5 / p.w, 1.4, 0.6)
     return relief.engraved(p, [[(0.5 + m * 0.040, 0.22), (0.5 + m * 0.040, 0.90)] for m in (-1, 1)], 6 / p.w, 1.3, 0.62)
+
+
+def greave(p):
+    """Below the knee: a border of gold with diamonds, and the marks of what hit it."""
+    ridged(p)
+    p.rect(0, 0.012, 1, 0.078, GOLD)
+    relief.engraved(p, [[(0, 0.090), (1, 0.090)]], 6 / p.w)
+    relief.engraved(p, [[(u - 0.018, 0.046), (u, 0.022), (u + 0.018, 0.046), (u, 0.070), (u - 0.018, 0.046)] for u in np.linspace(0.08, 0.92, 15)], 4 / p.w, 1.2, 0.58)
+    relief.dents(p, [(0.62, 0.44, 0.045), (0.34, 0.66, 0.040), (0.70, 0.78, 0.035)], 1.4)
+    return relief.engraved(p, [[(0.60, 0.50), (0.71, 0.57)], [(0.63, 0.49), (0.70, 0.53)], [(0.29, 0.72), (0.36, 0.69)]], 3 / p.w, 1.4, 0.58)
+
+
+def cupped(p):
+    """The cup of the knee: ridges spread from its point like the ribs of a shell."""
+    relief.fluted(p, [[(0.5 + 0.030 * k, 0.86), (0.5 + 0.105 * k, 0.16 + 0.030 * abs(k))] for k in (-3, -2, -1, 0, 1, 2, 3)], 0.026, 2.4)
+    p.rect(0, 0.90, 1, 1, GOLD)
+    return relief.engraved(p, [[(0, 0.885), (1, 0.885)]], 6 / p.w)
 
 
 def polished(chunk, rows, cols):
@@ -250,6 +302,32 @@ def tooling(b):
         n = round((hi - lo) / 0.0419)
         relief.studs(b, [(lo + (hi - lo) * (i + 0.5) / n, 0.5) for i in range(n)], 0.0060, 2.2, GOLD)
     return b
+
+
+def frog(s):
+    """What his sword hangs in, at his left: a broad tongue of leather over the belt, and a loop round the scabbard close under the guard."""
+    hips = lambda v: {"hips": np.ones(len(v))}
+    mouth, f = on_torso(72 * D, BELT + 0.060, 0.092)
+    s.bones["belt"] = ("hips", tuple(map(float, mouth - [0.0238, 0.1120, 0.0359])))  # scene/figure.ts (hangAtHip) puts the scabbard's mouth there
+    s.bones["frog"] = ("hips", tuple(map(float, mouth)))  # the loop turns there with the scabbard
+    d = unit(np.array([0.30, -0.84, -0.42]))
+    out = unit(f[2] - (f[2] @ d) * d)
+    side = np.cross(d, out)
+    hide = s.patch(150, 220, HANGER)
+    relief.tooled(hide, "#a58a68", 0.14)
+    top = [on_torso(73 * D, BELT + y, o)[0] for y, o in ((-0.026, 0.034), (0.022, 0.034), (0.038, 0.048), (0.028, 0.062), (0.006, 0.066), (-0.026, 0.064))]
+    s.band(np.array(top), np.vstack([[f[2]], [unit(f[2] + [0, 0.6, 0])], [[0, 1.0, 0]], [unit(f[2] + [0, 0.8, 0])], np.repeat(f[2][None], 2, 0)]), 0.062, 0.005, hide, hips, whole=True)
+    loop = lambda v: {"frog": np.ones(len(v))}
+    a = np.linspace(0, math.tau, 25)
+    iron = s.plain(STEEL_WORN, "metal")
+    for down in (0.036, 0.074):
+        c = mouth + d * down
+        ring_ = np.cos(a)[:, None] * side * 0.0500 + np.sin(a)[:, None] * out * 0.0235
+        s.band(c + ring_, unit(ring_), 0.020, 0.0040, s.plain(HANGER), loop)
+        for m in (-1, 1):
+            s.part.blob(c + out * 0.0265 + side * 0.020 * m, (0.0048, 0.0048, 0.0030), iron, loop, axes=np.stack([side, d, out]), n=6)
+    # The tongue holds on to both bands.
+    s.band(np.array([mouth - out * 0.026 + d * x for x in (0.010, 0.050, 0.092)]), np.repeat(out[None], 3, 0), 0.046, 0.004, s.plain(HANGER), loop)
 
 
 def outfit():
@@ -277,14 +355,14 @@ def outfit():
     skirts(s)
     breastplate(s)
     hale.belt(s, tooling)
+    frog(s)
     arms(s)
     steel = lambda p: relief.plated(p, 0.035, seed=p.h, dent=3)
     hale.forearms(s, STEEL, face=steel)
-    hale.shins(s, STEEL, face=lambda p: ridged(steel(p)))
+    hale.shins(s, STEEL, face=lambda p: (cupped if p.h < p.w else greave)(steel(p)))
     guige(s, "#5a3d2c", "#38251b", s.plain(STEEL_WORN, "metal"), "#a58a68")
     shoulders(s)
     collar(s)
-    s.bones["belt"] = ("hips", (0.228, 0.935, 0.020))  # where the sword hangs, clear of the steel at his hip
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
@@ -292,48 +370,41 @@ def outfit():
 
 
 def hair():
-    """Parted at his left and brushed over: a few large locks, each with its own point, that lift off the head at the ends."""
-    h = Hair("hair:aldric", 9, ring=0.192, cap=0.78).cap(0.007, line=hairline).drawn(182, 8, lift=26)
-    how = dict(root=0.42, belly=0.42, thick=0.34, cup=0.26, fine=1.2, n=18, sides=8)
-    part = 20
-    # The nape: short points that turn up at the collar.
-    for i, a in enumerate((112, 138, 163, 188, 213, 238)):
-        k = (-1) ** i
-        h.blade([(a, 0.140, 0.006), (a + 2 * k, 0.096, 0.017), (a + 5 * k, 0.056, 0.017), (a + 12 * k, 0.022 + 0.010 * (i % 2), 0.036)], 0.027, skin=(3, 2)[i % 2], **how)
-    # Behind: large locks out of the crown, one over the other, that end at different heights.
-    for i, (a, turn, end, w) in enumerate(((104, 14, 0.094, 0.034), (132, -12, 0.070, 0.036), (160, 14, 0.084, 0.036), (190, -14, 0.066, 0.037), (218, 13, 0.082, 0.036), (250, -12, 0.092, 0.034))):
-        h.blade([(a, 0.228, 0.006), (a - turn * 0.4, 0.192, 0.024), (a - turn * 0.2, 0.140, 0.026), (a + turn, end, 0.042)], w, skin=(2, 3, 0, 2, 3, 2)[i], **how)
-    # From the parting over to the right: three broad ones, the last lifts over the ear.
-    for i, (a1, high, low, w, skin) in enumerate(((-118, 0.200, 0.118, 0.035, 2), (-92, 0.196, 0.092, 0.034, 0), (-68, 0.194, 0.098, 0.030, 3))):
-        h.blade([(part + 6, 0.236, 0.008), (part - 34 - 6 * i, 0.232, 0.028), (a1 + 20, high, 0.031), (a1, (high + low) / 2, 0.024), (a1 - 14, low, 0.044)], w, skin=skin, **{**how, "n": 28})
-    # And to the left.
-    for i, (a1, high, low, w, skin) in enumerate(((104, 0.196, 0.104, 0.032, 1), (80, 0.190, 0.090, 0.029, 2), (60, 0.190, 0.112, 0.023, 0))):
-        h.blade([(part + 12, 0.236, 0.008), (part + 26, 0.228, 0.022), (a1 - 12, high, 0.026), (a1, (high + low) / 2, 0.020), (a1 + 12, low, 0.040)], w, skin=skin, **{**how, "n": 26})
-    # Over the brow: one great lock that rises from the parting and comes down past the temple, one that lies on it and
-    # ends over the right eye, one short one that falls the other way.
-    h.blade([(part + 2, 0.224, 0.006), (4, 0.227, 0.030), (-20, 0.200, 0.040), (-42, 0.158, 0.036), (-50, 0.098, 0.036)], 0.031, skin=1, **{**how, "n": 30})
-    h.blade([(part + 1, 0.216, 0.006), (12, 0.216, 0.032), (-6, 0.190, 0.042), (-21, 0.150, 0.034), (-17, 0.104, 0.028)], 0.0225, skin=0, **{**how, "n": 28})
-    h.blade([(part + 4, 0.214, 0.006), (28, 0.210, 0.031), (38, 0.174, 0.034), (43, 0.136, 0.028), (38, 0.098, 0.030)], 0.0215, skin=2, **{**how, "n": 26})
-    h.blade([(part, 0.210, 0.006), (18, 0.204, 0.033), (6, 0.174, 0.036), (10, 0.126, 0.026)], 0.0130, skin=3, **how)
-    # The crown, where all of them begin; the middle one ends in a tuft that stands off.
-    for x, w, skin, off in ((-0.032, 0.027, 2, 0.0), (0.032, 0.027, 1, 0.0), (0.002, 0.028, 0, 0.012)):
-        h.blade([[x * 0.6 + 0.014, CHIN + 0.236, 0.046], [x + 0.004, CHIN + 0.2475, -0.006], [x, CHIN + 0.238, -0.062], [x * 1.3, CHIN + 0.208, -0.108], [x * 1.6, CHIN + 0.158, -0.126 - off]], w, raw=True, up=[x * 4, 1.0, -0.5], skin=skin, **how)
-    # Behind the fringe the hair rises in short locks from its line, or the scalp would show there as a band.
-    for i, a in enumerate((-30, -17, -5, 7, 18, 28, 38, 48, 57)):
-        low, m = float(hairline(abs(a))), 1 if a > 20 else -1
-        h.blade([(a, low - 0.004 - 0.003 * (i % 2), 0.002), (a + m * 4, low + 0.016, 0.012), (a + m * 10, low + 0.036, 0.015), (a + m * 16, low + 0.052, 0.006)], 0.0150, skin=2 + i % 2, straight=(0.5, 1.0), **{**how, "root": 0.12, "belly": 0.45, "tip": 0.4, "n": 12, "sides": 6})
-        h.made.pop()
-    h.wisps([(-50, 0.026), (-34, 0.020), (30, 0.020), (50, 0.026)], hairline, lean=6)
-    # Before the ears.
-    for m in (-1, 1):
-        h.blade([(m * 60, 0.172, 0.005), (m * 71, 0.132, 0.018), (m * 74, 0.092, 0.014), (m * 68, 0.052, 0.016)], 0.0135, skin=3, **how)
-    # Narrower ones that lie over the joins behind.
-    for i, (a, turn, end) in enumerate(((118, 12, 0.084), (147, -10, 0.062), (176, 12, 0.078), (204, -12, 0.058), (234, 11, 0.080))):
-        h.blade([(a, 0.204, 0.028), (a - turn * 0.4, 0.166, 0.034), (a - turn * 0.1, 0.122, 0.035), (a + turn, end, 0.050)], 0.0130, skin=(1, 3, 0)[i % 3], **{**how, "sides": 6})
-    h.points().loose([
-        ([(16, 0.214, 0.036), (0, 0.202, 0.046), (-14, 0.166, 0.046), (-10, 0.122, 0.038)], 0.8),
-        ([(122, 0.140, 0.036), (130, 0.096, 0.044), (142, 0.058, 0.058)], 0.8),
-        ([(-118, 0.140, 0.036), (-128, 0.092, 0.046), (-140, 0.052, 0.058)], 0.8),
-        ([(176, 0.070, 0.024), (180, 0.034, 0.034), (170, 0.004, 0.050)], 0.8),
-    ])
+    """Golden, parted on his left and combed, no lock out of its place: broad waves over the brow to both sides, over the tops of the ears, to the collar."""
+    h = Wig("aldric", 9, [33.5, 32, 28.5, 23, 19, 11, 5.0, 3.0], base=200, ground=172, head=planes.upright())
+    h.nape(((174, 0.6, 2.8), (156, 1.2, 2.8), (138, 2.4, 2.7), (120, 8.0, 2.5), (108, 19.0, 2.2)), before=13.0)
+    h.fringe(192, ((9.0, 35.0, 1.8), (4.6, 32.0, 2.0), (11.6, 33.2, 1.6), (13.6, 30.6, 1.6), (0.4, 33.0, 2.2), (-4.4, 31.4, 2.2), (-9.0, 32.0, 2.2), (-13.0, 29.4, 2.0), (15.0, 27.6, 1.8)))
+    # Behind, cut in steps: a layer close to the neck, over it a longer one whose ends turn up above the collar.
+    was, h.base = h.base, 186
+    for a, end, w in ((180, -1.0, 3.2), (161, 0.8, 3.0), (-162, 0.0, 3.0), (142, -0.4, 3.0), (-143, 1.8, 3.0), (123, 4.4, 2.8), (-124, 3.0, 2.8)):
+        h.put([(a, 26, 0.2), (a, 15, 0.8), (a * 0.99, end + 5, 0.9), (a * 0.965, end, 2.4)], w, 1, None, belly=0.5, whorl=False, root=0.8, tip=1.1)
+    h.base = was
+    for a, end, w, light in ((-173, 9.4, 4.1, 0), (161, 12.6, 4.0, 1), (-147, 13.4, 4.0, 1), (137, 9.8, 4.0, 0), (-122, 11.2, 3.4, 0), (114, 15.0, 3.3, 1)):
+        h.put([(a * 0.95, 41, 0.6), (a * 0.98, 34, 1.3), (a, 24, 1.9), (a * 0.99, end + 5, 2.0), (a * 0.95, end, 4.9)], w, 2, (0.38, 0.05) if light else None, belly=0.44, tip=1.2)
+    for a, end, w, to in ((172, 17.4, 2.0, -7), (-156, 19.6, 2.0, 6)):
+        h.put([(a, 33, 0.9), (a, 28, 2.1), (a + to * 0.4, end + 5, 2.7), (a + to, end, 5.0)], w, 1, None, whorl=False, root=0.4, belly=0.42, tip=1.2)
+    # The sides, in one wave over the top of the ear.
+    for a, end, w, light in ((-92, 17.0, 3.2, 1), (90, 18.0, 3.2, 0)):
+        m = 1 if a > 0 else -1
+        h.put([(a * 0.86, 41, 1.0), (a * 0.94, 35.5, 3.0), (a, 28, 3.6), (a + 6 * m, 22, 3.0), (a + 14 * m, end, 4.4)], w, 2, (0.44, 0.05) if light else None, 0.7, belly=0.48, tip=1.2)
+    h.cap(9.0, 1.8)
+    # Over the crown to the back, where the locks of the brow begin, or there would be a step behind them.
+    for way, wide, light in (
+        ([(-0.36, 44, 1.2), (-0.46, 62, 2.5), (-0.56, 90, 2.4), (-0.58, 130, 1.4)], 0.062, 0),
+        ([(0.44, 46, 1.2), (0.52, 64, 2.4), (0.58, 92, 2.4), (0.57, 130, 1.4)], 0.060, 1),
+        ([(-0.04, 44, 1.6), (-0.12, 62, 2.6), (-0.22, 92, 2.5), (-0.30, 138, 1.4)], 0.066, 1),
+        ([(0.22, 46, 1.6), (0.24, 64, 2.5), (0.24, 94, 2.3), (0.18, 142, 1.3)], 0.056, 0),
+    ):
+        h.swept(way, wide, (0.46, 0.05) if light else None, n=20, root=0.7, belly=0.45, tip=0.10, thick=0.34)
+    for path, w, lines, light in (
+        # To his right: the longest one first, each shorter one lies on it.
+        ([(5, 41, 1.8), (-3.0, 38.4, 4.2), (-11.4, 33.6, 4.4), (-16.4, 26.6, 3.5), (-18.2, 18.6, 3.1), (-18.0, 13.0, 3.5)], 2.9, 2, (0.40, 0.05)),
+        ([(6, 41, 1.8), (0.4, 38.2, 4.6), (-7.0, 34.4, 5.0), (-12.8, 28.6, 4.3), (-14.8, 22.0, 3.5)], 2.9, 2, None),
+        ([(7, 41, 1.8), (4.0, 38.0, 4.8), (-1.6, 34.8, 5.6), (-7.4, 30.0, 4.8), (-9.6, 24.6, 3.4)], 2.6, 2, (0.46, 0.05)),
+        ([(8, 41, 1.8), (6.4, 37.6, 4.4), (3.6, 34.2, 4.9), (0.4, 30.4, 4.2), (-0.8, 26.8, 3.0)], 1.6, 1, None),
+        # To his left.
+        ([(8, 41, 1.8), (13.0, 37.4, 3.8), (16.6, 31.6, 3.8), (18.0, 24.6, 3.4), (18.0, 16.4, 3.6)], 2.7, 2, (0.42, 0.05)),
+        ([(9, 41, 1.8), (11.0, 37.2, 4.0), (13.8, 32.6, 4.2), (15.2, 27.4, 3.6), (14.6, 23.0, 3.0)], 2.1, 1, None),
+    ):
+        h.put(path, w, lines, light, front=True, tip=1.2)
     return h
