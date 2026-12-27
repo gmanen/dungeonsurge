@@ -439,6 +439,7 @@
     "scenes": ["storage-corner", "barrel-row"],
     "furniture": [
       { "prop": "cook-fire", "at": { "q": 3, "r": -3 } },
+      { "prop": "hanging-stores", "at": { "q": 4, "r": -3 } },
       { "prop": "set-table", "at": { "q": 2, "r": -3 } },
       { "prop": "bench", "at": { "q": 1, "r": -2 } },
       { "prop": "stool", "at": { "q": 2, "r": -2 } },
@@ -487,14 +488,15 @@
     "shapes": ["chamber", "hall", "fan", "slant", "corner", "annex", "notched"],
     "scenes": ["tomb-row"],
     "furniture": [
+      { "prop": "broken-wall", "at": { "q": 2, "r": -5 } },
       { "prop": "burial-arch", "at": { "q": 4, "r": -5 } },
-      { "prop": "rubble", "at": { "q": 3, "r": -3 } },
+      { "prop": "sarcophagus", "at": { "q": 3, "r": -3 } },
       { "prop": "heap", "at": { "q": 4, "r": -3 } },
-      { "prop": "sarcophagus", "at": { "q": 2, "r": -4 } },
-      { "prop": "urns", "at": { "q": 1, "r": -4 } },
+      { "prop": "rubble", "at": { "q": 2, "r": -4 } },
+      { "prop": "urns", "at": { "q": 1, "r": -3 } },
       { "prop": "statue", "at": { "q": 4, "r": -1 } },
       { "prop": "many-candles", "at": { "q": 3, "r": -4 } },
-      { "prop": "many-candles", "at": { "q": 1, "r": -3 } },
+      { "prop": "many-candles", "at": { "q": 1, "r": -4 } },
       { "prop": "bones", "at": { "q": 2, "r": -2 } }
     ]
   },
@@ -542,11 +544,11 @@
       { "prop": "rat-heap", "at": { "q": 3, "r": -3 } },
       { "prop": "rat-heap", "at": { "q": 4, "r": -4 } },
       { "prop": "pallet", "at": { "q": 2, "r": -4 } },
-      { "prop": "stool", "at": { "q": 2, "r": -2 } },
-      { "prop": "bones", "at": { "q": 3, "r": -2 } },
-      { "prop": "bones", "at": { "q": 4, "r": -3 } },
-      { "prop": "great-brazier", "at": { "q": 2, "r": -3 } },
-      { "prop": "crate-lantern", "at": { "q": 4, "r": -2 } },
+      { "prop": "great-brazier", "at": { "q": 2, "r": -2 } },
+      { "prop": "rat-cages", "at": { "q": 3, "r": -2 } },
+      { "prop": "bones", "at": { "q": 2, "r": -3 } },
+      { "prop": "crate-lantern", "at": { "q": 4, "r": -3 } },
+      { "prop": "stool", "at": { "q": 4, "r": -2 } },
       { "prop": "sack", "at": { "q": 3, "r": -4 } }
     ]
   },

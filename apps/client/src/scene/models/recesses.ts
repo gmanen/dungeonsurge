@@ -228,6 +228,8 @@ const WEBBED_ARCH: PropModel = {
 };
 
 export const RECESS_MODELS: Record<string, PropModel> = {
+  /** A bricked-up doorway, knocked through from the other side (tools/props/cellars.py). */
+  "broken-wall": { wall: true, build: (b) => void b.worn("broken-wall") },
   /** Candles on two worn steps, for whoever is remembered here. */
   "candle-recess": {
     wall: true,

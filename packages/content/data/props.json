@@ -1065,5 +1065,53 @@
     "interests": ["containers"],
     "glyph": "◒",
     "color": "#e2ab3e"
+  },
+  {
+    "id": "hanging-stores",
+    "name": "hanging stores",
+    "description": "Hams, sausages, garlic, a pot. Nothing here was bought.",
+    "lines": [
+      "Hams, sausages, garlic, a pot. Nothing here was bought.",
+      "The butcher's mark is still on the big one.",
+      "Hung high, because of the rats. The other rats."
+    ],
+    "model": "hanging-stores",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "╤",
+    "color": "#b8704a"
+  },
+  {
+    "id": "rat-cages",
+    "name": "wicker cages",
+    "description": "Small cages, woven with care. One stands open.",
+    "lines": [
+      "Small cages, woven with care. One stands open.",
+      "It could leave. It has looked at the bowl, and stays.",
+      "Somebody has lined them with straw, and changed it this morning."
+    ],
+    "model": "rat-cages",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "▦",
+    "color": "#c0924e"
+  },
+  {
+    "id": "broken-wall",
+    "name": "broken wall",
+    "description": "A doorway, bricked up and knocked through again. The bricks lie on this side.",
+    "lines": [
+      "The bricks lie on this side.",
+      "Good mortar, laid in a hurry. It did not hold.",
+      "Behind it there is a narrow dark place, and nobody in it."
+    ],
+    "model": "broken-wall",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["stones"],
+    "glyph": "∩",
+    "color": "#a07250"
   }
 ]
