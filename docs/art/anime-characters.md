@@ -1253,6 +1253,9 @@ What Veska, short hair and scales, taught:
 ### What Mother Anselma, an old face and a fringe, taught
 
 - **An old woman's age is in the shape** (`tender`): hollows below the cheekbones, cheeks that lie low and soft, lips drawn in, so that chin and nose come forward. The lines stay few. The chin stays small.
+- **From the front, age is in the eyes and the outline:** smaller eyes, a fold of the upper lid that sinks over the outer corner (`hood`), short lashes, thin grey brows (`ash`), and a soft bend in the outline where the cheek hangs beside the mouth. With smooth cheeks and a girl's eyes she looked forty, whatever her profile said.
+- Shade under a cheekbone is a thin slanting stroke, melted a little at its edge. A flat patch looks like a smudge, and one that reaches the outline spills over it.
+- Grey hair in warm light needs a cool grey for its colour. A brownish one reads as blonde.
 - Brows that fall towards the nose look stern from above, however kind they are from in front. Raise their inner ends (`EYES["motherly"]`) and look from the game's camera.
 - **A fringe is thread beside thread** (`fringe` in `anselma.py`): about a centimetre apart, blunt at the end, not quite equally long, every third one darker. Thick ones that taper look like teeth.
 - **A border is sewn on:** two cords, and between them a stem that winds with a leaf in each bend, all as thick as thread really lies.
