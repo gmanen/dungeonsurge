@@ -1192,6 +1192,7 @@ What Shade, straight black hair and grey wool, taught:
 Six heads (`tools/kit/crowd.py`): `elder`, `granny`, `heavy`, `matron`, `lad`, `lass`. The name goes where a face is named, and brings the head, the ears and the hair with it.
 
 - **Age and sex are in the outline.** From the game's camera a face is a few pixels: a beard, a bun, a moustache, hair on the shoulder, a tail say who it is. White hair on a boy's head stays a boy.
+- **A woman ages in her face too**, not in her hair alone: smaller eyes, a fold from the nose past the mouth, a fan at the corners of the eyes, cheeks that sink and lie soft along the jaw (`aged`, `settled` in `faces.py`). The strokes are twice as wide as on a companion, or they are gone from the game's camera.
 - **Half the net is enough**: 41 points round a head instead of 65, locks of nine rows, a picture of 512 for the hair. With its hair such a head has 9,500 to 12,200 triangles, where the older ones have 24,000 to 28,000.
 - **They fit every town outfit**, for a head changes nothing below the collar. A build of the body must leave what lies above it alone.
 - **Eyes for many people have no colour of their own** (`any-…` in `faces.py`): the second light in the eyes of a companion is fixed and shows through another dye.

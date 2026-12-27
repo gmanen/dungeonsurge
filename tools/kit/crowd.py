@@ -22,8 +22,8 @@ from planes import U
 
 @lru_cache
 def granny():
-    """Past seventy: a round skull, cheeks that have sunk towards a small soft chin, a nose that has gone on growing."""
-    jaw = (1.6, 2.9, 3.8, 5.2, 6.5, 8.0, 9.7, 10.8, 11.5, 12.3, 12.9)
+    """Past seventy: a round skull, cheeks that have sunk and lie soft along the jaw, a small chin, a nose that has gone on growing."""
+    jaw = (1.6, 2.9, 3.9, 5.5, 6.9, 8.5, 10.0, 10.8, 11.2, 11.9, 12.8)
     front = [(0, 10.5), (0.4, 11.9), (1.0, 12.7), (2.0, 13.1), (3.6, 13.2), (6, 13.7), (9, 14.4), (12, 14.4), (15, 13.6)]
     nose = [(10.0, 0), (10.9, 0.7), (11.8, 1.9), (12.6, 2.75), (13.4, 2.8), (14.6, 2.3), (16.2, 1.6), (18.2, 1.0), (20.2, 0.4), (22.4, 0)]
     return heroes.head(jaw, front, 13.8, mouth=7.2, nose=13.0, round=1.90, rise=0.8, cheek=(5.0, 11.0), nosed=nose, breadth=1.5)
@@ -41,7 +41,7 @@ def heavy():
 @lru_cache
 def matron():
     """A woman of forty-five: full cheeks over a round, settled jaw, a straight nose."""
-    jaw = (2.0, 3.4, 4.4, 5.9, 7.3, 9.1, 11.1, 12.2, 12.8, 13.3, 13.5)
+    jaw = (2.0, 3.5, 4.6, 6.3, 7.9, 9.8, 11.8, 12.8, 13.3, 13.6, 13.7)
     front = [(0, 10.7), (0.4, 12.1), (1.0, 12.8), (2.0, 13.3), (3.6, 13.6), (6, 14.2), (9, 14.7), (12, 14.6), (15, 13.6)]
     nose = [(9.8, 0), (11.0, 0.45), (11.9, 1.35), (12.6, 2.35), (13.2, 2.65), (14.1, 2.30), (15.4, 1.70), (17.2, 1.10), (19.4, 0.5), (22, 0)]
     return heroes.head(jaw, front, 13.7, mouth=7.2, nose=13.0, round=1.92, rise=0.8, nosed=nose)

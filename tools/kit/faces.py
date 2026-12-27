@@ -718,6 +718,9 @@ EYES["direct"] = {
 }
 # The same eyes for many people: the light below in them has the colour of the dye, not one of its own.
 EYES |= {f"any-{k}": {**EYES[k], "second": "#dfe8ee", "dyed": GLASS} for k in ("patient", "kindly", "tender")}
+# Smaller for a woman of seventy, the lid heavy and the lashes thin; a little smaller and calmer for one of forty-five.
+EYES["any-old"] = {**EYES["any-kindly"], "size": 0.0204, "heavy": 40}
+EYES["any-calm"] = {**EYES["any-kindly"], "size": 0.0230}
 # What a face can show besides its everyday look. `lid`: how far the upper lid comes down, `rise` the lower one up;
 # `brows` as in FACES; `squeeze`: which eye is pressed shut, 1 her left, -1 her right, 2 both.
 MOODS = {
@@ -767,9 +770,9 @@ FACES = {
     "she-bold": dict(lit=0.8, x=0.0394, y=0.0935, eyes="direct", mouth="soft", deep=dict(), smile=0.0032, wide=1.35, nose="drawn", brows=(6, 10, 2), blush=0.14),
     # Whoever is met in the street, by the dozen (crowd.py).
     "elder": dict(x=0.0380, y=0.0940, eyes="any-patient", mouth="calm", deep=dict(rise=14), smile=0.0020, wide=1.4, nose="strong", brows=(-8, 12, 10), blush=0.0, lines="weathered"),
-    "granny": dict(x=0.0380, y=0.0935, eyes="any-kindly", mouth="soft", deep=dict(rise=20), smile=0.0036, wide=1.25, nose="drawn", brows=(10, 22, 20), blush=0.16, lines="kind"),
+    "granny": dict(x=0.0380, y=0.0935, eyes="any-old", mouth="soft", deep=dict(lid=6, rise=30), smile=0.0042, wide=1.22, nose="strong", brows=(-6, 26, 24), blush=0.08, broad=1.1, lines="aged"),
     "heavy": dict(x=0.0382, y=0.0940, eyes="frank", mouth="calm", deep=dict(rise=16), smile=0.0022, wide=1.45, nose="strong", brows=(4, 12, 6), blush=0.10, broad=1.35),
-    "matron": dict(x=0.0388, y=0.0935, eyes="any-tender", mouth="soft", deep=dict(rise=8), smile=0.0030, wide=1.30, nose="drawn", brows=(6, 10, 6), blush=0.18),
+    "matron": dict(x=0.0388, y=0.0935, eyes="any-calm", mouth="soft", deep=dict(lid=6, rise=16), smile=0.0030, wide=1.32, nose="drawn", brows=(2, 12, 10), blush=0.16, lines="settled"),
     "lad": dict(x=0.0392, y=0.0935, eyes="hopeful", mouth="still", deep=dict(), smirk=0.0026, wide=1.45, nose="strong", brows=(-4, 14, 6), blush=0.08),
     "lass": dict(x=0.0398, y=0.0932, eyes="dewy", mouth="soft", deep=dict(), smile=0.0030, wide=1.20, nose="drawn", brows=(-4, 10, 6), blush=0.26),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
@@ -1245,6 +1248,24 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
             c.lay(c.shape(stroke([(m * 0.0118, 0.0690), (m * 0.0148, 0.0648), (m * 0.0128, 0.0606), (m * 0.0084, 0.0600)], [0.0003, 0.0021, 0.0019, 0.0003])), (84, 84, 84), SKIN, 0.95)
         for y, a, b in ((0.1255, -0.0300, 0.0240), (0.1325, -0.0180, 0.0290)):
             c.lay(c.shape(stroke([(a, y - 0.0012), ((a + b) / 2, y + 0.0008), (b, y - 0.0008)], [0.0002, 0.0013, 0.0002])), (122, 122, 122), SKIN, 0.85)
+    if f.get("lines") == "aged":
+        # A woman past seventy, drawn to be read from the game's camera: bags, a fold from the nose down beside the mouth and a
+        # short one below its corner, a fan at the outer corner of each eye, two lines on the brow. Her cheeks sink by their shape.
+        for m in (-1, 1):
+            c.lay(c.shape([(m * 0.0240, 0.0815), (m * 0.0350, 0.0785), (m * 0.0480, 0.0810), (m * 0.0420, 0.0752), (m * 0.0330, 0.0738), (m * 0.0262, 0.0765)]), (174, 174, 174), SKIN, 0.75)
+            c.lay(c.shape(stroke([(m * 0.0250, 0.0770), (m * 0.0335, 0.0737), (m * 0.0440, 0.0757)], [0.0002, 0.0012, 0.0002])), (122, 122, 122), SKIN, 0.9)
+            c.lay(c.shape(stroke([(m * 0.0125, 0.0618), (m * 0.0195, 0.0560), (m * 0.0236, 0.0480), (m * 0.0240, 0.0410)], [0.0003, 0.0021, 0.0017, 0.0003])), (100, 100, 100), SKIN, 0.95)
+            c.lay(c.shape(stroke([(m * 0.0205, 0.0345), (m * 0.0222, 0.0310), (m * 0.0222, 0.0275)], [0.0002, 0.0009, 0.0002])), (140, 140, 140), SKIN, 0.8)
+            for y, z in ((0.0955, 0.0985), (0.0905, 0.0900), (0.0862, 0.0820)):
+                c.lay(c.shape(stroke([(m * 0.0570, y), (m * 0.0620, (y + z) / 2), (m * 0.0675, z)], [0.0003, 0.0013, 0.0002])), (110, 110, 110), SKIN, 0.9)
+        for y, a, b in ((0.1260, -0.0260, 0.0220), (0.1325, -0.0170, 0.0270)):
+            c.lay(c.shape(stroke([(a, y - 0.0012), ((a + b) / 2, y + 0.0008), (b, y - 0.0008)], [0.0002, 0.0012, 0.0002])), (128, 128, 128), SKIN, 0.85)
+    if f.get("lines") == "settled":
+        # A woman of forty-five: a fold beside the mouth, a stroke under each eye and one at its corner.
+        for m in (-1, 1):
+            c.lay(c.shape(stroke([(m * 0.0135, 0.0605), (m * 0.0202, 0.0545), (m * 0.0232, 0.0465)], [0.0003, 0.0018, 0.0003])), (112, 112, 112), SKIN, 0.92)
+            c.lay(c.shape(stroke([(m * 0.0245, 0.0780), (m * 0.0340, 0.0745), (m * 0.0450, 0.0768)], [0.0002, 0.0011, 0.0002])), (130, 130, 130), SKIN, 0.85)
+            c.lay(c.shape(stroke([(m * 0.0600, 0.0880), (m * 0.0645, 0.0858), (m * 0.0688, 0.0822)], [0.0002, 0.0011, 0.0002])), (122, 122, 122), SKIN, 0.85)
     if f.get("lines") == "kind":
         # Seventy years of smiling: a stroke beside the mouth, one at the outer corner of each eye. No more.
         for m in (-1, 1):
