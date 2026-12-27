@@ -398,7 +398,17 @@ const PRESSED = new Vector3(0.3, -0.5, -0.81);
  * the point up behind; it turns where the belt holds the scabbard.
  */
 const THROAT = 0.13;
-function hangAtHip(worn: Group, low: boolean, i: number, skirted: boolean, press = 0): void {
+/** Which way a scabbard hangs from the belt over a coat. */
+const HUNG = new Vector3(0.3, -0.84, -0.42).normalize();
+/** `loop`: the leather some have on their belt for it. It stays round the scabbard's mouth and turns with it. */
+function hangAtHip(
+  worn: Group,
+  low: boolean,
+  i: number,
+  skirted: boolean,
+  press = 0,
+  loop?: Object3D,
+): void {
   POINT.set(
     skirted ? (low ? 0.2 : 0.3) : 0.12,
     low ? -0.25 : -0.84,
@@ -408,6 +418,8 @@ function hangAtHip(worn: Group, low: boolean, i: number, skirted: boolean, press
   EDGE.crossVectors(FLAT, POINT);
   worn.quaternion.setFromRotationMatrix(HANGS.makeBasis(EDGE, FLAT, POINT));
   worn.position.set(-0.01, 0.25, 0.1 + i * 0.03);
+  if (loop && low) worn.position.addScaledVector(HUNG, THROAT).addScaledVector(POINT, -THROAT);
+  if (i === 0) loop?.quaternion.setFromUnitVectors(HUNG, POINT);
   if (press === 0) return;
   worn.position.addScaledVector(POINT, THROAT);
   worn.position.y -= 0.035 * press;
@@ -416,6 +428,7 @@ function hangAtHip(worn: Group, low: boolean, i: number, skirted: boolean, press
   EDGE.crossVectors(FLAT, POINT);
   worn.quaternion.setFromRotationMatrix(HANGS.makeBasis(EDGE, FLAT, POINT));
   worn.position.addScaledVector(POINT, -THROAT);
+  if (i === 0) loop?.quaternion.setFromUnitVectors(HUNG, POINT);
 }
 
 /** How far something held reaches along its own +z, away from the hand. */
@@ -521,6 +534,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     ? held.findIndex((h) => h.stow === "belt" && !h.floats && !h.shines)
     : -1;
   let press = 0;
+  const frog = () => rig.root.getObjectByName("frog");
   /** Lays a thing as it is held or worn, and says on which bone; it stays where it is. */
   function place(thing: (typeof held)[number], i: number, on: boolean, low: boolean) {
     const { group, hand, stow, shield: isShield, floats, hangs, headUp, slung } = thing;
@@ -535,7 +549,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     if (on && floats) group.position.set(hand === "L" ? -0.15 : 0.15, -0.06 - (rig.grip ?? 0), 0);
     else if (on) group.position.y = (isShield ? 0.02 : -0.02) - (rig.grip ?? 0);
     else if (stow === "belt") {
-      if (!ring) hangAtHip(group, low, i, skirted, i === leant ? press : 0);
+      if (!ring) hangAtHip(group, low, i, skirted, i === leant ? press : 0, frog());
     } else if (loops) lieInLoops(group, loops.position, bone("bowfoot")?.position, low, headUp);
     else if (isShield) {
       // Upright, its face to the back.
@@ -575,7 +589,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       thing.home = thing.glide = null;
       place(thing, i, on, low)?.add(group);
       if (!sheath) return;
-      hangAtHip(sheath, low, i, skirted, i === leant ? press : 0);
+      hangAtHip(sheath, low, i, skirted, i === leant ? press : 0, frog());
       bone("belt")?.add(sheath);
     });
   }
@@ -1211,7 +1225,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         const was = press;
         press = Math.abs(to - press) < 0.002 ? to : press + (to - press) * k;
         if (press !== was) {
-          hangAtHip(leans.group, false, leant, skirted, press);
+          hangAtHip(leans.group, false, leant, skirted, press, frog());
           if (leans.sheath) hangAtHip(leans.sheath, false, leant, skirted, press);
         }
       } else press = 0;
