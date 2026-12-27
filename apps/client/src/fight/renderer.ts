@@ -4,6 +4,7 @@
  * knows no rules. The place itself (a single fight's room, a run's dungeon)
  * is built by the screens. Points are world pixels (scene/iso.ts).
  */
+import type { Spell } from "../scene/blows.ts";
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import {
   hasStatusFlag,
@@ -85,8 +86,8 @@ function turnIn(combat: CombatState, unit: Unit): number {
 
 /** A blow being wound up, as its figure shows it. */
 export interface Windup {
-  /** A skill, not a plain attack. */
-  skill: boolean;
+  /** What the body does, where it is not a blow of the weapon. */
+  spell: Spell | null;
   /** 0 to 1: how far along. */
   t: number;
   /** A long spell: shown as it gathers. */

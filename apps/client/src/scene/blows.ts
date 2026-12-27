@@ -292,40 +292,76 @@ const THROW: Blow = {
   lean: 0.16,
 };
 
-/** A spell: both hands high while it gathers, then pushed out at the enemy. */
+/** A spell at an enemy: gathered beside the shoulder, the other hand on the target, then sent out at arm's length. */
 const CAST: Blow = {
   back: {
-    hips: -0.18,
-    chest: -0.12,
-    bow: -0.18,
-    hand: [-0.62, 1.25, 0.2],
-    points: [-0.1, 1, -0.12],
-    arm: [-1.95, 0, 0.35],
-    fore: [-0.45, 0, 0],
+    hips: -0.3,
+    chest: -0.45,
+    bow: -0.04,
+    hand: [-0.78, 0.5, 0.02],
+    points: [-0.12, 1, 0.2],
+    arm: [-1.4, 0, 0.05],
+    fore: [-0.25, 0, 0],
   },
   on: {
-    hips: 0.05,
-    chest: 0.05,
-    bow: 0.12,
-    hand: [-0.36, 0.75, 0.88],
-    points: [-0.05, 0.85, 0.5],
-    arm: [-1.6, 0, 0.12],
-    fore: [-0.15, 0, 0],
+    hips: 0.15,
+    chest: 0.2,
+    bow: 0.04,
+    hand: [-0.2, 0.68, 1.08],
+    points: [0, 0.5, 1],
+    arm: [-0.5, 0, 0.5],
+    fore: [-0.8, 0, 0],
   },
   through: {
-    hips: 0.12,
-    chest: 0.1,
-    bow: 0.18,
-    hand: [-0.32, 0.62, 0.9],
-    points: [0, 0.7, 0.7],
-    arm: [-1.4, 0, 0.1],
-    fore: [-0.05, 0, 0],
+    hips: 0.25,
+    chest: 0.32,
+    bow: 0.05,
+    hand: [-0.12, 0.68, 1.12],
+    points: [0, 0.25, 1],
+    arm: [0.25, 0, 0.5],
+    fore: [-0.5, 0, 0],
   },
   recoil: 0.1,
-  lunge: 0.26,
-  step: 0.36,
-  sink: 0.1,
-  lean: 0.12,
+  lunge: 0.16,
+  step: 0.3,
+  sink: 0.05,
+  lean: 0.05,
+};
+
+/** A spell for one's own side: gathered before the chest with the head bowed, then lifted up high. */
+const BLESS: Blow = {
+  back: {
+    hips: 0,
+    chest: -0.05,
+    bow: 0.18,
+    hand: [-0.12, 0.42, 0.5],
+    points: [0, 1, 0.1],
+    arm: [-0.6, 0, -0.1],
+    fore: [-1.6, 0, -0.45],
+  },
+  on: {
+    hips: 0,
+    chest: -0.05,
+    bow: -0.1,
+    hand: [-0.42, 1.3, 0.35],
+    points: [0, 1, 0.05],
+    arm: [-0.7, 0, 0.75],
+    fore: [-0.5, 0, 0.1],
+  },
+  through: {
+    hips: 0,
+    chest: -0.05,
+    bow: -0.14,
+    hand: [-0.36, 1.48, 0.22],
+    points: [0, 1, 0],
+    arm: [-0.6, 0, 0.9],
+    fore: [-0.35, 0, 0.1],
+  },
+  recoil: 0,
+  lunge: 0.04,
+  step: 0.12,
+  sink: 0.02,
+  lean: -0.02,
 };
 
 /** A bare hand, or claws: from over the shoulder down across. */
@@ -407,9 +443,16 @@ const BLOWS: Readonly<Record<string, readonly Blow[]>> = {
   thrust: [THRUST, THRUST, SHAFT_SWEEP],
   magic: [THROW],
   cast: [CAST],
+  bless: [BLESS],
   shout: [SHOUT],
   claw: [SWIPE],
 };
+/** Done with one hand and the whole body, whatever is held: not a blow of the weapon. */
+export type Spell = "cast" | "bless" | "shout";
+export const isSpell = (kind: string): kind is Spell =>
+  kind === "cast" || kind === "bless" || kind === "shout";
+/** Out of the way of a spell, so that the hand that casts it is seen. */
+const SHIELD_ASIDE: { arm: Turn; fore: Turn } = { arm: [-0.25, 0, 0.7], fore: [-0.95, 0, -0.1] };
 export const wholeBody = (style: string): boolean => style in BLOWS;
 
 /** Seconds from the start of the swing to the target. */
@@ -649,15 +692,17 @@ export function strikeWith(p: Pose, m: Motion, style: string, moment: Moment): v
   set("armR", armR);
   set("foreR", foreR);
   set("handR", handR);
-  if (m.hold.both && style !== "cast" && style !== "shout") {
+  const spell = isSpell(style);
+  if (m.hold.both && !spell) {
     const other = blow.other ? along(...blow.other, late) * size : -HANDS;
     const [armL, foreL, handL] = holding("L", at.clone().addScaledVector(way, other), way, f);
     set("armL", armL);
     set("foreL", foreL);
     set("handL", handL);
-  } else if (!m.hold.orb && (style !== "cast" || !m.hold.shield)) {
-    const arm = turnAlong(back.arm, on.arm, end.arm, late);
-    const fore = turnAlong(back.fore, on.fore, end.fore, late);
+  } else if (!m.hold.orb || spell) {
+    const aside = m.hold.shield && (style === "cast" || style === "bless");
+    const arm = aside ? SHIELD_ASIDE.arm : turnAlong(back.arm, on.arm, end.arm, late);
+    const fore = aside ? SHIELD_ASIDE.fore : turnAlong(back.fore, on.fore, end.fore, late);
     set("armL", arm);
     set("foreL", fore);
     if (m.hold.shield) set("handL", [-Math.PI / 2 - bow - arm[0] - fore[0], 0, 0]);

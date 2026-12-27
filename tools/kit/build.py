@@ -60,7 +60,7 @@ def make(name):
 
         if rest == "ears":
             return Entry("ears:round", body.ears_part("round", True, heroes.EAR), ["skin"], face=True, worn=True)
-        return Entry("body", body.head_part(True, None, heroes.ROWS), ["skin"], body.JAW, face=True)
+        return Entry("body", body.head_part(True, None, heroes.ROWS, heroes.jaw(rest.removeprefix("body:"))), ["skin"], body.JAW, face=True)
     if kind == "ears":
         shape, _, drawn = rest.partition(":")
         if drawn in ALONE:  # on a head of their own
@@ -140,10 +140,10 @@ def chosen(asked):
     HEROES.mkdir(exist_ok=True)
     looks = lambda who: [f"face:{who}", f"face:{who}:shut", f"face:{who}:half", *(f"face:{who}:{m}" for m in faces.MOODS if m not in faces.RARE), f"side:{who}", f"side:{who}:open"]
     first = faces.CHOSEN[0]
-    every = ["hero:body", "hero:ears", *(n for who in faces.CHOSEN for n in looks(who)), *(f"wig:{w}" for w in herohair.WIGS)]
+    every = [*(f"hero:body:{n}" for n in heroes.HEADS), "hero:ears", *(n for who in faces.CHOSEN for n in looks(who)), *(f"wig:{w}" for w in herohair.WIGS)]
     made = dict(zip(every, built(every, asked)))
     for name in heroes.HEADS:
-        parts = [copy.deepcopy(made[n]) for n in ("hero:body", "hero:ears", f"face:{first}", f"side:{first}")]
+        parts = [copy.deepcopy(made[n]) for n in (f"hero:body:{name}", "hero:ears", f"face:{first}", f"side:{first}")]
         heroes.bare(parts[0])
         for e, end in zip(parts[2:], ("face:", "side:")):
             e.name = f"{end}{name}"

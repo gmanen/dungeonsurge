@@ -19,6 +19,8 @@ import {
   shootWith,
   strikeWith,
   wholeBody,
+  isSpell,
+  type Spell,
 } from "./blows.ts";
 import type { StrikeStyle } from "./models/gear.ts";
 import { FRAME, idlePose, practice, type Activity, type Busy, type Frame } from "./idles.ts";
@@ -47,6 +49,7 @@ export interface Pose {
 export type Gesture =
   | "strike"
   | "cast"
+  | "bless"
   | "shout"
   | "hit"
   | "block"
@@ -113,7 +116,7 @@ export interface Motion {
   /** How it fell, and for how many seconds now. Without: flat on the back. */
   fall?: { how: Fall; side: 1 | -1; t: number } | undefined;
   /** The blow being wound up: how, and how far (0 to 1). */
-  windup: { style: StrikeStyle | "cast"; t: number } | null;
+  windup: { style: StrikeStyle | Spell; t: number } | null;
   /** The gesture playing, and how far. */
   gesture: {
     kind: Gesture;
@@ -895,7 +898,7 @@ function casterStance(p: Pose, m: Motion, breath: number): void {
 }
 
 /** `k` from 0 (on guard) to 1 (fully drawn back). */
-function windUp(p: Pose, style: StrikeStyle | "cast", k: number, m: Motion): void {
+function windUp(p: Pose, style: StrikeStyle | Spell, k: number, m: Motion): void {
   const t = p.turns;
   const to = (bone: string, turn: Turn) => {
     const from = t[bone] ?? [0, 0, 0];
@@ -928,8 +931,8 @@ function play(p: Pose, m: Motion): void {
   if (!g) return;
   const t = p.turns;
   const { kind, style } = g;
-  const how = kind === "cast" || kind === "shout" ? kind : style;
-  if (kind === "cast" || kind === "shout" || (kind === "strike" && wholeBody(how))) {
+  const how = isSpell(kind) ? kind : style;
+  if (isSpell(kind) || (kind === "strike" && wholeBody(how))) {
     const moment = momentOf(g.t, g.seconds ?? 0.55, g.wound ?? true);
     p.rate = moment.left > 0.98 ? 45 : 18;
     strikeWith(p, m, how, moment);
@@ -1349,7 +1352,7 @@ function beastGesture(p: Pose, m: Motion, head: string, jaw: string | null): voi
   if (!g) return;
   const k = arc(g.t);
   const t = p.turns;
-  if (g.kind === "strike" || g.kind === "cast") {
+  if (g.kind === "strike" || isSpell(g.kind)) {
     p.rate = 32;
     // It is on its prey at once, and backs off again.
     p.forward = 0.7 * arc(Math.min(1, 0.25 + g.t * 1.2));
