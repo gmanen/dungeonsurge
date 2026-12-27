@@ -14,8 +14,14 @@ export const KIT_FILE = "people";
 
 export const KIT_ARMOR = ["plain", "cloth", "leather", "plate"] as const;
 export type KitArmor = (typeof KIT_ARMOR)[number];
-/** What the people of the town wear besides: "town:apron" is the shirt under an apron, "town:housework" the skirt under one. */
-export const KIT_TOWN = ["town:shirt", "town:apron", "town:skirt", "town:housework"] as const;
+/** What the people of the town wear besides: "town:apron" is the shirt under an apron, "town:housework" the skirt under one, "town:tunic" has the colours of a guild. */
+export const KIT_TOWN = [
+  "town:shirt",
+  "town:apron",
+  "town:skirt",
+  "town:housework",
+  "town:tunic",
+] as const;
 export type KitWear = KitArmor | (typeof KIT_TOWN)[number];
 
 /** The heads in the file (`tools/kit/crowd.py`), of people met in the street: the name of the face brings ears and hair of its own. */
@@ -118,7 +124,12 @@ function worn({ armor, fine }: KitLook): string {
 }
 
 /** The clothes that have a strap made for them (`STRAPS` in tools/kit/outfits.py). */
-const STRAPPED: readonly string[] = ["outfit:plain", "outfit:leather:common"];
+const STRAPPED: readonly string[] = [
+  "outfit:plain",
+  "outfit:cloth:common",
+  "outfit:leather:common",
+  "outfit:plate:common",
+];
 function strap(look: KitLook): string[] {
   const over = worn(look);
   return look.strap && STRAPPED.includes(over) ? [over.replace("outfit:", "outfit:strap:")] : [];

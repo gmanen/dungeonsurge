@@ -1,5 +1,5 @@
 """Clothes of the people who live in the town: a shirt with its sleeves rolled up and trousers, the same under a long apron,
-a bodice and a long skirt, and the skirt under an apron. Made to be cheap: many of them stand about at once, so nothing here
+a bodice and a long skirt, the skirt under an apron, and a tunic. Made to be cheap: many of them stand about at once, so nothing here
 swings, and each is one mesh of about a third of the triangles of a companion's clothes.
 
 The main colour dyes the shirt or the skirt, the trim colour the neckerchief, blouse and apron.
@@ -9,6 +9,7 @@ import math
 
 import numpy as np
 
+import outfits
 import relief
 from body import arm_radius, hand, on_torso, ring, sleeve, torso, trunk
 from drawn import tone, under, wedge
@@ -256,8 +257,8 @@ def apron(s, work):
 
 
 def hanging(s):
-    """The joints of what hangs from the waist: the same in all four, for they share one file."""
-    return s.drops(WAIST, 0.090, (0.505, 0.20), (0.505, -0.21), HEM, 80, shins=(60, 62), soft=0.11, sides=(40, 108))
+    """The joints of what hangs from the waist: the same in the first four, for they share one file."""
+    return s.drops(WAIST, 0.090, (0.505, 0.20), (0.505, -0.21), HEM, 80, shins=(60, 62), soft=0.11, sides=(40, 108), shared=True)
 
 
 def dressed_shirt(s):
@@ -293,9 +294,41 @@ def dressed_skirt(s, over=False):
     bare_hands(s)
 
 
+# --- a tunic -------------------------------------------------------------------------------------------------------
+
+
+def tunic(s):
+    """Of those who keep a guild's desk or read in the sun, in the colours of their guild: one piece, a rope of a sash, a plain hood."""
+    outfits.shirt(s, outfits.LINEN, 0.004, lo=1.2)
+    p = s.patch(620, 330, (MAIN, 196))
+    weave(p, 12)
+    p.creases([([(0.38, 0.35), (0.44, 0.6), (0.42, 1)], 16), ([(0.62, 0.35), (0.56, 0.6), (0.58, 1)], 16), ([(0.14, 0.5), (0.18, 0.8), (0.13, 1)], 18), ([(0.86, 0.5), (0.82, 0.8), (0.87, 1)], 18)], 0.76, 3.5)
+    for m in (-1, 1):
+        p.line([(0.5 + m * 0.012, 0), (0.5 + m * 0.012, 0.36), (0.5, 0.42)], 0.007, (TRIM, 180))
+    s.wrap(1.0, lambda a: 1.395 - 0.05 * np.exp(-((a / 12) ** 2)), 0.012, p, rows=18, cols=49)
+    outfits.sleeves(s, (MAIN, 190), off=0.014, to=0.572, puff=0.01, end=0.008, trim=(TRIM, 170), band=0.06)
+    k = s.patch(860, 300, (MAIN, 194))
+    weave(k, 13)
+    outfits.pleats_paint(k, 9)
+    k.rect(0, 0.9, 1, 0.95, (TRIM, 176)).rect(0, 0.95, 1, 1, (MAIN, 112))
+    s.skirt("skirt", 1.03, 0.40, k, s.plain((MAIN, 110)), flare=0.16, deep=0.011, cut=lambda a: 1 - 0.0 * a)
+    sash = s.patch(500, 60, (TRIM, 184))
+    sash.creases([([(0, 0.3), (0.5, 0.42), (1, 0.3)], 8), ([(0, 0.7), (0.5, 0.6), (1, 0.7)], 8)], 0.65, 3)
+    s.belt(1.035, 0.052, 0.008, 0.016, sash, tilt=0.004)
+    outfits.tail_of_sash(s, sash, 34, 0.24)
+    hoodc = s.patch(300, 160, (MAIN, 180))
+    outfits.folds_round(hoodc, 5, 8, 0.7, slant=0.2)
+    s.hood(hoodc, s.plain((MAIN, 100)), 0.9)
+    trousers = legs(s, WOOL, puff=0.01)
+    b = boots(s, BOOT, top=0.27, cuff=BOOT_CUFF, cuff_drop=0.045, straps=((0.15, 0),), clasp=s.plain(IRON, "metal"), sole=SOLE, drawn=True)
+    drawn_folds(s, trousers, b, 0.27)
+    bare_hands(s)
+
+
 OUTFITS = {
     "town:shirt": dressed_shirt,
     "town:apron": dressed_apron,
     "town:skirt": dressed_skirt,
     "town:housework": lambda s: dressed_skirt(s, True),
+    "town:tunic": tunic,
 }
