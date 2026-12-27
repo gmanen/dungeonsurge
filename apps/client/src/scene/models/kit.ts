@@ -38,6 +38,8 @@ export type Shape = (typeof SHAPES)[number];
 export interface KitLook {
   /** A character drawn on their own: the parts come from the file of this name, whatever they wear. */
   who?: string | undefined;
+  /** The kind of eyes of somebody the player made: their head is put together from files of its own (`heroes.ts`). */
+  eyes?: string | undefined;
   /** How they stand at rest (`stances.ts`). */
   stance?: StanceId | undefined;
   /** How they run, and how far their hem trails. */
@@ -87,6 +89,7 @@ export const creatureParts = (look: CreatureLook, named: readonly string[]): str
 
 /** The names in the file of the parts a look shows. */
 export function kitParts(look: KitLook): string[] {
+  if (look.eyes && !look.who) return [worn(look)];
   if (look.who)
     return [
       "body",
@@ -96,23 +99,25 @@ export function kitParts(look: KitLook): string[] {
       `hair:${look.who}`,
       `outfit:${look.who}`,
     ];
-  const outfit =
-    look.armor === "plain" || look.armor.startsWith("town:")
-      ? look.armor
-      : `${look.armor}:${look.fine ? "rare" : "common"}`;
   return [
     "body",
     `ears:${look.ears}`,
     `face:${look.face}`,
     `face:${look.face}${SHUT}`,
     `hair:${look.hair}`,
-    `outfit:${outfit}`,
+    worn(look),
   ];
+}
+
+/** The part with the clothes of whoever wears the shared ones. */
+function worn({ armor, fine }: KitLook): string {
+  const shared = armor === "plain" || armor.startsWith("town:");
+  return `outfit:${shared ? armor : `${armor}:${fine ? "rare" : "common"}`}`;
 }
 
 interface KitJson {
   scenes: Array<{ nodes: number[] }>;
-  nodes: Array<{ name: string; mesh?: number }>;
+  nodes: Array<{ name: string; mesh?: number; skin?: number }>;
   extensions: { VRMC_springBone: { springs: Array<{ name: string }> } };
 }
 
@@ -144,6 +149,12 @@ export function pickParts(
       const node = json.nodes[i];
       return node?.mesh === undefined || wanted.includes(node.name);
     });
+  // The library for figures reads every node of the file, in the scene or not.
+  for (const node of json.nodes)
+    if (node.mesh !== undefined && !wanted.includes(node.name)) {
+      delete node.mesh;
+      delete node.skin;
+    }
   const swing = json.extensions.VRMC_springBone;
   swing.springs = swing.springs.filter((s) => swinging.includes(s.name));
   const text = new TextEncoder().encode(JSON.stringify(json));
@@ -179,6 +190,12 @@ const PAIR = 160;
 const LEAN: Rgb = [1.05, 1.22, 0.92];
 /** Those on skin stay red, as the shader's do (cel.ts). */
 const SKIN_LEAN: Rgb = [0.3, 1.05, 1];
+/** On dark skin a red line hardly shows: the darker the skin, the more its lines go towards black. */
+const skinLean = ([r, g, b]: Rgb): Rgb => {
+  const light = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+  const dark = Math.min(1, Math.max(0, (0.56 - light) / 0.2));
+  return [SKIN_LEAN[0] + 0.9 * dark, SKIN_LEAN[1] + 0.5 * dark, SKIN_LEAN[2] + 0.3 * dark];
+};
 
 /**
  * Fills in a part's dyes: its mask (in the place of the emissive picture)
@@ -193,7 +210,7 @@ export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook
   // Every shade of every dye, worked out once.
   const rampOf = (name: keyof KitLook["colors"]): Uint8ClampedArray => {
     const color = rgb(look.colors[name] ?? (name === "legs" ? LEGS : BOOTS));
-    const lean = name === "skin" && !("file" in look) ? SKIN_LEAN : LEAN;
+    const lean = name === "skin" && !("file" in look) ? skinLean(color) : LEAN;
     const ramp = new Uint8ClampedArray(256 * 3);
     for (let v = 0; v < 256; v++)
       for (let c = 0; c < 3; c++) {

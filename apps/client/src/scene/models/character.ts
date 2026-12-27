@@ -41,6 +41,7 @@ import {
 } from "three";
 import type { GLTF, GLTFLoaderPlugin, GLTFParser } from "three/addons/loaders/GLTFLoader.js";
 import type { VRM, VRMHumanBoneName, VRMSpringBoneManager } from "@pixiv/three-vrm";
+import { wear, type Share, type SharedJoin, type Wardrobe } from "./alike.ts";
 import { CEL, hairShadow, laidOn, seenThrough, type CelKind } from "../cel.ts";
 import { addEdge, edgePaint, type FigureInk, type FigureMaterials, type Rig } from "../rig.ts";
 import {
@@ -72,6 +73,7 @@ import {
   halve,
   putDown,
 } from "./joined.ts";
+import { assembled, hang, heroFiles, heroUrl, type Piece } from "./heroes.ts";
 import { speech } from "./speech.ts";
 import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
 import { laps, sleeves, trains } from "./lap.ts";
@@ -149,10 +151,11 @@ function download(model: string, url = characterUrl(model)): Promise<ArrayBuffer
 
 /** Decodes the textures from memory: no blob address, which a strict host page would refuse. */
 const texturesFromMemory =
-  (pictures: ImageBitmap[]) =>
+  (pictures: ImageBitmap[], blank = false) =>
   (parser: GLTFParser): GLTFLoaderPlugin => ({
     name: "textures-from-memory",
     async loadTexture(index) {
+      if (blank) return new Texture();
       const { source } = parser.json.textures[index];
       const { bufferView, mimeType } = parser.json.images[source];
       const bytes = (await parser.getDependency("bufferView", bufferView)) as ArrayBuffer;
@@ -203,34 +206,17 @@ async function nearHead(who: string): Promise<{ file: ArrayBuffer; names: string
   }
 }
 
-/** Hangs the surfaces of one file on the bones of another, which has bones of the same names in the same places. */
-function hang(from: Object3D, on: Object3D): void {
-  const parts: SkinnedMesh[] = [];
-  from.traverse((o) => {
-    if (o instanceof SkinnedMesh) parts.push(o);
-  });
-  for (const part of parts) {
-    const bones = part.skeleton.bones.map(({ name }) => {
-      const bone = on.getObjectByName(name);
-      if (!(bone instanceof Bone)) throw new Error(`the body has no bone "${name}"`);
-      return bone;
-    });
-    const inverses = part.skeleton.boneInverses;
-    part.skeleton.dispose();
-    on.add(part);
-    part.bind(new Skeleton(bones, inverses), part.bindMatrix);
-  }
-}
-
 /** Lets the page draw a frame, if one is due. */
 const breath = (): Promise<void> => new Promise((go) => setTimeout(go));
 
-async function load(source: CharacterSource): Promise<Loaded> {
+/** `blank`: without its pictures, for somebody who gets them from another. */
+async function load(source: CharacterSource, blank = false): Promise<Loaded> {
   const kit = typeof source !== "string" && !isCreature(source) ? source : null;
   // Both at once; whether the body came shows below.
   if (kit?.close && kit.who) download(kit.who).catch(() => {});
   const near = kit?.close && kit.who ? await nearHead(kit.who) : null;
-  const [{ GLTFLoader }, { VRMLoaderPlugin }, file] = await Promise.all([
+  const hero = kit && heroFiles(kit);
+  const [{ GLTFLoader }, { VRMLoaderPlugin }, file, ...pieces] = await Promise.all([
     import("three/addons/loaders/GLTFLoader.js"),
     import("@pixiv/three-vrm"),
     typeof source === "string"
@@ -245,10 +231,11 @@ async function load(source: CharacterSource): Promise<Loaded> {
             const other = all.filter((name) => !near?.names.includes(name));
             return pickParts(kit, other, all);
           }),
+    ...(hero ?? []).map((name) => download(name, heroUrl(name))),
   ]);
   const pictures: ImageBitmap[] = [];
   const loader = new GLTFLoader();
-  loader.register(texturesFromMemory(pictures));
+  loader.register(texturesFromMemory(pictures, blank));
   loader.register((parser) => new VRMLoaderPlugin(parser));
   // Each figure has a body of its own: the file is read anew, not downloaded anew.
   const gltf = await loader.parseAsync(file, "");
@@ -260,10 +247,23 @@ async function load(source: CharacterSource): Promise<Loaded> {
     await shortLists(head);
     hang(head.scene, gltf.scene);
   }
+  const springs = (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null;
+  if (hero) {
+    const piece = async (file: ArrayBuffer): Promise<Piece> => {
+      const own = new GLTFLoader();
+      own.register(texturesFromMemory(pictures));
+      own.register((parser) => new VRMLoaderPlugin(parser));
+      const part = await own.parseAsync(file, "");
+      await shortLists(part);
+      return { scene: part.scene, springs: part.userData.vrmSpringBoneManager ?? null };
+    };
+    const [head, eyes, hair] = await Promise.all(pieces.map(piece));
+    assembled([head!, eyes!, hair!], gltf.scene, springs);
+  }
   return {
     scene: gltf.scene,
     vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
-    springs: (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null,
+    springs,
     pictures,
   };
 }
@@ -378,7 +378,9 @@ function dress(
   ink: FigureInk,
   shared: FigureMaterials,
   look: KitLook | CreatureLook | null,
-): Material[] {
+  /** What another who looks the same left. */
+  from: Wardrobe | null,
+): { made: Material[]; wardrobe: Wardrobe } {
   const made: Material[] = [];
   const { fade, flat } = shared;
   const meshes: SkinnedMesh[] = [];
@@ -386,6 +388,13 @@ function dress(
     if (o instanceof SkinnedMesh) meshes.push(o);
   });
   shareSkeleton(scene);
+  const all = [...meshes];
+  const paints = all.map((mesh) => mesh.material as MeshStandardMaterial);
+  from?.surfaces.forEach((own, i) => {
+    all[i]!.geometry = own.geometry;
+    Object.assign(paints[i]!, { map: own.map, aoMap: own.aoMap, emissiveMap: null });
+  });
+  let join: SharedJoin | null = null;
   /** Draws the outline of a surface, and the edge round it when it is struck. */
   function contour(
     mesh: SkinnedMesh,
@@ -438,9 +447,19 @@ function dress(
       dye(from, look);
       return [{ mesh, kind: kindOf(from) }];
     });
-    const joined = joinParts(parts);
+    const joined = from
+      ? from.joined && {
+          ...from.joined,
+          surfaces: from.joined.lenders.map((i) => ({
+            lender: all[i]!,
+            geometry: from.surfaces[i]!.geometry,
+          })),
+        }
+      : joinParts(parts);
     if (joined) {
       relief = joined.relief;
+      const { map, outline } = joined;
+      join = { map, relief, outline, lenders: joined.surfaces.map((s) => all.indexOf(s.lender)) };
       for (const { lender: mesh, geometry } of joined.surfaces) {
         mesh.geometry = geometry;
         (mesh.material as MeshStandardMaterial).map = joined.map;
@@ -449,6 +468,8 @@ function dress(
       for (const { mesh } of parts) {
         if (lined.has(mesh)) continue;
         mesh.removeFromParent();
+        // The model's own lists still hold the part, but its shape is in the joined one now.
+        mesh.geometry = new BufferGeometry();
         (mesh.material as Material).dispose();
         meshes.splice(meshes.indexOf(mesh), 1);
       }
@@ -557,7 +578,11 @@ function dress(
     if (!lined.has(mesh)) contour(mesh, mesh.geometry, body.map, cel);
   }
   last?.();
-  return made;
+  const surfaces = all.map(({ geometry }, i) => {
+    const { map, aoMap } = paints[i]!;
+    return { geometry, map, aoMap };
+  });
+  return { made, wardrobe: { surfaces, joined: join } };
 }
 
 /**
@@ -569,7 +594,26 @@ export async function loadCharacter(
   ink: FigureInk,
   materials: FigureMaterials,
 ): Promise<Rig> {
-  const { scene, vrm, springs, pictures: unpacked } = await load(source);
+  const share = isCreature(source) && ink.looks ? wear(ink.looks, JSON.stringify(source)) : null;
+  try {
+    return await loadOne(source, ink, materials, share);
+  } catch (error) {
+    share?.settle(null);
+    share?.leave();
+    throw error;
+  }
+}
+
+async function loadOne(
+  source: CharacterSource,
+  ink: FigureInk,
+  materials: FigureMaterials,
+  shared: Share | null,
+): Promise<Rig> {
+  const from = shared && (await shared.ready);
+  // The first came to nothing: this one has all of its own.
+  const share = shared?.first || from ? shared : null;
+  const { scene, vrm, springs, pictures: unpacked } = await load(source, from !== null);
   const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
   /** The painted faces: the everyday one, the one with closed eyes, and one for each mood it knows. */
   const sides: Array<{ mesh: Object3D; shows: string }> = [];
@@ -602,7 +646,7 @@ export async function loadCharacter(
           : MOODS.find((m) => name.endsWith(`:${m}`));
       lids.push({ mesh: o, shows: shows ?? null, opens: (userData.opens as number) ?? 0 });
     });
-  if (typeof source !== "string") {
+  if (typeof source !== "string" && !from) {
     // One picture at a time, so that whoever is already on stage goes on moving meanwhile. `dress` finds them done.
     const pictures = new Set<MeshStandardMaterial>();
     scene.traverse((o) => {
@@ -615,13 +659,18 @@ export async function loadCharacter(
     }
     await breath();
   }
-  const skins = dress(scene, ink, materials, typeof source === "string" ? null : source);
+  const look = typeof source === "string" ? null : source;
+  const { made: skins, wardrobe } = dress(scene, ink, materials, look, from);
   if (typeof source !== "string" && "passing" in source && source.passing)
     for (const texture of new Set(picturesOf(skins))) halve(texture);
   // Most pictures were dyed and joined to others, and are of no more use. The browser would let them lie for minutes:
   // a town full of people filled the memory with them.
   const worn = new Set(picturesOf(skins).map((texture) => texture.image as unknown));
   for (const picture of unpacked) if (!worn.has(picture)) picture.close();
+  if (ink.brief && !from) putDownOnceSent(picturesOf(skins));
+  share?.settle(wardrobe);
+  const dispose = (root: Object3D): void =>
+    clear(root, skins, materials, share && !share.leave() ? wardrobe : null);
   const drawn: SkinnedMesh[] = [];
   scene.traverse((o) => {
     if (o instanceof SkinnedMesh) drawn.push(o);
@@ -655,7 +704,7 @@ export async function loadCharacter(
   }
   /** Eyes without lids never blink. */
   const lidless = lids.some((l) => l.mesh.name.includes("lidless"));
-  if (!vrm) return beast(scene, springs, skins, materials, lidless, show, fitted, still);
+  if (!vrm) return beast(scene, springs, dispose, materials, lidless, show, fitted, still);
   const { humanoid } = vrm;
 
   // --- the figure's bones, where the model's joints are -----------------------------
@@ -679,7 +728,9 @@ export async function loadCharacter(
   };
   humanoid
     .getRawBoneNode("head")
-    ?.scale.setScalar(creature ? 1 : typeof source !== "string" && source.who ? OWN_HEAD : HEAD);
+    ?.scale.setScalar(
+      creature ? 1 : typeof source !== "string" && (source.who || source.eyes) ? OWN_HEAD : HEAD,
+    );
   const hipsAt = joint("hips");
   const rest = hipsAt.y * scale;
   const hips = add("hips", null, 0, rest, 0);
@@ -907,7 +958,7 @@ export async function loadCharacter(
       if (seated) train?.(...seated);
       fitted();
     },
-    dispose: () => clear(root, skins, materials),
+    dispose: () => dispose(root),
   };
 }
 
@@ -1004,11 +1055,28 @@ const picturesOf = (skins: readonly Material[]): Texture[] =>
     return all.filter((texture): texture is Texture => texture instanceof Texture);
   });
 
-function clear(root: Object3D, skins: readonly Material[], materials: FigureMaterials): void {
-  for (const texture of picturesOf(skins)) {
-    texture.dispose();
-    putDown(texture.image);
-  }
+/** Each picture goes as soon as the graphics chip has its own copy. One that two textures share stays. */
+function putDownOnceSent(textures: readonly Texture[]): void {
+  const all = [...new Set(textures)];
+  for (const texture of all)
+    if (all.every((other) => other === texture || other.source !== texture.source))
+      texture.onUpdate = () => putDown(texture.image);
+}
+
+/** `worn`: what others who look the same still wear stays. */
+function clear(
+  root: Object3D,
+  skins: readonly Material[],
+  materials: FigureMaterials,
+  worn: Wardrobe | null,
+): void {
+  if (!worn)
+    for (const texture of picturesOf(skins)) {
+      texture.dispose();
+      putDown(texture.image);
+    }
+  const kept = new Set(worn?.surfaces.map(({ geometry }) => geometry));
+  if (worn?.joined) kept.add(worn.joined.outline);
   for (const skin of skins) skin.dispose();
   materials.body.dispose();
   materials.held.dispose();
@@ -1016,7 +1084,8 @@ function clear(root: Object3D, skins: readonly Material[], materials: FigureMate
   materials.rim.dispose();
   root.traverse((o) => {
     if (o instanceof SkinnedMesh) o.skeleton.dispose();
-    if (o instanceof Mesh) (o.geometry as BufferGeometry).dispose();
+    if (o instanceof Mesh && !kept.has(o.geometry as BufferGeometry))
+      (o.geometry as BufferGeometry).dispose();
   });
 }
 
@@ -1024,7 +1093,7 @@ function clear(root: Object3D, skins: readonly Material[], materials: FigureMate
 function beast(
   scene: Object3D,
   springs: VRMSpringBoneManager | null,
-  skins: readonly Material[],
+  dispose: (root: Object3D) => void,
   materials: FigureMaterials,
   lidless: boolean,
   show: (shut: boolean, left: number, mood: Mood | null) => void,
@@ -1063,6 +1132,6 @@ function beast(
       swing(springs, seconds);
       fitted();
     },
-    dispose: () => clear(root, skins, materials),
+    dispose: () => dispose(root),
   };
 }

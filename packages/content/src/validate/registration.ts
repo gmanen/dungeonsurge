@@ -6,7 +6,7 @@ const BLANKS = new Set(["name", "skill", "remark", "rank", "clerk"]);
 
 /** Signing up at the guild: the talk leads through the whole form to its end, and every choice exists. */
 export const checkRegistration: Checker = ({ c, err, ids }) => {
-  const { talk, skills, equipment } = c.registration;
+  const { talk, skills, equipment, sexes } = c.registration;
   const at = new Map(talk.map((line, i) => [line.id, i]));
   if (at.size < talk.length) err("registration.talk: two lines have the same id");
 
@@ -34,6 +34,11 @@ export const checkRegistration: Checker = ({ c, err, ids }) => {
     for (const { to } of line.replies ?? [])
       if (to !== undefined && (at.get(to) ?? 0) > first)
         err(`registration.talk.${line.id}: an answer skips the papers`);
+
+  for (const { id, faces, gazes } of sexes)
+    for (const face of faces)
+      if (!gazes.some((g) => g.id === face.gaze))
+        err(`registration.sexes.${id}.${face.id}: comes with unknown eyes "${face.gaze}"`);
 
   const root = rootJob(c)?.id;
   for (const { skill } of skills) {

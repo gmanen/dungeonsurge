@@ -1166,6 +1166,15 @@ Everything on a back or a belt needs something that holds it, and has to lie on 
 - **A bald head** needs a soft light on the crown, shade at the nape and a crease or two. Paint them on the head's own skin (`pate` in the person's file): a layer over it is shaded like cloth and shows its edge.
 - **A strap of beard** widens along the jaw into the goatee. A thin line with a block under it looks stuck on.
 
+## Heads the player chooses
+
+- **One skull, one net.** The heads (`heroes.py`) differ only below the brow: jaw, cheeks, chin, nose, neck. So every hairstyle fits all of them, and painted eyes made once lie right on each. Look at every combination once, a few in pure profile.
+- **A shape has to be told apart at the size of its picture on a phone.** Change the jaw's width and where its corner sits, not small things; two faces that needed a second look were pulled further apart.
+- A head says what is looked for, the eyes how it looks: narrow eyes on a soft face are a third person. Each face starts with the eyes that suit it, so nobody has to choose.
+- **Lines on dark skin go towards black,** and light goes on the lower lip and the tip of the nose (`lit`), or mouth and nose vanish.
+- **Short hair needs a broken edge:** temples that run in, tufts of different length. A smooth line round the head is a cap.
+- To add one: a head in `HEADS`, eyes in `CHOSEN` or hair in `WIGS`, its line in `registration.json`, `build.py heroes`, `scripts/choices.mjs`.
+
 ## Clothes of ordinary people
 
 What breaks a plain surface, and still tells a story, in this order: folds pressed in (`relief.creased`), a seam that is sewn (`stitches`), a hem or edge in a second stuff (`relief.strapped`), one patch or one darn (`relief.mended`, `relief.darned`), and one thing only this person would have on them: candle wax, herbs in a pocket, holes from sparks. One of each is enough. The widths of `stitches` and `relief.darned` are shares of the picture's width, not pixels.

@@ -59,6 +59,7 @@ import {
   partNames,
   pickParts,
 } from "../src/scene/models/kit.ts";
+import { heroFiles } from "../src/scene/models/heroes.ts";
 import { LANDMARK_MODELS } from "../src/scene/models/landmarks.ts";
 import { RECESS_MODELS } from "../src/scene/models/recesses.ts";
 import { placedRecesses, recesses } from "../src/scene/recesses.ts";
@@ -96,6 +97,13 @@ const files = new Map<string, ArrayBuffer>();
 for (const name of readdirSync(folder)) {
   const bytes = new Uint8Array(readFileSync(new URL(name, folder)));
   files.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
+}
+const heroes = new URL("../public/heroes/", import.meta.url);
+/** The heads, eyes and hair a player chooses from. */
+const chosen = new Map<string, ArrayBuffer>();
+for (const name of readdirSync(heroes).filter((n) => n.endsWith(".glb"))) {
+  const bytes = new Uint8Array(readFileSync(new URL(name, heroes)));
+  chosen.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
 }
 function character(name: string): ArrayBuffer {
   const file = files.get(name);
@@ -1137,6 +1145,24 @@ describe("characters made of parts", () => {
     }
   });
 
+  it("whoever signs up at the guild can be put together from files that are there", () => {
+    for (const { faces, gazes, hair } of content.registration.sexes)
+      for (const [face, eyes, style] of faces.flatMap((f) =>
+        gazes.flatMap((g) => hair.map((h) => [f.part, g.part, h.part] as const)),
+      )) {
+        const files = heroFiles({ ...FIRST_LOOK, face, eyes, hair: style })!;
+        const [head, painted, wig] = files.map((name) => partNames(chosen.get(name)!));
+        expect(head).toEqual(["body", "ears:round", `face:${face}`, `side:${face}`]);
+        expect(painted).toContain(`face:${eyes}`);
+        expect(wig).toEqual([`hair:${style}`]);
+      }
+    const pictures = readdirSync(new URL("pictures/", heroes));
+    for (const { faces, gazes, hair } of content.registration.sexes)
+      for (const { part } of [...faces, ...gazes, ...hair]) {
+        expect(pictures).toContain(`${part}.webp`);
+      }
+  });
+
   it("the people of the town are made of parts that exist", () => {
     const names = partNames(kit);
     for (const who of loadCity().folk) {
@@ -1224,6 +1250,8 @@ describe("characters made of parts", () => {
       .filter((n: { mesh?: number }) => n.mesh !== undefined)
       .map((n: { name: string }) => n.name);
     expect(shown.sort()).toEqual([...wanted].sort());
+    const left = json.nodes.filter((n: { mesh?: number }) => n.mesh !== undefined);
+    expect(left.length).toBe(wanted.length);
     expect(() => pickParts(kit, ["hair:none"])).toThrow("no such character parts: hair:none");
   });
 

@@ -698,6 +698,11 @@ the client needs to know something about the rules, add a query to `core`.
     the two job colours) and marks what is metal. The outfit follows the armour worn
     (`KIT_ARMOR` in `appearance.ts`: cloth, leather or plate, else plain
     clothes) and its rarity (`fine` in rarities.json).
+    Whoever signs up at the guild has a head of their own choosing (`parts.eyes` is set): a small file
+    each for the head, the eyes and the hair in `public/heroes`, written by `build.py heroes` from
+    `heroes.py`, `faces.py` and `herohair.py`. `models/heroes.ts` puts them together on the body and
+    the clothes of `people.glb`. All heads share one skull and one net of the face, so any eyes and any
+    hair go with any head.
     Somebody whose eyes are drawn in depth (`deep` in `faces.py`) has a
     second file, `public/closeups/<who>.glb`: the same head with finer hair,
     larger face pictures, an iris of its own that looks around
@@ -752,7 +757,8 @@ the client needs to know something about the rules, add a query to `core`.
   build. `desk.ts` is a scene and a renderer of its own, `talk.ts` (pure) the order of the lines,
   `form.ts` the papers, `screen.ts` puts them together. Hair, faces and eyes are choices of what
   `looks` a figure can wear, so a new part needs only its line in the data. Faces seen from so
-  near are lit from the front (`keyAhead` in `scene/cel.ts`).
+  near are lit from the front (`keyAhead` in `scene/cel.ts`). A face comes with eyes of its own (`gaze`)
+  until others are chosen. The small pictures to choose by are taken by `scripts/choices.mjs`.
 - **The story so far** (`story.ts`): the party of whoever signed up at the desk, and the territory
   behind the door, kept in the browser. "Continue the story" is the first thing to press on the setup screen, and goes on with it; so does
   opening the page again (`?story`). Until the first boss is beaten every way back leads to the first
