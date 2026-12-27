@@ -1017,5 +1017,53 @@
     "interests": ["curios"],
     "glyph": "¡",
     "color": "#ffd27a"
+  },
+  {
+    "id": "stolen-goods",
+    "name": "stolen goods",
+    "description": "Carpets, a clock, a painting, candlesticks. And a goose.",
+    "lines": [
+      "The clock is right. Somebody here winds it.",
+      "The goose hisses. Of everything in this heap, it alone knows whose it is.",
+      "The price is still on the carpets. Somebody has added a nought."
+    ],
+    "model": "stolen-goods",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios", "shiny"],
+    "glyph": "¤",
+    "color": "#c4933a"
+  },
+  {
+    "id": "set-table",
+    "name": "laid table",
+    "description": "Bread, soup, and more knives than people.",
+    "lines": [
+      "The soup is still warm.",
+      "Bread, soup, and more knives than people.",
+      "Good bread. The baker has been asking who took it."
+    ],
+    "model": "set-table",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "▬",
+    "color": "#b06a2c"
+  },
+  {
+    "id": "grain-sacks",
+    "name": "stack of grain",
+    "description": "Sacks of grain, one of them slit from end to end.",
+    "lines": [
+      "Slit with a knife. Rats do not cut so straight.",
+      "The grain still runs a little, if one listens.",
+      "The miller's seal is on every one of them."
+    ],
+    "model": "grain-sacks",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["containers"],
+    "glyph": "◒",
+    "color": "#e2ab3e"
   }
 ]

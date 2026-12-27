@@ -37,6 +37,14 @@ export function groupName(content: Content, state: RunState, id: string): string
   return indexContent(content).encounters.get(group.encounter)?.name ?? group.encounter;
 }
 
+/** A monster group in a sentence: "the Goblin den", but "Hask". */
+function theGroup(content: Content, state: RunState, id: string): string {
+  const group = state.groups.find((g) => g.id === id);
+  const known = group && indexContent(content).encounters.get(group.encounter);
+  const name = groupName(content, state, id);
+  return known?.properName ? name : the(name);
+}
+
 /** A prop standing on the map, by its data name ("old campfire"). */
 export function propName(content: Content, state: RunState, id: string): string {
   const placed = state.map.props.find((p) => p.id === id);
@@ -56,7 +64,7 @@ export function capital(text: string): string {
 
 /** "Spotted by the Goblin den!": the banner when monsters notice the party. */
 export function spottedText(content: Content, state: RunState, group: string): string {
-  return `Spotted by ${the(groupName(content, state, group))}!`;
+  return `Spotted by ${theGroup(content, state, group)}!`;
 }
 
 const minutes = (n: number): string => count(n, "minute");
@@ -75,14 +83,14 @@ export function describeRunEvent(
   const room = (id: RoomId): string => the(roomName(content, after, id));
   const who = (member: number): string => memberName(after, member);
   const groups = (ids: readonly string[]): string =>
-    andList(ids.map((id) => the(groupName(content, before, id))));
+    andList(ids.map((id) => theGroup(content, before, id)));
   switch (event.type) {
     case "roomEntered":
       return `The party enters ${room(event.room)}.`;
     case "fightStarted":
       return `${spottedText(content, before, event.spottedBy)} The fight begins.`;
     case "fightJoined":
-      return `${capital(the(groupName(content, before, event.group)))} joins the fight.`;
+      return `${capital(theGroup(content, before, event.group))} joins the fight.`;
     case "fight":
       return null;
     case "fightWon":
