@@ -776,9 +776,6 @@ FACES = {
     "lad": dict(x=0.0392, y=0.0935, eyes="hopeful", mouth="still", deep=dict(), smirk=0.0026, wide=1.45, nose="strong", brows=(-4, 14, 6), blush=0.08),
     "lass": dict(x=0.0398, y=0.0932, eyes="dewy", mouth="soft", deep=dict(), smile=0.0030, wide=1.20, nose="drawn", brows=(-4, 10, 6), blush=0.26),
     # eye: centre x, height above the chin, width, opening above and below its middle, tilt of the outer corner
-    "calm": dict(x=0.0385, y=0.0945, w=0.0375, up=0.0142, low=0.0125, tilt=0.0014, iris=0.0132, lash=0.0036, brow=(0.1235, 0.0030, 0.0032), mouth="calm"),
-    "bright": dict(x=0.0390, y=0.0940, w=0.0400, up=0.0172, low=0.0140, tilt=0.0004, iris=0.0148, lash=0.0042, brow=(0.1290, 0.0010, 0.0024), mouth="smile", blush=0.32),
-    "stern": dict(x=0.0380, y=0.0940, w=0.0400, up=0.0146, low=0.0124, tilt=0.0026, iris=0.0142, lash=0.0044, brow=(0.1180, 0.0064, 0.0042), mouth="firm"),
 }
 
 

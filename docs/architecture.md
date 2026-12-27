@@ -711,7 +711,7 @@ the client needs to know something about the rules, add a query to `core`.
     its clothes and the leggings, if any.
   - `models/kit.ts`: characters made of swappable parts (a test, 22 Dec
     2026). `public/characters/people.glb` holds one skeleton and many parts
-    (a head, ears, faces, hairstyles, outfits), all our own, written by
+    (six heads with ears, face and hair, and outfits), all our own, written by
     `tools/kit/build.py` (Python with numpy and Pillow; shapes and paint are
     code). It is a VRM, so `models/character.ts` moves it like the VRoid
     characters. A build with `appearance.parts` shows a few parts of it:
@@ -720,6 +720,8 @@ the client needs to know something about the rules, add a query to `core`.
     the two job colours) and marks what is metal. The outfit follows the armour worn
     (`KIT_ARMOR` in `appearance.ts`: cloth, leather or plate, else plain
     clothes) and its rarity (`fine` in rarities.json).
+    The people of the town are made of it (`folk` in city.json: `face`, `build`, `tall`). `models/builds.ts`
+    makes somebody broad or stooped before anything is drawn: it moves the points of the clothes and the joints.
     Whoever signs up at the guild has a head of their own choosing (`parts.eyes` is set): a small file
     each for the head, the eyes and the hair in `public/heroes`, written by `build.py heroes` from
     `heroes.py`, `faces.py` and `herohair.py`. `models/heroes.ts` puts them together on the body and

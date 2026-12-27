@@ -4,7 +4,8 @@
  * generated characters from looking wrong.
  */
 import type { Rng } from "@dungeonsurge/core";
-import { KIT_ARMOR, KIT_EARS, KIT_FACES, KIT_HAIR, type KitLook } from "../scene/models/kit.ts";
+import { KIT_BUILDS } from "../scene/models/builds.ts";
+import { KIT_ARMOR, KIT_CROWD, type KitLook } from "../scene/models/kit.ts";
 
 export const SKINS = ["#f8dcc8", "#f0c4a2", "#d9a07a", "#b0744e", "#7c4a32"] as const;
 export const HAIRS = [
@@ -39,8 +40,8 @@ const SUITS: ReadonlyArray<readonly number[]> = [
 ];
 
 export const FIRST_LOOK: KitLook = {
-  hair: "tousled",
-  face: "calm",
+  hair: "lad",
+  face: "lad",
   ears: "round",
   armor: "leather",
   fine: true,
@@ -58,10 +59,12 @@ export function chanceLook(rng: Rng): KitLook {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(rng.next() * list.length)] as T;
   const skin = Math.floor(rng.next() * SKINS.length);
   const cloth = pick(CLOTHS);
+  const head = pick(KIT_CROWD);
   return {
-    hair: pick(KIT_HAIR),
-    face: pick(KIT_FACES),
-    ears: rng.next() < 0.75 ? KIT_EARS[0] : KIT_EARS[1],
+    hair: head,
+    face: head,
+    ears: "round",
+    build: pick([undefined, ...KIT_BUILDS]),
     armor: pick(KIT_ARMOR),
     fine: rng.next() < 0.5,
     colors: {

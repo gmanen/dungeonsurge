@@ -96,21 +96,15 @@ def make(name):
             return one.outfit()
         h = one.hair()
         return Entry(name, h.part, ["hair", "trim"], h.bones, h.springs, both=True, worn=getattr(h, "worn", False))
-    if kind == "hair":
-        h = hair.STYLES[rest]()
-        return Entry(name, h.part, ["hair", "trim"], h.bones, h.springs, both=True)
     return outfits.make(name)
 
 
 def names():
     import faces
-    import hair
     import outfits
 
     return [
-        "body", "ears:round", "ears:pointed",
         *(f"face:{f}{s}" for f in faces.FACES if f not in ALONE and f not in faces.CHOSEN for s in ("", ":shut")),
-        *(f"hair:{s}" for s in hair.STYLES),
         *(f"{part}:{who}" for who in faces.CROWD for part in ("body", "ears", "hair")),
         *outfits.NAMES,
     ]

@@ -457,7 +457,10 @@ It is a fixed plan, not a generated one.
 - **Who is hidden is asked of columns** (`scene/columns.ts`), not of triangles: each shape is boiled down once to its
   lowest and highest point on a grid of 0.4. With triangles, a large building cost 9 ms in every frame.
 - **The people** are `folk` in `city.json`: where they stand, what they do, a `way` to stroll, what they
-  wear. They are the general bodies of the character kit. Only `cloth` is dyed all over: `plain` and
+  wear, how old they are (`face`: one of six heads), their `build` and how `tall`. The trade decides: masters and old hands
+  are heavy, stooped or grey, apprentices young and short. No two of one head stand side by side in the same clothes.
+  Broad and stooped are the usual clothes, bent when somebody is loaded (`scene/models/builds.ts`): nothing more to
+  download, and every pose works on them. The head is never bent, only carried along. Only `cloth` is dyed all over: `plain` and
   `leather` keep a white shirt. Who stands
   is worked out once and then only breathes (`scene/bystander.ts`): cheap. A stroller costs as much as
   one of the party, so keep those few; on the weakest machines they stand too.
