@@ -111,7 +111,7 @@ export interface HearthOptions {
   host: HTMLElement;
   /** How much of the picture's top, bottom and left is under other things, in CSS pixels. */
   covered(): { top: number; bottom: number; left?: number };
-  /** After a defeat: for each seat, whether that one is hurt. They sit with hanging heads. */
+  /** After a defeat, or a win that cost somebody dear: for each seat, whether that one is hurt. They sit with hanging heads. */
   beaten?: readonly boolean[];
   /** The portrait of whoever now has a seat; null while there is none of them yet. */
   onFace(seat: number, face: HTMLCanvasElement | null): void;

@@ -959,10 +959,14 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   data name), or null for `fight`, whose events show on screen.
   `test/run.test.ts` lists every run event type: a new one fails to compile
   there until it has words.
-- **End of a run** (`run/end.ts`, from `runSummary`): the outcome, complete
-  or not, dungeon time, the run's shape (`summary.legs` as a small polyline
+- **End of a run** (`run/end.ts`, from `runSummary`): how it ended in the
+  place's own words (`endings` in territories.json: won, left, lost, lost with
+  the boss already beaten; `quiet` for a win after which nobody cheers), what
+  there is to do in the city now (points to spend, a new place behind the
+  door), the gear somebody put on during the run, what stayed in the pack
+  (there is no store in the city yet), dungeon time, the run's shape (`summary.legs` as a small polyline
   from the entrance and "North 3 rooms, then East 2", `legsText`: how it
-  inscribes on the global map, D14), what was banked (or lost), survey data,
+  inscribes on the global map, D14), survey data,
   XP, levels and injuries per member. "New run" keeps the party with a new
   seed; "Keep this party" (`run/keep.ts`) saves each member's build as the
   run left it, at the level the summary gives, in the build library (a

@@ -1380,9 +1380,38 @@ body:has(.run-end-screen) {
   min-width: 0;
 }
 
+.run-end-steps {
+  margin: 0 0 calc(24 * var(--u));
+  padding: calc(12 * var(--u)) calc(16 * var(--u));
+  border-left: calc(4 * var(--u)) solid var(--accent);
+  background: rgb(224 160 74 / 9%);
+  font-size: calc(18 * var(--u));
+  line-height: 1.35;
+  list-style: none;
+}
+
+.run-end-steps li + li {
+  margin-top: calc(6 * var(--u));
+}
+
+.run-end-account .run-end-note {
+  margin: 0 0 calc(12 * var(--u));
+  color: var(--muted);
+}
+
+/* What is worn is taken home; what stayed in the pack is not. */
+.run-end-loot .run-end-items {
+  opacity: 0.72;
+}
+
 .run-end-party .card-face {
   width: calc(82 * var(--u));
   height: calc(82 * var(--u));
+}
+
+.run-end-party > li > div {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .run-end-party > li {
@@ -1410,7 +1439,7 @@ body:has(.run-end-screen) {
   margin-top: calc(12 * var(--u));
 }
 
-.outcome-wiped .run-end-items .slot-face {
+.outcome-wiped .run-end-loot .slot-face {
   filter: grayscale(0.8) brightness(0.7);
 }
 
@@ -1928,6 +1957,10 @@ body:has(.run-end-screen) {
   .run-end-items {
     grid-template-columns: 1fr 1fr;
     gap: 14px 10px;
+  }
+
+  .run-end-worn .run-end-items {
+    grid-template-columns: 1fr;
   }
 
   .run-end-account li:has(> div) {

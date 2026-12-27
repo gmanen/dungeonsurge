@@ -13,7 +13,7 @@ import type { RunState, RunSummary } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { lightHearth } from "../setup/hearth.ts";
-import { count } from "../text.ts";
+import { andList, count } from "../text.ts";
 import { bestFirst, itemFace } from "../things.ts";
 import { injuryText } from "./status.ts";
 import {
@@ -33,6 +33,10 @@ export interface RunEndOptions {
   territory: string;
   /** The members as the run left them, in party order. */
   party: readonly CharacterBuild[];
+  /** The party as it went in: what they wear now and did not then is what they take home. */
+  before: readonly CharacterBuild[];
+  /** The place the city's door leads to from now on, when it is another one. */
+  onward?: string | undefined;
   /** What the pack held when the run ended: banked, or lost with it. */
   pack: RunState["pack"];
   /** The page's 3D scene, for the picture of the party. The screen works without it. */
@@ -46,25 +50,53 @@ export interface RunEndOptions {
   onCity?: (() => void) | undefined;
 }
 
-/** The heading and the sentence under it. */
-export function runEndTitle(summary: RunSummary): { title: string; sentence: string } {
-  if (summary.outcome === "extracted") {
-    return {
-      title: summary.complete ? "Run complete" : "Out of the dungeon",
-      sentence: summary.complete
-        ? "The boss is beaten and the party is out with everything it carried."
-        : "The party left before the boss, with everything it carried.",
-    };
-  }
-  if (summary.outcome === "wiped") {
-    return {
-      title: "Wiped out",
-      sentence: summary.complete
-        ? "The boss was beaten, but your character went down before the party got out: the pack is lost. The XP is kept."
-        : "Your character went down: the pack is lost. The XP is kept.",
-    };
-  }
-  return { title: "Run in progress", sentence: "The run has not ended yet." };
+/** The heading and the sentence under it, in the words of the place (`endings` in territories.json). */
+export function runEndTitle(
+  content: Content,
+  territory: string,
+  summary: Pick<RunSummary, "outcome" | "complete">,
+): { title: string; text: string } {
+  const endings = indexContent(content).territories.get(territory)?.endings;
+  const { outcome, complete } = summary;
+  const ending =
+    outcome === "extracted"
+      ? endings?.[complete ? "won" : "left"]
+      : outcome === "wiped"
+        ? endings?.[complete ? "lostLate" : "lost"]
+        : undefined;
+  return ending ?? { title: "The run is over", text: "" };
+}
+
+/** What somebody wears now and did not when the party went in. Whoever joined on the way brought theirs along. */
+export function newGear(
+  before: readonly CharacterBuild[],
+  after: readonly CharacterBuild[],
+): Array<{ item: ItemInstance; who: string }> {
+  return after.flatMap((build) => {
+    const then = before.find(({ id }) => id === build.id);
+    if (!then) return [];
+    const had = then.equipment.map((item) => JSON.stringify(item));
+    return build.equipment.flatMap((item) => {
+      const at = had.indexOf(JSON.stringify(item));
+      if (at < 0) return [{ item, who: build.name }];
+      had.splice(at, 1);
+      return [];
+    });
+  });
+}
+
+/** What there is to do in the city now. */
+export function nextSteps(summary: RunSummary, onward?: string): string[] {
+  const risen = summary.party.filter((member) => member.levelsGained > 0);
+  const names = andList(risen.map((member) => member.name));
+  return [
+    ...(risen.length > 0
+      ? [
+          `${names} ${risen.length > 1 ? "have" : "has"} points to spend on the adventurer card, in the city.`,
+        ]
+      : []),
+    ...(onward ? [`The dungeon's door leads on, to a new place: ${onward}.`] : []),
+  ];
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -123,11 +155,14 @@ export function legsDrawing(summary: RunSummary): SVGSVGElement {
 
 export function openRunEndScreen(options: RunEndOptions): { close(): void } {
   const { content, summary, pack } = options;
-  const { title, sentence } = runEndTitle(summary);
+  const { title, text } = runEndTitle(content, options.territory, summary);
   const territory = indexContent(content).territories.get(options.territory);
+  const lost = summary.outcome === "wiped";
   const materials = materialLines(content, pack.materials);
   const items = bestFirst(content, pack.items);
   const nothing = items.length + materials.length + pack.surveys === 0;
+  const worn = newGear(options.before, options.party);
+  const steps = options.onCity ? nextSteps(summary, options.onward) : [];
 
   const button = (name: string, text: string, about: string, click: () => void) =>
     h(
@@ -162,20 +197,23 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
         "div",
         null,
         h("b", { class: "run-end-name" }, member.name),
-        h("p", null, h("b", null, `+${member.xp} XP`), ` · level ${member.level}`),
+        member.levelsGained > 0
+          ? h("p", { class: "level-up" }, `Reached level ${member.level}`)
+          : h("p", null, `Level ${member.level}`),
         h(
           "p",
-          { class: "muted small" },
-          `${member.towardsNext.xp} of ${member.towardsNext.of} XP to level ${member.level + 1}`,
+          {
+            class: "muted small",
+            title: `Earned on this run, and how far it is to level ${member.level + 1}`,
+          },
+          `+${member.xp} XP · ${member.towardsNext.xp} of ${member.towardsNext.of}`,
         ),
-        member.levelsGained > 0 &&
-          h("p", { class: "level-up" }, `Up ${count(member.levelsGained, "level")}!`),
       ),
       member.injuries.map((injury) => h("p", { class: "injury" }, injuryText(injury))),
     ),
   );
 
-  const find = (item: ItemInstance): HTMLElement => {
+  const find = (item: ItemInstance, who?: string): HTMLElement => {
     const label = itemLabel(content, item);
     return h(
       "li",
@@ -185,7 +223,7 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
         "div",
         null,
         h("b", { class: "item-name", style: { color: label.color } }, label.name),
-        h("p", { class: "muted" }, label.rarity),
+        h("p", { class: "muted" }, who ? `${label.rarity} · worn by ${who}` : label.rarity),
         label.affixes.length > 0 && h("p", { class: "affix-name" }, label.affixes.join(", ")),
       ),
     );
@@ -196,7 +234,7 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
     "header",
     { class: "run-end-head" },
     h("h2", null, title),
-    h("p", { class: "end-sentence" }, sentence),
+    h("p", { class: "end-sentence" }, text),
   );
   // On an upright phone the buttons stay at the bottom of the screen, and this is empty.
   const next = h(
@@ -223,12 +261,48 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
     h(
       "div",
       { class: "run-end-account" },
-      h("section", null, h("h3", null, "The party"), h("ul", { class: "run-end-party" }, party)),
+      steps.length > 0 &&
+        h(
+          "ul",
+          { class: "run-end-steps" },
+          steps.map((step) => h("li", null, step)),
+        ),
+      h(
+        "section",
+        null,
+        h("h3", null, "The party"),
+        lost &&
+          h("p", { class: "run-end-note" }, "What everybody has learned and wears is not lost."),
+        h("ul", { class: "run-end-party" }, party),
+      ),
+      worn.length > 0 &&
+        h(
+          "section",
+          { class: "run-end-worn" },
+          h("h3", null, "New gear"),
+          h(
+            "ul",
+            { class: "run-end-items" },
+            worn.map(({ item, who }) => find(item, who)),
+          ),
+        ),
       h(
         "section",
         { class: "run-end-loot" },
-        h("h3", null, summary.outcome === "extracted" ? "Brought home" : "Lost with the pack"),
-        items.length > 0 && h("ul", { class: "run-end-items" }, items.map(find)),
+        h("h3", null, lost ? "Lost with the pack" : "Left in the pack"),
+        !lost &&
+          !nothing &&
+          h(
+            "p",
+            { class: "run-end-note" },
+            "There is nowhere to keep it, so only what somebody wears comes along.",
+          ),
+        items.length > 0 &&
+          h(
+            "ul",
+            { class: "run-end-items" },
+            items.map((item) => find(item)),
+          ),
         materials.length > 0 &&
           h(
             "ul",
@@ -262,8 +336,9 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
     scene: options.scene,
     host: hearthView,
     covered: () => ({ top: head.offsetHeight, bottom: next.offsetHeight }),
-    ...(summary.outcome === "wiped" && {
-      beaten: summary.party.map((member) => member.injuries.length > 0),
+    // They sit with lowered heads, and whoever is hurt nurses it.
+    ...((lost || territory?.endings.quiet) && {
+      beaten: summary.party.map((member) => lost && member.injuries.length > 0),
     }),
     onFace: (i, face) => faces[i]?.replaceChildren(...(face ? [face] : [])),
   });

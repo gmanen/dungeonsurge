@@ -232,14 +232,17 @@ export function join(
   return out;
 }
 
-/** Normals averaged over vertices in the same place: a hull pushed along them stays closed. */
-export function hullNormals(geometry: BufferGeometry): Float32Array {
+/**
+ * Normals averaged over vertices in the same place: a hull pushed along them stays closed. `split`: where a second
+ * list of points begins, with a hull of its own.
+ */
+export function hullNormals(geometry: BufferGeometry, split = 0): Float32Array {
   const p = geometry.getAttribute("position");
   const n = geometry.getAttribute("normal");
   const sums = new Map<string, Vector3>();
   const keys: string[] = [];
   for (let i = 0; i < p.count; i++) {
-    const key = `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
+    const key = `${i < split},${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`;
     keys.push(key);
     let sum = sums.get(key);
     if (!sum) sums.set(key, (sum = new Vector3()));
