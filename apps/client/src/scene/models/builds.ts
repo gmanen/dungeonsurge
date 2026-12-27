@@ -25,19 +25,30 @@ const CHIN = 1.47;
 
 const { smoothstep: smooth } = MathUtils;
 
-/** A line through points that rise. */
-function along(points: ReadonlyArray<readonly [at: number, value: number]>, at: number): number {
-  const i = points.findIndex(([x]) => x > at);
-  if (i === 0) return points[0]![1];
-  if (i < 0) return points.at(-1)![1];
-  const [[a, from], [b, to]] = [points[i - 1]!, points[i]!];
-  return from + (to - from) * smooth(at, a, b);
+/** Steps to a metre, and how high somebody reaches with the arms out. */
+const FINE = 500;
+const TOP = 2;
+/** A line through points that rise, worked out once: it is asked for at every point of the clothes, several times. */
+function line(points: ReadonlyArray<readonly [at: number, value: number]>): Float32Array {
+  return Float32Array.from({ length: TOP * FINE + 1 }, (_, k) => {
+    const at = k / FINE;
+    const i = points.findIndex(([x]) => x > at);
+    if (i === 0) return points[0]![1];
+    if (i < 0) return points.at(-1)![1];
+    const [[a, from], [b, to]] = [points[i - 1]!, points[i]!];
+    return from + (to - from) * smooth(at, a, b);
+  });
+}
+function along(values: Float32Array, at: number): number {
+  const k = Math.min(TOP * FINE - 1, Math.max(0, at * FINE));
+  const i = Math.floor(k);
+  return values[i]! + (values[i + 1]! - values[i]!) * (k - i);
 }
 
 /** By height: how much wider, how much deeper, and how far the belly stands out. */
-const WIDER = [[0.1, 0.05], [0.5, 0.12], [0.85, 0.2], [1.04, 0.3], [1.2, 0.2], [1.34, 0.17], [1.4, 0]] as const; // prettier-ignore
-const DEEPER = [[0.1, 0], [0.5, 0.1], [0.85, 0.12], [1.04, 0.16], [1.25, 0.12], [1.36, 0.06], [1.4, 0]] as const; // prettier-ignore
-const BELLY = [[0.2, 0], [0.6, 0.025], [0.86, 0.06], [1.03, 0.078], [1.17, 0.035], [1.3, 0]] as const; // prettier-ignore
+const WIDER = line([[0.1, 0.05], [0.5, 0.12], [0.85, 0.2], [1.04, 0.3], [1.2, 0.2], [1.34, 0.17], [1.4, 0]]); // prettier-ignore
+const DEEPER = line([[0.1, 0], [0.5, 0.1], [0.85, 0.12], [1.04, 0.16], [1.25, 0.12], [1.36, 0.06], [1.4, 0]]); // prettier-ignore
+const BELLY = line([[0.2, 0], [0.6, 0.025], [0.86, 0.06], [1.03, 0.078], [1.17, 0.035], [1.3, 0]]); // prettier-ignore
 
 /** How much of a point is arm: 0 at the ribs, 1 from the shoulder on. */
 const armOf = (x: number, y: number): number => smooth(x, 0.1, 0.17) * smooth(y, 1.08, 1.24);
@@ -56,16 +67,19 @@ function broad(p: Vector3, joint: boolean): void {
   p.y += stout * (p.y - ARM.y);
 }
 
+/** Below it the old stand as everybody does. */
+const WAIST = 0.96;
+
 function stooped(p: Vector3): void {
   const x = Math.abs(p.x);
   const arm = armOf(x, p.y);
-  const up = smooth(MathUtils.lerp(p.y, ARM.y, arm), 0.96, 1.46);
+  const up = smooth(MathUtils.lerp(p.y, ARM.y, arm), WAIST, 1.46);
   // The back is round: the chest falls in, the shoulder blades stand out.
   const round = Math.sin(Math.PI * smooth(p.y, 1.04, 1.44)) * (1 - arm);
   const drop = 0.065 * up ** 2 + 0.014 * arm;
   p.z += 0.165 * up ** 1.5 + 0.022 * arm - 0.02 * round;
   p.y -= drop;
-  p.x -= p.x * 0.05 * (1 - arm) + Math.sign(p.x) * 0.012 * arm;
+  p.x -= p.x * 0.05 * smooth(p.y, WAIST, 1.1) * (1 - arm) + Math.sign(p.x) * 0.012 * arm;
 }
 
 /** Where a point of the body goes. */
@@ -169,6 +183,7 @@ export function rebuild(scene: Object3D, build: KitBuild): void {
         position.setXYZ(i, p.x, p.y, p.z);
         continue;
       }
+      if (build === "stooped" && p.y < WAIST && Math.abs(p.x) < 0.3) continue;
       // Where the points beside it go says how the surface turns.
       near.copy(p);
       go(p, false);
