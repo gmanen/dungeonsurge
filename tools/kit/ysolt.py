@@ -1,7 +1,8 @@
 """Dame Ysolt, knight with the hammer: she has never waited for a gate to be opened.
 
 A quilted coat in stone grey, its lozenges as large as a hand, over mail; one copper plate on the arm that swings, on a
-strap over her breast that also carries the hammer behind her. Wine brown hair, loose and heavy, over her left shoulder.
+strap over her breast that also carries the hammer behind her. Wine brown hair, heavy and wavy,
+brought over her left shoulder and held on the breast by a band of copper.
 """
 
 import math
@@ -10,11 +11,11 @@ import numpy as np
 
 import hale
 import legwear
+import planes
 import relief
-from body import CHIN, HEAD_Z, boot_point, leg, leg_point, leg_x, on_torso, ring, sleeve, trunk
+from body import CHIN, boot_point, leg, leg_point, leg_x, on_torso, ring, sleeve, trunk
 from drawn import pen, tone, under
-from hair import Hair, scalp
-from heads import head
+from herohair import Wig
 from mesh import METALS, TAU, curve, smooth, spline, unit
 from outfits import D, Suit, boots, gloves, legs, weave
 
@@ -31,7 +32,6 @@ LEG, UP = 1.030, 0.95 * 0.030
 
 
 # How far her coat stands off her: her hair lies on it, not in it (`COLLIDERS` in pack.py).
-NECK = True  # drawn, because the collar is open
 PADDING = [
     *(("chest", (0.08 * m, 0.20, 0.035), (0.07 * m, 0.02, 0.045), 0.095) for m in (1, -1)),
     *(("chest", (0.06 * m, 0.20, -0.060), (0.055 * m, 0.0, -0.045), 0.084) for m in (1, -1)),
@@ -51,31 +51,11 @@ def _wide(y):
     return (np.array([1.07, 1, 1.08]) + chest * np.array([1, 0, 0.3])) * (1 - k) + np.array([1.0, 1, 1.0]) * k
 
 
-def build(p, worn=False):
-    p = np.asarray(p, float) * 1.0
-    if not worn:
-        p = head(p, "woman")
-    y = p[..., 1].copy()
-    p *= _wide(y)
-    if not worn:
-        p[..., 0] *= 1 + 0.05 * np.exp(-(((y - 1.468) / 0.015) ** 2)) * smooth(-0.03, 0.04, p[..., 2]) * (y > 1.4465)
-        p[..., 0] *= 1 + 0.06 * smooth(1.36, 1.40, y) * smooth(1.462, 1.448, y)
-    p[..., 1] = np.where(y < 0.95, y * LEG, y + UP)
-    return p
-
-
-hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.152, 0.152, 0.150, 0.142, 0.126, 0.112, 0.108, 0.06, 0.032, 0.024])
-
-
-def bare(entry):
-    """Leaves out the skin that hair and clothes always cover."""
-    p, *_, faces, _ = entry.mesh
-    h = p[:, 1] - CHIN
-    a = np.abs(np.degrees(np.arctan2(p[:, 0], p[:, 2] - HEAD_Z)))
-    hidden = (h > hairline(a) + 0.020) | (p[:, 1] < 1.33)
-    mesh = list(entry.mesh)
-    mesh[-2] = faces[~hidden[faces].all(1)]
-    entry.mesh = tuple(mesh)
+hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.176, 0.174, 0.166, 0.150, 0.130, 0.112, 0.104, 0.066, 0.034, 0.026])
+EAR = np.array([0.0785, CHIN + 0.0880, -0.0095])
+JAW = planes.under_chin(planes.stately, 0.0009, ends=(60, 20), lean=0.30, high=0.0265)
+ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
+surface, build, bare = planes.wearer(planes.stately, _wide, LEG, UP, hairline, breast=1.33)
 
 
 # --- the coat -------------------------------------------------------------------------------------------------------------
@@ -316,105 +296,89 @@ def outfit():
 # --- hair -----------------------------------------------------------------------------------------------------------------
 
 
+KNOT = (150, 6.0)  # where it all comes together, low behind her left ear
+# The hairline, from the nape over the ear to the brow, and back along the parting, which is on her right.
+START = [(172, 2.6), (146, 3.8), (122, 8.0), (108, 17.0), (98, 24.0), (82, 25.0), (70, 25.4), (60, 27.6), (40, 29.6), (20, 31.0), (2, 32.0), (-11, 34.2), (-17, 38.6), (-30, 41.5), (-168, 41.2), (-172, 36.0)]
+RIGHT = [*((-a, y) for a, y in START[:10]), (-17, 32.0), (-15, 34.2), (-17, 38.6), (-30, 41.5), (168, 41.2), (172, 36.0)]
+PAST = [(150, 3.6), (149, 5.0), (145, 8.0), (139, 12.0), (133, 16.0), (128, 18.0), (124, 20.0), (120, 23.0), (112, 28.0), (104, 31.0), (101, 32.4), (100, 33.0), (110, 34.0), (136, 33.4), (168, 30.0), (-174, 25.0)]
+PAST_RIGHT = [(-178, 3.4), (-164, 4.6), (-150, 7.0), (-140, 12.0), (-134, 16.0), (-128, 18.0), (-124, 20.0), (-120, 23.0), (-112, 28.0), (-104, 31.0), (-101, 32.4), (-100, 33.0), (-110, 34.0), (-136, 33.4), (-168, 30.0), (174, 25.0)]
+
+
 def hair():
-    """Heavy waves from a parting on the right: most of them down her back, a few over the left shoulder."""
-    h = Hair("hair:ysolt", 9, ring=0.180, cap=0.78).cap(0.006, line=hairline).drawn(178, 2, lift=26)
+    """Heavy and wavy, from a parting on her right: all of it brought round to her left, over the shoulder, and held on the breast by a band of
+    copper, so that it keeps clear of the hammer."""
+    h = Wig("ysolt", 9, [33.0, 31.5, 28, 23.5, 21, 14, 6.5, 4.6], base=200, ground=182, head=planes.stately())
+    h.gathered(RIGHT, PAST_RIGHT, KNOT, (0, 0.15, 0.32, 0.47, 0.63, 0.81, 1.0), swell=1.1)
+    h.gathered(START, PAST, KNOT, (0, 0.17, 0.33, 0.48, 0.65, 0.82, 1.0), off=3.4, swell=1.1)
+    tie = h.skin(KNOT[0], KNOT[1], 4.0)[0]
     on = lambda a, y, off: on_torso(a * D, y, off)[0]
-    # Five chains. Three hang down the back, under the hammer; two come forward and lie over the top of the left shoulder.
-    soft = dict(gravity=0.85, drag=0.55, radius=0.024)
-    chains = {}
-    for name, stiff, points in (
-        ("left", 1.5, [scalp(136, 0.075, 0.022), scalp(140, 0.020, 0.040), on(146, CHIN - 0.075, 0.054), on(150, CHIN - 0.165, 0.050), on(154, CHIN - 0.250, 0.052), on(156, CHIN - 0.325, 0.060)]),
-        ("back", 1.4, [scalp(176, 0.070, 0.022), scalp(178, 0.015, 0.040), on(180, CHIN - 0.075, 0.056), on(181, CHIN - 0.170, 0.050), on(182, CHIN - 0.265, 0.052), on(183, CHIN - 0.350, 0.062)]),
-        ("right", 1.5, [scalp(216, 0.075, 0.022), scalp(214, 0.020, 0.040), on(212, CHIN - 0.075, 0.054), on(208, CHIN - 0.160, 0.050), on(205, CHIN - 0.240, 0.052), on(203, CHIN - 0.305, 0.060)]),
-        ("breast", 1.6, [scalp(92, 0.070, 0.022), [0.106, CHIN + 0.014, -0.012], [0.122, CHIN - 0.034, 0.014], on(42, CHIN - 0.090, 0.066), on(31, CHIN - 0.165, 0.062), on(26, CHIN - 0.245, 0.061), on(24, CHIN - 0.320, 0.064)]),
-        ("shoulder", 1.6, [scalp(112, 0.066, 0.024), [0.118, CHIN + 0.006, -0.040], [0.142, CHIN - 0.040, -0.008], on(54, CHIN - 0.095, 0.066), on(43, CHIN - 0.165, 0.063), on(39, CHIN - 0.235, 0.063)]),
+    over = np.array([0.070, CHIN + 0.010, -0.088])
+    points = np.array([tie - unit(over - tie) * 0.010, tie + unit(over - tie) * 0.012, over, [0.096, CHIN - 0.008, -0.056], [0.112, CHIN - 0.018, -0.016], [0.119, CHIN - 0.042, 0.028], on(41, CHIN - 0.090, 0.064), on(33, CHIN - 0.165, 0.062), on(28, CHIN - 0.245, 0.062), on(26, CHIN - 0.330, 0.066)])
+    w = h.chain("tail", points, rest=5, stiff=5.0, gravity=1.6, drag=0.7, radius=0.024)
+    line = spline(points, 48)
+    # The whole of it lies in long waves, not each hair for itself.
+    turn = np.linspace(0, 1, 48)[:, None]
+    line = line + unit(np.cross(unit(line * [1, 0, 1]), [0, 1.0, 0])) * 0.011 * np.sin(turn * 17 + 0.4) * smooth(0.40, 0.52, turn) * np.interp(turn, [0, 0.58, 0.66, 0.74, 1], [1, 1, 0.2, 1, 1.3])
+    t = unit(np.gradient(line, axis=0))
+    # It lies flat on what it lies on: at the nape against the neck, on the shoulder with its broad side up, then against the breast.
+    up = smooth(0.03, 0.14, turn) * smooth(0.50, 0.36, turn)
+    out = unit(unit(line * [1, 0, 1] - [0, 0, -0.02]) * (1 - 0.75 * up) + np.array([0.25, 1.0, 0]) * up)
+    side = unit(np.cross(out, t))
+    out = np.cross(t, side)
+    s = np.linspace(0, 1, 48)
+    HELD = 0.66  # where along it the band sits
+    broad = lambda k: np.interp(k, [0, 0.06, 0.16, 0.30, 0.45, HELD - 0.03, HELD + 0.03, 0.78, 0.92, 1], [0.24, 0.30, 0.42, 0.58, 0.72, 0.46, 0.46, 1.10, 1.25, 0.90])
+    # Large locks, middling ones that lie on them, loose hairs. Above the band they lie together, below it each goes its own way.
+    for across, off, long, wd, skin, wave, phase in (
+        (-0.017, 0.000, 0.95, 0.026, 2, 0.004, 0.0), (0.018, 0.002, 1.00, 0.026, 0, 0.004, 0.9), (0.000, -0.008, 0.88, 0.025, 3, 0.004, 0.4),
+        (-0.027, 0.006, 0.84, 0.018, 1, 0.006, 0.6), (0.006, 0.010, 0.92, 0.020, 1, 0.006, 1.6), (0.031, 0.005, 0.86, 0.017, 3, 0.006, 2.2),
+        (-0.040, 0.006, 0.92, 0.0080, 1, 0.009, 1.2), (0.043, 0.000, 0.94, 0.0080, 0, 0.009, 2.6),
     ):
-        points = np.array([np.asarray(p, float) for p in points])
-        chains[name] = (points, h.chain(name, points, stiff=stiff, **soft))
-
-    def strand(name, over, wd, skin, side=0.0, out=0.0, long=1.0, wave=0.008, phase=0.0, **how):
-        """A lock from `over` the scalp along a chain, `side` and `out` of its middle."""
-        points, w = chains[name]
-        k = np.linspace(0.6, (len(points) - 1) * long, 9)
-        way = np.stack([np.interp(k, np.arange(len(points)), points[:, j]) for j in range(3)], 1)
-        off = unit(way * [1, 0, 1])
-        across = np.stack([off[:, 2], off[:, 0] * 0, -off[:, 0]], 1)
-        s = np.linspace(0, 1, len(way))[:, None]
-        # They part towards the tips and never lie quite straight.
-        way = way + across * (side * (0.45 + 0.75 * s) + wave * np.sin(s * 8.5 + phase) * s**0.5) + off * out * (0.5 + 0.5 * s)
-        start = [scalp(*q) for q in over]
-        up = lambda q: q - np.stack([q[:, 0] * 0, np.minimum(q[:, 1], CHIN + 0.13), q[:, 0] * 0 + HEAD_Z - 0.004], 1)
-        n = how.pop("n", 38)
-        path = np.vstack([start, way])
-        line = spline(path, n)
-        low = smooth(CHIN + 0.05, CHIN - 0.05, line[:, 1])[:, None]
-        face = unit(up(line)) * (1 - low) + unit(unit(line * [1, 0, 1]) + [0, 0, 0.8 if name in ("breast", "shoulder") else 0]) * low
-        h.blade(path, wd, raw=True, up=face, weights=w, skin=skin, n=n, **{**dict(root=0.35, belly=0.42, thick=0.36, cup=0.22, fine=1.7, sides=8), **how})
-
-    # Behind: the large ones, each from the crown to its own end; then the middling ones that lie on them; then loose hairs.
-    for name, a, skin, long in (("back", 176, 2, 1.0), ("left", 150, 0, 0.95), ("right", 206, 1, 0.97)):
-        strand(name, [(a, 0.228, 0.010), (a, 0.170, 0.026), (a, 0.110, 0.024)], 0.046, skin, long=long, phase=a)
-    for name, a, wd, skin, side, out, long, phase in (
-        ("left", 128, 0.032, 3, 0.022, 0.015, 0.86, 1.0), ("back", 164, 0.030, 1, 0.024, 0.021, 0.92, 2.2), ("back", 190, 0.030, 0, -0.026, 0.024, 0.84, 0.4),
-        ("right", 222, 0.032, 3, -0.022, 0.016, 0.86, 3.1), ("left", 142, 0.022, 1, -0.012, 0.027, 0.78, 4.0), ("right", 212, 0.022, 2, 0.010, 0.027, 0.80, 5.0),
-        ("back", 178, 0.020, 3, 0.002, 0.031, 0.98, 1.7),
+        n = 44 if wd > 0.01 else 30
+        k = np.linspace(0, long, n)
+        pick = lambda q: np.stack([np.interp(k, s, q[:, j]) for j in range(3)], 1)
+        o = broad(k)[:, None]
+        way = pick(line) + pick(side) * (across * o + wave * np.sin(k * 15 + phase)[:, None] * (smooth(0.08, 0.3, k) * np.interp(k, [0, HELD - 0.08, HELD, HELD + 0.08, 1], [1, 1, 0, 1, 1.6]))[:, None]) + pick(out) * off * np.minimum(o, 1)
+        h.skins = [h.painted(3.0, 1 if wd > 0.01 else 0, ((0.30, 0.05), None, (0.26, 0.05), None)[skin], 0.8)]
+        h.blade(way, wd, raw=True, up=pick(out), weights=w, root=0.30, belly=0.42, thick=0.40, cup=0.2, fine=1.8, n=n, sides=8 if wd > 0.01 else 5)
+    # Where it comes from: the strands on the head run down to that one place, narrow there, and go on in the bundle.
+    for way, across, off, long, wd in (
+        ([(104, 25.0, 2.6), (118, 19.0, 4.2), (134, 12.5, 4.4), (145, 8.0, 4.2)], -0.010, 0.010, 0.44, 0.0150),
+        ([(128, 29.0, 2.6), (136, 21.5, 4.2), (144, 13.5, 4.5), (149, 8.4, 4.4)], 0.002, 0.013, 0.50, 0.0165),
+        ([(160, 28.0, 2.4), (161, 20.0, 4.0), (158, 12.5, 4.5), (153, 8.2, 4.6)], 0.012, 0.010, 0.46, 0.0160),
+        ([(-166, 22.0, 2.4), (178, 14.5, 4.0), (166, 9.6, 4.5), (156, 7.0, 4.6)], 0.020, 0.004, 0.42, 0.0140),
     ):
-        strand(name, [(a, 0.222, 0.012), (a, 0.168, 0.031), (a, 0.108, 0.030)], wd, skin, side, out, long, 0.011, phase)
-    for name, a, side, long, phase in (("left", 134, 0.050, 0.90, 0.5), ("back", 172, -0.044, 1.0, 2.5), ("right", 218, -0.046, 0.92, 1.5), ("back", 186, 0.046, 0.95, 4.0)):
-        strand(name, [(a, 0.120, 0.030), (a, 0.080, 0.034)], 0.0075, 1, side, 0.014, long, 0.014, phase, sides=5, n=26)
-    # The left side: from the parting down over the ear, two great locks and two on them, forward over the shoulder.
-    for name, a, wd, skin, side, out, long, phase in (
-        ("shoulder", 104, 0.044, 0, 0.0, 0.0, 0.97, 0.6), ("breast", 82, 0.042, 2, 0.0, 0.006, 1.0, 2.0),
-        ("breast", 90, 0.024, 1, 0.020, 0.012, 0.86, 3.6), ("shoulder", 112, 0.022, 3, -0.014, 0.012, 0.80, 5.0),
+        k = np.linspace(0.07, long, 9)
+        pick = lambda q: np.stack([np.interp(k, s, q[:, j]) for j in range(3)], 1)
+        o = broad(k)[:, None]
+        head_ = np.stack([h.skin(*q)[0] for q in way])
+        rest = pick(line) + pick(side) * across * o + pick(out) * off * np.minimum(o * 1.3, 1)
+        path = np.vstack([head_, rest])
+        away = np.vstack([unit(head_ - [0, CHIN + 0.12, 0]), pick(out)])
+        h.skins = [h.painted(2.4, 2, None, 0.75)]
+        h.blade(path, wd, raw=True, up=spline(away, 40), weights=w, root=0.25, belly=0.22, tip=0.10, thick=0.42, cup=0.2, fine=2.4, n=40, sides=8)
+    # The band: beaten copper, as broad as two fingers.
+    i = int(HELD * 47)
+    c, ahead, u1, u2 = line[i] + out[i] * 0.002, t[i], side[i], out[i]
+    metal, dark = h.part.atlas.patch(60, 60).fill("#7a4a33"), h.part.atlas.patch(60, 60).fill("#5e3626")
+    a = np.linspace(0, TAU, 17)[:-1]
+    oval = lambda r, d: c + ahead * d + np.cos(a)[:, None] * u1 * (0.0265 + r) + np.sin(a)[:, None] * u2 * (0.0205 + r)
+    for d, r, wide, stuff in ((-0.0085, 0.0012, 0.0036, metal), (0.0085, 0.0012, 0.0036, metal), (-0.003, 0.0, 0.0050, dark), (0.003, 0.0, 0.0050, dark)):
+        h.part.tube(oval(r, d), wide, stuff, w, loop=True, up=ahead, sides=6)
+    # In front: out of the parting one great wave over her left brow and down past the cheek, a second and a third inside it.
+    lie = dict(whorl=False, root=0.62, belly=0.36, tip=1.15)
+    for path, wd, lines, light in (
+        ([(-3.6, 40.4, 3.2), (2.6, 38.8, 4.2), (10.4, 34.0, 4.5), (15.9, 27.8, 4.8), (17.9, 20.6, 4.6), (18.3, 13.6, 4.4), (17.4, 6.4, 4.2)], 2.8, 2, (0.38, 0.05)),
+        ([(-3.5, 39.8, 3.0), (0.4, 37.6, 3.9), (6.4, 32.8, 4.0), (12.2, 28.0, 4.0), (17.0, 23.6, 3.7)], 3.0, 2, (0.42, 0.045)),
+        ([(-3.5, 38.8, 2.4), (-2.0, 35.4, 3.5), (2.4, 30.4, 3.5), (8.0, 26.4, 3.4), (13.4, 24.0, 3.1)], 2.3, 1, None),
+        ([(-4.4, 40.4, 3.2), (-9.0, 37.4, 4.0), (-13.8, 32.0, 4.6), (-16.4, 25.8, 4.5), (-17.2, 19.2, 4.3), (-17.0, 11.6, 3.9)], 2.6, 2, (0.40, 0.05)),
+        ([(-4.3, 39.4, 2.6), (-5.6, 36.2, 3.8), (-9.6, 30.8, 4.3), (-15.2, 25.6, 3.7)], 2.4, 1, None),
     ):
-        strand(name, [(-6, 0.234, 0.007), (a * 0.60, 0.220, 0.024), (a * 0.95, 0.160, 0.027), (a, 0.105, 0.026)], wd, skin, side, out, long, 0.009, phase, n=44)
-    for name, a, side, long, phase in (("breast", 80, -0.026, 0.90, 1.0), ("breast", 88, 0.034, 0.96, 3.0), ("shoulder", 104, 0.030, 0.9, 5.0)):
-        strand(name, [(a, 0.140, 0.034), (a, 0.095, 0.034)], 0.0065, 1, side, 0.014, long, 0.013, phase, sides=5, n=28)
-    how = dict(raw=True, root=0.50, belly=0.45, thick=0.30, cup=0.25, fine=1.5, n=24, sides=8)
-    # Before: one great wave over the left brow that falls past the cheek, a second one inside it that ends in a point
-    # over the temple; the right side goes back behind the ear.
-    flat = {**how, "raw": False, "root": 0.36, "fine": 1.2, "thick": 0.34}
-    h.blade([(-16, 0.216, 0.005), (4, 0.226, 0.030), (30, 0.196, 0.038), (49, 0.142, 0.034), (56, 0.084, 0.030), (61, 0.038, 0.030), (60, 0.002, 0.026)], 0.028, **{**flat, "n": 34}, skin=0, past="woman")
-    h.blade([(-15, 0.212, 0.005), (2, 0.213, 0.030), (21, 0.182, 0.037), (36, 0.138, 0.032), (40, 0.098, 0.030), (33, 0.062, 0.034)], 0.0205, **{**flat, "n": 28}, skin=2)
-    h.blade([(-16, 0.208, 0.005), (-4, 0.206, 0.029), (8, 0.178, 0.035), (18, 0.140, 0.030), (15, 0.098, 0.026)], 0.0190, **flat, skin=1)
-    h.blade([(-18, 0.206, 0.005), (-16, 0.203, 0.028), (-10, 0.176, 0.034), (-5, 0.142, 0.028), (-11, 0.108, 0.025)], 0.0160, **flat, skin=3)
-    h.blade([(-19, 0.208, 0.005), (-26, 0.203, 0.028), (-33, 0.174, 0.034), (-34, 0.136, 0.029), (-43, 0.096, 0.028)], 0.0180, **{**flat, "n": 26}, skin=2)
-    # The right side: four locks swept back over each other, dark between them; the ear shows under the lowest.
-    for way, wd, skin in (
-        ([(-19, 0.216, 0.005), (-38, 0.210, 0.030), (-60, 0.176, 0.033), (-84, 0.142, 0.032), (-108, 0.108, 0.032), (-128, 0.060, 0.044)], 0.0215, 1),
-        ([(-19, 0.225, 0.006), (-44, 0.218, 0.032), (-72, 0.188, 0.037), (-100, 0.152, 0.036), (-126, 0.112, 0.036), (-146, 0.066, 0.050)], 0.0235, 0),
-        ([(-20, 0.231, 0.007), (-52, 0.226, 0.028), (-88, 0.198, 0.037), (-118, 0.162, 0.039), (-146, 0.122, 0.038), (-166, 0.080, 0.050)], 0.0245, 3),
-        ([(-24, 0.235, 0.008), (-66, 0.232, 0.027), (-108, 0.206, 0.037), (-138, 0.172, 0.040), (-168, 0.132, 0.039), (-190, 0.092, 0.050)], 0.0260, 2),
-    ):
-        h.blade(way, wd, **{**flat, "n": 30, "thick": 0.42}, skin=skin)
-    h.front(-18, hairline)
-    h.blade([(-21, 0.208, 0.005), (-38, 0.198, 0.029), (-56, 0.150, 0.028), (-67, 0.092, 0.026), (-76, 0.034, 0.030), (-80, -0.022, 0.036)], 0.0150, **{**flat, "n": 30}, skin=0, past="woman")
-    # Ends that will not stay in: three at the neck, one at the crown.
-    for way, wd in (
-        ([(-112, 0.110, 0.012), (-118, 0.070, 0.022), (-114, 0.030, 0.030), (-98, -0.006, 0.044)], 0.0085),
-        ([(-126, 0.100, 0.012), (-134, 0.054, 0.024), (-130, 0.012, 0.034), (-118, -0.026, 0.052)], 0.0095),
-        ([(-150, 0.080, 0.012), (-158, 0.034, 0.026), (-150, -0.004, 0.040)], 0.0090),
-    ):
-        h.blade(way, wd, **flat, skin=1)
-    h.blade([(118, 0.214, 0.014), (138, 0.170, 0.032), (146, 0.128, 0.050)], 0.0110, **flat, skin=2)
-    # The crown.
-    h.blade([(-20, 0.234, 0.006), (-70, 0.226, 0.026), (-112, 0.186, 0.027), (-146, 0.130, 0.027)], 0.036, **{**how, "raw": False}, skin=2)
-    # They run on down the back over the others, each to a point of its own height.
-    for x, a, end, wd, skin in ((-0.040, 204, 0.066, 0.031, 1), (0.036, 156, 0.036, 0.033, 2), (-0.002, 178, 0.004, 0.034, 0)):
-        k = np.sign(a - 180)
-        way = [[x - 0.010, CHIN + 0.236, 0.046], [x, CHIN + 0.2500, -0.006], [x + 0.004, CHIN + 0.2400, -0.062], scalp(a, 0.190, 0.034), scalp(a + 3 * k, 0.130, 0.040), scalp(a + 1, (0.130 + end) / 2, 0.051), scalp(a - 7 * k, end, 0.066)]
-        up = np.stack([np.interp(np.linspace(0, 1, 34), np.linspace(0, 1, 7), c) for c in np.transpose([[x * 4, 1, 0.2], [x * 4, 1, 0], [x * 4, 1, -0.6]] + [[np.sin(a * D), 0.1, np.cos(a * D)]] * 4)], 1)
-        h.blade(way, wd, up=up, skin=skin, **{**how, "n": 34, "fine": 1.15, "belly": 0.40})
-    # Loose hairs, none of them across the face: before the ears, some at the nape and off the outline.
-    h.points().loose([
-        ([(-20, 0.210, 0.020), (-40, 0.182, 0.038), (-66, 0.130, 0.034), (-76, 0.080, 0.031), (-78, 0.030, 0.034)], 1.0),
-        ([(-30, 0.190, 0.034), (-70, 0.120, 0.034), (-84, 0.066, 0.032), (-92, 0.016, 0.040)], 0.8),
-        ([(24, 0.204, 0.038), (70, 0.120, 0.038), (78, 0.050, 0.036), (82, 0.004, 0.034)], 0.7),
-        ([(-130, 0.090, 0.040), (-124, 0.050, 0.050), (-112, 0.012, 0.062)], 0.9),
-        ([(-142, 0.086, 0.044), (-140, 0.040, 0.058), (-128, -0.006, 0.070)], 0.8),
-        ([(-60, 0.230, 0.030), (-92, 0.212, 0.050), (-118, 0.180, 0.060), (-134, 0.146, 0.064)], 0.8),
-        ([(40, 0.228, 0.030), (76, 0.204, 0.046), (92, 0.160, 0.048), (96, 0.118, 0.052)], 0.8),
-        ([(150, 0.226, 0.030), (166, 0.196, 0.048), (172, 0.150, 0.052), (164, 0.110, 0.060)], 0.7),
-    ], past="woman")
+        h.put(path, wd, lines, light, 0.8, front=True, **lie)
+    # A few that will not stay in it.
+    h.put([(-3.4, 38.8, 3.0), (-2.8, 35.0, 4.2), (0.2, 29.6, 4.1), (3.4, 24.6, 3.0)], 1.05, 1, None, 0.8, front=True, **lie)
+    h.put([(-4.4, 38.8, 3.0), (-6.0, 35.0, 4.2), (-8.6, 29.2, 4.2), (-9.4, 24.4, 3.0)], 0.85, 1, None, 0.8, front=True, **lie)
+    for m, end in ((-1, 1.0), (1, -1.5)):
+        h.put([(m * 60, 33, 1.4), (m * 73, 28, 3.4), (m * 83, 20, 4.2), (m * 84, 10, 4.4), (m * 77, end, 4.0)], 1.8, 2, (0.40, 0.045), 0.7, whorl=False, root=0.6, belly=0.45, tip=1.3, rows=18)
+        h.put([(m * 62, 33, 1.8), (m * 79, 26, 3.8), (m * 90, 17, 4.6), (m * 90, 8 + end, 4.2)], 0.9, 1, None, 0.6, whorl=False, root=0.6, belly=0.45, tip=1.2, rows=16)
     return h
