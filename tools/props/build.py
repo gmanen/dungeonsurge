@@ -802,13 +802,13 @@ def lashing(at, along, thick, seed, turns=4):
     return out
 
 
-def crack(tree, line_, wide, seed, color="#17100d"):
+def crack(tree, line_, wide, seed, color="#17100d", rough=0.007):
     """A dark line drawn on a shape as seen from above: (x, z) points, drawn out to nothing at its end."""
     r = np.random.default_rng(seed)
     pts = []
     for (ax, az), (bx, bz) in zip(line_, line_[1:]):
         for t in np.linspace(0, 1, 5)[:-1]:
-            pts.append((ax + (bx - ax) * t + r.normal() * 0.007, az + (bz - az) * t + r.normal() * 0.007))
+            pts.append((ax + (bx - ax) * t + r.normal() * rough, az + (bz - az) * t + r.normal() * rough))
     pts.append(line_[-1])
     pts = np.array(pts)
     way = unit(np.gradient(pts, axis=0))
@@ -1995,8 +1995,9 @@ def main():
     # They are made of parts from here, so they come last.
     import cellars
     import fallen
+    import remade
 
-    props = {**PROPS, **fallen.PROPS, **cellars.PROPS}
+    props = {**PROPS, **fallen.PROPS, **cellars.PROPS, **remade.PROPS}
     for name in asked or props:
         began = time.time()
         pieces = props[name]()
