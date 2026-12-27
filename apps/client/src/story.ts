@@ -13,6 +13,8 @@ export interface Story {
   party: CharacterBuild[];
   /** The territory behind the door (territories.json). */
   territory: string;
+  /** The party has been behind the door since it leads there. */
+  entered?: true;
 }
 
 export const STORY_KEY = "dungeonsurge.story.v1";
@@ -22,6 +24,16 @@ export const newStory = (content: Content, build: CharacterBuild): Story => ({
   party: [build],
   territory: content.registration.territory,
 });
+
+/**
+ * What the sign in the city says that leads to the dungeon's door; null when nobody needs it: only
+ * newcomers do, until their first run is done, and whoever has yet to see where the door leads now.
+ */
+export function signFor(content: Content, story: Story): string | null {
+  const there = indexContent(content).territories.get(story.territory);
+  if (there?.newcomers) return "The dungeon";
+  return story.entered ? null : (there?.name ?? null);
+}
 
 /** What the people met gave is theirs again; what `before` had in its place is back in hand. */
 function withoutGift(
@@ -60,8 +72,10 @@ export function storyAfter(
         .slice(0, 1)
         .map((me) => withoutGift(content, me, state.meeting!.id, before.party[0])),
       territory: state.territory,
+      entered: true,
     };
-  return { party, territory: (done && here?.next) || state.territory };
+  if (done && here?.next) return { party, territory: here.next };
+  return { party, territory: state.territory, entered: true };
 }
 
 /** A build from an older version of the game, without what the game no longer knows. */
@@ -98,6 +112,7 @@ export function loadStory(content: Content, storage: StorageLike | null): Story 
       territory: indexContent(content).territories.has(there)
         ? there
         : content.registration.territory,
+      ...(raw?.entered === true && { entered: true }),
     };
   } catch {
     return null;

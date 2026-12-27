@@ -316,8 +316,10 @@ class Part:
         self.chunks.append([flat, n, st, faces, weights, 1.0])
         return self
 
-    def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None, closed=False):
-        """Cloth with two sides and a rim: `outer` is a grid of points, open all round, or only above and below (`closed`)."""
+    def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None, closed=False, as_one=False):
+        """Cloth with two sides and a rim: `outer` is a grid of points, open all round, or only above and below (`closed`).
+        `as_one`: every place inside goes with the bones of the place outside it. Where cloth is pulled far apart, as between the knee
+        and the floor, its lining comes through otherwise."""
         p = np.asarray(outer, float)
         rows, cols, _ = p.shape
         i = np.arange(rows * cols).reshape(rows, cols)
@@ -334,7 +336,7 @@ class Part:
         side = self.chunks[-1]
         # The inside faces the other way.
         lp = lining_patch or patch
-        self.grid(inner, lp, weights, lining)
+        self.grid(inner, lp, (lambda v: weights(v + (p - inner).reshape(-1, 3))) if as_one else weights, lining)
         if np.sum(self.chunks[-1][1] * side[1]) > 0:
             self.chunks[-1][1] *= -1
             self.chunks[-1][3] = self.chunks[-1][3][:, ::-1]
@@ -344,7 +346,8 @@ class Part:
         e = edge or (0.001, 0.001, 0.02, 0.02)
         if closed:
             for r in (0, -1):
-                self.grid(np.stack([p[r], inner[r]]), patch, weights, e, away=p[len(p) // 2].mean(0))
+                back = np.concatenate([p[r] * 0, p[r] - inner[r]])
+                self.grid(np.stack([p[r], inner[r]]), patch, (lambda v, back=back: weights(v + back)) if as_one else weights, e, away=p[len(p) // 2].mean(0))
             return self
         self.grid(np.stack([rim_o, rim_i]), patch, weights, e, away=centre)
         return self

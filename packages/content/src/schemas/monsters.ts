@@ -19,6 +19,12 @@ const lookShape = {
   gear: z.array(Id),
 };
 
+/**
+ * The one a dungeon leads up to: before the fight it is seen drawing back for this one of its
+ * skills, with its name, and its health stands across the top of the screen. Looks only.
+ */
+const BossSchema = z.strictObject({ entrance: Id });
+
 export const MonsterSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
@@ -52,6 +58,7 @@ export const MonsterSchema = z.strictObject({
   toughness: z.number().positive(),
   /** Only heavy blows throw it off. */
   steady: z.boolean().optional(),
+  boss: BossSchema.optional(),
   /** Job-less skills this monster uses, as their `use` says. */
   skills: z.array(Id),
   tags: z.array(Id),
@@ -61,7 +68,13 @@ const EncounterMonsterSchema = z.strictObject({
   monster: Id,
   position: HexSchema,
   /** Makes this monster an elite (D14): its own name, extra skills and the bonuses in `rules.elite`. */
-  elite: z.strictObject({ name: z.string().min(1), extraSkills: z.array(Id) }).optional(),
+  elite: z
+    .strictObject({
+      name: z.string().min(1),
+      extraSkills: z.array(Id),
+      boss: BossSchema.optional(),
+    })
+    .optional(),
 });
 
 /** What the place of a single fight is made of. Each piece is a prop. */
@@ -126,6 +139,7 @@ export const EncounterSchema = z.strictObject({
 });
 
 export type Monster = z.infer<typeof MonsterSchema>;
+export type Boss = z.infer<typeof BossSchema>;
 export type Arena = z.infer<typeof ArenaSchema>;
 export type Encounter = z.infer<typeof EncounterSchema>;
 export type EncounterMonster = Encounter["monsters"][number];
