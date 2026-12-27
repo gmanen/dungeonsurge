@@ -592,6 +592,15 @@ grown another way, each in a file of its own. A fight downloads only the ones in
 - **Look at it running, in a real fight.** The shieldbearer was fine in every still, and vanished on its first
   steps: its legs were too short for a stride made for people (`strideOf`). `scene.test.ts` runs legs of
   all lengths now.
+- **A second boss on the same body** (Hask, `tools/kit/hask.py`, an outfit in the chief's file): nothing of the
+  first one's may be left. Where the chief has cloth that hangs and a pole that stands up, Hask has a black
+  hide over the hump, which is what the game's camera sees of him, one large pale shape (a beast's skull)
+  beside the head, and a row of small bright ones round the belt. Every place he wears something was chosen
+  from above first. What he is known for hangs where the hands never cover all of it, larger than it is.
+- **What lies on the back starts on the hump** (`on_hump`): rows that only go round the trunk leave a bald
+  spot that no view from the front shows.
+- **A weapon too heavy to hold up rests** (`rests` in `pose.ts`): its head stands on the floor while its owner
+  waits, and the arms stop moving, or it would sink in and lift off with every breath.
 - **A bow is alive** (`strung` in `gear.ts`): the string follows the fingers, the wood gives, the arrow lies on
   it. All archers have this, and it tells a player what is coming before the red line does.
 

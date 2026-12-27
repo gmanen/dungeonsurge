@@ -3,7 +3,13 @@ import { describe, expect, it } from "vitest";
 import { momentOf } from "../src/scene/blows.ts";
 import { FRAME } from "../src/scene/idles.ts";
 import type { StrikeStyle } from "../src/scene/models/gear.ts";
-import { backAcross, poseHumanoid, type Motion, type Pose } from "../src/scene/pose.ts";
+import {
+  backAcross,
+  poseHumanoid,
+  poseStooped,
+  type Motion,
+  type Pose,
+} from "../src/scene/pose.ts";
 
 const motion = (style: StrikeStyle, t: number, more: Partial<Motion> = {}): Motion => ({
   time: 0,
@@ -37,6 +43,20 @@ const FLOOR = FRAME.hip - FRAME.drop - FRAME.thigh - FRAME.shin;
 const STYLES: StrikeStyle[] = ["slash", "heavy", "thrust", "magic", "claw"];
 
 describe("blows with the whole body", () => {
+  it("a hammer too heavy to hold up stands still while its owner breathes; a sword moves with them", () => {
+    const hold = { style: "heavy" as const, both: true, shield: false };
+    const hands = (rests: boolean) =>
+      [0, 0.4, 0.8, 1.2, 1.6].map(
+        (time) =>
+          poseStooped(
+            motion("heavy", 0, { time, gesture: null, low: true, hold: { ...hold, rests } }),
+          ).turns.handR![0],
+      );
+    const moved = (turns: number[]) => Math.max(...turns) - Math.min(...turns);
+    expect(moved(hands(true))).toBeCloseTo(0);
+    expect(moved(hands(false))).toBeGreaterThan(0.05);
+  });
+
   it.each(STYLES)("%s: the back foot stays where it is while the front one steps in", (style) => {
     for (const beat of [0, 1]) {
       const start = poseHumanoid(motion(style, 0, { beat }));
