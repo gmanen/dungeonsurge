@@ -203,6 +203,16 @@ def sturdy():
 
 
 @lru_cache
+def refined():
+    """A cool, tall woman of twenty-seven: a long oval without a corner anywhere, a high brow that goes straight up, and a long thin nose
+    that runs down from it in one line; much room between nose and eyes, a small chin that keeps back."""
+    out = [(0, 1.1), (0.45, 2.3), (0.9, 3.1), (1.7, 4.3), (2.6, 5.4), (3.8, 6.8), (5.5, 8.5), (7.2, 9.9), (8.8, 10.9), (11, 11.8), (14, 12.6), (18, 13.1), (24, 13.9), (29, 14.2), (33, 13.5), (36.5, 11.4), (39.6, 7.8), (41.3, 4.3), (42, 0.6)]
+    front = [(0, 10.6), (0.4, 11.9), (1.0, 12.6), (2.0, 13.1), (3.6, 13.4), (6, 14.0), (9, 14.4), (12, 14.3), (15, 13.8), (18, 13.5), (22, 13.9), (26, 14.1), (31, 13.4), (36, 11.0), (39.6, 7.1), (41.3, 3.6), (42, 0.5)]
+    nose = [(10.2, 0), (11.0, 0.35), (11.8, 1.35), (12.5, 2.70), (13.1, 3.10), (13.9, 2.80), (15.4, 2.05), (17.4, 1.35), (20.0, 0.70), (23.5, 0)]
+    return Planes(out, front, BACK, mouth=7.5, nose=13.1, round=1.82, rise=0.8, nosed=nose)
+
+
+@lru_cache
 def rugged():
     """A man of twenty-five who has been hit before: flat cheeks that go straight down to the corner of the jaw, from there a straight
     line to a broad square chin under the lips; a ridge over the eyes, a long nose with a bone in it, much face below it."""
