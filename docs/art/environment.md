@@ -491,6 +491,17 @@ have `passing` in their look (`kit.ts`), which halves the sheets: a quarter of t
 party stays whole. Whatever unpacks a picture closes it when done (`putDown` in `joined.ts`), for the browser lets it lie.
 Measured in all of Chrome, after four minutes with everybody there: 17.5 GB before both, 3.9 GB after.
 
+**What the chip has, the page lets go.** The city's joined shapes (`together.ts`), and the pictures painted for one person
+(`brief` in `rig.ts`), go from the page's memory once they are sent. A place names the surfaces it is made of
+(`Surfaces.only`), and the others are given back: the city holds no dungeon stone. So a stage cannot be filled again
+when a phone takes the graphics chip away. It ends (`Stage.onLost`), and `comeBack` in `main.ts` makes a new one and opens
+the same screen on it. A run goes on from the same step, paused, also in the middle of a fight; a single fight from the
+start screen begins anew. What reads a shape or a picture later than its first drawing needs a copy of its own.
+
+**Measure with care.** A test that waits for `window.__ds.town` and is handed the town itself keeps that whole city in
+memory: ask for `!!window.__ds.town`. The figure library reads every node of a file, so `pickParts` takes the shapes of
+unwanted parts away, not only their places in the scene: before, each passer-by held the whole wardrobe.
+
 ### What the companions do there
 
 They follow loosely (`town/company.ts`), by the dungeon's own rules: `run.explore.roam` for how far, how long and how often,
@@ -673,6 +684,28 @@ The end of the first run is told by a few quiet things (`tools/props/fallen.py`,
 
 The hammer (`floor-maul`) and the sword (`kept-sword`) are held things, in `models/kept.ts`.
 
+## The one thing a room is known by
+
+The rooms of the Market cellars each have a landmark of their own (`tools/props/cellars.py`,
+`models/cellars.ts`): stolen goods with a goose in a cage, a table with bread and stuck
+knives beside hanging hams, a slit sack that runs out in a golden heap, wicker cages with
+rats, and a bricked-up doorway knocked through from within.
+
+- **One bright spot in a clear outline.** On a phone the whole prop is as high as a
+  thumbnail. The white goose, the clock's pale face and the yellow grain are seen first;
+  everything round them is wood and sackcloth. Things on a table are a third larger than life.
+- **Place it towards the middle of the room**, one hex in from the furniture on the far
+  wall. Against the wall it is out of the picture for whoever has just come in.
+- **What belongs in the wall** (the broken wall) goes in `RECESS_MODELS` and one hex outside
+  the room, or the rock is not opened and hides it. The dark in it stands at z = -0.62:
+  further back the stones of the wall poke through. Scatter what fell out of it into the
+  room, for a phone shows the back wall only once one stands before it.
+- **Thin things** (wicker, wire) are drawn mostly by their own shadows: paint them two steps
+  paler than they should look, and stand a lamp before them, not behind.
+- **Warm the cloth.** A grey beige turns to mossy green by torchlight.
+- **Patterns painted by point** (carpets, the painting) need soft edges (`over`), or every
+  triangle shows as a step.
+
 ## A prompt for a new room
 
 > Set out a `<room>` for Dungeon Surge. Read `docs/art/style-guide.md` and "Setting
@@ -703,3 +736,19 @@ The hammer (`floor-maul`) and the sword (`kept-sword`) are held things, in `mode
 - [ ] People fit through doors and stand well at walls and in corners.
 - [ ] No haze over a figure, no white glare, no light without a source.
 - [ ] Tests, smoke run and build pass; frame rate measured on the same machine.
+
+## What a dungeon holds in memory
+
+- `scene/sent.ts`: what the graphics chip has, the page lets go. Walls and floors keep only where their points are
+  (`keepOnlyPoints`), because `scene/pick.ts` points at them. The stage is made anew when the chip is lost, so nothing is
+  sent twice. Whatever reads a shape later needs a copy of its own.
+- `scene/models/alike.ts`: monsters that look the same share pictures and shapes. The first of a look dresses, the others
+  wait for its clothes, and the last to go puts them away. Bones and materials stay each one's own, and with them colour,
+  fading, blows and edges. So **nothing may change a monster's picture or shape after it is dressed**, or all of its look
+  change with it; people do not share, their faces move by their pictures.
+- Monsters that the next place does not need go before that place is shown, also on the start screen. A second run
+  therefore opens about two and a half seconds later than when they were kept, about half of a first one's time.
+
+Measured in Chrome on the PC at phone size (page and graphics together): the usual dungeon 4.2 GB, now 2.4; the largest
+of 300 (19 rooms, 60 monsters) 5.5 GB, now 2.6; the first run's 2.5 GB, now 1.8. A new look costs memory, one more
+monster of a look hardly any.

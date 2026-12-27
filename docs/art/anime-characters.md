@@ -600,7 +600,8 @@ grown another way, each in a file of its own. A fight downloads only the ones in
 - **What lies on the back starts on the hump** (`on_hump`): rows that only go round the trunk leave a bald
   spot that no view from the front shows.
 - **A weapon too heavy to hold up rests** (`rests` in `pose.ts`): its head stands on the floor while its owner
-  waits, and the arms stop moving, or it would sink in and lift off with every breath.
+  waits, and the arms stop moving, or it would sink in and lift off with every breath. Struck, the body reels and the
+  head of it stays where it is, or it would fly up at every hit as if it weighed nothing.
 - **A bow is alive** (`strung` in `gear.ts`): the string follows the fingers, the wood gives, the arrow lies on
   it. All archers have this, and it tells a player what is coming before the red line does.
 
@@ -1210,6 +1211,7 @@ What breaks a plain surface, and still tells a story, in this order: folds press
 - **On the move a body has weight** (`carryWeight` in `pose.ts`): it leans into setting off and into corners, sits back against a stop with bent knees, one hip sinks over the lifted foot and the shoulders answer. Arms swing against the legs, bent double at a run. In a fight all of it is smaller, so that eyes and weapon stay on the enemy.
 - **A blade held in one hand is swept back at a full run** and comes forward again to strike, to stop or to back off (`trail`, `armedRun`). Everything else that is held sways with the steps.
 - **A dodge is a leap, not a crouch** (`leapAside` in `blows.ts`): the whole body lies low towards where it goes (`drift`), one foot pushes off, the foot on that side lands first and the knees catch the weight.
+- **A spell is not a blow** (`cast` and `bless` in `blows.ts`): one at an enemy is gathered beside the shoulder and sent out at arm's length, standing upright; one for a friend is gathered before the chest with the head bowed, then lifted up high. So one sees from afar whom it is for. A shield moves aside, so that the casting hand is seen. `fight/bearing.ts` chooses by what the move is in the data; plain attacks with a wand or a staff stay blows.
 - **A healing draught is drunk** (gesture `drink`, trinket `flask`): with the left hand, so that the right keeps its torch, and the head goes back while the flask is tipped (`tipped`). Handed over in "Party and pack", it's drunk once the pack is closed. A fight cuts it short.
 - Whoever is struck gives way with the whole body: the hips go first, the foot on that side steps after them, the arms are late (`reelWith`). Not while they draw back for a blow of their own, which others have to see coming.
 - Nobody falls like a plank. The knees give first (`giveWay`), then the back goes down. People lie across the view: with the feet to the camera the player looks up a robe and sees no face (`backAcross`).

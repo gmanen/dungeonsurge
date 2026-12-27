@@ -117,7 +117,7 @@ function worn({ armor, fine }: KitLook): string {
 
 interface KitJson {
   scenes: Array<{ nodes: number[] }>;
-  nodes: Array<{ name: string; mesh?: number }>;
+  nodes: Array<{ name: string; mesh?: number; skin?: number }>;
   extensions: { VRMC_springBone: { springs: Array<{ name: string }> } };
 }
 
@@ -149,6 +149,12 @@ export function pickParts(
       const node = json.nodes[i];
       return node?.mesh === undefined || wanted.includes(node.name);
     });
+  // The library for figures reads every node of the file, in the scene or not.
+  for (const node of json.nodes)
+    if (node.mesh !== undefined && !wanted.includes(node.name)) {
+      delete node.mesh;
+      delete node.skin;
+    }
   const swing = json.extensions.VRMC_springBone;
   swing.springs = swing.springs.filter((s) => swinging.includes(s.name));
   const text = new TextEncoder().encode(JSON.stringify(json));

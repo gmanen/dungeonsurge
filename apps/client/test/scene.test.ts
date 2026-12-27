@@ -1250,6 +1250,8 @@ describe("characters made of parts", () => {
       .filter((n: { mesh?: number }) => n.mesh !== undefined)
       .map((n: { name: string }) => n.name);
     expect(shown.sort()).toEqual([...wanted].sort());
+    const left = json.nodes.filter((n: { mesh?: number }) => n.mesh !== undefined);
+    expect(left.length).toBe(wanted.length);
     expect(() => pickParts(kit, ["hair:none"])).toThrow("no such character parts: hair:none");
   });
 

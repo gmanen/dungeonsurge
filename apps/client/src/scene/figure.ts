@@ -83,7 +83,7 @@ import {
   type Motion,
   type Pose,
 } from "./pose.ts";
-import { momentOf, wholeBody } from "./blows.ts";
+import { isSpell, momentOf, wholeBody, type Spell } from "./blows.ts";
 import type { FigureInk, Rig } from "./rig.ts";
 import { mannerOf, restsOnHilt } from "./stances.ts";
 import { FLAT_APART, struckLook, type Hit } from "./struck.ts";
@@ -100,7 +100,7 @@ export interface FigureState {
   mood?: Mood | null;
   /** Where it faces on the ground, in radians (0 = +x). */
   angle: number;
-  windup?: { skill: boolean; t: number } | null;
+  windup?: { spell: Spell | null; t: number } | null;
   /** In a fight: weapon in hand. Else it carries a torch. */
   guard: boolean;
   /** Off guard, it carries no torch. */
@@ -213,7 +213,8 @@ const MOOD_SECONDS: Record<Mood, number> = {
 
 const GESTURE_SECONDS: Record<Gesture, number> = {
   strike: 0.55,
-  cast: 0.5,
+  cast: 0.65,
+  bless: 0.8,
   shout: 0.7,
   hit: 0.45,
   block: 0.4,
@@ -1160,7 +1161,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         fall,
         windup: state.windup
           ? {
-              style: state.windup.skill && strike !== "shoot" ? "cast" : strike,
+              style: strike === "shoot" ? strike : (state.windup.spell ?? strike),
               t: state.windup.t,
             }
           : null,
@@ -1272,8 +1273,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
         fingers[side] += (want - fingers[side]) * (fresh ? 1 : Math.min(1, seconds * 6));
       }
       rig.open?.(fingers.R, fingers.L);
-      const striking =
-        gesture?.kind === "strike" || gesture?.kind === "cast" || gesture?.kind === "shout";
+      const striking = !!gesture && (gesture.kind === "strike" || isSpell(gesture.kind));
       if (state.windup || striking) feel("effort", MOOD_SECONDS.effort);
       moodLeft -= seconds;
       if (moodLeft <= 0) mood = state.mood ?? null;
@@ -1350,7 +1350,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     play(kind, seconds, nth) {
       // A blow is not cut short by the flinch of the one received meanwhile.
       if (gesture && gesture.kind === "strike" && kind === "hit" && gesture.t < 0.6) return;
-      if (kind === "strike" || kind === "cast" || kind === "shout") {
+      if (kind === "strike" || isSpell(kind)) {
         // One blow after another comes from the other side.
         if (nth !== undefined) beat = nth;
         else if (!winding) beat = time - struckAt < CHAIN ? beat + 1 : 0;

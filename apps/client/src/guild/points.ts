@@ -2,7 +2,7 @@
 import type { CharacterBuild, Content } from "@dungeonsurge/content";
 import { h, replace } from "../dom.ts";
 import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
-import { count } from "../text.ts";
+import { count, possessive } from "../text.ts";
 import { guildStar } from "./card.ts";
 import { pointsLeft, skillRows, spendPoint } from "./spend.ts";
 
@@ -57,7 +57,7 @@ export function pointsPage(
     replace(
       list,
       skillRows(content, build).map(
-        ({ skill, level, maxLevel, brings, addBlocker, removeBlocker }) =>
+        ({ skill, level, maxLevel, brings, needs, addBlocker, removeBlocker }) =>
           h(
             "li",
             { class: level > 0 ? "is-known" : "", attrs: { "data-skill": skill.id } },
@@ -68,6 +68,7 @@ export function pointsPage(
               h("b", null, skill.name),
               h("small", null, level > 0 ? `Level ${level} of ${maxLevel}` : "Not learned"),
               h("p", null, brings),
+              needs !== null && h("p", { class: "points-needs" }, needs),
             ),
             h(
               "div",
@@ -86,8 +87,7 @@ export function pointsPage(
       "header",
       { class: "pass-head" },
       h("span", { class: "pass-star" }, guildStar()),
-      h("span", { class: "pass-guild" }, "Skills"),
-      h("span", { class: "pass-kind" }, build.name),
+      h("span", { class: "pass-guild" }, `${possessive(build.name)} skills`),
     ),
     left,
     list,

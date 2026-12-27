@@ -39,7 +39,7 @@ import { thrift } from "../scene/models/joined.ts";
 import type { Mood } from "../scene/models/kit.ts";
 import type { FigureInk } from "../scene/rig.ts";
 import { createFogField } from "../scene/shade.ts";
-import { lay, loadSurfaces, type SurfaceKind } from "../scene/surfaces.ts";
+import { lay, loadSurfaces, TOWN_SURFACES, type SurfaceKind } from "../scene/surfaces.ts";
 import type { TownModels } from "../scene/town.ts";
 
 /** The file with the room (`tools/props/reception.py`). */
@@ -69,6 +69,8 @@ export interface Desk {
   draw(frames: number): void;
   /** For scripts: false stops the clock. */
   running: boolean;
+  /** The graphics chip has let go of the picture: this desk draws nothing any more. */
+  onLost: (() => void) | null;
   close(): void;
 }
 
@@ -122,6 +124,8 @@ export function openDesk(
   { clerk, light }: Registration,
   models: TownModels,
   host: HTMLElement,
+  /** The mirror of the desk before this one, which may be on the page. */
+  mirror = document.createElement("canvas"),
 ): Desk {
   const renderer = new WebGLRenderer({ stencil: true, antialias: true });
   renderer.toneMapping = NeutralToneMapping;
@@ -149,6 +153,7 @@ export function openDesk(
     lamps[i * 2 + 1]!.set(0, 0, 0, 1);
   });
   const surfaces = loadSurfaces(renderer, false);
+  surfaces.only(TOWN_SURFACES);
   const lit = (ink: number, more = {}, strokes = 0): MeshLambertMaterial =>
     sunlit(
       new MeshLambertMaterial({ vertexColors: true, ...more }),
@@ -245,13 +250,20 @@ export function openDesk(
   const window_ = new DirectionalLight("#fff0d8", 2.6);
   window_.position.set(-2.6, 4, 4.4);
   behind.add(window_, new HemisphereLight("#f4f1f4", "#b59a8c", 2.3));
-  const mirror = document.createElement("canvas");
   mirror.className = "desk-mirror";
   /** How far they stand turned in it: a little, so that a tail shows and a face has a shape. A finger turns them further. */
   let aslant = 0.55;
-  mirror.addEventListener("pointerdown", (e) => mirror.setPointerCapture(e.pointerId));
+  /** Where the finger was: phones don't agree on what `movementX` counts in. */
+  let held = 0;
+  mirror.addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary) return;
+    mirror.setPointerCapture(e.pointerId);
+    held = e.clientX;
+  });
   mirror.addEventListener("pointermove", (e) => {
-    if (mirror.hasPointerCapture(e.pointerId)) aslant += e.movementX * 0.012;
+    if (!mirror.hasPointerCapture(e.pointerId)) return;
+    aslant += (e.clientX - held) * 0.012;
+    held = e.clientX;
   });
   let shown: Figure | null = null;
   /** The next one, not shown before all its parts are there. */
@@ -266,6 +278,7 @@ export function openDesk(
   const under = { bottom: 0, right: 0 };
   let moved = false;
   let closed = false;
+  let lost = false;
   let before = performance.now();
 
   const at = (z: number, seconds: number, who: Figure, mood: Mood | null): void =>
@@ -396,6 +409,7 @@ export function openDesk(
     papers: false,
     covered: { bottom: 0, right: 0 },
     running: true,
+    onLost: null,
     get ready() {
       return serving.loaded && surfaces.loaded && (next === null || next.loaded);
     },
@@ -413,6 +427,7 @@ export function openDesk(
     },
     portrait(width, height) {
       // Whoever has just changed something is shown as they are now, or not yet.
+      if (lost) return null;
       if (next?.loaded) step(0);
       if (!shown || next) return null;
       const picture = document.createElement("canvas");
@@ -443,13 +458,19 @@ export function openDesk(
       dark.dispose();
       renderer.dispose();
       // A browser keeps only a few of these, and a phone has little room for one nobody sees.
-      renderer.forceContextLoss();
+      if (!lost) renderer.forceContextLoss();
       canvas.remove();
     },
   };
 
+  canvas.addEventListener("webglcontextlost", () => {
+    if (closed || lost) return;
+    lost = true;
+    desk.onLost?.();
+  });
+
   function frame(now: number): void {
-    if (closed) return;
+    if (closed || lost) return;
     requestAnimationFrame(frame);
     const seconds = Math.min(0.1, Math.max(0, now - before) / 1000);
     before = now;

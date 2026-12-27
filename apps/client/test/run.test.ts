@@ -606,6 +606,19 @@ describe("the run log", () => {
     );
   });
 
+  it("calls somebody by their name, without an article", () => {
+    const met = (encounter: string): RunState => ({
+      ...state,
+      groups: state.groups.map((g) => (g.id === "g1" ? { ...g, encounter } : g)),
+    });
+    const say = (at: RunState, event: RunEvent) => describeRunEvent(content, at, at, event);
+    const hask = met("hask");
+    expect(spottedText(content, hask, "g1")).toBe("Spotted by Hask!");
+    expect(say(hask, { type: "fightJoined", group: "g1" })).toBe("Hask joins the fight.");
+    expect(say(hask, { type: "fightWon", groups: ["g1"] })).toBe("Hask is beaten.");
+    expect(spottedText(content, met("weaver"), "g1")).toBe("Spotted by the Weaver!");
+  });
+
   it("finds the room a hex is in, or none in a corridor", () => {
     const state = fixture();
     expect(roomAt(state, hex(1, 1))).toBe("r0");

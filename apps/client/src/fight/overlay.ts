@@ -8,7 +8,9 @@ import { moveOf, type CombatState, type UnitId } from "@dungeonsurge/core";
 import type { Point } from "../layout.ts";
 import { toPixels, UNIT } from "../scene/iso.ts";
 import { THEME } from "../theme.ts";
+import { bearingOf } from "./bearing.ts";
 import type { FightRenderer, Placed, Windup } from "./renderer.ts";
+import type { PlateRect } from "../scene/hud.ts";
 import { createWarnings } from "./warnings.ts";
 
 const DANGER = 0xff3b30;
@@ -58,6 +60,8 @@ export function createFightOverlay(renderer: FightRenderer) {
       over.clear();
       const k = Math.max(0.85, Math.min(1.4, view.zoom));
       const windups = new Map<UnitId, Windup>();
+      /** Where the names of great blows stand: nothing that is said covers them. */
+      const names: PlateRect[] = [];
       const { time } = f.state;
 
       for (const unit of Object.values(f.state.units)) {
@@ -91,10 +95,10 @@ export function createFightOverlay(renderer: FightRenderer) {
         if (move.struck) continue;
         const whole = move.hitsAt - move.startedAt;
         const t = whole <= 0 ? 1 : Math.max(0, Math.min(1, (time - move.startedAt) / whole));
+        const bearing = bearingOf(f.content, move.id, rules);
         if (unit.role !== "leader")
           windups.set(unit.id, {
-            // Magic that is struck with the weapon is drawn back like any blow.
-            skill: (rules.magic === true && rules.shape.type !== "arc") || rules.shot === "magic",
+            spell: bearing === "strike" ? null : bearing,
             t,
             ...(rules.long &&
               rules.shape.type === "spot" && {
@@ -141,7 +145,7 @@ export function createFightOverlay(renderer: FightRenderer) {
           pen.bar({ x: head.x, y }, 74 * k, 7 * k, t, color);
           // Shouted, it need not be written as well.
           if (f.speech.some((line) => line.loud && line.unit === unit.id)) return;
-          pen.plate(
+          const name = pen.plate(
             rules.name,
             { x: head.x, y: y - 3 * k },
             { size: 12 * k, color: 0xffffff },
@@ -149,6 +153,7 @@ export function createFightOverlay(renderer: FightRenderer) {
               ? { fill: 0x5c3f3c, edge: HELP }
               : { fill: hostile ? 0x5c1512 : 0x5a3208, edge: hostile ? BRIGHT : SPELL },
           );
+          names.push({ ...name, bottom: y + 8 * k, h: name.h + 11 * k });
         });
       }
       warnings.sweep();
@@ -199,7 +204,7 @@ export function createFightOverlay(renderer: FightRenderer) {
         ];
       });
       if (said.length > 0)
-        hud.add(4, (pen) => pen.plates(said, [...renderer.bars, ...renderer.rising]));
+        hud.add(4, (pen) => pen.plates(said, [...names, ...renderer.bars, ...renderer.rising]));
     },
   };
 }

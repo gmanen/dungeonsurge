@@ -40,6 +40,7 @@ import {
 import { CORNER_WEBS, FALLEN_BLOCKS } from "./models/wear.ts";
 import { loadWorn, wornLoaded } from "./models/worn.ts";
 import { layWall, Soup, type FaceEnd } from "./masonry.ts";
+import { keepOnlyPoints } from "./sent.ts";
 import { Standing } from "./standing.ts";
 import { tracks } from "./paths.ts";
 import type { FogField } from "./shade.ts";
@@ -181,7 +182,7 @@ export interface Place {
 }
 
 /** What seats are drawn up to. */
-const TABLES: ReadonlySet<string> = new Set(["table", "writing-desk"]);
+const TABLES: ReadonlySet<string> = new Set(["table", "set-table", "writing-desk"]);
 
 export interface PlaceMaterials {
   floor: Record<FloorKind, Material>;
@@ -203,7 +204,7 @@ export function placeMaterials(
   simple: boolean,
   life: Life,
 ): PlaceMaterials {
-  const surfaces = loadSurfaces(renderer, simple);
+  const surfaces = loadSurfaces(renderer, simple, true);
   void loadWorn();
   const laid = (kind: SurfaceKind, { depth = 0, times = 0, over = false, water = false } = {}) =>
     lay(
@@ -885,9 +886,12 @@ export function buildPlace(
       mesh.castShadow = kind === "wall" || kind === "top";
       mesh.userData = { part: mesh.castShadow ? "wall" : "floor" } satisfies PlacePart;
       if (soup === s.wall) mesh.layers.enable(BY_FIRE);
+      keepOnlyPoints(mesh);
       group.add(mesh);
     }
   }
+  // The place is kept for as long as it is shown, and all that is in reach of it.
+  soups.clear();
 
   // --- dressing ------------------------------------------------------------------
 

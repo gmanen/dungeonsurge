@@ -6,6 +6,7 @@
 import type { CharacterBuild, Content } from "@dungeonsurge/content";
 import { blankForm, register, type RegistrationForm } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
+import { coverPage } from "../scene/cover.ts";
 import { characterFigure } from "../scene/appearance.ts";
 import type { TownModels } from "../scene/town.ts";
 import { adventurerCard } from "./card.ts";
@@ -33,6 +34,11 @@ export interface GuildScreenOptions {
   onBack(): void;
 }
 
+/** Nobody waits longer than this for the desk (ms), whatever is still missing. */
+const PATIENCE = 20_000;
+
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
 /** The picture on the card, in pixels. */
 const FACE = { width: 420, height: 520 };
 
@@ -44,6 +50,10 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
   let at = 0;
   let build: CharacterBuild | null = null;
   let closed = false;
+  /** Somebody looks out of the mirror. */
+  let mirrored = false;
+  /** Something has been said. */
+  let begun = false;
 
   const host = h("div", { class: "desk-host" });
   const talking = createTalkBox(
@@ -71,7 +81,38 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     h("div", { class: "guild-buttons" }, skip, back),
   );
   replace(root, element);
-  const desk = openDesk(registration, options.models, host);
+  let desk = openDesk(registration, options.models, host);
+  desk.onLost = () => void again();
+
+  /** The graphics chip let go of the picture: the same desk once more, while what is said and written stays. */
+  async function again(): Promise<void> {
+    const uncover = coverPage("The picture was lost. It is coming back…");
+    try {
+      const old = desk;
+      old.close();
+      while (!closed) {
+        // A page that nobody sees may not get one.
+        await pause(document.hidden ? 300 : 500);
+        if (document.hidden || closed) continue;
+        try {
+          desk = openDesk(registration, options.models, host, old.mirror);
+          break;
+        } catch (error) {
+          console.warn("No picture yet:", error);
+          await pause(1500);
+        }
+      }
+      if (closed) return;
+      // The talk may have gone on meanwhile.
+      const { mood, speaks, offers, papers, covered } = old;
+      Object.assign(desk, { mood, speaks, offers, papers, covered });
+      desk.onLost = () => void again();
+      if (mirrored) reflect();
+      while (!closed && !desk.ready) await pause(100);
+    } finally {
+      uncover();
+    }
+  }
 
   /** What lies over the picture: the view makes room for it. */
   function makeRoom(): void {
@@ -92,11 +133,13 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
 
   /** As they came in: what the guild gives them comes later. */
   const reflect = (): void => {
+    mirrored = true;
     const now = register(content, { ...form, name: form.name || "Nobody" }, options.buildId);
     desk.reflect(characterFigure(content, { ...now, equipment: [] }));
   };
 
   function sayLine(next: number): void {
+    begun = true;
     at = next;
     const line = talk[at]!;
     desk.mood = line.mood ?? null;
@@ -180,13 +223,26 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     e.preventDefault();
     if (!e.repeat) talking.press();
   };
-  element.addEventListener("click", onClick);
-  window.addEventListener("keydown", onKey);
 
-  sayLine(0);
+  /** The clerk is the first person anybody meets: nobody sees the plain body she waits in, or misses her first words. */
+  const uncover = coverPage();
+  async function begin(): Promise<void> {
+    const until = performance.now() + PATIENCE;
+    while (!closed && !desk.ready && performance.now() < until) await pause(50);
+    if (closed) return;
+    // The first picture takes long: it is drawn under the cover.
+    desk.draw(1);
+    uncover();
+    element.addEventListener("click", onClick);
+    window.addEventListener("keydown", onKey);
+    if (!begun) sayLine(0);
+  }
+  void begin();
 
   return {
-    desk,
+    get desk() {
+      return desk;
+    },
     get line() {
       return talk[at]!.id;
     },
@@ -196,6 +252,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     close() {
       if (closed) return;
       closed = true;
+      uncover();
       talking.close();
       window.removeEventListener("keydown", onKey);
       watch.disconnect();

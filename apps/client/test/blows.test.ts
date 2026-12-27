@@ -100,6 +100,39 @@ describe("blows with the whole body", () => {
   });
 });
 
+/** Where the right hand is, over the figure's own place (its weapon's grip). */
+function hand(p: Pose): Vector3 {
+  const at = new Matrix4().makeTranslation(0, FRAME.hip + p.lift, p.forward);
+  const bone = (name: string, x: number, y: number) => {
+    const turn = new Quaternion().setFromEuler(new Euler(...(p.turns[name] ?? [0, 0, 0])));
+    at.multiply(new Matrix4().compose(new Vector3(x, y, 0), turn, new Vector3(1, 1, 1)));
+  };
+  bone("hips", p.aside ?? 0, 0);
+  bone("chest", 0, FRAME.chest);
+  bone("armR", -FRAME.wide, FRAME.shoulder);
+  bone("foreR", 0, -FRAME.upper);
+  bone("handR", 0, -FRAME.fore);
+  return new Vector3().setFromMatrixPosition(at);
+}
+
+describe("spells", () => {
+  const over = (kind: "cast" | "bless") =>
+    hand(
+      poseHumanoid(
+        motion("slash", 0, {
+          gesture: { kind, style: "slash", t: 0.4, seconds: 0.7, wound: true },
+          hold: { style: "slash", both: false, shield: true },
+        }),
+      ),
+    );
+
+  it("one at an enemy ends out in front, one for a friend up high", () => {
+    const [cast, bless] = [over("cast"), over("bless")];
+    expect(cast.z).toBeGreaterThan(bless.z + 0.2);
+    expect(bless.y).toBeGreaterThan(cast.y + 0.3);
+  });
+});
+
 describe("being struck", () => {
   const struck = (t: number, ahead: number, left: number, more: Partial<Motion> = {}) =>
     poseHumanoid(
@@ -117,6 +150,41 @@ describe("being struck", () => {
     expect(left.aside).toBeLessThan(-0.1);
     expect(ankle(from, "R").z).toBeLessThan(ankle(struck(0, 1, 0), "R").z - 0.15);
     expect(ankle(behind, "L").z).toBeGreaterThan(ankle(struck(0, 1, 0), "L").z + 0.15);
+  });
+
+  it("a hammer too heavy to hold up stays on the floor, from wherever its owner is struck", () => {
+    const hold = { style: "heavy" as const, both: true, shield: false, rests: true };
+    /** How high the far end of what the right hand holds is. */
+    const head = (more: Partial<Motion>) => {
+      const p = poseStooped(motion("heavy", 0, { gesture: null, low: true, hold, ...more }));
+      const at = new Matrix4().makeTranslation(0, FRAME.hip + p.lift, 0);
+      const joints: Array<[string, number, number]> = [
+        ["hips", 0, 0],
+        ["chest", 0, FRAME.chest],
+        ["armR", -FRAME.wide, FRAME.shoulder],
+        ["foreR", 0, -FRAME.upper],
+        ["handR", 0, -FRAME.fore],
+      ];
+      for (const [name, x, y] of joints) {
+        const turn = new Quaternion().setFromEuler(new Euler(...(p.turns[name] ?? [0, 0, 0])));
+        at.multiply(new Matrix4().compose(new Vector3(x, y, 0), turn, new Vector3(1, 1, 1)));
+      }
+      return new Vector3(0, 0, 1).applyMatrix4(at).y;
+    };
+    const rest = head({});
+    for (const [ahead, left] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const)
+      for (const t of [0.1, 0.2, 0.3, 0.5, 0.7]) {
+        const hit = head({
+          gesture: { kind: "hit", style: "heavy", t },
+          blow: { ahead, left, hard: 1.3 },
+        });
+        expect(Math.abs(hit - rest), `${ahead} ${left} ${t}`).toBeLessThan(0.15);
+      }
   });
 
   it("does not hide a blow that is being drawn back", () => {
