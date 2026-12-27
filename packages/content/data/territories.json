@@ -6,6 +6,24 @@
     "level": 12,
     "biome": "dungeon",
     "entrance": "warren-entrance",
+    "endings": {
+      "won": {
+        "title": "The crypt is still",
+        "text": "The captain at the gate lies down for good, and the halls under the town are quiet."
+      },
+      "left": {
+        "title": "Out before the crypt",
+        "text": "The gate at the far end is still shut, and its captain still stands guard."
+      },
+      "lost": {
+        "title": "Carried out",
+        "text": "You went down in the old halls. You were carried out; the pack stayed behind."
+      },
+      "lostLate": {
+        "title": "So close to the stairs",
+        "text": "The captain is beaten, but you went down on the way back. You were carried out; the pack stayed behind."
+      }
+    },
     "path": {
       "legs": {
         "min": 2,
@@ -84,6 +102,17 @@
     "level": 1,
     "biome": "dungeon",
     "entrance": "warren-entrance",
+    "endings": {
+      "won": {
+        "title": "Jorun comes home",
+        "text": "Hask is beaten, and her card is back with her friends. Dorn carries her. You lead the way."
+      },
+      "left": {
+        "title": "Back in the daylight",
+        "text": "You turned round before the end. The first halls are still there when you are ready."
+      },
+      "quiet": true
+    },
     "path": {
       "legs": {
         "min": 2,
@@ -131,6 +160,24 @@
     "level": 2,
     "biome": "dungeon",
     "entrance": "warren-entrance",
+    "endings": {
+      "won": {
+        "title": "The cellars are safe",
+        "text": "The Weaver is dead. The market can have its storerooms back."
+      },
+      "left": {
+        "title": "Out while you could",
+        "text": "The Weaver is still down there, behind every thread in the cellars."
+      },
+      "lost": {
+        "title": "Carried out",
+        "text": "You went down among the webs. You were carried out; the pack stayed behind."
+      },
+      "lostLate": {
+        "title": "So close to the stairs",
+        "text": "The Weaver is dead, but you went down on the way back. You were carried out; the pack stayed behind."
+      }
+    },
     "path": { "legs": { "min": 2, "max": 2 }, "roomsPerLeg": { "min": 3, "max": 3 } },
     "branches": { "count": { "min": 2, "max": 2 }, "rooms": { "min": 1, "max": 1 } },
     "forced": [

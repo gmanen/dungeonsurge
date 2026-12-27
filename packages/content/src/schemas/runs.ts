@@ -412,6 +412,9 @@ export const RoomTemplateSchema = z.strictObject({
  */
 export const PlacementSchema = z.enum(["farthest", "middle", "near", "branch"]);
 
+/** How a run in one place ended, in the place's own words: a heading and a sentence. */
+const EndingSchema = z.strictObject({ title: z.string().min(1), text: z.string().min(1) });
+
 /** A territory of the global map (GDD 6.5): how runs in it are generated. */
 export const TerritorySchema = z.strictObject({
   id: Id,
@@ -461,6 +464,19 @@ export const TerritorySchema = z.strictObject({
   meeting: Id.optional(),
   /** The territory the city's door leads to once this one's boss is beaten. */
   next: Id.optional(),
+  /** What the screen after a run says. */
+  endings: z.strictObject({
+    /** The boss is beaten, and the party is out. */
+    won: EndingSchema,
+    /** The party went before it had beaten the boss. */
+    left: EndingSchema,
+    /** The player's character fell, and the pack is lost. Not for newcomers, who wake up instead. */
+    lost: EndingSchema.optional(),
+    /** The same, with the boss already beaten. */
+    lostLate: EndingSchema.optional(),
+    /** A win that cost somebody dear: the party sits by the fire with lowered heads. */
+    quiet: z.boolean().optional(),
+  }),
 });
 
 export type Interest = z.infer<typeof InterestSchema>;
