@@ -584,6 +584,14 @@ the client needs to know something about the rules, add a query to `core`.
     without a graphics card and steps down when frames lag. `?quality=0`
     (best) to `3` in the address fixes the level. A phone's small screen gets
     at least so many pixels (`least`), or the simple levels would be a blur there.
+  - `pace.ts` (pure) decides when frames lag and which level to try: a slow
+    graphics chip goes down step by step, a slow processor straight to the
+    first level without shadows. A level that does not make frames clearly
+    shorter is left again, and not tried again in places of that kind.
+    Another level means other shaders for everything that is lit, seconds of
+    work. The stage has them made while the game goes on in the old level
+    (`shadersFor`) and changes at the start of a frame when all are there,
+    but not as a fight breaks out (`Stage.tense`).
   - Getting ready (`Stage.prepare`, called by every screen through
     `ArenaRenderer.prepare` once its canvas is in place): shaders, textures and
     character models take seconds the first time, so they are made behind a
