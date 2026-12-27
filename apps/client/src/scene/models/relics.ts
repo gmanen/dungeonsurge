@@ -2,8 +2,7 @@
  * What the people who used this place left behind, long ago: the racks, tombs
  * and cages that make a room worth poking around in.
  */
-import type { BufferGeometry } from "three";
-import { ball, bend, box, limb, ring, scatter, tube, turned } from "../shapes.ts";
+import { ball, box, limb, ring, scatter, tube, turned } from "../shapes.ts";
 import {
   BONE,
   CLOTH,
@@ -27,16 +26,6 @@ const CLAY = "#b06a44";
 
 const urn = (b: SceneryBuilder, x: number, z: number, s: number, kind: 0 | 1): void =>
   void b.worn(`urn-${kind}`, { at: [x, 0, z], scale: s, turn: [0, x * 5 + z, 0] });
-
-/** Something with shoulders is in it, wound round and round, never quite level. */
-export const cocoon = (): BufferGeometry =>
-  bend(ball(0.3, 26), (v) => {
-    const up = v.y / 0.3;
-    const wide = 1 + Math.max(0, up) * 0.14 - Math.max(0, -up) * 0.2;
-    const wound = Math.sin(up * 17 + Math.atan2(v.z, v.x) + Math.sin(v.x * 9) * 0.8);
-    const r = wide * (1 + Math.max(-0.3, wound) * 0.07);
-    v.set(v.x * r, v.y * 1.75, v.z * r * 0.9);
-  });
 
 export const RELICS: Readonly<Record<string, PropModel>> = {
   "weapon-rack": {
@@ -129,23 +118,12 @@ export const RELICS: Readonly<Record<string, PropModel>> = {
   },
   cocoons: {
     variants: 2,
+    angled: 0.5,
     build(b, variant) {
-      for (const [x, z, s, lean, color] of [
-        [-0.1, -0.05, 1, 0.12, "#7b6d5e"],
-        [0.38, 0.2, 0.62, -0.3, "#6d6156"],
-        [-0.42, 0.3, 0.45, 0.35, "#75695c"],
-      ] as const) {
-        if (variant && s === 0.62) continue;
-        b.add("cloth", cocoon(), color, { at: [x, 0.42 * s, z], scale: s, turn: [0, s * 4, lean] });
-        // Threads that hold it down.
-        for (let i = 0; i < 4; i++) {
-          const a = i * 1.7 + s * 5;
-          b.add("plain", limb(0.007, 0.004, 0.55 * s, 4), "#857b70", {
-            at: [x + Math.cos(a) * 0.2 * s, 0.4 * s, z + Math.sin(a) * 0.2 * s],
-            turn: [-Math.sin(a) * 0.75, 0, Math.cos(a) * 0.75],
-          });
-        }
-      }
+      // Somebody who sat down for a moment, and one or two the size of a goblin.
+      b.worn("cocoon-sitting", { at: [-0.14, 0, -0.1], turn: [0, variant ? -0.5 : 0.35, 0] });
+      b.worn("cocoon-small", { at: [-0.3, 0, 0.55], scale: 0.85, turn: [0, 2.7, 0] });
+      if (!variant) b.worn("cocoon-small", { at: [0.52, 0, 0.12], turn: [0, -1.1, 0] });
       // A hand of bones that did not make it out.
       if (variant) bone(b, 0.26, { at: [0.2, 0.3, 0.2], turn: [0.9, 0.6, 0.4] });
       web(b, [-0.1, 0.03, -0.05], [0.85, 0, 0.1], [-0.1, 0, 0.8]);

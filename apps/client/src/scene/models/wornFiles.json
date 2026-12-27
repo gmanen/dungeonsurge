@@ -37,7 +37,15 @@
     "weapon-rack-0",
     "weapon-rack-1"
   ],
-  "worn-guards": ["cage-0", "cage-1", "chief-seat", "pillar-fallen-0", "pillar-fallen-1"],
+  "worn-guards": [
+    "cage-0",
+    "cage-1",
+    "chief-seat",
+    "pillar-fallen-0",
+    "pillar-fallen-1",
+    "stone-guard"
+  ],
+  "worn-webs": ["cocoon-hanging", "cocoon-lit", "cocoon-sitting", "cocoon-small"],
   "worn-camp": ["cloaked-friend", "fallen-card", "packs-heap", "strap-hooks", "struck-floor"],
   "worn-stores": [
     "broken-wall",
