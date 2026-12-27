@@ -41,6 +41,7 @@ import {
   type SetupModel,
 } from "./setup/model.ts";
 import { openSetupScreen } from "./setup/screen.ts";
+import { coverPage } from "./scene/cover.ts";
 import { toPixels } from "./scene/iso.ts";
 import { oldBrowser } from "./oldBrowser.ts";
 import { createDraftStore, pageDrafts, type DraftStore } from "./editor/drafts.ts";
@@ -59,11 +60,24 @@ import "./setup.css";
 import "./talk.css";
 import "./guild.css";
 
+const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+
 const message = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 /** One 3D scene for the whole page, created for the picture on the start screen. */
 let rendererReady: Promise<FightRenderer> | null = null;
+/** Shows the screen that is open once more, on a new scene. */
+let comeBack: () => Promise<void> = async () => {};
+
+async function makeRenderer(content: Content): Promise<FightRenderer> {
+  const made = await createFightRenderer(content);
+  made.stage.onLost = () => {
+    rendererReady = null;
+    void comeBack();
+  };
+  return made;
+}
 
 /** The game's data with the person's drafts in it, or without them when they do not make valid data. */
 function contentWith(store: DraftStore): { content: Content; notes: string[] } {
@@ -164,7 +178,7 @@ async function boot(
       onWardrobe: () => showWardrobe(),
       onCompanion: introduce,
       onEditor: () => showEditor(),
-      scene: () => (rendererReady ??= createFightRenderer(content)),
+      scene: () => (rendererReady ??= makeRenderer(content)),
     });
   }
 
@@ -255,7 +269,7 @@ async function boot(
     try {
       const town = loadCity();
       const models = await loadTownModels(town.files);
-      rendererReady ??= createFightRenderer(content);
+      rendererReady ??= makeRenderer(content);
       renderer = await rendererReady;
       screen?.close();
       townScreen = openTownScreen({
@@ -306,7 +320,7 @@ async function boot(
       return;
     }
     try {
-      rendererReady ??= createFightRenderer(content);
+      rendererReady ??= makeRenderer(content);
       renderer = await rendererReady;
     } catch (error) {
       console.error(error);
@@ -390,7 +404,7 @@ async function boot(
       territory: run.state.territory,
       party: run.state.party.map((member) => member.build),
       pack: run.state.pack,
-      scene: () => (rendererReady ??= createFightRenderer(content)),
+      scene: () => (rendererReady ??= makeRenderer(content)),
       onCity: after ? () => void goOn(after) : undefined,
       onNewRun: () => {
         model = { ...model, seed: randomSeed() };
@@ -413,7 +427,7 @@ async function boot(
       return;
     }
     try {
-      rendererReady ??= createFightRenderer(content);
+      rendererReady ??= makeRenderer(content);
       renderer = await rendererReady;
       screen?.close();
       runScreen = null;
@@ -448,6 +462,38 @@ async function boot(
       showSetup([`The fight could not start: ${message(error)}`]);
     }
   }
+
+  /** Tries until there is a graphics chip again: a run is only in the page, and would be lost with it. */
+  comeBack = async () => {
+    const uncover = coverPage("The picture was lost. It is coming back…");
+    try {
+      for (;;) {
+        // A page that nobody sees may not get one.
+        while (document.hidden) await pause(300);
+        await pause(300);
+        try {
+          await (rendererReady ??= makeRenderer(content));
+          break;
+        } catch (error) {
+          console.warn("No picture yet:", error);
+          rendererReady = null;
+          await pause(2000);
+        }
+      }
+      if (kind === "run" && session) {
+        showRun(session, await rendererReady);
+        runScreen?.setPaused(true);
+      } else if (kind === "town" && townScreen) {
+        const { at, light } = townScreen;
+        await showCity(light);
+        townScreen?.stand(at);
+      } else if (kind === "fight") await showFight();
+      else if (kind === "runEnd" && session) showRunEnd(session);
+      else if (kind === "setup") showSetup();
+    } finally {
+      uncover();
+    }
+  };
 
   const runHook = (): RunHook | null => {
     const run = session;

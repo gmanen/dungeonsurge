@@ -47,7 +47,9 @@ export function thrifty(meshes: readonly SkinnedMesh[]): () => void {
     const { geometry } = mesh;
     const far = farOf(geometry);
     if (!far || !geometry.index) continue;
-    lists.set(geometry, { whole: geometry.index, far });
+    // Another who looks the same may have it on its short list just now.
+    const whole = (geometry.userData.whole ??= geometry.index) as BufferAttribute;
+    lists.set(geometry, { whole, far });
     if (!mesh.castShadow) continue;
     mesh.onBeforeShadow = () => {
       if (thrift.shadows) geometry.index = far;
