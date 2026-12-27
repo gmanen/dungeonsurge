@@ -511,6 +511,21 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
       b.add("plain", tube(0.1, 0.14, 0.03, 9), "#b8a988", { at: [0, 0.12, 0.02] });
     },
   },
+  /** Two dozen stubs on the floor, lit for somebody: together they light as far as a fire. */
+  "many-candles": {
+    flames: [{ at: [0, 0.6, 0], size: 0.7, covered: true, reach: 5.6 }],
+    build(b) {
+      for (let i = 0; i < 24; i++) {
+        // The tallest in the middle, the others around it in a loose spiral.
+        const far = 0.1 * Math.sqrt(i) + scatter(i, 971) * 0.05;
+        const round = i * 2.4;
+        const [x, z] = [Math.cos(round) * far, Math.sin(round) * far];
+        candle(b, x, 0.02, z, 0.06 + (1 - far / 0.6) * 0.26 + scatter(i, 972) * 0.1);
+      }
+      b.add("plain", tube(0.3, 0.42, 0.03, 13), "#b8a988", { at: [0, 0.015, 0] });
+      b.add("plain", tube(0.16, 0.2, 0.025, 9), "#c7b99a", { at: [0.34, 0.012, 0.22] });
+    },
+  },
   "wall-torch": {
     hung: { back: 0.705, standing: TORCH_POST },
     flames: [{ at: [0, 1.62, -0.42], size: 0.95 }],

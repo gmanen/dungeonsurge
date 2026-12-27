@@ -46,6 +46,11 @@ describe("signing up at the guild", () => {
       }),
     ).toEqual(has("needs another skill first"));
   });
+  it("gives every face eyes that can be chosen", () => {
+    expect(issuesFor((d) => (d.registration.sexes[0].faces[0].gaze = "glass"))).toEqual(
+      has('unknown eyes "glass"'),
+    );
+  });
   it("gives a new member things that exist", () => {
     expect(issuesFor((d) => (d.registration.equipment[0].item = "spoon"))).toEqual(
       has('unknown item "spoon"'),
