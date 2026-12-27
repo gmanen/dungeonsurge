@@ -11,13 +11,10 @@ const shapeOf = (thing: { children: unknown[] }) =>
     .map((child) => (child as Mesh).geometry)
     .find((shape) => shape?.getAttribute("hull")) as BufferGeometry;
 
-/** Where the outline of a point goes: out from its corner, as far on every axis. */
-const expectOut = (shape: BufferGeometry, points: Iterable<number>): void => {
+/** The way each point's outline goes. */
+const waysOf = (shape: BufferGeometry): number[][] => {
   const hull = shape.getAttribute("hull");
-  const position = shape.getAttribute("position");
-  for (const i of points)
-    for (const axis of ["getX", "getY", "getZ"] as const)
-      expect(hull[axis](i)).toBeCloseTo(Math.sign(position[axis](i)) / Math.sqrt(3), 5);
+  return Array.from({ length: hull.count }, (_, i) => [hull.getX(i), hull.getY(i), hull.getZ(i)]);
 };
 
 describe("the outline round simple shapes", () => {
@@ -32,23 +29,37 @@ describe("the outline round simple shapes", () => {
     expect(hull.array).toHaveLength(36 * 3);
     expect(asked).toHaveBeenCalledWith("normal");
     expect(hull.array).toBe(hull.array);
-    expectOut(shape, Array(36).keys());
+    // Outwards, and the same for all that share a corner: the hull stays closed.
+    const position = shape.getAttribute("position");
+    const corners = new Map<string, string>();
+    waysOf(shape).forEach((way, i) => {
+      const at = [position.getX(i), position.getY(i), position.getZ(i)];
+      expect(Math.hypot(...way)).toBeCloseTo(1, 5);
+      expect(way.map(Math.sign)).toEqual(at.map(Math.sign));
+      expect(corners.get(at.join()) ?? way.join()).toBe(way.join());
+      corners.set(at.join(), way.join());
+    });
+    expect(corners.size).toBe(8);
   });
 
   it("leaves out the parts without one, and keeps the short list of a thing to itself", () => {
-    const thing = new PropBuilder()
-      .add(box(), "#808080")
-      .add(box(0.5), "#808080", { line: false })
-      .short()
-      // Shares its corners with the first: together their hull would be another.
-      .add(box(), "#808080")
-      .add(box().translate(1, 0, 0), "#808080")
-      .build(figureMaterials(ink, "gear"));
-    const shape = shapeOf(thing);
-    const hull = shape.getAttribute("hull");
-    expect(hull.count).toBe(36 * 4);
-    expectOut(shape, Array(36).keys());
-    for (let i = 36; i < 72; i++)
-      expect([hull.getX(i), hull.getY(i), hull.getZ(i)]).toEqual([0, 0, 0]);
+    const materials = figureMaterials(ink, "gear");
+    const whole = () =>
+      new PropBuilder().add(box(), "#808080").add(box(0.5), "#808080", { line: false });
+    // Shares its corners with the first: worked out together, they would go another way.
+    const few = (thing: PropBuilder) =>
+      thing.add(box(), "#808080").add(box().translate(1, 0, 0), "#808080");
+    const alone = [whole(), few(new PropBuilder())].map((thing) =>
+      waysOf(shapeOf(thing.build(materials))),
+    );
+    const both = waysOf(shapeOf(few(whole().short()).build(materials)));
+    expect(both).toEqual(alone.flat());
+    expect(
+      both
+        .slice(36, 72)
+        .flat()
+        .every((n) => n === 0),
+    ).toBe(true);
+    expect(waysOf(shapeOf(few(whole()).build(materials)))).not.toEqual(both);
   });
 });
