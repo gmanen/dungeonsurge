@@ -33,7 +33,7 @@ describe("spending points on the adventurer card", () => {
   });
 
   it("a better one stays where it was, and says beforehand what gets better", () => {
-    expect(row(mina, first!).brings).toBe("Next level: Heals 34% of max health.");
+    expect(row(mina, first!).brings).toBe("Next level: Heals 34% (now 30%) of max health.");
     const after = spent(mina, first!);
     expect(after.loadout).toEqual([first]);
     expect(row(after, first!).level).toBe(2);
@@ -74,6 +74,20 @@ describe("spending points on the adventurer card", () => {
         expect(validateBuild(content, after)).toEqual([]);
         if (skill.kind === "active") expect(after.loadout).toContain(skill.id);
       }
+    }
+  });
+
+  it("what has to be learned first is said, with or without points to spend", () => {
+    const [dorn] = meetingBuilds(content, content.meetings[0]!);
+    for (const level of [dorn!.level, dorn!.level + 1]) {
+      const rows = skillRows(content, { ...dorn!, level });
+      const locked = rows.filter((r) => r.needs !== null);
+      expect(locked.length).toBeGreaterThan(0);
+      for (const { needs, level: known } of locked) {
+        expect(known).toBe(0);
+        expect(needs).toMatch(/^Needs .+ at level \d\.$/);
+      }
+      expect(rows.some((r) => r.needs?.includes("points left"))).toBe(false);
     }
   });
 
