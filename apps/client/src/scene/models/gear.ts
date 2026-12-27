@@ -580,11 +580,11 @@ function boss(p: PropBuilder, ahead: number): void {
 function plainSword(p: PropBuilder): void {
   blade(p, 0.78, 0.098, 0.09);
   p.add(
-    bend(box(0.25, 0.03, 0.034), (v) => {
+    bend(box(0.21, 0.026, 0.024), (v) => {
       // Thicker towards the ends, and turned a little towards the point.
-      const out = Math.abs(v.x) / 0.125;
-      v.y *= 0.85 + 0.35 * out;
-      v.z = v.z * (0.85 + 0.35 * out) + 0.014 * out * out;
+      const out = Math.abs(v.x) / 0.105;
+      v.y *= 0.8 + 0.4 * out;
+      v.z = v.z * (0.8 + 0.4 * out) + 0.014 * out * out;
     }),
     STEEL,
     { at: [0, 0, 0.08] },

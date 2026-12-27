@@ -645,10 +645,7 @@ Hale (`tools/kit/hale.py`) is broad and heavy: steel over a quilted coat, brick 
 - **A shield is held from behind**: two loops on iron bands, a wide one for the forearm and a narrow one for the fist. The face lies 8 cm before the fist, or the fingers come through it.
 - **A sword is put away in a sheath, with its guard above the belt.** The sheath (`sheath` in `gear.ts`, `hangSheath` in `figure.ts`) stays at the belt, empty, while the sword is in the hand; both use one place and one turn, so that the sword always fits. Its point is swung out from the skirt, and lies level behind somebody who sits.
 - **One side carries the weight.** Three plates on the sword arm, the uppermost the largest and the only one engraved; a cap on the arm the shield covers.
-- **A streak of light runs from edge to crease**, slanted and uneven, on big plates only. Two or three nicks along the lower edges are enough for twenty years.
-- **Quilting is a wide net of lozenges**, eight across a sleeve. Finer, it turns to grey noise at the size of the game.
 - **Panels of a skirt flare little** (`flare` in `panel`), or they stand off like a bell. The linen under them has to flare as much, or it comes through.
-- **Hair that stands up** is a row of broad blades from the hairline, up first and then outwards, over a cropped back and sides. Spikes from a single point on the crown look like a tuft of grass.
 
 The earlier look is still in the data: take `"who": "hale"` out of `hale` in `companions.json`.
 
@@ -910,8 +907,8 @@ Tried on Dame Ysolt and Veska. Detail that is only painted looks drawn on, becau
   that come down at the same time look sleepy.
 - **A mouth painted on a round face droops:** the ends lie further back, and from a little below they sink. Heads of clean planes
   have a flat place there; for the others the paint is bent upwards to both sides (`BOW` in `faces.py`, `bow` for one person).
-- Thessaly and Hale have heads from before that. Built anew their faces would change, so a new smile is laid into their files
-  with `tools/kit/newmouth.py`, and nothing else of theirs is touched.
+- Thessaly has a head from before that. Built anew her face would change, so a new smile is laid into her file with
+  `tools/kit/newmouth.py`, and nothing else of hers is touched.
 - Judge it from the front, half turned, and as small as in the game.
 - No two people share a calm face, and "pleased" must be clearly more than calm. Under a full beard the smile shows in the
   cheeks, the lower lids and the ends of the moustache.
@@ -985,7 +982,7 @@ Character files travel squeezed: `tools/kit/squeeze.py` packs them when they are
 A phone draws ten figures at once. Four things keep that cheap, and a new figure gets them without work:
 
 - **One mesh for each kind of paint, one for the outline** (`scene/models/joined.ts`): the parts of a figure are joined when it is loaded, on one picture and one skeleton.
-- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. Every quality draws it while people are less than about 240 pixels high on the screen (`fromAfar`), which is so in every fight and at the usual distance in rooms and in the town; grain, relief and the movement of hair and cloth stay. The whole list is for near views. The two lower qualities always draw the short one, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
+- **A short list of triangles** over the same points (`tools/kit/far.mjs`, called when a file is built): about a third of them, and no surface moves by more than 7 mm. Wide cloth over the legs keeps more of its triangles, and a stole or panel in front of it keeps all: otherwise fringes and borders use them up, dark patches of the lining come through the folds, and a panel of a few long strips can't follow a bent knee. Every quality draws it while people are less than about 240 pixels high on the screen (`fromAfar`), which is so in every fight and at the usual distance in rooms and in the town; grain, relief and the movement of hair and cloth stay. The whole list is for near views. The two lower qualities always draw the short one, and the second one casts shadows from it (`figures` in `scene/stage.ts`). `python3 tools/kit/squeeze.py apps/client/public/characters/*.glb` makes the lists anew.
 - **Bones that did not move are left alone**: fingers turn only when a hand opens or closes. At the lower qualities hair and cloth swing every other frame.
 - **The dead lie still** (`COMES_TO_REST` in `scene/figure.ts`, `scene/still.ts`): four seconds after a monster has come to rest it is no longer posed, its bones are no longer sent to the graphics chip, and what it held is drawn as one piece. Whatever changes about it wakes it.
 
@@ -1259,6 +1256,30 @@ What Veska, short hair and scales, taught:
 - **Where locks part to both sides of the crown, a hole opens behind.** One broad lock lies under the parting, close to the skin, or the outline gets a bump.
 - **A boot that comes through a long robe when somebody sits** is a matter of the robe's front joint (`drops`): the nearer it lies to the leg, the further the cloth stands off the shin. Too near, and the forearm on the knee sinks into the cloth. Look at `sit`, `brood` and `ache`.
 - **The ends of a sash go with the cloth they lie on.** On chains of their own they went through the robe at a run. Their line is laid on the robe's surface, and only a trace of wind is left to them.
+
+### What Mother Anselma, an old face and a fringe, taught
+
+- **An old woman's age is in the shape** (`tender`): hollows below the cheekbones, cheeks that lie low and soft, lips drawn in, so that chin and nose come forward. The lines stay few. The chin stays small.
+- **From the front, age is in the eyes and the outline:** smaller eyes, a fold of the upper lid that sinks over the outer corner (`hood`), short lashes, thin grey brows (`ash`), and a soft bend in the outline where the cheek hangs beside the mouth. With smooth cheeks and a girl's eyes she looked forty, whatever her profile said.
+- Shade under a cheekbone is a thin slanting stroke, melted a little at its edge. A flat patch looks like a smudge, and one that reaches the outline spills over it.
+- Grey hair in warm light needs a cool grey for its colour. A brownish one reads as blonde.
+- Brows that fall towards the nose look stern from above, however kind they are from in front. Raise their inner ends (`EYES["motherly"]`) and look from the game's camera.
+- **A fringe is thread beside thread** (`fringe` in `anselma.py`): about a centimetre apart, blunt at the end, not quite equally long, every third one darker. Thick ones that taper look like teeth.
+- **Look at a fringe from playing distance too.** Hundreds of threads leave fewer triangles for the skirt (see the short list above), and an old face with thin pale lashes has no eyes there. Hers are a little larger and darker than they look right from near.
+- **A border is sewn on:** two cords, and between them a stem that winds with a leaf in each bend, all as thick as thread really lies.
+- A circlet follows the hair, not the skull: measure it at the brow, the temple and the back, and let no lock cross it.
+- **Cloth over the arms is weighted for each side by itself.** She leans back on her right hand, and the cape went with that arm until the robe came through; on her left the mace needs the room.
+
+### What Hale, remade, taught
+
+- **Fifty is not seventy:** grey of a middle, neutral tone (`hairColor`), dark brows, a clear corner to the jaw and a broad neck (`flinty`). Nearly white hair and a narrow chin made him as old as Anselma.
+- **Standing hair is several ragged rows,** each lock leaning its own way. One row of equal spikes looks like an artichoke, a smooth crown with a rim of tips like a bowl.
+- **Steel that has been used shows it in its shape:** laps with a real step, shallow dents, one repair in another metal with a rivet at each corner. Painted streaks of light went.
+- **An engraved sign faces forward and is as large as a palm,** its ground a tone darker (`warden`). On top of the shoulder nobody saw it, and thin lines on bright steel are gone at playing distance.
+- **Quilting is cushions,** eight across a sleeve with four steps each (`stuffed`, `relief.cushions`), and a border sewn over the ends of its seams. It stands out by 8 mm at most: a thicker skirt swallows the forearm in a run.
+- **The upper of two flaps lies a clear step further out** (`flap`, 7 mm or more), or their borders tear through each other. Each is thinner than that step, or its lining comes out under the linen beneath.
+- **What never shows is left out** (`unseen` in `mesh.py`): the lining behind a breastplate, under a border, the sleeve in a bracer. That was a fifth of his triangles.
+- **A thick bracer can't lie along a hilt.** `LEAN` in `scene/stances.ts` lets a sword tip less under the hand, which then comes to the pommel from outside. That keeps the guard above the belt too.
 
 ## The people in the street
 

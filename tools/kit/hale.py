@@ -14,7 +14,7 @@ import relief
 from body import CHIN, KNEE, SHOULDER, angles, arm_radius, arm_z, boot_point, leg, leg_x, on_torso, ring, sleeve, torso, trunk
 from drawn import pen, tone, under, wedge
 from herohair import Wig
-from mesh import METALS, TAU, curve, smooth, unit
+from mesh import METALS, TAU, curve, smooth, unit, unseen
 from outfits import D, LEATHER_DARK, Suit, bare_hands, boots, legs, stitches, weave
 
 STEEL, STEEL_LOW, STEEL_WORN, CUT = "#6b7785", "#525c68", "#8d99a3", "#30353d"
@@ -68,17 +68,6 @@ def only(s, mark, right=False):
 # --- paint ------------------------------------------------------------------------------------------------
 
 
-def quilt(p, across, colour=THREAD, width=2.6, tall=1.0):
-    """Stitched in lozenges, `across` of them side by side; `tall`: how high one is, in widths."""
-    step = 1 / across
-    down = p.h / p.w / (step * tall)
-    for k in range(-math.ceil(down), across + 1):
-        for m in (0, 1):
-            a, b = k * step, (k + down) * step
-            p.line([(a if not m else 1 - a, 0), (b if not m else 1 - b, 1)], width / p.w, colour)
-    return p
-
-
 def bevel(p, wide=0.045, low=STEEL_LOW):
     """A bare worn edge, a cut line inside it, and the lower part in the deeper tone."""
     tall = wide * p.w / p.h
@@ -99,18 +88,6 @@ def nicks(p, at):
         p.line([(u, v + 0.012), (u + du, v + dv + 0.012)], 4.5 / p.w, STEEL_WORN)
         p.line([(u, v), (u + du, v + dv)], 4.5 / p.w, CUT)
     return p
-
-
-def gate(p, u, v, r=0.085):
-    """The sign of the wardens: a gate's arch with two bars. A dark cut, and a bright lip under it."""
-    tall = r * p.w / p.h * 1.25
-    for dv, colour in ((0.014, STEEL_WORN), (0.0, CUT)):
-        foot = v + tall * 0.95 + dv
-        arch = [(u + r * math.cos(t), v + dv - tall * math.sin(t)) for t in np.linspace(0, math.pi, 21)]
-        p.line([(u + r, foot), *arch, (u - r, foot)], 0.016, colour)
-        p.line([(u - r * 1.35, foot), (u + r * 1.35, foot)], 0.016, colour)
-        for x in (-0.36, 0.36):
-            p.line([(u + r * x, foot), (u + r * x, v + dv - tall * 0.9)], 0.012, colour)
 
 
 # --- the shoulders ------------------------------------------------------------------------------------------
@@ -165,8 +142,9 @@ def warden(p, u, v, r):
     tall = r * p.w / p.h * 1.25
     foot = v + tall * 0.95
     arch = lambda k: [(u + r * k, foot), *((u + r * k * math.cos(t), v - tall * k * math.sin(t)) for t in np.linspace(0, math.pi, 25)), (u - r * k, foot)]
-    relief.engraved(p, [arch(1.0), arch(0.74), [(u - r * 1.35, foot), (u + r * 1.35, foot)]], 10 / p.w, 2.0, 0.48)
-    return relief.engraved(p, [[(u + r * x, foot), (u + r * x, v - tall * 0.62)] for x in (-0.28, 0.28)], 8 / p.w, 1.8, 0.52)
+    p.poly(arch(0.87), STEEL_LOW)
+    relief.engraved(p, [arch(1.0), arch(0.74), [(u - r * 1.35, foot), (u + r * 1.35, foot)]], 11 / p.w, 2.2, 0.42)
+    return relief.engraved(p, [[(u + r * x, foot), (u + r * x, v - tall * 0.62)] for x in (-0.28, 0.28)], 9 / p.w, 2.0, 0.46)
 
 
 def shoulders(s):
@@ -176,12 +154,12 @@ def shoulders(s):
         p = beaten(s.patch(700, 260, STEEL), int(seed), 4)
         relief.studs(p, [(0.10, 0.66), (0.90, 0.66)], 0.012, 2.4, STEEL_WORN)
         plate(s, p, r, start, end, side, flare=0.15, seed=seed, follow=follow)
-    p = beaten(s.patch(1000, 620, STEEL), 9, 6, 0.040)
+    p = beaten(s.patch(840, 520, STEEL), 9, 6, 0.040)
     # Along its edge a second ridge, broken where something once bit into it.
     low = lambda u: 0.66 + 0.10 * (1 - np.abs(u - 0.5) * 2)
     p.emboss(lambda u, v: 1.6 * smooth(-0.006, 0.006, v - low(u)) - 0.8)
     relief.engraved(p, [[(0.05, 0.665), (0.5, 0.76), (0.735, 0.71)], [(0.775, 0.70), (0.95, 0.665)], [(0.735, 0.63), (0.755, 0.72), (0.785, 0.80)]], 5 / p.w, 1.2, 0.58)
-    warden(p, 0.5, 0.40, 0.100)
+    warden(p, 0.71, 0.42, 0.108)  # on the side that looks forward
     points, centre = plate(s, p, 0.150, -30, 70, 70, point=12, seed=1.0, off=(0.0, -0.016, 0.0))
     rivets(s, points, centre, ((2, 2), (2, 22), (8, 2), (8, 22)))
     only(s, m, right=True)
@@ -216,18 +194,19 @@ def coat(s):
     c.shade(lambda u, v: 1 - 0.32 * smooth(0.10, 0.03, np.abs(18 * u - np.round(18 * u))))
     s.collar(c, 1.372, 1.448, 0.090, 0.082, gap=18, thick=0.012, flare=0.012, lining=s.plain(LINEN_LOW))
     m = s.part.mark()
-    x = np.linspace(0.150, 0.490, 43)
+    x = np.linspace(0.150, 0.490, 29)
     p = stuffed(s, 620, 520, 8, 7, seed=1)
     base = np.interp(x, [0.150, 0.28, 0.38, 0.435, 0.462, 0.490], [0.013, 0.017, 0.020, 0.020, 0.011, 0.009])
     full = lambda a, xx: 0.0100 * relief.puff((a / np.pi + 1) / 2, (xx - 0.150) / 0.340, 8, 7) * smooth(0.452, 0.425, xx)
-    sleeve(s.part, x, base, p, cols=49, push=full, drop=0.010 * smooth(0.36, 0.44, x) * smooth(0.462, 0.440, x))
+    sleeve(s.part, x, base, p, cols=33, push=full, drop=0.010 * smooth(0.36, 0.44, x) * smooth(0.462, 0.440, x))
     relief.cushions(s.part.chunks[-1], 8, 7, loop=True)
+    unseen(s.part.chunks[-1], lambda q: q[:, 0] > 0.464)
     s.part.mirror(m)
 
 
 def breastplate(s):
     """A breast and a belly, two plates that slide over each other, a back plate, and the two straps that hold them over the shoulders."""
-    p = s.patch(1500, 620, STEEL)
+    p = s.patch(1360, 560, STEEL)
     hi = lambda a: 1.368 - 0.052 * np.exp(-((a / 30) ** 2)) - 0.050 * np.exp(-(((np.abs(a) - 90) / 34) ** 2)) - 0.012 * np.exp(-(((180 - np.abs(a)) / 40) ** 2))
     foot = 1.055
     # Where the breast ends: it hangs lowest beside the middle and comes to a small point there; behind, it runs out under the arms.
@@ -266,6 +245,7 @@ def breastplate(s):
         return 0.022 + 0.018 * breast + 0.0085 * over * smooth(0.10, 0.40, t) + 0.004 * np.exp(-((a / 6.0) ** 2)) * np.sin(np.clip(t, 0, 1) * math.pi) + 0.006 * smooth(0.10, 0.0, t) + 0.003 * smooth(0.94, 1.0, t)
 
     s.wrap(foot, hi, bulge, p, rows=38, cols=81, thick=0.007, lining=s.plain(INSIDE))
+    unseen(s.part.chunks[-2], lambda q: q[:, 1] < 1.285)
     worn = s.plain(STEEL_WORN, "metal")
     # Its upper edge is rolled over a wire.
     ang = np.linspace(-180, 180, 73)[:-1]
@@ -314,7 +294,7 @@ def panel(s, lo, hi, long, off, p, lining, bow=0.0, top=BELT, thick=0.007, rows=
     return q
 
 
-def flap(s, lo, hi, long, off, stuff, border, seed, across, down, folds=(), tear=None, patch=None):
+def flap(s, lo, hi, long, off, stuff, border, seed, across, down, folds=(), tear=None, patch=None, stands=0.005):
     """One quarter of the skirt, stuffed and quilted, a border sewn round it. `tear`: where its hem is torn and how deep, as places from -1 to 1
     and metres. `patch`: where it is mended, in (u, v)."""
     red = stuff == BRICK
@@ -328,7 +308,7 @@ def flap(s, lo, hi, long, off, stuff, border, seed, across, down, folds=(), tear
         front = curve([0, 0.08, 0.16, 0.6], [0.092, 0.106, 0.114, 0.116])(d) + off + 0.155 * d
         rear = curve([0, 0.08, 0.16, 0.6], [0.094, 0.116, 0.124, 0.124])(d) + off + 0.155 * d
         inner = smooth(1.0, 1 - 2.6 * wide, np.abs(k)) * smooth(1.0, 1 - 2.2 * height, t)
-        lift = over + 0.0115 * relief.puff((k + 1) / 2, t, across, down) * smooth(0.06, 0.20, t) * inner + 0.008 * smooth(0.0, 0.7, t) * np.abs(k) ** 3
+        lift = over + 0.0080 * relief.puff((k + 1) / 2, t, across, down) * smooth(0.06, 0.20, t) * inner + stands * smooth(0.0, 0.7, t) * np.abs(k) ** 3
         for f in folds:
             lift = lift - 0.014 * smooth(0.05, 0.8, t) * np.exp(-(((k - f - 0.06 * t) / 0.13) ** 2))
         a = lo + (hi - lo) * (k + 1) / 2
@@ -338,12 +318,13 @@ def flap(s, lo, hi, long, off, stuff, border, seed, across, down, folds=(), tear
     near, dark = coat_weights(s), s.plain(LINEN_LOW)
     k, t = np.meshgrid(np.linspace(-1, 1, across * 4 + 1), np.linspace(0, 1, down * 4 + 1))
     g = at(k, t)
-    p = stuffed(s, 110 * across, round(110 * across * long / ((hi - lo) * D * 0.21)), across, down, stuff, 0.62, seed)
+    p = stuffed(s, 98 * across, round(98 * across * long / ((hi - lo) * D * 0.21)), across, down, stuff, 0.62, seed)
     tone(p, [under(0.10, 0.010, 3)], RED_SHADE if red else LINEN_SHADE)
     if patch:
         relief.mended(p, patch, HIDE, LINEN)
-    s.part.sheet(g, 0.010, p, near, away=np.stack([t[:, 0] * 0, g[..., 1].mean(1), t[:, 0] * 0], 1), lining_patch=dark)
+    s.part.sheet(g, 0.006, p, near, away=np.stack([t[:, 0] * 0, g[..., 1].mean(1), t[:, 0] * 0], 1), lining_patch=dark)
     relief.cushions(s.part.chunks[-3], across, down)
+    unseen(s.part.chunks[-2], lambda q: q[:, 1] > BELT - 0.6 * long)
     # The border: two strips down the sides and one along the hem, over the ends of the seams.
     c = s.patch(440, 60, border)
     weave(c, seed, 0.014)
@@ -353,28 +334,30 @@ def flap(s, lo, hi, long, off, stuff, border, seed, across, down, folds=(), tear
         k, t = np.meshgrid(np.linspace(1, 0, n), [0.0, 0.5, 1.0])
         q = at(m * (1 - 2 * wide * t), k, 0.0035 * (0.4 + 0.6 * np.sin(np.pi * t)))
         s.part.sheet(q, 0.004, c, near, away=(0, BELT - long / 2, 0), lining_patch=dark)
+        del s.part.chunks[-2]  # it lies on the cushions
     k, t = np.meshgrid(np.linspace(-1, 1, across * 6 + 1), [0.0, 0.5, 1.0])
     q = at(k, 1.004 - height * 1.15 * t, 0.0055 * (0.4 + 0.6 * np.sin(np.pi * t)))
     s.part.sheet(q, 0.004, c, near, away=(0, BELT - long / 2, 0), lining_patch=dark)
+    del s.part.chunks[-2]  # it lies on the cushions
 
 
 def skirts(s):
     # Underneath, plain linen all round, a hand's breadth longer.
-    k = s.patch(900, 330, LINEN_LOW)
+    k = s.patch(640, 240, LINEN_LOW)
     weave(k, 53, 0.02)
     ways = [[(c, 0.99), (c - 0.004, 0.80), (c + 0.006, 0.60)] for c in np.linspace(0.035, 0.965, 19)]
     tone(k, [wedge(c[0][0], 0.10, c[0][0] + 0.01, 1.0, 0.024) for c in ways], LINEN_SHADE)
     relief.creased(k, ways, 8, 1.0, 0.68)
     k.rect(0, 0.95, 1, 1, THREAD)
-    panel(s, -180, 180, 0.405, 0.004, k, s.plain(LINEN_LOW), thick=0.005, folds=(-0.80, -0.45, 0.45, 0.80))
+    panel(s, -180, 180, 0.405, -0.007, k, s.plain(LINEN_LOW), thick=0.005, folds=(-0.80, -0.45, 0.45, 0.80))
     # Over it seven flaps: two sand ones on each side and a red one behind, then the red one in front, uppermost.
-    flap(s, 128, 232, 0.372, 0.013, BRICK, BRICK_DARK, 1, 6, 6, folds=(-0.36, 0.34), tear=((0.52, 0.022, 0.10),))
+    flap(s, 131, 229, 0.372, 0.005, BRICK, BRICK_DARK, 1, 6, 6, folds=(), tear=((0.52, 0.022, 0.10),), stands=0)
     for m in (1, -1):
-        lo, hi = sorted((74 * m, 140 * m))
-        flap(s, lo, hi, 0.362, 0.014, LINEN, BRICK, 2, 4, 6, tear=((-0.45, 0.018, 0.12),) if m > 0 else ())
+        lo, hi = sorted((74 * m, 139 * m))
+        flap(s, lo, hi, 0.362, 0.012, LINEN, BRICK, 2, 4, 6, tear=((-0.45, 0.018, 0.12),) if m > 0 else ())
         lo, hi = sorted((17 * m, 82 * m))
-        flap(s, lo, hi, 0.368, 0.021, LINEN, BRICK, 3 + (m > 0), 4, 6, folds=(0.1 * m,), tear=((-0.30, 0.026, 0.13),) if m < 0 else (), patch=[(0.55, 0.50), (0.78, 0.47), (0.80, 0.68), (0.57, 0.71)] if m < 0 else None)
-    flap(s, -25, 25, 0.392, 0.028, BRICK, BRICK_DARK, 6, 3, 6, folds=(-0.42, 0.46), tear=((0.38, 0.030, 0.16), (-0.62, 0.014, 0.12)))
+        flap(s, lo, hi, 0.368, 0.015, LINEN, BRICK, 3 + (m > 0), 4, 6, folds=(0.1 * m,), tear=((-0.30, 0.026, 0.13),) if m < 0 else (), patch=[(0.55, 0.50), (0.78, 0.47), (0.80, 0.68), (0.57, 0.71)] if m < 0 else None)
+    flap(s, -25, 25, 0.392, 0.020, BRICK, BRICK_DARK, 6, 3, 6, folds=(-0.42, 0.46), tear=((0.38, 0.030, 0.16), (-0.62, 0.014, 0.12)))
 
 
 def frog(s):
@@ -535,8 +518,15 @@ def outfit():
     frog(s)
     forearms(s, face=bracer)
     bare_hands(s)
+    m = s.part.mark()
     shins(s, face=greave)
+    for lining in [c for c in s.part.chunks[m:] if len(c[3]) == 784][1::2]:
+        unseen(lining, lambda q: (q[:, 1] < 0.43) & (q[:, 1] > 0.15))
     shoulders(s)
+    for c in s.part.chunks:  # without the points of what was left out
+        kept, corners = np.unique(c[3], return_inverse=True)
+        c[5] = c[5][kept] if np.ndim(c[5]) else c[5]
+        c[0], c[1], c[2], c[3] = c[0][kept], c[1][kept], (c[2][0], c[2][1][kept]), corners.reshape(-1, 3)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 

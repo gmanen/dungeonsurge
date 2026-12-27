@@ -12,6 +12,11 @@ from PIL import Image, ImageDraw, ImageFilter
 TAU = math.tau
 
 
+def unseen(chunk, gone):
+    """Leaves out what always lies under something else."""
+    chunk[3] = chunk[3][~gone(chunk[0])[chunk[3]].all(1)]
+
+
 def smooth(a, b, x):
     """0 up to a, 1 from b on, and an even curve between."""
     t = np.clip((np.asarray(x, float) - a) / ((b - a) or 1e-9), 0, 1)

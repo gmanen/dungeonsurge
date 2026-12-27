@@ -534,6 +534,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     ? held.findIndex((h) => h.stow === "belt" && !h.floats && !h.shines)
     : -1;
   let press = 0;
+  const tips = manner?.lean ?? 1;
   const frog = () => rig.root.getObjectByName("frog");
   /** Lays a thing as it is held or worn, and says on which bone; it stays where it is. */
   function place(thing: (typeof held)[number], i: number, on: boolean, low: boolean) {
@@ -706,7 +707,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     const [belt, hips] = [bone("belt"), bone("hips")];
     if (!thing || !belt || !hips) return hilt;
     // As it lies under the hand.
-    hangAtHip(thing.group, false, leant, skirted, 1);
+    hangAtHip(thing.group, false, leant, skirted, tips);
     const room = new Box3();
     thing.group.updateWorldMatrix(true, true);
     const own = thing.group.matrixWorld.clone().invert();
@@ -1221,7 +1222,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const k = fresh ? 1 : 1 - Math.exp(-rate * seconds);
       const leans = held[leant];
       if (leans && !armed && !swung && change?.since == null) {
-        const to = !change && pose.open && pace < 0.15 && !gesture && !doing && !laying ? 1 : 0;
+        const to = !change && pose.open && pace < 0.15 && !gesture && !doing && !laying ? tips : 0;
         const was = press;
         press = Math.abs(to - press) < 0.002 ? to : press + (to - press) * k;
         if (press !== was) {

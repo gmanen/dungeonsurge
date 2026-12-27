@@ -15,7 +15,7 @@ from elin import round_arm, shaded
 from drawn import tone, under, wedge
 from beards import Beard
 from herohair import Wig
-from mesh import curve, smooth, spline, unit
+from mesh import curve, smooth, spline, unit, unseen
 from outfits import D, Suit, gloves, guige, legs, stitches, weave
 
 FELT, FELT_DARK, THREAD, BAND = "#3c4a6e", "#28314f", "#28314f", "#c2b292"
@@ -82,11 +82,6 @@ def padded(s, w, h, seed, across, down):
     p = s.patch(w, h, FELT)
     weave(p, seed, 0.018)
     return relief.quilted(p, across, down, 0.62)
-
-
-def unseen(chunk, gone):
-    """Leaves out what always lies under something else."""
-    chunk[3] = chunk[3][~gone(chunk[0])[chunk[3]].all(1)]
 
 
 def coat(s):
