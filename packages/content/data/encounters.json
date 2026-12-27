@@ -1136,6 +1136,7 @@
   {
     "id": "hask",
     "name": "Hask",
+    "properName": true,
     "description": "He kills adventurers and keeps their guild cards. He does not stay alone for long.",
     "recommendedLevel": 1,
     "arena": "camp",
