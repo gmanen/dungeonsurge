@@ -18,12 +18,13 @@ from herohair import Wig
 from ilse import MAIL, collar, shirt
 from planes import U
 from mesh import METALS, curve, smooth, spline, unit
-from outfits import D, Suit, boots, guige, legs, weave
+from outfits import D, TAU, Suit, boots, guige, legs, weave
 
 STEEL, STEEL_LOW, GOLD, GOLD_LOW = "#7f8b98", "#626d79", "#b98f42", "#80602f"
 THREAD, GROUND = "#c79b4a", "#7a5a2c"
 METALS.update((STEEL, STEEL_LOW, GOLD, THREAD))
 IVORY, IVORY_LOW = "#c9bda2", "#a3977f"
+HANGER = "#5a3d2c"
 HIDE, STRAP, TROUSERS, GLOVE, UNDER = "#322b2d", "#3d2b23", "#38363b", "#41332d", "#3a3538"
 SHADE, INK = (0.78, 0.73, 0.76), (0.56, 0.48, 0.48)
 LEG, UP = 1.050, 0.95 * 0.050
@@ -303,6 +304,32 @@ def tooling(b):
     return b
 
 
+def frog(s):
+    """What his sword hangs in, at his left: a broad tongue of leather over the belt, and a loop round the scabbard close under the guard."""
+    hips = lambda v: {"hips": np.ones(len(v))}
+    mouth, f = on_torso(72 * D, BELT + 0.060, 0.092)
+    s.bones["belt"] = ("hips", tuple(map(float, mouth - [0.0238, 0.1120, 0.0359])))  # scene/figure.ts (hangAtHip) puts the scabbard's mouth there
+    s.bones["frog"] = ("hips", tuple(map(float, mouth)))  # the loop turns there with the scabbard
+    d = unit(np.array([0.30, -0.84, -0.42]))
+    out = unit(f[2] - (f[2] @ d) * d)
+    side = np.cross(d, out)
+    hide = s.patch(150, 220, HANGER)
+    relief.tooled(hide, "#a58a68", 0.14)
+    top = [on_torso(73 * D, BELT + y, o)[0] for y, o in ((-0.026, 0.034), (0.022, 0.034), (0.038, 0.048), (0.028, 0.062), (0.006, 0.066), (-0.026, 0.064))]
+    s.band(np.array(top), np.vstack([[f[2]], [unit(f[2] + [0, 0.6, 0])], [[0, 1.0, 0]], [unit(f[2] + [0, 0.8, 0])], np.repeat(f[2][None], 2, 0)]), 0.062, 0.005, hide, hips, whole=True)
+    loop = lambda v: {"frog": np.ones(len(v))}
+    a = np.linspace(0, math.tau, 25)
+    iron = s.plain(STEEL_WORN, "metal")
+    for down in (0.036, 0.074):
+        c = mouth + d * down
+        ring_ = np.cos(a)[:, None] * side * 0.0500 + np.sin(a)[:, None] * out * 0.0235
+        s.band(c + ring_, unit(ring_), 0.020, 0.0040, s.plain(HANGER), loop)
+        for m in (-1, 1):
+            s.part.blob(c + out * 0.0265 + side * 0.020 * m, (0.0048, 0.0048, 0.0030), iron, loop, axes=np.stack([side, d, out]), n=6)
+    # The tongue holds on to both bands.
+    s.band(np.array([mouth - out * 0.026 + d * x for x in (0.010, 0.050, 0.092)]), np.repeat(out[None], 3, 0), 0.046, 0.004, s.plain(HANGER), loop)
+
+
 def outfit():
     from pack import Entry
 
@@ -328,6 +355,7 @@ def outfit():
     skirts(s)
     breastplate(s)
     hale.belt(s, tooling)
+    frog(s)
     arms(s)
     steel = lambda p: relief.plated(p, 0.035, seed=p.h, dent=3)
     hale.forearms(s, STEEL, face=steel)
@@ -335,7 +363,6 @@ def outfit():
     guige(s, "#5a3d2c", "#38251b", s.plain(STEEL_WORN, "metal"), "#a58a68")
     shoulders(s)
     collar(s)
-    s.bones["belt"] = ("hips", (0.228, 0.935, 0.020))  # where the sword hangs, clear of the steel at his hip
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
 
