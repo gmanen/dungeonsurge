@@ -136,7 +136,7 @@ export const closeupUrl = (who: string): string => `./closeups/${who}.glb`;
 
 const files = new Map<string, Promise<ArrayBuffer>>();
 
-/** The files of a character that are not on the page yet. */
+/** The files of a character. */
 export function filesOf(source: CharacterSource): string[] {
   const urls: string[] = [];
   if (typeof source === "string") urls.push(characterUrl(source));
@@ -145,8 +145,11 @@ export function filesOf(source: CharacterSource): string[] {
     urls.push(characterUrl(source.who ?? KIT_FILE), ...(heroFiles(source) ?? []).map(heroUrl));
     if (source.close && source.who) urls.push(closeupUrl(source.who));
   }
-  return urls.filter((url) => !files.has(url));
+  return urls;
 }
+
+/** A character that was begun while nobody waited for it is needed now. */
+export const hurryCharacter = (source: CharacterSource): void => filesOf(source).forEach(hurry);
 
 function download(model: string, url = characterUrl(model)): Promise<ArrayBuffer> {
   let file = files.get(url);

@@ -7,7 +7,7 @@ import type { RunState } from "@dungeonsurge/core";
 import { fetchAhead } from "./files.ts";
 import { DESK_FILES } from "./guild/desk.ts";
 import { groupTurns } from "./run/world.ts";
-import { monsterFigure } from "./scene/appearance.ts";
+import { characterFigure, monsterFigure } from "./scene/appearance.ts";
 import type { FigureSpec } from "./scene/appearance.ts";
 import { characterUrl, closeupUrl, filesOf } from "./scene/models/character.ts";
 import { shapesNamed } from "./scene/models/needs.ts";
@@ -31,18 +31,20 @@ export const deskAhead = (content: Content): void =>
       .flatMap((who) => [characterUrl(who), closeupUrl(who)]),
   ]);
 
-/** The city, with the people in it. `after`: when nothing else is left to fetch. */
-export function cityAhead(how: { after?: boolean } = {}): void {
+/** The city, with the people in it. */
+export function cityAhead(): void {
   const town = loadCity();
-  fetchAhead([...townFiles(town.files), ...figureFiles(town.folk.map(folkFigure))], how);
+  fetchAhead([...townFiles(town.files), ...figureFiles(town.folk.map(folkFigure))]);
 }
 
-/** A dungeon that is known already: what lives and what stands in it. */
+/** A dungeon that is known already: whoever is met there, and what stands in it. */
 export function dungeonAhead(content: Content, state: RunState): void {
-  const { map, groups } = state;
+  const { map, groups, party, meeting } = state;
+  const people = [...party, ...(meeting?.people ?? [])];
   const models = new Map(content.props.map((prop) => [prop.id, prop.model]));
   fetchAhead([
     ...wornFiles(shapesNamed(map.props.flatMap(({ prop }) => models.get(prop) ?? []))),
+    ...figureFiles(people.map(({ build }) => characterFigure(content, build))),
     ...figureFiles(
       groups.flatMap((group) => {
         const turns = groupTurns(state, group);

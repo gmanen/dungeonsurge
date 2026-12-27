@@ -92,12 +92,9 @@ function packed(name: string): Promise<ArrayBuffer> {
   return file;
 }
 
-/** The files of these surfaces that are not on the page yet. */
+/** The files of these surfaces. */
 export const surfaceFiles = (kinds: readonly SurfaceKind[]): string[] =>
-  kinds
-    .flatMap(picturesOf)
-    .map(surfaceUrl)
-    .filter((url) => !files.has(url));
+  kinds.flatMap(picturesOf).map(surfaceUrl);
 
 async function picture(name: string, size: number): Promise<Texture> {
   const image = await createImageBitmap(new Blob([await packed(name)], { type: "image/avif" }), {

@@ -96,30 +96,35 @@ const fileOf = new Map(
 const props = new Map<string, WornParts>();
 /** The files asked for: each is fetched once for the whole page. */
 const files = new Map<string, Promise<void>>();
-let waiting = 0;
+const settled = new Set<string>();
+/** Those that the place on screen has asked for. */
+const needed = new Set<string>();
 
 function want(name: string): void {
   const file = fileOf.get(name);
   if (file === undefined) return;
+  needed.add(file);
   if (files.has(file)) return hurry(propsUrl(file));
-  waiting++;
   files.set(
     file,
     fetchWorn(file)
       .then((all) => all.forEach((parts, prop) => props.set(prop, parts)))
       .catch((error: unknown) => console.warn("Some props stay away:", error))
-      .finally(() => waiting--),
+      .finally(() => void settled.add(file)),
   );
 }
 
-/** Fetches these props. Resolves when all that were ever asked for are there, or known not to come. */
+/** Another place is built now: what the last one lacked is not waited for any more. */
+export const newPlace = (): void => needed.clear();
+
+/** Fetches these props. Resolves when all that this place has asked for are there, or known not to come. */
 export async function loadWorn(names: Iterable<string> = []): Promise<void> {
   for (const name of names) want(name);
-  await Promise.all(files.values());
+  await Promise.all([...needed].map((file) => files.get(file)));
 }
 
-/** Whether nothing more will come of what was asked for. */
-export const wornLoaded = (): boolean => waiting === 0;
+/** Whether nothing more will come of what this place has asked for. */
+export const wornLoaded = (): boolean => [...needed].every((file) => settled.has(file));
 
 /** The parts of a prop, or none while its file is not there: then it is fetched. */
 export function wornParts(name: string): WornParts {
@@ -128,8 +133,8 @@ export function wornParts(name: string): WornParts {
   return parts ?? [];
 }
 
-/** The files with these props that are not on the page yet. */
+/** The files with these props. */
 export const wornFiles = (names: Iterable<string>): string[] =>
-  [...new Set([...names].map((name) => fileOf.get(name)))]
-    .filter((file) => file !== undefined && !files.has(file))
-    .map((file) => propsUrl(file!));
+  [...new Set([...names].map((name) => fileOf.get(name)))].flatMap((file) =>
+    file === undefined ? [] : propsUrl(file),
+  );

@@ -175,9 +175,10 @@ async function boot(
     aside = null;
     const earlier = loadStory(content, browserStorage());
     setUrl(null);
-    // The desk opens without waiting for the people by the fire.
+    // The next place opens without waiting for the people by the fire.
     inNoHurry(true);
-    if (!earlier) deskAhead(content);
+    if (earlier) cityAhead();
+    else deskAhead(content);
     screen = openSetupScreen({
       content,
       root,
@@ -201,7 +202,6 @@ async function boot(
       onEditor: () => showEditor(),
       scene: () => (rendererReady ??= makeRenderer(content)),
     });
-    if (earlier) whileIn(screen, () => cityAhead({ after: true }));
   }
 
   /** The game data, open for editing. The game starts afresh with whatever changed. */

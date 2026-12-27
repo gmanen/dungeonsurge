@@ -68,9 +68,7 @@ export async function loadTownModels(files: readonly string[]): Promise<TownMode
   return new Map(all.flatMap((models) => [...models]));
 }
 
-/** Those of these files that are not on the page yet. */
-export const townFiles = (files: readonly string[]): string[] =>
-  files.filter((file) => !coming.has(file)).map(propsUrl);
+export const townFiles = (files: readonly string[]): string[] => files.map(propsUrl);
 
 /** From the plan's directions, right and away, to the ground of the scene (x, z). */
 export function townToScene([right, away]: readonly [number, number]): [number, number] {

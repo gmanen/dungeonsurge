@@ -53,7 +53,8 @@ import { createFrameList } from "./frames.ts";
 import { createHud, type Hud } from "./hud.ts";
 import { boundByBones } from "./cull.ts";
 import type { Matter } from "./models/scenery.ts";
-import { wornLoaded } from "./models/worn.ts";
+import { hurryCharacter } from "./models/character.ts";
+import { newPlace, wornLoaded } from "./models/worn.ts";
 import { pickFigure, pickPlace, type Spot } from "./pick.ts";
 import { AWAY, ELEVATION, WORLD_HEX, YAW, type IsoView } from "./iso.ts";
 import { createParticles, type Particles } from "./particles.ts";
@@ -789,8 +790,6 @@ export function createStage(): Stage {
   let phase: "play" | "wait" | "place" | "draw" = "play";
   /** The shaders and the textures of the place have been on the graphics card once. */
   let warm = false;
-  /** The town has nothing of what the dungeons' files hold: one that is still coming is not waited for. */
-  let inTown = false;
   let endPreparing: (() => void) | null = null;
 
   const nextFrame = (): Promise<void> => new Promise((done) => requestAnimationFrame(() => done()));
@@ -813,6 +812,11 @@ export function createStage(): Stage {
     for (const key of [...figures.keys()]) putAway(key);
     const wanted = new Map(specs.map((spec) => [signatureOf(spec), spec]));
     const signatures = specs.map(signatureOf);
+    // Some may still be on their way from the start screen, where nobody waited for them.
+    for (const { parts, model } of specs) {
+      const source = parts ?? model;
+      if (source) hurryCharacter(source);
+    }
     const missing = pool.missing(signatures);
     // Those of the last place that are not in this one.
     for (const f of pool.spare(signatures)) f.dispose();
@@ -847,7 +851,7 @@ export function createStage(): Stage {
       for (const signature of missing) pool.put(signature, make(wanted.get(signature)!));
       const ready = () =>
         pool.all().every((f) => f.loaded) &&
-        (!surfaces || (surfaces.surfaces.loaded && (inTown || wornLoaded())));
+        (!surfaces || (surfaces.surfaces.loaded && wornLoaded()));
       if (!(await waitFor(ready))) return;
       // The page would freeze for long on a weak machine: the next one with a cover does the rest.
       if (!cover && !stage.lively) return;
@@ -1074,7 +1078,7 @@ export function createStage(): Stage {
         surfaces.surfaces.deep.value = quality().deep ? 1 : 0;
       }
       surfaces.surfaces.only(ALL_SURFACES);
-      inTown = false;
+      newPlace();
       setTones(tones, look.biome);
       const place = buildPlace(floor, rock, look, surfaces, whole);
       scene.add(place.group);
@@ -1084,7 +1088,7 @@ export function createStage(): Stage {
     buildTown(town, light, models) {
       surfaces ??= placeMaterials(fog, renderer, software, life);
       surfaces.surfaces.only(TOWN_SURFACES);
-      inTown = true;
+      newPlace();
       const { figures: lit } = light;
       const night = [sky.color.getHex(), sky.groundColor.getHex(), sky.intensity] as const;
       const before = [moon.color.getHex(), moon.intensity] as const;

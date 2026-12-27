@@ -4,6 +4,7 @@ type Files = typeof import("../src/files.ts");
 let files: Files;
 /** What was asked of the network, in order, and what lets each answer come. */
 let asked: string[];
+let stopped: string[];
 let answer: Map<string, (ok?: boolean) => void>;
 
 const settle = () => new Promise((done) => setTimeout(done, 5));
@@ -12,11 +13,16 @@ const text = async (file: Promise<ArrayBuffer>) => new TextDecoder().decode(awai
 beforeEach(async () => {
   asked = [];
   answer = new Map();
-  vi.stubGlobal("fetch", (url: string) => {
+  stopped = [];
+  vi.stubGlobal("fetch", (url: string, { signal }: { signal: AbortSignal }) => {
     asked.push(url);
-    return new Promise((done) =>
-      answer.set(url, (ok = true) => done(new Response(url, { status: ok ? 200 : 404 }))),
-    );
+    return new Promise((done, fail) => {
+      signal.addEventListener("abort", () => {
+        stopped.push(url);
+        fail(signal.reason as Error);
+      });
+      answer.set(url, (ok = true) => done(new Response(url, { status: ok ? 200 : 404 })));
+    });
   });
   vi.resetModules();
   files = await import("../src/files.ts");
@@ -62,17 +68,17 @@ describe("files of the scene", () => {
     expect(await text(z)).toBe("z");
   });
 
-  it("a quiet file lets one pass that somebody waits for, and goes on after it", async () => {
-    files.fetchAhead(["x"]);
+  it("a quiet file is held while somebody waits for another, and goes on after it", async () => {
+    files.fetchAhead(["x", "y", "z"]);
     const now = files.fetchFile("now");
     answer.get("x")!();
     await settle();
-    let here = false;
-    const x = files.fetchFile("x").then(() => (here = true));
-    await x;
-    expect(here).toBe(true);
+    // It has not been read, so it is not done, and the next one does not begin.
+    expect(asked).toEqual(["x", "y", "now"]);
     answer.get("now")!();
     expect(await text(now)).toBe("now");
+    await settle();
+    expect(asked).toEqual(["x", "y", "now", "z"]);
   });
 
   it("nothing waits forever behind a file that does not come", async () => {
@@ -87,31 +93,81 @@ describe("files of the scene", () => {
     expect(asked).toEqual(["lost", "x", "lost"]);
   });
 
-  it("while nobody is in a hurry, the next place comes before what is only looked at", async () => {
+  it("on the start screen files come by rank, whenever they were named", async () => {
     files.inNoHurry(true);
-    void files.fetchFile("a");
-    void files.fetchFile("b");
-    const c = files.fetchFile("c");
+    void files.fetchFile("fire");
+    void files.fetchFile("stone");
+    files.fetchAhead(["city"], files.LATER);
+    files.fetchAhead(["friend"], 1.5);
+    void files.fetchFile("wall");
     files.fetchAhead(["desk"]);
-    expect(asked).toEqual(["a", "b"]);
-    answer.get("a")!();
-    await settle();
-    expect(asked).toEqual(["a", "b", "desk"]);
-    // Somebody opens a place that needs one of them.
-    files.inNoHurry(false);
-    files.hurry("c");
-    expect(asked).toEqual(["a", "b", "desk", "c"]);
-    answer.get("c")!();
-    expect(await text(c)).toBe("c");
+    for (const url of ["fire", "stone", "desk", "wall", "friend", "city"]) {
+      answer.get(url)!();
+      await settle();
+    }
+    expect(asked).toEqual(["fire", "stone", "desk", "wall", "friend", "city"]);
   });
 
-  it("what may come last does", async () => {
+  it("who leaves the start screen waits for nothing that was only seen there", async () => {
     files.inNoHurry(true);
-    files.fetchAhead(["x", "y", "z"], { after: true });
-    void files.fetchFile("a");
-    answer.get("x")!();
+    const friend = files.fetchFile("friend");
+    void files.fetchFile("other");
+    void files.fetchFile("third");
+    files.inNoHurry(false);
+    const desk = files.fetchFile("desk");
     await settle();
-    expect(asked).toEqual(["x", "y", "a"]);
+    expect(stopped).toEqual(["friend", "other"]);
+    answer.get("desk")!();
+    await desk;
+    await settle();
+    expect(asked).toEqual(["friend", "other", "desk"]);
+    // Met again further on, one of them is fetched after all, for whoever asked first too.
+    files.hurry("friend");
+    await settle();
+    answer.get("friend")!();
+    expect(await text(friend)).toBe("friend");
+    expect(asked).toEqual(["friend", "other", "desk", "friend"]);
+    // And back on the start screen the others go on.
+    files.inNoHurry(true);
+    expect(asked.slice(4)).toEqual(["other", "third"]);
+  });
+
+  it("what the next place needs is not stopped, only passed", async () => {
+    files.fetchAhead(["city"]);
+    void files.fetchFile("now");
+    await settle();
+    expect(stopped).toEqual([]);
+  });
+
+  it("what is called off does not come, unless somebody needs it after all", async () => {
+    files.inNoHurry(true);
+    const friend = files.fetchFile("friend");
+    files.fetchAhead(["x", "y", "z"], files.LATER);
+    files.callOff(["friend", "x", "z"]);
+    await settle();
+    expect(stopped).toEqual(["friend", "x"]);
+    expect(asked).toEqual(["friend", "x", "y"]);
+    answer.get("y")!();
+    await settle();
+    expect(asked).toEqual(["friend", "x", "y"]);
+    files.hurry("friend");
+    expect(asked).toEqual(["friend", "x", "y", "friend"]);
+    answer.get("friend")!();
+    expect(await text(friend)).toBe("friend");
+  });
+
+  it("a place does not wait for the props of the one before", async () => {
+    const worn = await import("../src/scene/models/worn.ts");
+    worn.wornParts("well");
+    expect(worn.wornLoaded()).toBe(false);
+    worn.newPlace();
+    expect(worn.wornLoaded()).toBe(true);
+    let there = false;
+    void worn.loadWorn(["chest"]).then(() => (there = true));
+    expect(worn.wornLoaded()).toBe(false);
+    answer.get("./props/worn.glb")!(false);
+    await settle();
+    expect([there, worn.wornLoaded()]).toEqual([true, true]);
   });
 
   it("whoever spares their data gets nothing that they did not ask for", () => {

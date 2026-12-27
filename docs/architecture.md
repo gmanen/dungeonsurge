@@ -726,8 +726,10 @@ the client needs to know something about the rules, add a query to `core`.
     holds which prop: a place fetches the files with the props it names, and
     `setProps` builds again what was asked for before they came.
   - `files.ts` fetches every large file of the scene (figures, props,
-    surfaces): at once when somebody waits for it, else quietly, two at a
-    time and only while nothing else is on its way. `ahead.ts` says what the
+    surfaces): at once when somebody waits for it, else quietly by rank, two at
+    a time and only while nothing else is on its way. The start screen is
+    `inNoHurry`: files of all ranks come quietly there, and those that are
+    only seen there stop as soon as the player goes on. `ahead.ts` says what the
     next place needs: the guild's desk from the start screen, the city from
     the desk, the dungeon from the city (its seed is known by then). Nothing
     is fetched ahead for somebody whose browser spares data. The cover waits
