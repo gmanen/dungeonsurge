@@ -1187,6 +1187,14 @@ What Shade, straight black hair and grey wool, taught:
 - **Bands round an arm** are a step that winds along it (`wound`): each turn rises from under its neighbour and ends in an edge.
 - **Black needs a lighter dye than it looks.** With her hair colour a base of 208 shows the grooves; at 196 the hair is one dark shape.
 
+What Veska, short hair and scales, taught:
+
+- **Short hair takes away what usually says woman.** Then the lips need a colour of their own (`lips` in `faces.py`), the jaw has to narrow, and the armour needs a waist with hips under it.
+- **Forty is two thin strokes on each side**: a short light fold beside the mouth, a thread under the eye (`led`). The folds that suit somebody in the street (dark, from the nose down) make a companion sixty.
+- **Hair thrown over from a parting** is six locks, the longest first; the last ones end on the brow. A strand of grey lies on top of them, thin, only a little lighter than the rest.
+- **A sash wound twice** is one band whose rolls run slanting round the body, with the ink in the grooves.
+- **Nothing round lies under folded cloth.** The strip of hide on the edge of the skirt came through every fold of the sash; where cloth covers an edge, leave the strip out.
+
 ## The mouth and the nose from the side
 
 - **From nose to chin it is one slant,** in shares of the way from the nose's tip to the chin's lowest point. The upper lip comes forward a little, the line turns in where the mouth is, a soft lower lip stays behind the upper one, and a small chin ends about a quarter of that way behind the nose (`LINES` in `tools/kit/heads.py`).

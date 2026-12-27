@@ -284,6 +284,16 @@ def still():
     return Planes(out, front, BACK, mouth=7.5, nose=13.2, round=1.90, rise=0.9, cheek=(6.5, 12.0), nosed=nose)
 
 
+@lru_cache
+def seasoned():
+    """A woman of forty who has led others: broad high cheekbones with a hollow under them, a strong jaw that narrows to a square little chin;
+    a short straight nose, low in its bridge and broad at the tip, full lips."""
+    out = [(0, 1.5), (0.45, 2.55), (0.9, 3.2), (1.7, 4.2), (2.6, 5.1), (3.8, 6.4), (5.5, 8.1), (7.2, 9.7), (8.8, 11.0), (11, 12.6), (14, 13.7), (18, 13.7), (24, 13.9), (29, 14.1), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 11.0), (0.4, 12.3), (1.0, 13.0), (2.0, 13.4), (3.6, 13.6), (6, 14.4), (9, 14.7), (12, 14.4), (15, 13.8), (18, 13.5), (22, 14.0), (26, 13.9), (31, 13.0), (36, 10.6), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    nose = [(9.8, 0), (10.7, 0.55), (11.5, 1.75), (12.3, 2.70), (13.1, 2.80), (14.1, 2.25), (15.6, 1.50), (17.4, 0.90), (19.4, 0.35), (21.8, 0)]
+    return Planes(out, front, BACK, mouth=7.3, nose=12.8, round=1.90, rise=0.8, cheek=(7.0, 12.5), nosed=nose)
+
+
 def under_chin(head, fine=0.0015):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light

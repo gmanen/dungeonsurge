@@ -732,7 +732,7 @@ CLOSED = dict(mouth="soft", smile=0.0046)
 FACES = {
     "shade": dict(x=0.0382, y=0.0945, eyes="silent", mouth="still", deep=dict(lid=6), pleased=dict(mouth="soft", smile=0.0030, wide=1.25, deep=dict(lid=14, rise=46, pupil=1.1, glint=1.3)), nose="drawn", brows=(14, 6, -4), smirk=-0.0004, wide=1.1, blush=0.0),
     "anselma": dict(x=0.0376, y=0.0935, eyes="kindly", mouth="soft", smile=0.0040, wide=1.25, deep=dict(rise=20), nose="drawn", brows=(12, 24, 22), blush=0.14, lines="kind"),
-    "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(), nose="drawn", brows=(48, 6, -14), smile=0.0014, wide=1.12, blush=0.0, pleased=CLOSED),
+    "veska": dict(x=0.0378, y=0.0935, eyes="proud", mouth="soft", deep=dict(lid=8, rise=8), pleased=dict(mouth="soft", smile=0.0036, wide=1.35, deep=dict(lid=12, rise=60, pupil=1.1, glint=1.4)), nose="drawn", lines="led", lips=0.62, lit=0.55, nick=-1, brows=(22, 6, -2), smile=0.0010, smirk=0.0012, wide=1.35, blush=0.0),
     "ysolt": dict(x=0.0378, y=0.0935, eyes="tender", mouth="soft", nose="drawn", brows=(16, 4, 4), smile=0.0035, wide=1.22, deep=dict(), blush=0.16, pleased=CLOSED),
     "aldric": dict(x=0.0360, y=0.0940, eyes="earnest", mouth="still", deep=dict(), nose="strong", lines="lean", brows=(26, -6, -2), smirk=0.0, wide=1.55, blush=0.0, pleased=CLOSED),
     "tomas": dict(x=0.0382, y=0.0940, eyes="shelter", mouth="calm", deep=dict(rise=14), smile=0.0022, wide=1.35, nose="strong", brows=(18, 10, 4), blush=0.0),
@@ -798,7 +798,7 @@ for _how, _who in HURT.items():
 # Whose heads are made of clean planes (`planes.py`): the mouth lies on a flat place. On the others it bends round the face, and a level
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", *CHOSEN)
+PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "veska", *CHOSEN)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
@@ -1235,6 +1235,11 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
             c.lay(c.shape(stroke([(m * 0.0118, 0.0690), (m * 0.0148, 0.0648), (m * 0.0128, 0.0606), (m * 0.0084, 0.0600)], [0.0003, 0.0021, 0.0019, 0.0003])), (84, 84, 84), SKIN, 0.95)
         for y, a, b in ((0.1255, -0.0300, 0.0240), (0.1325, -0.0180, 0.0290)):
             c.lay(c.shape(stroke([(a, y - 0.0012), ((a + b) / 2, y + 0.0008), (b, y - 0.0008)], [0.0002, 0.0013, 0.0002])), (122, 122, 122), SKIN, 0.85)
+    if f.get("lines") == "led":
+        # A woman of forty who has slept badly for years: a short light fold beside the mouth, a thread under each eye.
+        for m in (-1, 1):
+            c.lay(c.shape(stroke([(m * 0.0175, 0.0560), (m * 0.0205, 0.0520), (m * 0.0215, 0.0478)], [0.0002, 0.0009, 0.0002])), (150, 150, 150), SKIN, 0.75)
+            c.lay(c.shape(stroke([(m * 0.0250, 0.0772), (m * 0.0340, 0.0740), (m * 0.0440, 0.0758)], [0.0002, 0.0009, 0.0002])), (150, 150, 150), SKIN, 0.75)
     if f.get("lines") == "kind":
         # Seventy years of smiling: a stroke beside the mouth, one at the outer corner of each eye. No more.
         for m in (-1, 1):
@@ -1372,6 +1377,11 @@ def lips(c, f):
     elif f["mouth"] == "soft":
         # Closed and at ease: one thin line, nearly level, that rises a little (`smile`) and fades out before its corners could curl.
         wide, tip, up = smile(f)  # half a smile: one corner only
+        if f.get("lips"):
+            # Full lips have a colour of their own, a little deeper than the skin; it ends before the corners.
+            full = [(-wide * 0.86, 0.0378 + tip * 0.8), (-wide * 0.40, 0.0397), (-0.0014, 0.0404), (0.0, 0.0400), (0.0014, 0.0404), (wide * 0.40, 0.0397), (wide * 0.86, 0.0378 + up * 0.8)]
+            low = [(wide * 0.46, 0.0344), (0.0, 0.0329), (-wide * 0.46, 0.0344)]
+            c.lay(c.shape(np.vstack([spline(np.array(full), 30), spline(np.array([full[-1], *low, full[0]]), 30)])), (168, 138, 138), SKIN, f["lips"])
         c.lay(c.shape(stroke([(-wide, 0.0377 + tip), (-wide * 0.5, 0.0376 + tip * 0.27), (0, 0.0376), (wide * 0.5, 0.0376 + up * 0.27), (wide, 0.0377 + up)], [0.0004, 0.0014, 0.0011, 0.0014, 0.0004])), (78, 78, 78), SKIN)
         c.lay(c.shape(stroke([(-0.0040, 0.0315), (0, 0.0311), (0.0040, 0.0315)], [0.0002, 0.0010, 0.0002])), (150, 150, 150), SKIN, 0.6)
     elif f["mouth"] == "firm":
