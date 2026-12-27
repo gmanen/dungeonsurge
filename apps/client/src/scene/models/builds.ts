@@ -84,7 +84,7 @@ function stooped(p: Vector3): void {
 }
 
 /** By height: how much narrower. The belt gathers the cloth, and below it the skirt falls as wide as before. */
-const NARROWER = line([[0.9, 0], [1.0, 0.09], [1.08, 0.12], [1.22, 0.07], [1.34, 0.05], [1.39, 0]]); // prettier-ignore
+const NARROWER = line([[0.9, 0], [1.0, 0.12], [1.08, 0.16], [1.22, 0.08], [1.34, 0.05], [1.39, 0]]); // prettier-ignore
 
 function slender(p: Vector3): void {
   const x = Math.abs(p.x);

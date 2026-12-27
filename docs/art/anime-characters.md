@@ -1367,6 +1367,9 @@ Everything on a back or a belt needs something that holds it, and has to lie on 
 - **What it tells is small:** a hem let down in newer cloth, a darn, a patch on one elbow and one knee, one cuff turned back. No two of them on the same height, none mirrored.
 - **Pale cloth takes a weave of 0.008 at most.** More looks like clouds. Folds and seams have to do the work.
 - **The loop for the sword is there only with a sword** (`frog`): empty, it hangs round the wrist.
+- **The strap for the back is a part of its own** (`STRAPS` in `outfits.py`, `STRAPPED` in `models/kit.ts`): shown with a shield, a bow or a long weapon only. Each new set needs `STRAP` and `under_strap`.
+- **Leather is few large pieces, each with a pale rubbed edge** (`hide.py`): breast, yoke, caps, four plates. The edges carry it at playing distance; the seams and scratches are for close by. Brown on brown goes dark in the dungeon: paint it a step lighter than it looks right on the sheet, and let a colour show between the pieces.
+- **Caps on the shoulder follow the arm** by 60 to 75 hundredths. At 35 they stand out like wings as soon as the arms hang.
 - **The stance** is `ready`: one hand at the belt, the other on the hilt, or hanging when there is none. Two hands at the buckle look like a stomach ache.
 - **A chin that looks broad is mostly its line.** `under_chin` with a fine line that ends early did as much for the eight heads as narrower jaws.
 

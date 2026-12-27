@@ -278,7 +278,8 @@ export const mannerOf = (
     temper,
     round: who === undefined ? undefined : ROUND[who],
     gait,
-    lean: who === undefined ? undefined : LEAN[who],
+    // The player's hand only lies on the hilt, whatever they carry: the scabbard stays by the leg.
+    lean: who !== undefined ? LEAN[who] : temper === "ready" ? 0.35 : undefined,
   };
 
 /** Whether the left hand rests on what hangs at the belt. */

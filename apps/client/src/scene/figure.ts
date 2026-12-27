@@ -960,7 +960,11 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let resting = 0;
   let lain: number | null = null;
   let waiting = false;
-  const source = spec.parts ?? spec.model;
+  const slung = held.some((h) => h.stow === "back" && !h.floats);
+  const source =
+    slung && spec.parts && "eyes" in spec.parts
+      ? { ...spec.parts, strap: true }
+      : (spec.parts ?? spec.model);
   if (source) {
     waiting = true;
     loadCharacter(source, ink, rig.materials)

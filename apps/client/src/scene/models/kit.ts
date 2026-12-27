@@ -60,6 +60,8 @@ export interface KitLook {
   armor: KitWear;
   /** The fine version of the armour, worn from the rarities the data marks. */
   fine: boolean;
+  /** Something hangs on their back: they wear the strap that carries it. */
+  strap?: boolean | undefined;
   /** What the dyes of the parts stand for. */
   colors: Readonly<
     Record<"skin" | "hair" | "eyes" | "main" | "trim", string> & {
@@ -92,7 +94,7 @@ export const creatureParts = (look: CreatureLook, named: readonly string[]): str
 
 /** The names in the file of the parts a look shows. */
 export function kitParts(look: KitLook): string[] {
-  if (look.eyes && !look.who) return [worn(look)];
+  if (look.eyes && !look.who) return [worn(look), ...strap(look)];
   if (look.who)
     return [
       "body",
@@ -113,6 +115,13 @@ export function kitParts(look: KitLook): string[] {
 function worn({ armor, fine }: KitLook): string {
   const shared = armor === "plain" || armor.startsWith("town:");
   return `outfit:${shared ? armor : `${armor}:${fine ? "rare" : "common"}`}`;
+}
+
+/** The clothes that have a strap made for them (`STRAPS` in tools/kit/outfits.py). */
+const STRAPPED: readonly string[] = ["outfit:plain", "outfit:leather:common"];
+function strap(look: KitLook): string[] {
+  const over = worn(look);
+  return look.strap && STRAPPED.includes(over) ? [over.replace("outfit:", "outfit:strap:")] : [];
 }
 
 interface KitJson {

@@ -890,45 +890,10 @@ def cloth_rare(s):
 
 
 def leather_common(s):
-    """A traveller's jerkin over a linen shirt, a belt with a pouch, bracers."""
-    iron = s.plain(IRON, "metal")
-    shirt(s, LINEN, 0.004, lo=1.0, vee=0.05)
-    sleeves(s, LINEN, off=0.012, to=0.587, puff=0.012, seed=31)
-    p = s.patch(660, 400, LEATHER)
-    weave(p, 32, 0.08)
-    wear(p, 33)
-    for u in (0.36, 0.64):
-        stitches(p, [(u, 0.02), (u + (0.5 - u) * 0.18, 0.45), (u, 0.98)], LEATHER_PALE, 0.0035, 26)
-    for u in (0.488, 0.512):
-        p.line([(u, 0), (u, 1)], 0.004, LEATHER_DARK)
-    for k in range(7):
-        v = 0.06 + 0.075 * k
-        p.line([(0.482, v), (0.518, v + 0.05)], 0.005, LINEN).line([(0.518, v), (0.482, v + 0.05)], 0.005, LINEN)
-    p.rect(0, 0.94, 1, 1, LEATHER_DARK)
-    s.wrap(1.0, lambda a: 1.375 - 0.1 * np.exp(-((a / 15) ** 2)), 0.013, p, rows=18, cols=57, thick=0.005)
-    k = s.patch(860, 220, LEATHER)
-    weave(k, 34, 0.08)
-    wear(k, 35)
-    for u in np.linspace(0, 1, 7)[1:-1]:
-        seam(k, [(u, 0.05), (u, 0.5), (u, 1)], 0.45, 0.004)
-        stitches(k, [(u + 0.008, 0.05), (u + 0.008, 0.95)], LEATHER_PALE, 0.0022, 16)
-    k.rect(0, 0.9, 1, 1, LEATHER_DARK).rect(0, 0.875, 1, 0.892, (TRIM, 176))
-    s.skirt("skirt", 1.03, 0.2, k, s.plain(LEATHER_DARK), span=(12, 348), off=0.014, flare=0.2, deep=0.003, rows=9, cols=57, swing=False, thick=0.005)
-    scarf = s.patch(300, 120, (MAIN, 196))
-    folds_round(scarf, 36, 7, 0.68, slant=0.25)
-    s.collar(scarf, 1.375, 1.425, 0.082, 0.07, gap=1, thick=0.012)
-    s.part.blob((0.012, 1.375, 0.078), (0.036, 0.034, 0.02), scarf, "chest", n=9)
-    belt = s.patch(500, 48, LEATHER_DARK)
-    stitches(belt, [(0, 0.16), (1, 0.16)], LEATHER_PALE, 0.0025, 60)
-    s.belt(1.015, 0.036, 0.005, 0.02, belt, tilt=0.008)
-    at, f = on_torso(0, 1.015, 0.026)
-    s.buckle(at, f, 0.016, 0.018, iron, trunk)
-    s.pouch(-62, 0.985, 0.028, (0.034, 0.036, 0.018), s.plain(LEATHER), iron)
-    trousers = legs(s, WOOL, puff=0.014)
-    b = boots(s, BOOT, top=0.36, cuff=BOOT_CUFF, cuff_drop=0.06, straps=((0.16, 0),), clasp=iron, sole=SOLE, drawn=True)
-    drawn_folds(s, trousers, b, 0.36)
-    bracer(s, LEATHER, iron, 2, off=0.022)
-    bare_hands(s)
+    """`hide.py`."""
+    import hide
+
+    hide.outfit(s)
 
 
 def bracer(s, colour, clasp, n, lo=0.462, hi=0.592, off=0.012, trim=None):
@@ -1368,8 +1333,11 @@ OUTFITS = {
     "plate:common": plate_common,
     "plate:rare": plate_rare,
 }
+# What carries a shield, a bow or a long weapon on the back, over each of these: a part of its own, shown with such a thing only
+# (`STRAPPED` in scene/models/kit.ts).
+STRAPS = {"plain": "starter", "leather:common": "hide"}
 FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework")  # folk.py
-NAMES = [f"outfit:{n}" for n in (*OUTFITS, *FOLK)]
+NAMES = [f"outfit:{n}" for n in (*OUTFITS, *FOLK, *(f"strap:{o}" for o in STRAPS))]
 
 
 def make(name):
@@ -1377,7 +1345,17 @@ def make(name):
 
     s = Suit(name)
     name_ = name.removeprefix("outfit:")
-    if name_ in FOLK:
+    if name_.startswith("strap:"):
+        import importlib
+
+        worn = Suit(name)
+        one = importlib.import_module(STRAPS[name_.removeprefix("strap:")])
+        one.under_strap(worn)
+        s.part = Part(Atlas(1536, 224))
+        s.part.chunks = list(worn.part.chunks)
+        guige(s, *one.STRAP[:2], s.plain(one.STRAP[2], "metal"), one.STRAP[3])
+        del s.part.chunks[: len(worn.part.chunks)]
+    elif name_ in FOLK:
         import folk
 
         folk.OUTFITS[name_](s)

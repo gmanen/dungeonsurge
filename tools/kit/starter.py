@@ -186,6 +186,16 @@ def lower(s):
     legwear.each(s, legwear.footwear, BOOT, top, off=0.010, sole="#2c1f1c", heel=0.020, cap=BOOT_DARK, counter=BOOT_DARK, laces=HORN, flare=0.006, peak=0.012, thread="#a5835c")
 
 
+STRAP = (HIDE, BOOT_DARK, "#8d99a3", HORN)  # hide, keepers, metal, thread
+
+
+def under_strap(s):
+    """What the strap of a shield lies on."""
+    smock(s)
+    collar(s)
+    belt(s)
+
+
 def outfit(s):
     lower(s)
     arms(s)
