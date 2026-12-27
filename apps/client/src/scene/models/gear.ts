@@ -606,7 +606,7 @@ function plainSword(p: PropBuilder): void {
  * goes round the belt. The blade starts at `from`, is `long` and half `w` wide.
  */
 const sheath =
-  (from: number, long: number, w: number) =>
+  (from: number, long: number, w: number, holder = true) =>
   (p: PropBuilder): void => {
     const at = (t: number, k: number, more = 0): Triple[] => {
       const [x, y, z] = [w * 1.16 * k + more, w * 0.47 * k + more, from + long * t];
@@ -622,6 +622,7 @@ const sheath =
     p.add(loft([at(0.05, 1.02), at(0.52, 0.95), at(0.91, 0.82)]), DARK_LEATHER);
     p.add(loft([at(0.036, 1.02, 0.005), at(0.11, 1, 0.005)]), STEEL);
     p.add(loft([at(0.86, 0.83, 0.004), at(0.985, 0.74, 0.003), at(1.075, 0.15)]), STEEL);
+    if (!holder) return;
     // The frog, riveted round the sheath.
     p.add(loft([at(0.154, 1, 0.007), at(0.346, 0.97, 0.007)]), LEATHER);
     for (const t of [0.186, 0.314])
@@ -709,7 +710,7 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
     stow: "belt",
     sheath: armingSheath,
     own: { hale: plainSword, aldric: knightSword },
-    ownSheath: { aldric: knightSheath, hale: sheath(0.09, 0.78, 0.049) },
+    ownSheath: { aldric: knightSheath, hale: sheath(0.09, 0.78, 0.049, false) },
     build: armingSword,
   },
   dagger: {
