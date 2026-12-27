@@ -34,6 +34,9 @@ export interface GuildScreenOptions {
   onBack(): void;
 }
 
+/** Nobody waits longer than this for the desk (ms), whatever is still missing. */
+const PATIENCE = 20_000;
+
 const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
 /** The picture on the card, in pixels. */
@@ -49,6 +52,8 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
   let closed = false;
   /** Somebody looks out of the mirror. */
   let mirrored = false;
+  /** Something has been said. */
+  let begun = false;
 
   const host = h("div", { class: "desk-host" });
   const talking = createTalkBox(
@@ -134,6 +139,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
   };
 
   function sayLine(next: number): void {
+    begun = true;
     at = next;
     const line = talk[at]!;
     desk.mood = line.mood ?? null;
@@ -217,10 +223,21 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     e.preventDefault();
     if (!e.repeat) talking.press();
   };
-  element.addEventListener("click", onClick);
-  window.addEventListener("keydown", onKey);
 
-  sayLine(0);
+  /** The clerk is the first person anybody meets: nobody sees the plain body she waits in, or misses her first words. */
+  const uncover = coverPage();
+  async function begin(): Promise<void> {
+    const until = performance.now() + PATIENCE;
+    while (!closed && !desk.ready && performance.now() < until) await pause(50);
+    if (closed) return;
+    // The first picture takes long: it is drawn under the cover.
+    desk.draw(1);
+    uncover();
+    element.addEventListener("click", onClick);
+    window.addEventListener("keydown", onKey);
+    if (!begun) sayLine(0);
+  }
+  void begin();
 
   return {
     get desk() {
@@ -235,6 +252,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     close() {
       if (closed) return;
       closed = true;
+      uncover();
       talking.close();
       window.removeEventListener("keydown", onKey);
       watch.disconnect();
