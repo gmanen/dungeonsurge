@@ -1226,6 +1226,15 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
             c.lay(c.shape(stroke([(m * 0.0125, 0.0600), (m * 0.0190, 0.0530), (m * 0.0205, 0.0440)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.9)
             c.lay(c.shape(stroke([(m * 0.0230, 0.0770), (m * 0.0340, 0.0735), (m * 0.0450, 0.0760)], [0.0002, 0.0009, 0.0002])), (128, 128, 128), SKIN, 0.8)
         c.lay(c.shape(stroke([(0.0060, 0.1130), (0.0052, 0.1200), (0.0068, 0.1270)], [0.0002, 0.0011, 0.0002])), (112, 112, 112), SKIN, 0.8)
+    if f.get("lines") == "weathered":
+        # Deeper than on a lean face, where a beard leaves little of them; heavy bags under the eyes, and the wings of a broad nose.
+        for m in (-1, 1):
+            c.lay(c.shape(stroke([(m * 0.0140, 0.0628), (m * 0.0212, 0.0570), (m * 0.0262, 0.0490)], [0.0003, 0.0020, 0.0004])), (98, 98, 98), SKIN, 0.95)
+            c.lay(c.shape([(m * 0.0215, 0.0790), (m * 0.0330, 0.0755), (m * 0.0470, 0.0785), (m * 0.0400, 0.0722), (m * 0.0310, 0.0708), (m * 0.0240, 0.0738)]), (172, 172, 172), SKIN, 0.75)
+            c.lay(c.shape(stroke([(m * 0.0225, 0.0745), (m * 0.0310, 0.0708), (m * 0.0420, 0.0728)], [0.0002, 0.0013, 0.0002])), (118, 118, 118), SKIN, 0.9)
+            c.lay(c.shape(stroke([(m * 0.0118, 0.0690), (m * 0.0148, 0.0648), (m * 0.0128, 0.0606), (m * 0.0084, 0.0600)], [0.0003, 0.0021, 0.0019, 0.0003])), (84, 84, 84), SKIN, 0.95)
+        for y, a, b in ((0.1255, -0.0300, 0.0240), (0.1325, -0.0180, 0.0290)):
+            c.lay(c.shape(stroke([(a, y - 0.0012), ((a + b) / 2, y + 0.0008), (b, y - 0.0008)], [0.0002, 0.0013, 0.0002])), (122, 122, 122), SKIN, 0.85)
     if f.get("lines") == "kind":
         # Seventy years of smiling: a stroke beside the mouth, one at the outer corner of each eye. No more.
         for m in (-1, 1):

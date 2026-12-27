@@ -33,7 +33,7 @@ class Beard:
         stands off the jaw on its way, by the share of it."""
         h = self.h
         if hair.CLOSE:
-            rows, per = rows * 2, per * 2
+            rows, per = rows + 3, per + 1
         hem, n = np.array(hem, float), len(hem) - 1
         rng = np.random.default_rng(seed)
         c, t = np.linspace(0, n, n * per + 1), np.linspace(0, 1, rows) ** 0.9
@@ -49,7 +49,7 @@ class Beard:
         a = a_top + (a_end - a_top) * tt
         start = curve(*zip(*top))(np.abs(a_top).ravel()).reshape(a.shape)
         y = start + (end - start) * tt
-        off = curve(*zip(*swell))(tt.ravel()).reshape(a.shape) * (1 - 0.85 * smooth(40, 90, np.abs(a))) + o * smooth(0.5, 1, tt)
+        off = curve(*zip(*swell))(tt.ravel()).reshape(a.shape) * (1 + 0.35 * np.exp(-(((np.abs(a) - 58) / 16) ** 2))) * (1 - 0.9 * smooth(70, 97, np.abs(a))) + o * smooth(0.5, 1, tt)
         off = off + ridge * (np.abs(np.cos(np.pi * cc / 2)) - 0.5) * smooth(0.10, 0.45, tt) * (1 - 0.6 * smooth(0.85, 1, tt)) * smooth(92, 72, np.abs(a))
         p, out = self.at(a, y, off)
         back = p - out * (thick * U * np.clip(np.minimum(tt * 5, (1 - tt) * 6), 0.08, 1) * (1 - 0.8 * smooth(66, 88, np.abs(a))))[..., None]
