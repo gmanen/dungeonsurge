@@ -130,16 +130,14 @@ export function laps(
       // part, or its lining would show all the way up; longer cloth goes over it and still covers.
       const length = (long.length() + hem) / shin.position.length();
       const covers = MathUtils.smoothstep(length, 1.6, 1.85);
+      const below = 0.8 * MathUtils.smoothstep(length, 1.2, 1.5);
       const raised = probe.copy(DOWN).applyQuaternion(turn).dot(ahead);
       const up = MathUtils.smoothstep(raised, 0.25 - 0.2 * covers, 0.7 - 0.3 * covers);
       if (!front && up > 0) under.copy(probe).setY(0).normalize();
-      const seated = MathUtils.smoothstep(1 - (pivot.y - ground) / whole, 0, 0.4);
       out.copy(ahead).multiplyScalar(front ? 1 : -1);
-      // Under a raised thigh the cloth goes along below it, and closes the side.
-      if (!front && up > 0)
-        out
-          .lerp(under, 0.8 * up * Math.max(seated, MathUtils.smoothstep(length, 1.2, 1.5)))
-          .normalize();
+      // Under a raised thigh long cloth goes along below it, and closes the side. A coat that ends above
+      // the knee is too short for that: pulled forward it would show its lining, so it stays behind.
+      if (!front && up > 0) out.lerp(under, below * up).normalize();
       // Close to the floor it is gathered where somebody sits on it.
       const least = MathUtils.clamp((pivot.y - ground) * 1.25, whole * HEAPED, whole);
       end
@@ -167,7 +165,7 @@ export function laps(
         out
           .copy(ahead)
           .negate()
-          .lerp(under, 0.8 * up)
+          .lerp(under, below * up)
           .normalize();
       const upper = short ? probe.copy(end).sub(pivot).normalize() : null;
       const lies = upper ? way.copy(upper) : hang(end, hem * scale, ground);
