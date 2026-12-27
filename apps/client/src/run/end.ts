@@ -295,7 +295,7 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
           h(
             "p",
             { class: "run-end-note" },
-            "The city has no store yet, so only what somebody wears is kept.",
+            "There is nowhere to keep it, so only what somebody wears comes along.",
           ),
         items.length > 0 &&
           h(
