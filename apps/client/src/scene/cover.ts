@@ -15,3 +15,6 @@ export function coverPage(words = "Getting ready…"): () => void {
   document.body.append(element);
   return () => element.remove();
 }
+
+/** Whether somebody looks at a cover, and waits. */
+export const isCovered = (): boolean => document.querySelector(".scene-cover") !== null;

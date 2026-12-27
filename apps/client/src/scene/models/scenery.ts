@@ -209,9 +209,23 @@ export const GOLD = "#e0aa38";
 export const BONE = "#a3957a";
 export const CLOTH = "#a02c34";
 
+/** Stands in for shapes while a model only says what it is made of (`needs.ts`). */
+const NOTHING = new BufferGeometry();
+let noting = false;
+
+/** Does something with models of which nothing is to be seen: their stones, which take long, are not made. */
+export function onlyNoting(act: () => void): void {
+  noting = true;
+  try {
+    act();
+  } finally {
+    noting = false;
+  }
+}
+
 /** A fragment of a block, about a unit across: split faces, no two alike. `detail`: how finely it is made. */
 export const chunk = (salt: number, flat = 0.62, detail = 3): BufferGeometry =>
-  boulder(salt, flat, detail);
+  noting ? NOTHING : boulder(salt, flat, detail);
 
 const RUBBLE = ["#7d6f62", "#746b63", "#85766a", "#6c645d"] as const;
 

@@ -330,6 +330,8 @@ const sceneryCache = new Map<string, Scenery>();
 function sceneryOf(key: string, build: (b: SceneryBuilder) => void): Scenery {
   let s = sceneryCache.get(key);
   if (!s) {
+    // Its place is built again once the shaped props are there: until then nothing is, not half of it.
+    if (!wornLoaded()) return {};
     const b = new SceneryBuilder();
     build(b);
     s = b.build();
@@ -1320,11 +1322,16 @@ export function buildPlace(
     dressing.removeFromParent();
     group.add((dressing = dress()));
   };
-  if (!wornLoaded())
+  const complete = (): void => {
+    if (wornLoaded()) return;
     void loadWorn().then(() => {
-      // Again, now with the shaped props that were missing.
-      if (!gone) dressAgain();
+      if (gone) return;
+      dressAgain();
+      // What it is made of shows only while it is built.
+      complete();
     });
+  };
+  complete();
 
   // --- props ---------------------------------------------------------------------
 
