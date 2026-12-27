@@ -335,6 +335,108 @@
   gap: calc(4 * var(--u));
 }
 
+/* A boss: its name as it comes in, then its health across the top for as long as it stands. */
+.boss {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.boss-name {
+  position: absolute;
+  right: 0;
+  bottom: 15%;
+  left: 0;
+  color: #f6e7c8;
+  font-family: var(--display);
+  font-size: calc(92 * var(--u));
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  text-shadow:
+    0 3px 4px #000,
+    0 0 26px #000;
+  opacity: 0;
+  transform: scale(1.12);
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+
+.boss-name.is-on {
+  opacity: 1;
+  transform: none;
+  transition-duration: 0.1s, 0.16s;
+}
+
+.boss-bar {
+  position: absolute;
+  top: calc(14 * var(--u));
+  left: 50%;
+  width: min(40%, calc(620 * var(--u)));
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 0.4s,
+    transform 0.4s;
+}
+
+.boss-bar.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.boss-label {
+  display: block;
+  font-family: var(--display);
+  font-size: calc(26 * var(--u));
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 8px #000;
+}
+
+.boss-hp {
+  position: relative;
+  height: calc(13 * var(--u));
+  border: calc(2.5 * var(--u)) solid #0d0908;
+  outline: 1px solid rgb(230 212 174 / 45%);
+  background: #2c1a17;
+}
+
+.boss-hp i {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.boss-lost {
+  background: #f0c98a;
+  transition: width 0.5s 0.35s ease-out;
+}
+
+.boss-left {
+  background: linear-gradient(#cf4a36 58%, #a5321f 58%);
+}
+
+/* While it comes in there is nothing to do but look. */
+.world-left,
+.fight-screen > .party-cards,
+.world-right,
+.fight-top,
+.fight-bar,
+.stick,
+.world-bottom {
+  transition: opacity 0.2s;
+}
+
+.is-boss-coming
+  :is(.world-left, .party-cards, .world-right, .fight-top, .fight-bar, .stick, .world-bottom) {
+  opacity: 0;
+}
+
 /* In a fight only the way to pause stays of all this. */
 .is-fighting .things-button,
 .is-fighting .run-minimap,
@@ -492,6 +594,48 @@
 .run-notice:empty,
 .fight-notice:empty {
   display: none;
+}
+
+/* The way to the dungeon, for whoever has yet to find it. */
+.play .town-sign {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: calc(9 * var(--u));
+  min-height: 44px;
+  border-image-source: url("./ui/paper.svg");
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: calc(22 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.play .town-sign:hover:not(:disabled) {
+  border-image-source: url("./ui/paper.svg");
+  filter: brightness(1.12);
+}
+
+.play .town-sign[hidden] {
+  display: none;
+}
+
+.town-arrow {
+  flex: none;
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  background: #8c2f1d;
+  clip-path: polygon(0 34%, 52% 34%, 52% 6%, 100% 50%, 52% 94%, 52% 66%, 0 66%);
+}
+
+@media (max-width: 600px) {
+  .play .town-sign {
+    font-size: 20px;
+  }
 }
 
 /* The party rests: night falls round it, and its health comes back. */
@@ -1375,6 +1519,24 @@ body:has(.run-end-screen) {
     top: 184px;
   }
 
+  .boss-name {
+    font-size: 60px;
+  }
+
+  /* Under the party's health and the buttons, almost from edge to edge. */
+  .boss-bar {
+    top: 62px;
+    width: calc(100% - 28px);
+  }
+
+  .boss-label {
+    font-size: 21px;
+  }
+
+  .boss-hp {
+    height: 11px;
+  }
+
   .world-banner {
     top: 168px;
     box-sizing: border-box;
@@ -1423,9 +1585,13 @@ body:has(.run-end-screen) {
 }
 
 /*
- * Fingers: a stick for the left thumb, the skills in two rows for the right one with the dodge in
- * the corner, and no keys to name.
+ * Fingers: a stick for the left thumb. In the corner for the right one the strike, the dodge beside
+ * it, the skills round them, and no keys to name.
  */
+.play .strike-slot {
+  display: none;
+}
+
 .stick {
   position: absolute;
   bottom: 14px;
@@ -1608,16 +1774,52 @@ body:has(.run-end-screen) {
     margin-bottom: 6px;
   }
 
+  /* Filled from the corner, to the left and then up. */
   .skill-slots {
-    display: grid;
-    grid-template-columns: repeat(3, 72px);
+    flex-flow: row-reverse wrap-reverse;
+    align-items: flex-start;
     gap: 4px;
+    justify-content: flex-start;
+    width: 230px;
     touch-action: none;
   }
 
   .play .skill-slot {
-    width: auto;
+    width: 70px;
     -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  .play .strike-slot {
+    display: block;
+    order: -2;
+    width: 82px;
+  }
+
+  .strike-slot .slot-face {
+    width: 78px;
+    height: 78px;
+    border: 3px solid #0d0908;
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: radial-gradient(circle at 50% 34%, #efe0bd, #cdb68b 74%);
+    box-shadow: 0 0 0 2px rgb(230 212 174 / 45%);
+  }
+
+  .strike-slot .slot-face::before {
+    display: none;
+  }
+
+  .strike-slot .move-symbol {
+    inset: 20%;
+    fill: var(--ink);
+    stroke: none;
+  }
+
+  .strike-slot.is-held .slot-face {
+    background: radial-gradient(circle at 50% 50%, #fff6df, #e0a050 80%);
+    box-shadow: 0 0 0 5px rgb(224 160 80 / 60%);
+    transform: scale(0.93);
   }
 
   .slot-face {
@@ -1636,14 +1838,19 @@ body:has(.run-end-screen) {
   }
 
   .dodge-slot {
-    grid-area: 2 / 3;
+    order: -1;
   }
 
   /* What is said stands above both thumbs. */
   .world-bottom,
   .is-fighting .world-bottom,
   .fight-opening {
-    bottom: 168px;
+    bottom: 186px;
+  }
+
+  /* Five skills need a third row. */
+  .play:has(.skill-slot:nth-of-type(7)) :is(.world-bottom, .fight-opening) {
+    bottom: 262px;
   }
 
   .world-offers {
@@ -1652,16 +1859,41 @@ body:has(.run-end-screen) {
   }
 }
 
+/* On a narrow phone the buttons stay clear of the stick. */
+@media (pointer: coarse) and (max-width: 385px) {
+  .skill-slots {
+    width: 206px;
+  }
+
+  .play .skill-slot {
+    width: 62px;
+  }
+
+  .play .strike-slot {
+    width: 74px;
+  }
+
+  .strike-slot .slot-face {
+    width: 70px;
+    height: 70px;
+  }
+}
+
 /* Held sideways there is room for words between the thumbs. */
 @media (pointer: coarse) and (min-width: 601px) {
+  .skill-slots {
+    width: 304px;
+  }
+
   .world-bottom,
   .is-fighting .world-bottom,
-  .fight-opening {
+  .fight-opening,
+  .play:has(.skill-slot:nth-of-type(7)) :is(.world-bottom, .fight-opening) {
     bottom: 12px;
   }
 
   .world-bottom {
-    max-width: calc(100% - 2 * 250px);
+    max-width: calc(100% - 2 * 324px);
   }
 
   .run-line,

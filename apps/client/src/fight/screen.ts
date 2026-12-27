@@ -9,6 +9,7 @@ import { h, replace } from "../dom.ts";
 import { createFeedbackMode } from "../feedback/mode.ts";
 import type { Notes } from "../feedback/notes.ts";
 import { fightSubjects } from "../feedback/subjects.ts";
+import { towardsBoss } from "../run/camera.ts";
 import { arenaZoom } from "../scene/iso.ts";
 import type { FightChoice } from "../setup/model.ts";
 import { createCard, partyOf } from "./cards.ts";
@@ -121,6 +122,7 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       button("pause", "Pause", togglePause),
       button("leave", "Leave", options.onBack),
     ),
+    view.boss,
     view.opening,
     view.bar,
     stick?.element,
@@ -162,8 +164,15 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
       fight.paused ? 0 : deltaMs / 1000,
       view.aiming(),
       view.foe(),
+      view.otherFoes(),
     );
-    renderer.setCamera({ x: eye.x + give.x + jolt.x, y: eye.y + give.y + jolt.y, zoom });
+    const coming = view.coming();
+    element.classList.toggle("is-boss-coming", coming !== null);
+    const seen = towardsBoss({ x: eye.x + give.x, y: eye.y + give.y, zoom }, coming, {
+      width,
+      height,
+    });
+    renderer.setCamera({ ...seen, x: seen.x + jolt.x, y: seen.y + jolt.y });
     for (const { at: flameAt, flame } of room.flames)
       stage.fire({
         ...flame,

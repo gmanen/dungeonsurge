@@ -55,25 +55,38 @@ export function stickWay(x: number, y: number): Vec | null {
   return far < STICK_REST ? null : { x: x / far, y: y / far };
 }
 
+/** Whoever is being fought counts as this much nearer than they are: the aim does not jump to and fro. */
+const FOUGHT = 0.6;
+/** So does, right ahead, whom one walks towards; whom one walks away from counts as farther by as much. */
+const AHEAD = 0.5;
+
 /**
- * Where a finger that points nowhere aims: at the nearest enemy who stands and
- * is seen. A thumb on a skill cannot point as well.
+ * Whom a finger that points nowhere aims at, for a thumb on a button cannot point as well: the nearest
+ * enemy who stands and is seen. `before`: whom it aimed at last. `way`: where one walks, on the ground.
  */
-export function nearestFoe(
+export function foeToStrike(
   state: Pick<CombatState, "units" | "bodies">,
   from: UnitId,
-  hidden?: ReadonlySet<UnitId>,
-): Vec | null {
+  {
+    before,
+    way,
+    hidden,
+  }: { before?: UnitId | null; way?: Vec | null; hidden?: ReadonlySet<UnitId> } = {},
+): UnitId | null {
   const me = state.bodies[from]?.pos;
   if (!me) return null;
-  let best: Vec | null = null;
+  let best: UnitId | null = null;
   let least = Infinity;
   for (const unit of Object.values(state.units)) {
     const at = state.bodies[unit.id]?.pos;
     if (!at || unit.team === state.units[from]?.team || unit.downed || hidden?.has(unit.id))
       continue;
-    const far = Math.hypot(at.x - me.x, at.y - me.y);
-    if (far < least) [best, least] = [at, far];
+    const x = at.x - me.x;
+    const y = at.y - me.y;
+    const far = Math.hypot(x, y);
+    const ahead = way && far > 0 ? (x * way.x + y * way.y) / (far * Math.hypot(way.x, way.y)) : 0;
+    const seems = far * (1 - AHEAD * ahead) * (unit.id === before ? FOUGHT : 1);
+    if (seems < least) [best, least] = [unit.id, seems];
   }
   return best;
 }

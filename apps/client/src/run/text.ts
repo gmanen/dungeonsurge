@@ -26,7 +26,7 @@ export function escapeHint(content: Content): string {
 export function fightHint(fight: number, touch: boolean): string {
   const lessons = touch
     ? [
-        "Hold a finger on the scene to strike. The third blow in a row is the heaviest.",
+        "Hold Strike to attack. The third blow in a row is the heaviest.",
         "When the ground lights up, a blow is coming: walk out of it, or tap Dodge.",
         "Tap your skill beside Dodge. It takes a while to be ready again.",
       ]

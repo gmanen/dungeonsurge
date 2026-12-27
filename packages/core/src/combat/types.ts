@@ -10,7 +10,7 @@
  *   always give the same fight.
  * - Places are world points (space.ts), times are seconds, distances hexes.
  */
-import type { CompanionLine, OnHitEffect, Passive, StatusFlag } from "@dungeonsurge/content";
+import type { Boss, CompanionLine, OnHitEffect, Passive, StatusFlag } from "@dungeonsurge/content";
 import type { HexKey } from "../grid.ts";
 import type { Vec } from "../space.ts";
 
@@ -53,6 +53,8 @@ export interface UnitSpec {
    * lost when it goes down (D25). "companion": plays by itself.
    */
   role?: "leader" | "companion";
+  /** The one the dungeon leads up to (monsters.json): for the display alone. */
+  boss?: Boss;
   tags: string[];
 }
 

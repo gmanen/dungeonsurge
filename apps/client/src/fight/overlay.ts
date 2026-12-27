@@ -35,6 +35,8 @@ export interface Frame {
   speech: readonly Speech[];
   now: number;
   aim: Point | null;
+  /** What is said stays below this (CSS pixels): a boss's bar lies there. */
+  top: number;
 }
 
 /** A pie slice as triangles' corners, a few degrees each so that it stays convex. */
@@ -204,7 +206,9 @@ export function createFightOverlay(renderer: FightRenderer) {
         ];
       });
       if (said.length > 0)
-        hud.add(4, (pen) => pen.plates(said, [...names, ...renderer.bars, ...renderer.rising]));
+        hud.add(4, (pen) =>
+          pen.plates(said, [...names, ...renderer.bars, ...renderer.rising], f.top),
+        );
     },
   };
 }

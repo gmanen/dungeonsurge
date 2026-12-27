@@ -43,9 +43,9 @@ The data files, each under the same key in `Content`:
 | `looks.json`       | The kinds of magic and blows as they are drawn: the shape their effects are cut out as and three colours. Every move and every ground names one in `look`.                                                                                                                                                                                                                                                                                                     |
 | `affixes.json`     | Item affixes.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `items.json`       | Item bases, with the `salvage` materials each gives when disassembled. `unique`: the only one there is, a gift, never found by chance.                                                                                                                                                                                                                                                                                                                         |
-| `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look, and `variants` of it for the others in a pack.                                                                                                                                                                                                                                                                                                                                               |
+| `monsters.json`    | Monster kinds: stats, attack, skills, how they fight, their look, and `variants` of it for the others in a pack. `boss`: the one a dungeon leads up to, with the skill it shows as it comes in (`entrance`).                                                                                                                                                                                                                                                   |
 | `arenas.json`      | What the place of a single fight is made of: `floor`, `tall`, `arches` in the back walls, a `fire`, what `blocks` the way, the `corners`.                                                                                                                                                                                                                                                                                                                      |
-| `encounters.json`  | Fights: the `arena` and its size, where the player's party and the monsters start, `waves` that come later (when few are left `standing`, or the first of them is `hurt` so much), elites (D14), recommended party level.                                                                                                                                                                                                                                      |
+| `encounters.json`  | Fights: the `arena` and its size, where the player's party and the monsters start, `waves` that come later (when few are left `standing`, or the first of them is `hurt` so much), elites (D14; `boss` as in `monsters.json`), recommended party level.                                                                                                                                                                                                        |
 | `presets.json`     | Ready-made builds for the player's character.                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `companions.json`  | The people who can come along, one entry each: look, `personality`, fighting style, build, what is `special` about them, voice `lines` and `bonds`.                                                                                                                                                                                                                                                                                                            |
 | `parties.json`     | Parties of four: a preset and three companions.                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -60,7 +60,7 @@ The data files, each under the same key in `Content`:
 | `shapes.json`      | Room outlines: blocks of floor less blocks of rock, counted from the back corner. Mirrored ones are used too.                                                                                                                                                                                                                                                                                                                                                  |
 | `scenes.json`      | Small groups of props that belong together: where they stand (`wall`, `corner`, `open`), the `turns` allowed, `pieces` with their offsets and the way they face.                                                                                                                                                                                                                                                                                               |
 | `territories.json` | How runs are generated: `biome`, main `path` (`legs` with `roomsPerLeg`, or with `rooms`: every room by name, in order), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies. `newcomers`: whoever falls wakes at the last camp. `meeting`: people found on the way. `next`: where the door leads once the boss is beaten.                                                            |
-| `meetings.json`    | People found in the dungeon who come along: where (`room`, with a camp), who and how good they are now (`members`), the `talk` with its answers, a `gift`, a word after a fall (`again`), the talk `after` the boss.                                                                                                                                                                                                                                           |
+| `meetings.json`    | People found in the dungeon who come along: where (`room`, with a camp), who and how good they are now (`members`), the `talk` with its answers, a `gift`, a word after a fall (`again`), the talk `after` the boss. A line may have the view go to a prop of the room (`shows`).                                                                                                                                                                              |
 | `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                                                                                                                                                                                                                                                                            |
 | `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `rules.json`       | Tuning numbers: combat formulas, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, escape, follow, companion roaming and props, walk factor).                                                                                                                                                                                                                                                     |
@@ -768,7 +768,14 @@ the client needs to know something about the rules, add a query to `core`.
   desk uses it, and so does `run/scene.ts` for the people met in a dungeon. Time stands still
   meanwhile, the camera takes everybody who talks into the picture, and their faces are beside the
   words. The first time it begins a few steps from their fire; "Give me a moment" leaves a button
-  to come back to it.
+  to come back to it. The view (`run/shots.ts`) shows
+  everybody for the first line and then goes close to whoever speaks, never so that
+  somebody stands behind the words (`clearOfWords`); they look at each other,
+  but never away from the camera.
+- **The sign to the dungeon** (`town/sign.ts`, pure; `signFor` in `story.ts`): in a story's city a
+  board at the edge of the picture points to the door, and stands over it once that is in sight; a
+  tap walks there. Only until the first run is done, and after that until the party has been once
+  where the door leads now (`Story.entered`).
 - **What newcomers are told** (`fightHint`, `exploreHint` in `run/text.ts`): one line at the bottom,
   one thing in each of the first fights. Only in a territory for `newcomers`.
 - **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and
@@ -808,8 +815,10 @@ the client needs to know something about the rules, add a query to `core`.
     Z Q S D on AZERTY walk; hold the left button to attack, 1 to 5 for
     skills, Space dodges, Esc or P pauses.
     With fingers (`byTouch`) one walks with a stick (`stick.ts`), in a run also outside fights and in
-    the city; each finger is followed by itself. What is tapped without a finger on the scene goes to the
-    `nearestFoe`, or to the place touched a moment before.
+    the city; each finger is followed by itself. The largest button is Strike, with the weapon in the
+    player's hand on it: held, it keeps striking. It and the skills go to `foeToStrike`, the nearest
+    enemy, who stays the one aimed at until another is much nearer or the player walks towards them;
+    a place touched a moment before comes first.
   - `view.ts`: what each event looks and sounds like, the skills. Each has a
     symbol chosen from its move's data (`symbols.ts`), so a new skill has one.
     `renderer.ts` draws figures and ground, `warnings.ts` where enemy blows
@@ -869,8 +878,18 @@ the client needs to know something about the rules, add a query to `core`.
     far as it takes to bring party members out from behind the skills, the cards
     and the stick; slowly, and hardly at all while the player takes aim.
     It keeps the enemy they fight in sight too, with room for what it swings:
-    the nearest, or a boss who towers over it (`foeToWatch`).
+    the nearest, or a boss who towers over it (`foeToWatch`). With fingers, whose
+    buttons cover more, the other enemies count a little too (`OTHER`).
     The renderer's `setCamera` sets the view centre and zoom.
+  - _Bosses_ (`fight/boss.ts`, `fight/entrance.ts`). Whoever has `boss` in the data
+    (a monster in `monsters.json`, or an elite in `encounters.json`) comes in before the
+    fight: the view goes there (`towardsBoss`, less close to a large one), it draws back for the skill named as its
+    `entrance` and lets it go at nobody, its name appears, the view comes back. The
+    rules know nothing of it: `FightView` does not step the fight meanwhile
+    (`coming()`), so nobody can be hurt. A tap skips it, and who was seen once since the page
+    was opened does not come in again. While it stands, its health is a wide bar across the top
+    instead of the small one over its head; `clear.ts` keeps the fight, and `hud.plates` what
+    is said, out from under it.
   - _Exploring_ (`run/explore.ts`). Walking keys send `move` and
     `goTo: null`; a left click on an explored floor hex sends `goTo` once
     (`clickRefusal` says why not). Esc or P pauses.

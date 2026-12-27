@@ -129,7 +129,7 @@
     },
     {
       "id": "farewell",
-      "text": "The quest board is out in the yard. Good luck, {name}. Come back in one piece, please. I hate crossing names out.",
+      "text": "The dungeon is under the cliff, straight across the square. Good luck, {name}. Come back in one piece, please. I hate crossing names out.",
       "mood": "worried"
     }
   ],
