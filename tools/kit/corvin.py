@@ -407,11 +407,11 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:corvin")
-    s.low = s.drops(WAIST, 0.090, (0.505, 0.135), (0.505, -0.22), 0.12, 84, shins=(70, 86), soft=0.11, sides=(40, 108))
+    s.low = s.drops(WAIST, 0.090, (0.505, 0.086), (0.625, -0.22), 0.12, 84, shins=(70, 96), soft=0.11, sides=(40, 108), belt=0.128)
     # Nothing of his legs above the knee: nobody sees it under the robe, and a stride would push it through.
     m = s.part.mark()
-    y = np.linspace(0.46, 0.15, 7)
-    trouser(s.part, y, 0.004, s.plain(BOOT), cols=13)
+    y = np.linspace(0.39, 0.15, 6)
+    trouser(s.part, y, 0.000, s.plain(BOOT), cols=13)
     s.part.mirror(m)
     legwear.each(s, legwear.footwear, BOOT, 0.27, off=0.007, heel=0.030, cap="#2c2a31", counter="#2c2a31", thread="#8d8a99", rows=17)
     robe(s)
@@ -438,7 +438,7 @@ def hair():
         "low": [[0.000, 1.572, -0.092], [0.001, 1.546, -0.134], [0.005, 1.472, -0.146], [0.020, 1.395, -0.182], [0.034, 1.300, -0.274], [0.036, 1.185, -0.362], [0.056, 1.060, -0.424]],
     }
     spine = {n: np.array(e) for n, e in spine.items()}
-    w = {n: h.chain(n, spine[n], stiff=4.0, gravity=0.20, drag=0.42, radius=0.02) for n in spine}
+    w = {n: h.chain(n, spine[n], rest=2, stiff=4.0, gravity=0.08, drag=0.42, radius=0.02) for n in spine}
     way = {n: spline(e, 40) for n, e in spine.items()}
     on = lambda a, y, off: h.skin(a, y, off)[0]
     follow = lambda chain, f: np.array([np.interp(f * 39, np.arange(40), way[chain][:, k]) for k in range(3)])
