@@ -7,9 +7,13 @@
  * clearly shorter, or the picture goes back and that is the end of it for
  * places of this kind.
  *
+ * What it finds is told on, for the next visit (remembered.ts).
+ *
  * It only counts and decides. The stage gets the asked quality ready, and
  * says when it has changed to it.
  */
+
+import type { Floors } from "./remembered.ts";
 
 /** Slower than this many milliseconds a frame is too slow. */
 const LAG_MS = 36;
@@ -32,8 +36,12 @@ const CRAWL_MS = 90;
 const SETTLE_MS = 700;
 /** What a change must leave of a frame at most, or it was for nothing. */
 const WORTH = 0.9;
+/** The coarsest picture is seen to be coarse: it must be worth more. */
+const COARSE_WORTH = 0.8;
 /** Without frames like those before the change for so long, it is taken as it is. */
 const UNLIKE_MS = 8000;
+/** Quick enough for so long: the machine keeps up with this one. */
+const STEADY_MS = 60_000;
 /** Nobody wants another picture while a fight breaks out. */
 const OUTBREAK_MS = 5000;
 
@@ -55,8 +63,14 @@ export interface Pace {
   arrive(kind: string): void;
 }
 
+/** What an earlier visit found, and who is to know what this one finds. */
+interface Knowing {
+  floors: Floors;
+  learned(level: number, floors: Floors): void;
+}
+
 /** `level`: the quality it begins with, 0 the best. `bare`: the first one without shadows. `last`: the coarsest. */
-export function createPace(level: number, bare: number, last: number): Pace {
+export function createPace(level: number, bare: number, last: number, knowing?: Knowing): Pace {
   let wanted: number | null = null;
   let lag = 0;
   /** How long this fight has been going on. */
@@ -66,7 +80,10 @@ export function createPace(level: number, bare: number, last: number): Pace {
   let trial: { from: number; took: number; tense: boolean; settle: number; unlike: number } | null =
     null;
   /** Where not to go below, as it did not help: for each kind of place. */
-  const floors = new Map<string, number>();
+  const floors = new Map<string, number>(Object.entries(knowing?.floors ?? {}));
+  const learned = (): void => knowing?.learned(level, Object.fromEntries(floors));
+  /** For how long it has kept up. */
+  let steady = 0;
   let place = "";
 
   /** The usual one: a few long frames, as when somebody comes into view, say nothing. */
@@ -120,15 +137,20 @@ export function createPace(level: number, bare: number, last: number): Pace {
         recent.shift();
       if (trial) {
         if (!known()) return;
-        if (usual("took") > trial.took * WORTH) {
+        if (usual("took") > trial.took * (level === last ? COARSE_WORTH : WORTH)) {
           wanted = trial.from;
           floors.set(place, trial.from);
-        }
+        } else learned();
         trial = null;
         lag = 0;
         return;
       }
       lag = took > LAG_MS ? lag + Math.min(took, HITCH_MS) : Math.max(0, lag - 2 * took);
+      steady = lag < LAG_FOR ? steady + took : 0;
+      if (steady > STEADY_MS) {
+        steady = -Infinity;
+        learned();
+      }
       if (lag < LAG_FOR || recent.length < CRAWL_FRAMES || wanted !== null) return;
       // A halt on a quick machine: the frames around it are short.
       if (usual("took") <= LAG_MS) return;
@@ -145,9 +167,12 @@ export function createPace(level: number, bare: number, last: number): Pace {
           settle: SETTLE_MS,
           unlike: 0,
         };
+      const better = wanted < level;
       level = wanted;
       wanted = null;
       lag = 0;
+      steady = 0;
+      if (better) learned();
       recent = [];
     },
     arrive(kind) {

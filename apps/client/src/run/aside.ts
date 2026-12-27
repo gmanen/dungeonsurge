@@ -18,6 +18,8 @@ const LOW = 0.6 * UNIT;
 const HIDDEN = 0.4;
 /** What a step costs against hiding a whole person. */
 const STEP = 0.04;
+/** And what each hex does that they stand farther out to a side than everybody else: an upright phone is narrow. */
+const OUTSIDE = 0.15;
 
 const FLAT_VIEW = { x: 0, y: 0, width: 0, height: 0, zoom: 1 };
 
@@ -28,7 +30,7 @@ interface Shape {
   bottom: number;
 }
 
-function shapeOf(at: Point, height: number): Shape {
+export function shapeOf(at: Point, height: number): Shape {
   const foot = worldToView(FLAT_VIEW, at);
   const top = worldToView(FLAT_VIEW, at, height).y;
   // Somebody with their elbows, and a little air.
@@ -37,7 +39,7 @@ function shapeOf(at: Point, height: number): Shape {
 }
 
 /** The share of `behind` that `front` hides: nothing, unless it is nearer to the camera. */
-function hides(front: Shape, behind: Shape): number {
+export function hides(front: Shape, behind: Shape): number {
   if (front.bottom <= behind.bottom) return 0;
   const across = Math.min(front.right, behind.right) - Math.max(front.left, behind.left);
   const up = Math.min(front.bottom, behind.bottom) - Math.max(front.top, behind.top);
@@ -59,12 +61,17 @@ export function standAside(
   const at = (hex: Hex) => toPixels(hexToWorld(hex));
   const others = people.map((hex) => shapeOf(at(hex), TALL));
   const things = [fire, ...low].map((hex) => shapeOf(at(hex), LOW));
+  const [left, right] = [
+    Math.min(...[...others, ...things].map((o) => o.left)),
+    Math.max(...[...others, ...things].map((o) => o.right)),
+  ];
   let best: { hex: Hex; cost: number } | null = null;
   for (const hex of hexesWithin(fire, AROUND)) {
     const steps = hexDistance(from, hex);
     if (steps > STEPS || !open(hex) || people.some((p) => hexEquals(p, hex))) continue;
     const own = shapeOf(at(hex), TALL);
     let cost = steps * STEP + hexDistance(hex, fire) * STEP;
+    cost += (Math.max(0, left - own.left, own.right - right) / UNIT) * OUTSIDE;
     for (const other of others) cost += hides(own, other) + hides(other, own) * HIDDEN;
     for (const thing of things) cost += hides(own, thing);
     if (!best || cost < best.cost - 1e-9) best = { hex, cost };
