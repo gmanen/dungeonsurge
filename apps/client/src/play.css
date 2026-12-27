@@ -9,7 +9,8 @@
 @import "@fontsource/alegreya-sans/latin-700.css";
 @import "@fontsource/alegreya-sans/latin-800.css";
 
-.play {
+.play,
+.scene-cover {
   --bg: #0d0908;
   --panel: #1f1714;
   --panel-2: #2b211c;

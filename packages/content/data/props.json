@@ -1005,13 +1005,13 @@
   {
     "id": "many-candles",
     "name": "candles burning together",
-    "description": "Two dozen stubs, all lit. Nobody has been here for years.",
+    "description": "Two dozen stubs, all lit. The wax is still soft.",
     "lines": [
-      "Two dozen stubs, all lit. Nobody has been here for years.",
+      "Two dozen stubs, all lit. The wax is still soft.",
       "One would do to see by. This was done for somebody."
     ],
     "model": "many-candles",
-    "blocksMove": false,
+    "blocksMove": true,
     "blocksSight": false,
     "light": { "radius": 4 },
     "interests": ["curios"],
@@ -1065,5 +1065,53 @@
     "interests": ["containers"],
     "glyph": "◒",
     "color": "#e2ab3e"
+  },
+  {
+    "id": "hanging-stores",
+    "name": "hanging stores",
+    "description": "Hams, sausages, garlic, a pot. Nothing here was bought.",
+    "lines": [
+      "Hams, sausages, garlic, a pot. Nothing here was bought.",
+      "The butcher's mark is still on the big one.",
+      "Hung high, because of the rats. The other rats."
+    ],
+    "model": "hanging-stores",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "╤",
+    "color": "#b8704a"
+  },
+  {
+    "id": "rat-cages",
+    "name": "wicker cages",
+    "description": "Small cages, woven with care. One stands open.",
+    "lines": [
+      "Small cages, woven with care. One stands open.",
+      "It could leave. It has looked at the bowl, and stays.",
+      "Somebody has lined them with straw, and changed it this morning."
+    ],
+    "model": "rat-cages",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["curios"],
+    "glyph": "▦",
+    "color": "#c0924e"
+  },
+  {
+    "id": "broken-wall",
+    "name": "broken wall",
+    "description": "A doorway, bricked up long ago and broken open with a pick.",
+    "lines": [
+      "Pick marks all around the edge. Somebody wanted in.",
+      "Good mortar. It must have cost them half a night.",
+      "They hoped for gold. There is only dust, and their own footprints."
+    ],
+    "model": "broken-wall",
+    "blocksMove": true,
+    "blocksSight": false,
+    "interests": ["stones"],
+    "glyph": "∩",
+    "color": "#a07250"
   }
 ]
