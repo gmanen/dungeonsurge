@@ -13,13 +13,14 @@
         "face": "bright",
         "ears": "round",
         "who": "mirelle",
-        "stance": "serving"
+        "stance": "serving",
+        "body": { "base": "female", "height": 170, "bust": 0.6 }
       }
     },
     "colors": {
       "main": "#35609e",
       "trim": "#e6bf5a"
     },
-    "wears": "cloth"
+    "wears": "uniform"
   }
 ]
