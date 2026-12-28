@@ -94,7 +94,7 @@ def shirt(s):
 
 def coat(s):
     p = cloth(s, 1200, 465, 7, 10, 3.875)
-    hi = lambda a: 1.404 - 0.024 * np.exp(-(((np.abs(a) - 90) / 30) ** 2))
+    hi = lambda a: 1.404 - 0.006 * np.exp(-(((np.abs(a) - 90) / 30) ** 2))
     lo = BELT - 0.02
 
     def off(a, t):
@@ -190,12 +190,12 @@ def shoulder(s):
 
 
 def strap(s):
-    """From under the plate over the breast to the left hip, up again behind; there a loop, and on it the hammer's head."""
+    """Over the right shoulder, where both ends meet under the plate, across the breast to the left hip and up again behind; there a loop, and on it the hammer's head."""
     p = s.patch(700, 58, HIDE)
     relief.tooled(p.rect(0, 0, 1, 0.14, HIDE_DARK).rect(0, 0.86, 1, 1, HIDE_DARK), THREAD, 0.14, 44)
     relief.studs(p, [(u, 0.5) for u in (0.10, 0.17, 0.24, 0.66, 0.74, 0.82, 0.90)], 0.0095, 2.4, COPPER_PALE)
-    s.strap([(-52, 1.378), (-32, 1.290), (0, 1.190), (32, 1.100), (48, 1.055)], 0.042, 0.007, 0.043, p, n=22, whole=True)
-    s.strap([(-128, 1.378), (-150, 1.290), (-184, 1.190), (-222, 1.100), (-238, 1.055)], 0.042, 0.007, 0.031, p, n=22, whole=True)
+    s.strap([(-94, 1.394), (-74, 1.391), (-52, 1.374), (-32, 1.290), (0, 1.190), (32, 1.100), (48, 1.055)], 0.042, 0.007, 0.043, p, n=30, whole=True)
+    s.strap([(-86, 1.394), (-106, 1.391), (-128, 1.374), (-150, 1.290), (-184, 1.190), (-222, 1.100), (-238, 1.055)], 0.042, 0.007, 0.031, p, n=30, whole=True)
     at, f = on_torso(-12 * D, 1.226, 0.053)
     along = unit(on_torso(-2 * D, 1.196)[0] - on_torso(-22 * D, 1.258)[0])
     s.buckle(at, (unit(np.cross(along, f[2])), along, f[2]), 0.027, 0.021, s.plain(COPPER_PALE, "metal"), trunk, 0.0042)
