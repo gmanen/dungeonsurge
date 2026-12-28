@@ -19,6 +19,7 @@ from elin import round_arm, shaded
 from drawn import pen, tone, under, wedge
 from herohair import Wig
 from mesh import TAU, curve, smooth, spline, unit
+from planes import U
 from outfits import D, Suit, boots, legs, stitches, weave
 from veska import BELT, hang
 
@@ -220,6 +221,11 @@ def arms(s):
         b.line([(0, v + 0.086), (0.5, v + 0.016), (1, v + 0.086)], 0.008, "#4a4750")
     x = np.linspace(0.425, 0.626, 46)
     sleeve(s.part, x, 0.0045, b, cap=False, push=lambda a, xx: wound((a + math.pi) % TAU - math.pi, (xx - 0.425) / 0.201))
+    # A pale band at the wrist holds them, so that one dark hand on the other still reads as two.
+    e = s.patch(300, 60, WRAP_PALE)
+    weave(e, 28, 0.02)
+    e.line([(0, 0.5), (1, 0.5)], 0.06, "#45434b")
+    sleeve(s.part, np.linspace(0.600, 0.634, 6), 0.0088, e, cap=False)
     p = s.patch(460, 460, WOOL)
     weave(p, 27, 0.02)
     ways = [[(c / 360 + 0.5, v) for c, v in way] for way, _, _ in SLEEVE]
@@ -355,23 +361,41 @@ def outfit():
 # --- hair -----------------------------------------------------------------------------------------------------------------
 
 
+PARTING = [(5.0, 8.0), (4.4, 4.0), (3.4, -0.5), (2.6, -5.0), (2.0, -9.5)]  # from the brow back over the crown
+
+
+def over_scarf(h, path, turn, low, wide):
+    """A lock that begins on the head and ends in a point outside the scarf: its last places are (from the middle, height), in metres.
+    Under the jaw the head faces the floor, and no `off` leads outwards there."""
+    head = h.skin(*np.array(path, float).T)[0]
+    out = np.array([math.sin(turn * D), 0, math.cos(turn * D)])
+    p = np.vstack([head, [out * r + [0, y, 0] for r, y in low]])
+    h.skins = [h.painted(wide / U / 2, 1, None, 0.75)]
+    h.blade(p, wide, raw=True, up=spline(unit(p * [1, 0, 1]), 40), n=24, fine=1.4, root=0.45, belly=0.45, tip=0.0, thick=0.35, cup=0.25, sides=8)
+
+
 def hair():
     """
     Straight and heavy, cut off level at the jaw, a little shorter at the nape; from a parting on her left the front falls over the right
     brow in one broad sheet, whose edge she looks past.
     """
     h = Wig("shade", 9, [32, 30, 27, 22, 14, 7.5, 6.0, 5.2], base=208, ground=178, head=planes.still())
-    # The layer below, for depth at the hem.
-    h.base = 180
-    for a, end in ((180, 3.6), (150, 3.0), (-150, 3.2), (121, 2.0), (-121, 1.8)):
-        h.put([(a, 26, 0.2), (a, 18, 0.7), (a, 9, 1.2), (a, end, 1.6)], 4.7, 1, None, 0.6, belly=0.84, tip=2.2, rows=12, whorl=False, root=0.9)
+    # The layer below: close to the neck and in shade, long enough to go into the scarf.
+    h.base = 184
+    for a, end in ((180, -1.4), (158, -1.8), (-158, -1.6), (137, -2.0), (-137, -2.0), (117, -2.4), (-117, -2.4)):
+        h.put([(a, 17, -0.8), (a, 12, 0.4), (a, 6, 2.2), (a, end, 3.6)], 4.2, 2, None, 0.6, belly=0.80, tip=1.6, rows=12, whorl=False, root=0.9)
     h.base = 208
-    # Over it one heavy surface from the crown to the hem; no two sheets of it end at one height, but all of them near one line.
-    h.fall((80, 102, 126, 149, 172, 201, 230, 257, 280), (1.4, 1.6, 2.0, 2.7, 3.0, 2.3, 1.5, 0.4), lights=((0.10, 0.34), (0.62, 0.98), (1.40, 1.74)))
-    # Before the ears, longest of all: two of different breadth, out from under the front.
+    # Over it one heavy surface from the crown to the hem, cut on a slant: down to the jaw before, shorter behind, and shorter on her
+    # left than on her right. Every sheet of it runs out in a point of its own height.
+    h.fall((80, 100, 117, 138, 155, 176, 196, 213, 235, 256, 280), (0.6, 2.4, 6.2, 5.2, 8.8, 6.4, 8.4, 4.4, 4.0, -0.4), points=5.0, off=((0, 3.4), (10, 3.8), (22, 4.2), (33, 3.2), (42, 3.0)), flat=1.7, lights=((0.10, 0.34), (0.62, 0.98), (1.40, 1.74)), parting=PARTING)
+    # Two locks part from it behind. The longer one lies on the scarf.
+    h.put([(139, 38, 2.4), (139, 31, 3.8), (138, 21, 4.3), (136, 12, 4.8), (131, 5.4, 6.6)], 1.8, 1, None, 0.8, whorl=False, root=0.4, belly=0.45, tip=0.6)
+    over_scarf(h, [(-150, 38, 2.4), (-150, 31, 3.6), (-150, 21, 4.4)], -150, [(0.122, 1.505), (0.129, 1.464), (0.141, 1.428)], 0.022)
+    # Before the ears, longest of all: two of different breadth, out from under the front. On her right they fall over the scarf's edge.
     side = dict(whorl=False, root=0.75, rows=20)
-    for m, d in ((1, 1.2), (-1, 0.0)):
-        h.put([(m * 62, 36.5, 1.4), (m * 75, 30, 3.2), (m * 82, 20.0, 3.7), (m * 82, 9.0, 3.3), (m * 77, -2.4 + d, 2.9)], 2.4, 1, None, 0.7, belly=0.60, tip=1.6, **side)
+    h.put([(62, 36.5, 1.4), (75, 30, 3.2), (82, 20.0, 3.7), (82, 9.0, 3.3), (77, -1.2, 2.9)], 2.4, 1, None, 0.7, belly=0.60, tip=1.6, **side)
+    over_scarf(h, [(-62, 36.5, 1.4), (-75, 30, 3.2), (-82, 20.0, 3.7)], -77, [(0.104, 1.505), (0.113, 1.462), (0.127, 1.418)], 0.028)
+    for m, d in ((1, 1.2), (-1, -1.6)):
         h.put([(m * 50, 36.0, 1.8), (m * 62, 28.0, 3.4), (m * 71, 19.0, 3.2), (m * 73, 10.0, 2.7), (m * 69, 3.4 + d, 2.4)], 0.9, 1, None, 0.6, belly=0.55, tip=1.2, **side)
     # The front, from the parting: over to her right brow, and a short part to the left.
     root = dict(front=True, whorl=False, root=0.62, belly=0.45, tip=1.3)
