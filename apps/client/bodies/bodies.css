@@ -77,13 +77,14 @@ input:focus-visible {
 }
 label {
   display: grid;
-  grid-template-columns: 82px minmax(0, 1fr) 54px;
+  grid-template-columns: 82px minmax(0, 1fr) 58px;
   align-items: center;
   gap: 8px;
   min-height: 32px;
 }
 label output {
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 input[type="range"] {
