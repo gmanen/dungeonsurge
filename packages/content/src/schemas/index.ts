@@ -19,7 +19,7 @@ import { LookSchema } from "./moves.ts";
 import { MeetingSchema } from "./meetings.ts";
 import { ArenaSchema, EncounterSchema, MonsterSchema } from "./monsters.ts";
 import { QuestsSchema } from "./quests.ts";
-import { RegistrationSchema } from "./registration.ts";
+import { ReceptionistSchema, RegistrationSchema } from "./registration.ts";
 import { RulesSchema } from "./rules.ts";
 import {
   BiomeSchema,
@@ -93,6 +93,7 @@ export const ContentSchema = z.strictObject({
   territories: z.array(TerritorySchema),
   combat: CombatSchema,
   sounds: SoundsSchema,
+  receptionists: z.array(ReceptionistSchema).min(1),
   registration: RegistrationSchema,
   quests: QuestsSchema,
   rules: RulesSchema,

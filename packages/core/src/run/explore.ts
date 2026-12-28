@@ -112,8 +112,6 @@ function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, dt: number): void
   if (input.goTo !== undefined) s.goal = input.goTo === null ? null : { ...input.goTo };
   const speed = walkingSpeed(ctx.content, leader.build);
   const move = input.move && Math.hypot(input.move.x, input.move.y) > EPS ? input.move : null;
-  // Whoever walks on is done with what they looked at.
-  if (move || s.goal) delete s.roam[0];
   if (move) {
     s.goal = null;
     moveMember(ctx, grid, 0, move, speed * dt);
@@ -234,13 +232,12 @@ const idle = (): Roam => ({
 });
 
 /**
- * What party member `i` is doing at rest (idles.json), or null: it walks, fights or just stands. The leader does
- * what the player asked for (`lookAt`) until it walks on.
+ * What party member `i` is doing at rest (idles.json), or null: it walks, fights or just stands.
  */
 export function idleOf(state: RunState, i: number): string | null {
   const roam = state.roam[i];
   if (!roam?.idle || roam.to || state.fight || state.party[i]?.downed) return null;
-  return i === 0 || state.time < roam.restUntil ? roam.idle : null;
+  return state.time < roam.restUntil ? roam.idle : null;
 }
 
 /** Whoever was met beside their dead has no eyes for urns and no mind to stretch, this run. */

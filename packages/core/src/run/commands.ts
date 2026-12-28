@@ -6,6 +6,7 @@
  */
 import {
   indexContent,
+  isGameplay,
   type CharacterBuild,
   type Content,
   type ItemInstance,
@@ -15,7 +16,6 @@ import { validateBuild } from "../character/build.ts";
 import { withItem, withoutItem, type BuildEdit } from "../character/edit.ts";
 import { hexDistance, hexKey, hexNeighbors } from "../hex.ts";
 import { createRng } from "../rng.ts";
-import { lookAt } from "./look.ts";
 import { addCounts, salvageOf } from "./loot.ts";
 import { isWithThem, welcome } from "./meeting.ts";
 import { memberMaxHp, shareOf } from "./party.ts";
@@ -61,8 +61,6 @@ function dispatch(ctx: Ctx, command: RunCommand): string | null {
   switch (command.type) {
     case "useProp":
       return useProp(ctx, command);
-    case "lookAt":
-      return lookAt(ctx, command);
     case "useSupply":
       return useSupply(ctx, command);
     case "equip":
@@ -102,7 +100,7 @@ const useProp: Handler<"useProp"> = (ctx, command) => {
   if (!placed) return "There is no such thing here.";
   const prop = indexContent(ctx.content).props.get(placed.prop);
   const name = propName(ctx.content, placed);
-  if (!prop?.chest && !prop?.camp) return `There is nothing to do with ${name}.`;
+  if (!prop || !isGameplay(prop)) return `There is nothing to do with ${name}.`;
   const refused = inFight(ctx, prop.chest ? "open a chest" : "rest");
   if (refused) return refused;
   const leader = s.party[0] as RunMember;

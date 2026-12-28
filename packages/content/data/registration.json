@@ -1,25 +1,4 @@
 {
-  "clerk": {
-    "name": "Mirelle",
-    "appearance": {
-      "hair": "long",
-      "hairColor": "#efcb86",
-      "skin": "#f8dcc6",
-      "eyes": "#3a70c0",
-      "parts": {
-        "hair": "flowing",
-        "face": "bright",
-        "ears": "round",
-        "who": "mirelle",
-        "stance": "serving"
-      }
-    },
-    "colors": {
-      "main": "#35609e",
-      "trim": "#e6bf5a"
-    },
-    "wears": "cloth"
-  },
   "hall": "adventurers-hall",
   "hearth": ["warrior-sword-and-board", "rhosyn", "quill", "maren"],
   "light": {

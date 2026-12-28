@@ -3,7 +3,12 @@
  * this one. Only the files: nothing is unpacked or built before it is asked for,
  * but the stone of a dungeon, which a second thread can lay.
  */
-import { loadCity, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import {
+  loadCity,
+  type CharacterBuild,
+  type Content,
+  type Receptionist,
+} from "@dungeonsurge/content";
 import type { RunState } from "@dungeonsurge/core";
 import { fetchAhead } from "./files.ts";
 import { DESK_FILES } from "./guild/desk.ts";
@@ -46,13 +51,11 @@ export function clothesFor(
 export const clothesAhead = (...found: Parameters<typeof clothesFor>): void =>
   fetchAhead(clothesFor(...found));
 
-/** The guild's desk, for somebody new. */
-export const deskAhead = (content: Content): void =>
+/** The guild's desk with whoever is there, for somebody new. */
+export const deskAhead = ({ appearance }: Receptionist): void =>
   fetchAhead([
     ...townFiles(DESK_FILES),
-    ...[content.registration.clerk.appearance.parts?.who ?? []]
-      .flat()
-      .flatMap((who) => [characterUrl(who), closeupUrl(who)]),
+    ...[appearance.parts?.who ?? []].flat().flatMap((who) => [characterUrl(who), closeupUrl(who)]),
   ]);
 
 /** The city, with the people in it. */
