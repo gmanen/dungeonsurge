@@ -5,6 +5,7 @@ import { nearestOpen, walkSteps } from "../grid.ts";
 import { hexKey, type Hex } from "../hex.ts";
 import { createRng, type Rng } from "../rng.ts";
 import { generateDungeon } from "./geometry.ts";
+import { addCounts } from "./loot.ts";
 import { prepareMeeting } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { newMember } from "./party.ts";
@@ -14,7 +15,13 @@ import type { DungeonMap, MonsterGroup, RunState } from "./types.ts";
 
 export function createRun(
   content: Content,
-  options: { territory: string; party: readonly CharacterBuild[]; seed: number },
+  options: {
+    territory: string;
+    party: readonly CharacterBuild[];
+    seed: number;
+    /** What the party brings from town, on top of what the territory gives. */
+    supplies?: Readonly<Record<string, number>>;
+  },
 ): RunState {
   const rng = createRng(options.seed);
   const { map, groups } = generateDungeon(content, options.territory, rng);
@@ -36,6 +43,7 @@ export function startRun(
     map: DungeonMap;
     groups: MonsterGroup[];
     rng?: Rng;
+    supplies?: Readonly<Record<string, number>>;
   },
 ): RunState {
   const rng = options.rng ?? createRng(options.seed);
@@ -60,7 +68,8 @@ export function startRun(
     groups: options.groups,
     party: options.party.map((build, i) => newMember(content, build, hexToWorld(spots[i] as Hex))),
     pack: { items: [], materials: {}, surveys: 0 },
-    supplies: { ...territory.supplies },
+    supplies: addCounts(territory.supplies, options.supplies ?? {}),
+    lent: { ...territory.supplies },
     time: 0,
     minutes: 0,
     explored: [],

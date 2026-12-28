@@ -22,8 +22,11 @@ export interface ContentIndex {
   /** Every ready-made build: the presets of the player's character and the companions. */
   readonly builds: ById<CharacterBuild>;
   readonly parties: ById<Content["parties"][number]>;
+  readonly crafts: ById<Content["crafts"][number]>;
   readonly materials: ById<Content["materials"][number]>;
   readonly supplies: ById<Content["supplies"][number]>;
+  readonly recipes: ById<Content["recipes"][number]>;
+  readonly guilds: ById<Content["guilds"][number]>;
   readonly loot: ById<Content["loot"][number]>;
   readonly interests: ById<Content["interests"][number]>;
   readonly idles: ById<Content["idles"][number]>;
@@ -63,8 +66,11 @@ export function indexContent(content: Content): ContentIndex {
       companions: byId(content.companions),
       builds: byId(readyBuilds(content)),
       parties: byId(content.parties),
+      crafts: byId(content.crafts),
       materials: byId(content.materials),
       supplies: byId(content.supplies),
+      recipes: byId(content.recipes),
+      guilds: byId(content.guilds),
       loot: byId(content.loot),
       interests: byId(content.interests),
       idles: byId(content.idles),

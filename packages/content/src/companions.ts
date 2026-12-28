@@ -12,6 +12,7 @@ export function companionBuild(c: Companion): CharacterBuild {
     loadout: c.loadout,
     equipment: c.equipment,
     personality: c.personality,
+    craft: c.craft,
     ...(c.special?.skill !== undefined && { special: c.special.skill }),
   };
 }
