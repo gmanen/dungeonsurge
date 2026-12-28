@@ -720,6 +720,12 @@ the client needs to know something about the rules, add a query to `core`.
     the two job colours) and marks what is metal. The outfit follows the armour worn
     (`KIT_ARMOR` in `appearance.ts`: cloth, leather or plate, else plain
     clothes) and its rarity (`fine` in rarities.json).
+    Each set of armour is a file of its own in `public/clothes`, written by `build.py clothes`; the plain
+    clothes and those of the town are in `people.glb`. `clothesFile` names the file, `models/wardrobe.ts`
+    gets it, and `wearing` in `models/heroes.ts` hangs it on the body. Only what is worn is loaded. A set is
+    fetched when it is found (`clothesAhead` in `ahead.ts`). Whoever changes keeps the old clothes on until
+    the new ones are on the graphics card (`makeReady` in `scene/stage.ts`), and when the file can't be had
+    they stay on.
     The people of the town are made of it (`folk` in city.json: `face`, `build`, `tall`). `models/builds.ts`
     makes somebody broad or stooped before anything is drawn: it moves the points of the clothes and the joints.
     Whoever signs up at the guild has a head of their own choosing (`parts.eyes` is set): a small file

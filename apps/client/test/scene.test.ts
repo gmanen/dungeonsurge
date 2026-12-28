@@ -48,10 +48,13 @@ import { MODEL_BONES } from "../src/scene/models/character.ts";
 import {
   KIT_ARMOR,
   KIT_CROWD,
+  clothesFile,
+  clothesParts,
   creatureParts,
   kitParts,
   partNames,
   pickParts,
+  type KitLook,
 } from "../src/scene/models/kit.ts";
 import { heroFiles } from "../src/scene/models/heroes.ts";
 import { LANDMARK_MODELS } from "../src/scene/models/landmarks.ts";
@@ -100,6 +103,13 @@ const chosen = new Map<string, ArrayBuffer>();
 for (const name of readdirSync(heroes).filter((n) => n.endsWith(".glb"))) {
   const bytes = new Uint8Array(readFileSync(new URL(name, heroes)));
   chosen.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
+}
+const wardrobe = new URL("../public/clothes/", import.meta.url);
+/** The sets of armour, a file each. */
+const sets = new Map<string, ArrayBuffer>();
+for (const name of readdirSync(wardrobe)) {
+  const bytes = new Uint8Array(readFileSync(new URL(name, wardrobe)));
+  sets.set(name.replace(".glb", ""), await unsqueeze(bytes.buffer));
 }
 function character(name: string): ArrayBuffer {
   const file = files.get(name);
@@ -1147,11 +1157,31 @@ describe("characters made of parts", () => {
   const wearing = (item: string, rarity: string) =>
     characterFigure(content, { ...somebody, equipment: [{ item, rarity, affixes: [] }] }).parts;
 
-  it("every armour that can be worn is in the file", () => {
-    const names = partNames(kit);
+  /** The names of all parts a look can be put together from: those of the body's file and those of its clothes. */
+  const namesFor = (look: KitLook, body = kit): string[] => {
+    const file = clothesFile(look);
+    return [...partNames(body), ...(file ? partNames(sets.get(file)!) : [])];
+  };
+  const allParts = (look: KitLook): string[] => [
+    ...kitParts(look),
+    ...(clothesFile(look) ? clothesParts(look) : []),
+  ];
+
+  it("every armour that can be worn is in its file", () => {
     for (const armor of KIT_ARMOR)
-      for (const fine of [false, true])
-        expect(names).toEqual(expect.arrayContaining(kitParts({ ...FIRST_LOOK, armor, fine })));
+      for (const fine of [false, true]) {
+        const look = { ...FIRST_LOOK, armor, fine };
+        expect(namesFor(look)).toEqual(expect.arrayContaining(allParts(look)));
+      }
+  });
+
+  it("the file everybody needs holds no armour, but what a beginner wears", () => {
+    const worn = partNames(kit).filter((name) =>
+      /^outfit:(strap:)?(cloth|leather|plate)/.test(name),
+    );
+    expect(worn).toEqual([]);
+    expect(partNames(kit)).toContain("outfit:plain");
+    expect(clothesFile({ ...FIRST_LOOK, armor: "plain", fine: true })).toBeNull();
   });
 
   it("whoever is met in the street has a head, ears, hair and a face that blinks of one name", () => {
@@ -1168,19 +1198,18 @@ describe("characters made of parts", () => {
     for (const build of made) {
       const { parts } = characterFigure(content, build);
       if (!parts) throw new Error(`${build.name} shows no parts`);
-      const names = partNames(character(parts.who || "people"));
-      expect(names).toEqual(expect.arrayContaining(kitParts(parts)));
+      const names = namesFor(parts, character(parts.who || "people"));
+      expect(names).toEqual(expect.arrayContaining(allParts(parts)));
     }
   });
 
   it("a strap goes with what the player carries on the back, and is in the file", () => {
     const look = { ...FIRST_LOOK, eyes: "she-dewy", fine: false };
-    const names = partNames(kit);
     for (const armor of ["plain", "cloth", "leather", "plate"] as const) {
-      const bare = kitParts({ ...look, armor });
-      const loaded = kitParts({ ...look, armor, strap: true });
+      const bare = allParts({ ...look, armor });
+      const loaded = allParts({ ...look, armor, strap: true });
       expect(loaded.length, armor).toBe(bare.length + 1);
-      expect(names).toEqual(expect.arrayContaining(loaded));
+      expect(namesFor({ ...look, armor })).toEqual(expect.arrayContaining(loaded));
     }
   });
 

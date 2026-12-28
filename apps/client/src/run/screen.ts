@@ -36,6 +36,7 @@ import {
   type Vec,
   worldToHex,
 } from "@dungeonsurge/core";
+import { clothesAhead } from "../ahead.ts";
 import type { Mixer } from "../audio/mixer.ts";
 import { h, replace } from "../dom.ts";
 import { closerBy, createClearing, easeCloser, isSmall } from "../fight/clear.ts";
@@ -898,6 +899,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           const leader = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
           const chest = event.source === "chest" && used && hexToPixel(used, WORLD_HEX);
           finds.show(event, chest || view?.fallenPoint() || leader);
+          clothesAhead(
+            content,
+            session.state.party.map(({ build }) => build),
+            event.items,
+          );
           break;
         }
         case "rested": {

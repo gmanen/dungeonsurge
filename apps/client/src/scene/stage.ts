@@ -26,11 +26,11 @@ import {
   Scene,
   Sprite,
   SpriteMaterial,
+  Texture,
   Vector3,
   WebGLRenderer,
   type Material,
   type Object3D,
-  type Texture,
 } from "three";
 import type { Point } from "../layout.ts";
 import type { FigureSpec } from "./appearance.ts";
@@ -64,7 +64,7 @@ import { createPace } from "./pace.ts";
 import { rememberQuality } from "./remembered.ts";
 import { browserStorage } from "../setup/library.ts";
 import { createParticles, type Particles } from "./particles.ts";
-import { createPool, signatureOf } from "./pool.ts";
+import { createPool, sameOne, signatureOf } from "./pool.ts";
 import type { FigureInk } from "./rig.ts";
 import { createDrips, createLife, driftDust } from "./life.ts";
 import { createBeam, createShaft, leanWith, paintLamps, reachOf } from "./lamplight.ts";
@@ -694,10 +694,28 @@ export function createStage(): Stage {
 
   // --- figures ---------------------------------------------------------------------
 
-  const figures = new Map<
-    string,
-    { figure: Figure; spec: FigureSpec; signature: string; seen: number; last?: FigureState }
-  >();
+  interface OnStage {
+    figure: Figure;
+    /** What was asked for last. */
+    spec: FigureSpec;
+    /** Of the figure that is shown, which is the old one while another is made ready. */
+    signature: string;
+    seen: number;
+    last?: FigureState;
+    next?: Next | undefined;
+  }
+  /** The same person with something else on, not seen before all of it is there. */
+  interface Next {
+    /** Null until its turn comes, a frame after it is asked for: that one has enough to do. */
+    figure: Figure | null;
+    /** The frame it was asked for in. */
+    since: number;
+    signature: string;
+    /** What the graphics card has not got yet. Null until the figure is loaded, and its shaders are made. */
+    textures: Texture[] | null;
+    compiling: boolean;
+  }
+  const figures = new Map<string, OnStage>();
   const pool = createPool<Figure>();
   const requests = new Map<string, FigureState>();
   let clock = 0;
@@ -710,24 +728,81 @@ export function createStage(): Stage {
   }
 
   /** Off the screen, but kept for the next one who looks the same. */
+  function keep(signature: string, figure: Figure): void {
+    figure.root.visible = false;
+    // The next one may get the clothes that this one could not.
+    if (figure.lacking) return figure.dispose();
+    figure.reset();
+    pool.put(signature, figure);
+  }
+
   function putAway(key: string): void {
     const entry = figures.get(key);
     if (!entry) return;
     figures.delete(key);
-    entry.figure.root.visible = false;
-    entry.figure.reset();
-    pool.put(entry.signature, entry.figure);
+    dropNext(entry);
+    keep(entry.signature, entry.figure);
+  }
+
+  function dropNext(entry: OnStage): void {
+    if (entry.next?.figure) keep(entry.next.signature, entry.next.figure);
+    entry.next = undefined;
+  }
+
+  /** One small step a frame towards the next figure, so that the game never stops for it; then it takes the old one's place. */
+  function makeReady(entry: OnStage): void {
+    const { next } = entry;
+    if (!next) return;
+    if (!next.figure) {
+      next.figure = pool.take(next.signature) ?? make(entry.spec);
+      next.figure.root.visible = false;
+      return;
+    }
+    if (!next.figure.loaded) return;
+    if (!next.textures) {
+      if (next.compiling) return;
+      next.compiling = true;
+      const { root } = next.figure;
+      const found = new Set<Texture>();
+      root.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        for (const material of [o.material].flat())
+          for (const value of Object.values(material))
+            if (value instanceof Texture) found.add(value);
+      });
+      const done = (): void => void (next.textures = [...found]);
+      // Shaders are looked for in what is seen.
+      root.visible = true;
+      const compiled = renderer.compileAsync(root, camera, scene);
+      root.visible = false;
+      compiled.then(done, done);
+      return;
+    }
+    const texture = next.textures.pop();
+    if (texture) return renderer.initTexture(texture);
+    keep(entry.signature, entry.figure);
+    entry.figure = next.figure;
+    entry.signature = next.signature;
+    entry.next = undefined;
   }
 
   function figure(key: string, spec: FigureSpec, state: FigureState): Figure {
     let entry = figures.get(key);
     if (!entry || entry.spec !== spec) {
       const signature = signatureOf(spec);
-      if (!entry || entry.signature !== signature) {
+      if (entry?.signature === signature) dropNext(entry);
+      else if (entry && phase === "play" && entry.figure.loaded && sameOne(entry.spec, spec)) {
+        // Whoever changes clothes keeps the old ones on until the new ones are ready.
+        if (entry.next?.signature !== signature) {
+          dropNext(entry);
+          entry.next = { figure: null, since: drawn, signature, textures: null, compiling: false };
+        }
+      } else {
         putAway(key);
         entry = { figure: pool.take(signature) ?? make(spec), spec, signature, seen: clock };
         figures.set(key, entry);
-      } else entry.spec = spec;
+      }
+      entry.spec = spec;
     }
     entry.seen = clock;
     entry.last = state;
@@ -750,6 +825,11 @@ export function createStage(): Stage {
       });
       boundByBones(f.root, spec.scale, () => drawn);
     }
+    // Two never change at once: each costs a little.
+    const changing = [...figures.values()].find(
+      ({ next }) => next && (next.figure ? next.figure.loaded : drawn > next.since + 1),
+    );
+    if (changing && phase === "play") makeReady(changing);
     for (const [key, entry] of figures) {
       const state = requests.get(key);
       entry.figure.root.visible = state !== undefined;
@@ -1084,6 +1164,8 @@ export function createStage(): Stage {
     const entry = figures.get(key);
     if (phase !== "play" || !entry?.last || !entry.figure.loaded || !entry.figure.root.visible)
       return null;
+    // Whoever is changing clothes is drawn once they have them on.
+    if (entry.next) return null;
     const { figure: f } = entry;
     const head = f.head();
     if (!head) return null;
