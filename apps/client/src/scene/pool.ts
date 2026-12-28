@@ -8,6 +8,16 @@ import type { FigureSpec } from "./appearance.ts";
 
 export const signatureOf = (spec: FigureSpec): string => JSON.stringify(spec);
 
+/** Whether both are the same person, who only carries or wears something else. */
+export function sameOne(a: FigureSpec, b: FigureSpec): boolean {
+  const bare = ({ gear: _, parts, ...rest }: FigureSpec): string =>
+    JSON.stringify([
+      rest,
+      parts && "armor" in parts ? { ...parts, armor: null, fine: null, strap: null } : parts,
+    ]);
+  return bare(a) === bare(b);
+}
+
 export interface Pool<T> {
   put(signature: string, item: T): void;
   /** Takes one out, or undefined when none looks like this. */

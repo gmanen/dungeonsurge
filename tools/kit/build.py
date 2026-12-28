@@ -7,6 +7,7 @@ each (`goblins.glb`, `goblin-chief.glb`; CREATURES).
     python3 tools/kit/build.py thessaly [part ...]
     python3 tools/kit/build.py goblins [part ...]
     python3 tools/kit/build.py heroes [part ...]
+    python3 tools/kit/build.py clothes [set ...]
 
 Needs numpy and Pillow. With names (or their beginnings) it builds only those
 parts and keeps the others as they were last built here, which is quicker
@@ -28,6 +29,7 @@ ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn", "finc
 MOODY = ALONE  # whose faces show more than one mood
 POINTED = ("rhosyn", "pim")  # whose ears are
 CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief", "giant-rat": "rat", "cave-spider": "spider", "skeletons": "bones"}  # files of monsters, and the module that makes each
+CLOTHES = OUT.parent.parent / "clothes"  # each set of armour that anybody may wear, with the strap that goes over it
 NEAR = OUT.parent.parent / "closeups"  # the heads for close-ups of those who have one
 HEROES = OUT.parent.parent / "heroes"  # what a player chooses from: heads, eyes and hair, a file for each
 KEPT = Path(tempfile.gettempdir()) / "dungeonsurge-kit"
@@ -119,6 +121,18 @@ def built(every, asked):
     return [pickle.loads(file(n).read_bytes()) for n in every]
 
 
+def wardrobe(asked):
+    """The sets of armour, a file each (`clothesFile` in scene/models/kit.ts): the game fetches one when somebody finds it."""
+    import outfits
+    from pack import COLLIDERS, write
+
+    CLOTHES.mkdir(exist_ok=True)
+    for name, parts in outfits.SETS.items():
+        if not asked or name in asked:
+            entries = built(parts, parts if asked else [])
+            write(CLOTHES / f"{name.replace(':', '-')}.glb", entries, human=None, colliders=COLLIDERS)
+
+
 def chest(entry, build):
     """The profile of a face goes on below its chin, for the beard; the skin of the breast stays where the clothes expect it."""
     import body
@@ -167,6 +181,8 @@ def main(asked):
     KEPT.mkdir(exist_ok=True)
     if asked and asked[0] == "heroes":
         return chosen(asked[1:])
+    if asked and asked[0] == "clothes":
+        return wardrobe(asked[1:])
     if asked and asked[0] in CREATURES:
         one = importlib.import_module(CREATURES[asked[0]])
         entries = built([f"{asked[0]}/{n}" for n in one.PARTS], [f"{asked[0]}/{a}" for a in asked[1:]])

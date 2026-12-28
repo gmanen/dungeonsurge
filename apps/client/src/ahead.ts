@@ -3,7 +3,7 @@
  * this one. Only the files: nothing is unpacked or built before it is asked for,
  * but the stone of a dungeon, which a second thread can lay.
  */
-import { loadCity, type Content } from "@dungeonsurge/content";
+import { loadCity, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import type { RunState } from "@dungeonsurge/core";
 import { fetchAhead } from "./files.ts";
 import { DESK_FILES } from "./guild/desk.ts";
@@ -12,6 +12,7 @@ import { characterFigure, monsterFigure } from "./scene/appearance.ts";
 import type { FigureSpec } from "./scene/appearance.ts";
 import { isCovered } from "./scene/cover.ts";
 import { characterUrl, closeupUrl, filesOf } from "./scene/models/character.ts";
+import { clothesFile, clothesUrl } from "./scene/models/kit.ts";
 import { shapesNamed } from "./scene/models/needs.ts";
 import { wornFiles } from "./scene/models/worn.ts";
 import { layAhead } from "./scene/stoneAhead.ts";
@@ -25,6 +26,25 @@ export const figureFiles = (specs: readonly FigureSpec[]): string[] =>
     const source = spec.parts ?? spec.model;
     return source ? filesOf(source) : [];
   });
+
+/** The files of clothes that were found. Only for whoever wears clothes that others wear too, as the people do whom players make. */
+export function clothesFor(
+  content: Content,
+  party: readonly CharacterBuild[],
+  found: CharacterBuild["equipment"],
+): string[] {
+  const all = party.flatMap((build) =>
+    found.flatMap((item) => {
+      const { parts } = characterFigure(content, { ...build, equipment: [item] });
+      return (parts && "armor" in parts && clothesFile(parts)) || [];
+    }),
+  );
+  return [...new Set(all)].map(clothesUrl);
+}
+
+/** Fetches clothes when they are found, before anybody puts them on. */
+export const clothesAhead = (...found: Parameters<typeof clothesFor>): void =>
+  fetchAhead(clothesFor(...found));
 
 /** The guild's desk, for somebody new. */
 export const deskAhead = (content: Content): void =>

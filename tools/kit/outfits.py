@@ -1271,7 +1271,9 @@ OUTFITS = {
 # (`STRAPPED` in scene/models/kit.ts).
 STRAPS = {"plain": "starter", "cloth:common": "gown", "leather:common": "hide", "plate:common": "mail"}
 FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework", "town:tunic", "town:jerkin", "town:guard")  # folk.py, guild.py
-NAMES = [f"outfit:{n}" for n in (*OUTFITS, *FOLK, *(f"strap:{o}" for o in STRAPS))]
+# In the file of the body: what a beginner and the town wear. Each set of armour is a file of its own, with its strap.
+NAMES = [f"outfit:{n}" for n in ("plain", *FOLK, "strap:plain")]
+SETS = {n: [f"outfit:{n}", *([f"outfit:strap:{n}"] if n in STRAPS else [])] for n in OUTFITS if n != "plain"}
 
 
 def make(name):

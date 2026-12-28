@@ -1369,6 +1369,7 @@ Everything on a back or a belt needs something that holds it, and has to lie on 
 - **Pale cloth takes a weave of 0.008 at most.** More looks like clouds. Folds and seams have to do the work.
 - **The loop for the sword is there only with a sword** (`frog`): empty, it hangs round the wrist.
 - **The strap for the back is a part of its own** (`STRAPS` in `outfits.py`, `STRAPPED` in `models/kit.ts`): shown with a shield, a bow or a long weapon only. Each new set needs `STRAP` and `under_strap`.
+- **Every set of armour is a file of its own** (`SETS` in `outfits.py`): `build.py clothes leather:rare` makes one, and nothing else changes. The sheath and what lies on the back take their places from the file that is worn (`belt`, `bow`, `bowfoot`).
 - **Leather is few large pieces, each with a pale rubbed edge** (`hide.py`): breast, yoke, caps, four plates. The edges carry it at playing distance; the seams and scratches are for close by. Brown on brown goes dark in the dungeon: paint it a step lighter than it looks right on the sheet, and let a colour show between the pieces.
 - **The robe is the smock grown long** (`gown.py`): undyed wool with blue edges and a short blue cape, for mage and healer alike. In purple it was a fine robe, and Quill's: only the row beside the companions showed it. Three sets are told apart by their outline (to the thigh, broad at the shoulder, to the shin with a cape), and belong together by their colours.
 - **Plain plate is mail first** (`mail.py`), for chain and plate share a model: dark rings over the blue wool, a row of brass at each hem, and only a breast plate, two caps that don't match, knee cups and bracers. No back plate: the crossed straps say what holds the front one, and nobody else has them. Metal goes nearly black from the game's camera, so it is painted a step lighter than steel looks right on the sheet.
@@ -1377,7 +1378,7 @@ Everything on a back or a belt needs something that holds it, and has to lie on 
 - **Steel beside a dyed coat is a warm grey** (`STEEL` in `guild.py`), and listed in `METALS`: a bluish one turned as blue as the coat in the city's shade.
 - **Something has to show from behind too:** the ends of a scarf hang down the back, for the camera sees backs as often as faces.
 - **What lies under mail or plate always is left out** (`unseen`, then the points without a face): that made the heaviest set lighter than the leather.
-- **Several skirts in one file** need `drops(..., shared=True)`, or the lap takes another outfit's joint at the belt, and whoever sits shows the lining or a knee.
+- **Several skirts in one file**, and skirts that may meet hair with a chain, need `drops(..., shared=True)`, or the lap takes another outfit's joint at the belt, and whoever sits shows the lining or a knee.
 - **Caps on the shoulder follow the arm** by 60 to 75 hundredths. At 35 they stand out like wings as soon as the arms hang.
 - **The stance** is `ready`: one hand at the belt, the other on the hilt, or hanging when there is none. Two hands at the buckle look like a stomach ache.
 - **A chin that looks broad is mostly its line.** `under_chin` with a fine line that ends early did as much for the eight heads as narrower jaws.

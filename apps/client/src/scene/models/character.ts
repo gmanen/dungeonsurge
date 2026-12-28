@@ -49,6 +49,8 @@ import {
   HALF,
   KIT_FILE,
   creatureParts,
+  clothesFile,
+  clothesUrl,
   kitParts,
   MOODS,
   OPEN,
@@ -74,10 +76,11 @@ import {
   putDown,
 } from "./joined.ts";
 import { rebuild } from "./builds.ts";
-import { assembled, hang, heroFiles, heroUrl, type Piece } from "./heroes.ts";
+import { assembled, hang, heroFiles, heroUrl, wearing, type Piece } from "./heroes.ts";
 import { speech } from "./speech.ts";
 import { seeing, wandering, type Eye, type Sight } from "./gaze.ts";
 import { laps, sleeves, trains } from "./lap.ts";
+import { wardrobeOf } from "./wardrobe.ts";
 import { fetchFile, hurry } from "../../files.ts";
 import { unsqueeze } from "./squeezed.ts";
 
@@ -144,6 +147,8 @@ export function filesOf(source: CharacterSource): string[] {
   else if (isCreature(source)) urls.push(characterUrl(source.file));
   else {
     urls.push(characterUrl(source.who ?? KIT_FILE), ...(heroFiles(source) ?? []).map(heroUrl));
+    const clothes = clothesFile(source);
+    if (clothes) urls.push(clothesUrl(clothes));
     if (source.close && source.who) urls.push(closeupUrl(source.who));
   }
   return urls;
@@ -193,6 +198,8 @@ interface Loaded {
   springs: VRMSpringBoneManager | null;
   /** Every picture that was unpacked for it. They take megabytes each until they are closed. */
   pictures: ImageBitmap[];
+  /** Its clothes could not be fetched: it has others on. */
+  lacking: boolean;
 }
 
 /** The surfaces' short lists of triangles, which the loader leaves aside. */
@@ -225,9 +232,11 @@ const breath = (): Promise<void> => new Promise((go) => setTimeout(go));
 
 /** `blank`: without its pictures, for somebody who gets them from another. */
 async function load(source: CharacterSource, blank = false): Promise<Loaded> {
-  const kit = typeof source !== "string" && !isCreature(source) ? source : null;
-  // Both at once; whether the body came shows below.
-  if (kit?.close && kit.who) download(kit.who).catch(() => {});
+  const asked = typeof source !== "string" && !isCreature(source) ? source : null;
+  // The body is on its way meanwhile.
+  if (asked) for (const url of filesOf(asked)) download(url, url).catch(() => {});
+  const clothes = asked && (await wardrobeOf(asked, (name) => download(name, clothesUrl(name))));
+  const kit = clothes && clothes.look;
   const near = kit?.close && kit.who ? await nearHead(kit.who) : null;
   const hero = kit && heroFiles(kit);
   const [{ GLTFLoader }, { VRMLoaderPlugin }, file, ...pieces] = await Promise.all([
@@ -237,13 +246,13 @@ async function load(source: CharacterSource, blank = false): Promise<Loaded> {
       ? download(source)
       : isCreature(source)
         ? download(source.file).then((kit) => pickParts(kit, creatureParts(source, partNames(kit))))
-        : download(source.who ?? KIT_FILE).then((kit) => {
-            const names = partNames(kit);
+        : download(source.who ?? KIT_FILE).then((body) => {
+            const names = partNames(body);
             const moods = moodParts(source).filter((name) => names.includes(name));
-            const all = [...kitParts(source), ...moods];
+            const all = [...kitParts(kit!), ...moods];
             // What the near head brings itself is left out, but not the bones and the chains of its hair.
             const other = all.filter((name) => !near?.names.includes(name));
-            return pickParts(kit, other, all);
+            return pickParts(body, other, all);
           }),
     ...(hero ?? []).map((name) => download(name, heroUrl(name))),
   ]);
@@ -262,7 +271,7 @@ async function load(source: CharacterSource, blank = false): Promise<Loaded> {
     hang(head.scene, gltf.scene);
   }
   const springs = (gltf.userData.vrmSpringBoneManager as VRMSpringBoneManager | undefined) ?? null;
-  if (hero) {
+  if (hero || clothes?.file) {
     const piece = async (file: ArrayBuffer): Promise<Piece> => {
       const own = new GLTFLoader();
       own.register(texturesFromMemory(pictures));
@@ -271,14 +280,16 @@ async function load(source: CharacterSource, blank = false): Promise<Loaded> {
       await shortLists(part);
       return { scene: part.scene, springs: part.userData.vrmSpringBoneManager ?? null };
     };
+    if (clothes?.file) wearing(await piece(clothes.file), gltf.scene, springs);
     const [head, eyes, hair] = await Promise.all(pieces.map(piece));
-    assembled([head!, eyes!, hair!], gltf.scene, springs);
+    if (hero) assembled([head!, eyes!, hair!], gltf.scene, springs);
   }
   return {
     scene: gltf.scene,
     vrm: (gltf.userData.vrm as VRM | undefined) ?? null,
     springs,
     pictures,
+    lacking: clothes?.lacking ?? false,
   };
 }
 
@@ -627,7 +638,7 @@ async function loadOne(
   const from = shared && (await shared.ready);
   // The first came to nothing: this one has all of its own.
   const share = shared?.first || from ? shared : null;
-  const { scene, vrm, springs, pictures: unpacked } = await load(source, from !== null);
+  const { scene, vrm, springs, pictures: unpacked, lacking } = await load(source, from !== null);
   if (typeof source !== "string" && "build" in source && source.build) {
     rebuild(scene, source.build);
     springs?.setInitState();
@@ -905,6 +916,7 @@ async function loadOne(
     bones,
     materials,
     rest,
+    lacking,
     grip: GRIP,
     open,
     keep() {

@@ -125,6 +125,8 @@ export interface Figure {
   readonly spec: FigureSpec;
   /** False while its model file is on its way and the body built in code stands in. */
   readonly loaded: boolean;
+  /** Its clothes could not be fetched, and it has others on. */
+  readonly lacking: boolean;
   /** Puts it where it belongs and moves it on by `seconds`. */
   update(state: FigureState, seconds: number): void;
   /** Plays a movement once. */
@@ -1007,6 +1009,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
     spec,
     get loaded() {
       return !waiting;
+    },
+    get lacking() {
+      return rig.lacking ?? false;
     },
     height: body.height * spec.scale * WORLD_HEX,
     style: strike,

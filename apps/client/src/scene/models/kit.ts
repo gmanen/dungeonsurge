@@ -1,8 +1,9 @@
 /**
  * Swappable characters: one file (`public/characters/people.glb`, built by
  * `tools/kit/build.py`) holds one skeleton and many parts: a head, ears,
- * faces, hair and outfits. A character shows a few of them, dyed in its
- * own colours. The file is a VRM like the characters made in VRoid Studio, so
+ * faces, hair and the clothes of the town and of a beginner. Each set of armour
+ * is a file of its own (`public/clothes`), fetched for whoever wears it. A
+ * character shows a few of the parts, dyed in its own colours. The file is a VRM like the characters made in VRoid Studio, so
  * `character.ts` moves both the same way.
  */
 import type { Gait, StanceId } from "@dungeonsurge/content";
@@ -100,9 +101,21 @@ export interface CreatureLook {
 export const creatureParts = (look: CreatureLook, named: readonly string[]): string[] =>
   named.filter((n) => !n.startsWith("outfit:") || n === `outfit:${look.wears}`);
 
-/** The names in the file of the parts a look shows. */
+/** The file with the set of armour a look wears. Null where the clothes are in the file of the body. */
+export const clothesFile = ({ who, armor, fine }: KitLook): string | null =>
+  who || armor === "plain" || armor.startsWith("town:")
+    ? null
+    : `${armor}-${fine ? "rare" : "common"}`;
+
+export const clothesUrl = (file: string): string => `./clothes/${file}.glb`;
+
+/** The names of the clothes a look wears, in whichever file they are. */
+export const clothesParts = (look: KitLook): string[] => [worn(look), ...strap(look)];
+
+/** The names in the file of the body of the parts a look shows. */
 export function kitParts(look: KitLook): string[] {
-  if (look.eyes && !look.who) return [worn(look), ...strap(look)];
+  const clothes = clothesFile(look) ? [] : clothesParts(look);
+  if (look.eyes && !look.who) return clothes;
   if (look.who)
     return [
       "body",
@@ -115,7 +128,7 @@ export function kitParts(look: KitLook): string[] {
   return [
     ...["body", "ears", "face", "hair"].map((part) => `${part}:${look.face}`),
     `face:${look.face}${SHUT}`,
-    worn(look),
+    ...clothes,
   ];
 }
 

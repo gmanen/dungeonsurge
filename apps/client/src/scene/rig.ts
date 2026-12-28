@@ -257,6 +257,8 @@ export interface Rig {
   materials: FigureMaterials;
   /** Height of the first bone at rest, where it is not the usual one of its body. */
   rest?: number;
+  /** Its clothes could not be fetched, and it has others on: not one to keep for later. */
+  lacking?: boolean;
   /** How far down the hand held things sit. */
   grip?: number;
   /** Stretches the fingers of each hand (1) or closes them (0), where it has any. */
