@@ -83,3 +83,27 @@ test("whoever has a body of their own wears clothes that others wear too, also w
   expect(kitParts(look)).toContain("face:mirelle");
   expect(kitParts(look)).not.toContain("outfit:mirelle");
 });
+
+test("a bust is round, whatever its size: three centimetres from where it stands out most, it is nearly as full", () => {
+  const { limits } = bodies.find((b) => b.id === "female")!;
+  const flat = goingOf(bodyOf(bodies, { base: "female", bust: -0.55 })!.shape);
+  for (const bust of [0, limits.bust.max]) {
+    const own = goingOf(bodyOf(bodies, { base: "female", bust })!.shape);
+    const out = (x: number, y: number) => {
+      const [a, b] = [new Vector3(x, y, 0.1), new Vector3(x, y, 0.1)];
+      own.go(a, false);
+      flat.go(b, false);
+      return a.z - b.z;
+    };
+    const places = Array.from({ length: 30 * 20 }, (_, i) => [0.005 * (i % 30), 1.1 + 0.01 * Math.floor(i / 30)] as const); // prettier-ignore
+    const [x, y] = places.reduce((a, b) => (out(...b) > out(...a) ? b : a));
+    for (const [dx, dy] of [
+      [0.03, 0],
+      [-0.03, 0],
+      [0, 0.03],
+      [0, -0.03],
+    ] as const)
+      // prettier-ignore
+      expect(out(x + dx, y + dy) / out(x, y)).toBeGreaterThan(0.7);
+  }
+});

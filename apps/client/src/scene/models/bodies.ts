@@ -41,6 +41,24 @@ const { smoothstep: smooth, lerp } = MathUtils;
 /** Half the width of the trunk: what is further out goes along with its side. */
 const SIDE = 0.17;
 
+/**
+ * Where breasts of a size are, from 0 to 1: two domes, as round below as at the sides, that run out softly above. Cloth
+ * spans the middle, so between them it only goes down a little.
+ */
+function breastsOf(size: number): (x: number, y: number) => number {
+  const s = Math.max(0, size);
+  const [side, high] = [0.062 + 0.008 * s, 1.212 - 0.004 * s];
+  const [wide, up, down] = [0.062 + 0.014 * s, 0.115 + 0.01 * s, 0.058 + 0.014 * s];
+  return (x, y) => {
+    const [across, over] = [Math.hypot(x, 0.012) - side, y - high];
+    const r =
+      (across / (across > 0 ? wide : side * 1.6)) ** 2 + (over / (over > 0 ? up : down)) ** 2;
+    const dome = 1 - r;
+    // The rim is no crease.
+    return ((dome + Math.hypot(dome, 0.25)) / 2) * (1 - smooth(y, 1.34, 1.4));
+  };
+}
+
 export function goingOf(shape: BodyShape): Going {
   const { weight, muscle, shoulders, waist, hips } = shape;
   const [heavy, slight] = [Math.max(0, weight), Math.max(0, -weight)];
@@ -59,7 +77,9 @@ export function goingOf(shape: BodyShape): Going {
     0.9 * muscle * along(STRONG, y);
   /** An arm goes sideways as a whole, or its length would change with the breadth of the chest. */
   const out = heavy * 0.2 - slight * 0.05 + shoulders * 0.17 + muscle * 0.06;
-  const push = 0.06 * shape.bust;
+  const breasts = breastsOf(shape.bust);
+  /** How far they stand out. Larger ones are wider too, or they would come to a point. */
+  const breast = shape.bust * (0.052 - 0.0045 * shape.bust);
 
   return {
     go(p, joint) {
@@ -80,13 +100,9 @@ export function goingOf(shape: BodyShape): Going {
       if (joint || arm >= 1) return;
       const front = smooth(z, -0.03, 0.1) * (1 - arm);
       p.z += heavy * along(BELLY, y) * front * Math.exp(-((x / 0.19) ** 2));
-      if (push === 0) return;
-      // Fuller below than above. Cloth spans the middle, so that is filled in as well.
-      const high = y - 1.222;
-      const tall = Math.exp(-((high / (high > 0 ? 0.075 : 0.05)) ** 2));
-      const across = Math.exp(-(((x - 0.062) / 0.055) ** 2));
-      const middle = 0.72 * Math.exp(-((x / 0.05) ** 2));
-      p.z += push * front * tall * Math.max(across, middle);
+      const full = front * breasts(x, y);
+      p.z += breast * full;
+      p.y -= 0.16 * breast * full;
     },
     juts: [0, 0],
   };

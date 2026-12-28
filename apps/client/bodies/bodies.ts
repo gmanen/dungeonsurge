@@ -338,7 +338,7 @@ function draw(): void {
     h(
       "p",
       { class: "note" },
-      "A trial with wide limits, to see where clothes and movements stop looking right. Drag the figure to turn it. Nothing here changes the game.",
+      "Try out bodies, clothes and movements. The sliders end where the limits of the game are. Drag the figure to turn it. Nothing here changes the game.",
     ),
     ...row(
       "Show",
