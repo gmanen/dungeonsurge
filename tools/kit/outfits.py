@@ -28,6 +28,9 @@ METALS.update((IRON, STEEL, GOLD, "#525c68", "#4a535e", "#8d99a3"))
 LEATHERS.update((LEATHER, LEATHER_DARK, LEATHER_PALE, "#553625", "#74492e", "#93613a", "#412a20"))
 D = math.pi / 180
 
+# What long hair hangs on behind the neck.
+NAPE = (0.0, 1.43, -0.10)
+
 
 class Suit:
     def __init__(self, name):
@@ -68,6 +71,10 @@ class Suit:
             if fold:  # below this height it hangs down from a raised arm
                 self.bones[f"{side}OverDrop{share}"] = (side + "Shoulder", (SHOULDER[0] * m, fold, SHOULDER[2]))
         return f"leftOverFollow{share}"
+
+    def under_hair(self, back):
+        """Long hair lies on this: it hangs `back` metres further from the body (`loose` in herohair.py)."""
+        self.bones["nape"] = ("chest", (NAPE[0], NAPE[1], NAPE[2] - back))
 
     def gives_way(self, hold, share=70, wide=(0.04, 0.13), high=(1.37, 1.20), round_=(88, 122), bow=None, takes=0.0, hem=None):
         """`hold`, the weights of cloth over the shoulders, so that behind the arms it gives way to an elbow that goes back
@@ -1080,14 +1087,15 @@ def guige(s, hide, dark, metal, thread, top=(-0.098, 1.40), low=(0.165, 1.135), 
         s.part.tube([c + f[2] * 0.0105 + f[0] * 0.0125 * math.cos(b_) + f[1] * (0.0125 * math.sin(b_) + 0.012) for b_ in turn_], 0.0026, metal, trunk, sides=5, up=f[2], loop=True)
 
 
-def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42, way=None, rim=1.372, gives=None):
+def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42, way=None, rim=1.372, gives=None, sewn=False, belt=None):
     """
     What carries a bow: a strap from under the collar, down the back over everything worn, through a stitched slit (or, without `slit`, open) to the belt,
     with two loops about the grip. The bow (each end `half` from its grip) lies on the back, flat against it; the bones `bow` and
     `bowfoot` say where its grip is and where it points. `bend`: 0 for a staff, which the strap
     then crosses, or it would hide it; `way`: places (x, y) the strap of a staff goes through instead, by its grip;
     `rim`: how high the collar begins that it goes in under; `gives`: how far (hundredths) the bow goes along when the cape under it
-    gives way to the left elbow (`gives_way`). Call it last.
+    gives way to the left elbow (`gives_way`); `sewn`: the holder is sewn to the cape and the strap ends under it; `belt`: the height at
+    which the strap of a staff is held by the belt, and goes with the hips. Call it last.
     """
     z = behind(s.part)
     on, laid = "chest", "chest"
@@ -1095,6 +1103,8 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
         on = f"leftBehindFollow{gives}"
         s.bones[on] = ("leftShoulder", SHOULDER)
         laid = lambda v: {"chest": 1 - smooth(1.38, 1.26, v[:, 1]), on: smooth(1.38, 1.26, v[:, 1])}
+    if belt:
+        laid = lambda v: {"hips": smooth(belt + 0.13, belt + 0.01, v[:, 1]), "chest": 1 - smooth(belt + 0.13, belt + 0.01, v[:, 1])}
     grip, foot = np.array(grip), np.array(foot)
     d = unit(foot - grip)
     side = np.array([-d[1], d[0]])  # to his left and up; the string is on the other side
@@ -1113,6 +1123,8 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
     if staff:
         d, end_ = unit(np.array([-0.20, -1.0])), 0.205
         side = np.array([-d[1], d[0]])
+    if sewn:
+        end_, slit = 0.10, False
     u = np.linspace((top - grip[1]) / d[1], end_, 60)
     line = grip + d * u[:, None]
     beside_ = np.repeat(side[None], len(line), 0)

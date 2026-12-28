@@ -190,6 +190,8 @@ def arms(s):
     q = s.patch(300, 300, STEEL)
     relief.plated(q, 0.08, seed=8, dent=2, foot=False)
     relief.fluted(q, [[(0.5 + 0.10 * k, 0.16), (0.5 + 0.03 * k, 0.84)] for k in (-2, -1, 1, 2)], 0.022, 1.8)
+    # Riveted to the sleeve: a strap in the bend of the arm would come and go in the folds of the mail.
+    relief.studs(q, [(0.06, 0.5), (0.94, 0.5)], 0.030, 2.4, STEEL_WORN)
     b, k = np.meshgrid(np.linspace(-100, 100, 21), np.linspace(-1, 1, 11))
     half = 0.046 * (1 - 0.35 * (np.abs(b) / 100) ** 2)
     rr = r * (1 - 0.22 * k**2) + 0.014 * np.exp(-((b / 26) ** 2)) * (1 - k**2)
@@ -197,9 +199,6 @@ def arms(s):
     g = at + np.stack([k * half, rr * np.cos(around + math.pi / 2), rr * np.sin(around + math.pi / 2)], -1)
     bend = lambda v: {"leftUpperArm": np.full(len(v), 0.5), "leftLowerArm": np.full(len(v), 0.5)}
     s.part.sheet(g, 0.006, q, bend, away=at, lining_patch=s.plain(INSIDE))
-    b = (np.linspace(92, 268, 13) + 180 - 35) * D  # a strap in the bend of the arm holds it
-    out = np.stack([b * 0, np.cos(b + math.pi / 2), np.sin(b + math.pi / 2)], 1)
-    s.band(at + out * (r + 0.001), out, 0.017, 0.004, s.plain(STRAP), bend)
     leather = s.patch(180, 180, GLOVE).shade(lambda u, v: 1.05 - 0.2 * np.abs(u - 0.5))
     hand(s.part, leather, 0.0022)
     steel = s.plain(STEEL, "metal")

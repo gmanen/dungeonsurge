@@ -695,6 +695,11 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   along (`gives` of `sling`). A strap bends sharply where the cloth begins to give way, so let that begin softly there.
   Cloth that reaches far below the elbow gives way less towards its hem (`hem`), or it stands out like a wing.
   Long capes on chains (Corvin's feathers) stand out like a tent with it: leave them.
+- Long loose hair lies on a back, and a back is flat: laid round the body its sides run inside every cape and shoulder
+  plate. It starts on its way behind the shoulder beside the jaw, not on the shoulder. A set with a cape says
+  `under_hair(0.022)`: what the hair hangs on goes back by so much. Give a chain of hair four joints or more with a
+  list for `stiff`, softer from one to the next; with one stiffness for all it folds at the first joint in a run. Look at it exactly from
+  the side too: the locks on top stand off further down and end higher, or it runs out into one needle.
 - Look at such a cape at six moments of the run, three of a blow, sitting on the floor and on a bench, from both sides.
 - **A cape on one shoulder** is a ring cut short: over the arm it follows the arm,
   behind it swings on three chains, and a strap under the other arm holds it.
@@ -1241,7 +1246,7 @@ What Veska, short hair and scales, taught:
 - **Stern is the inner end of the brows, a little lower and closer, and a lighter upper lid.** A heavy lid on a raised head looks sleepy or smug. Try the brows from the game's camera too: from above they look much steeper than from the front.
 - **Under a raised chin, let the shade begin low at the sides** (`lean=0.20, high=0.0130`), or it eats the corners of the jaw and the face looks short. The slim look comes from the head: straight sides from the mouth to a chin narrower than the neck.
 - **Large plates need three kinds of break:** laps that slide over each other, a border in a second metal, and one trace of its owner on one side only (a riveted repair, a sign laid in gold). Put the sign where no strap crosses it. Gold work thinner than half a centimetre falls apart into pixels.
-- Every strap ends in a rivet or a buckle on the plate it holds, also behind and in the bend of the arm.
+- Every strap ends in a rivet or a buckle on the plate it holds, also behind. In the bend of the arm it comes and goes in the folds of the mail: rivet the cup of the elbow to the sleeve instead.
 
 ### What Rurik, black hair and a wolf's fur, taught
 
@@ -1373,7 +1378,7 @@ Everything on a back or a belt needs something that holds it, and has to lie on 
 
 - **A bow or a staff on the back** lies in the loops of a strap: `outfits.sling()`, called last. It finds how far back the clothes reach (`behind()`) and leaves two bones, `bow` and `bowfoot`: the game lays the wood along them. `bend=0` is for a staff: the strap then crosses it, or it would hide behind it. A bow gets a stitched leather holder, wider than its wood and as thick as the gap behind it, with two riveted loops at the ends of the grip: anything narrower the wood hides, and the bow floats. It hangs on a bone of its own, `bowrest`, that turns with the bow when somebody sits. A quiver (`rhosyn.quiver`) hangs by two straps that go up over the belt and in behind it: give it the belt's edges (`belt=`), and `out=` for how far it stands off the hip.
 - **A shield on the back** hangs from `outfits.guige()`: over the right shoulder, under the left arm, a buckle in front and two rings behind. Call it before what lies over it, a hood or shoulder plates. The strap is the hull of a slanted cut through everything worn so far, so it is tight by itself and never sinks in.
-- **Under an arm a strap goes into the cloth.** Ended there, or led on, it lies over the sleeve as soon as the arm hangs down.
+- **Under an arm a strap lies close to the cloth, but whole.** Sunk into it, it shows two open ends as soon as the arm goes up; as thick as elsewhere, it comes through the sleeve when the arm hangs down. Look at both. A strap that ends at a belt takes the belt's weights there (`belt` in `sling`), or it swings loose in a run, and one over the shoulder passes on the neck's side of a shoulder plate.
 - **A bow in the hand is turned outwards** (`CANT` in `scene/figure.ts`), so that its string passes the forearm, and comes upright as it is drawn.
 
 ## Small things that make a head

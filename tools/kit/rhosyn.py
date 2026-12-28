@@ -450,7 +450,7 @@ def outfit():
     del s.part.chunks[first + (len(s.part.chunks) - first) // 2 :]
     quiver(s, out=0.076)
     cape(s)
-    sling(s, 0.68, HIDE, "#3c2a20", s.plain(IRON, "metal"), "#c9b48c", gives=35)
+    sling(s, 0.68, HIDE, "#3c2a20", s.plain(IRON, "metal"), "#c9b48c", gives=35, sewn=True)
     cowl(s)
     hat(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)

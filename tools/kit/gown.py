@@ -251,6 +251,7 @@ def outfit(s):
     arms(s)
     gown(s)
     cape(s)
+    s.under_hair(0.022)
     collar(s)
     belt(s)
     starter.frog(s)
