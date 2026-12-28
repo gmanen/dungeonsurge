@@ -195,10 +195,10 @@ requestAnimationFrame(frame);
 const person: Person = { body: { ...FEMALE }, armor: "leather" };
 /** The same outfit on six bodies. */
 export const SIX: Body[] = [
-  { ...FEMALE, height: 158, weight: -0.5, bust: -0.2 },
+  { ...FEMALE, height: 165, weight: -0.3 },
   FEMALE,
   { ...FEMALE, height: 172, weight: 0.75, hips: 0.4, bust: 0.3 },
-  { ...MALE, height: 170, weight: -0.7 },
+  { ...MALE, height: 174, weight: -0.35 },
   { ...MALE, height: 188, muscle: 0.9, shoulders: 0.8 },
   { ...MALE, height: 176, weight: 0.95 },
 ];

@@ -114,8 +114,8 @@ export function fitsOn(
   };
 }
 
-/** The head of somebody short or slight is a little smaller, or they would look like a child. */
+/** The head of somebody short or slight is a little smaller: a big head on a small body reads as a child. */
 export const headOf = (shape: BodyShape, scale: number): number =>
   1 -
-  0.05 * smooth(-(shape.weight + 0.5 * shape.shoulders), 0.3, 1.5) -
-  0.05 * smooth(1 - scale, 0, 0.12);
+  0.05 * smooth(-(shape.weight + 0.5 * shape.shoulders), 0, 0.6) -
+  0.06 * smooth(1 - scale, 0, 0.06);

@@ -215,6 +215,14 @@ export function idlePose(p: Pose, m: Motion): void {
     v.applyMatrix4(new Matrix4().makeRotationFromEuler(lean).invert());
     hand(side, [v.x, v.y, v.z], pole, tilt);
   };
+  /** Folds the arms, `low` higher or lower. Before a stout belly they can't cross: the hands meet on it instead. */
+  const foldArms = (low: number) => {
+    const at: Point = [0, 0.12 + f.chest, 0.18];
+    const out = (m.manner?.fits?.(at)[2] ?? at[2]) - at[2];
+    const stout = smooth((out - 0.03) / 0.07);
+    hand("R", [mix(0.12, -0.03, stout), mix(0.11, 0.02, stout) - low, 0.17 + 0.03 * stout], [-1, mix(-1, -0.5, stout), mix(0.25, 0, stout)]); // prettier-ignore
+    hand("L", [mix(-0.11, 0.03, stout), mix(0.14, 0.05, stout) - low, 0.22], [1, mix(-1, -0.5, stout), mix(0.25, 0, stout)]); // prettier-ignore
+  };
   /** How high the hips are over a bench. */
   const BENCH = 0.68;
   const seat = 0.17 - f.hip;
@@ -308,8 +316,7 @@ export function idlePose(p: Pose, m: Motion): void {
       foot("L", [0.2, 0, 0.13], [0.3, 0, 1], -0.35 * tap);
       t.chest = [-0.06 + breath * 0.02, 0.08, -0.04];
       t.head = [0.12, Math.sin(m.time * 0.6) * 0.45, 0.05];
-      hand("R", [0.12, 0.11, 0.17], [-1, -1, 0.25]);
-      hand("L", [-0.11, 0.14, 0.22], [1, -1, 0.25]);
+      foldArms(0);
       break;
     }
     case "lean": {
@@ -321,8 +328,7 @@ export function idlePose(p: Pose, m: Motion): void {
       foot("L", [0.12, f.shin * 0.62, -0.1], [0.3, 0.15, 1], 0.35);
       t.chest = [-0.03 + breath * 0.018, 0, 0];
       t.head = [0.16, look * 0.42, 0.03];
-      hand("R", [0.12, 0.09, 0.17], [-1, -1, 0.25]);
-      hand("L", [-0.11, 0.12, 0.22], [1, -1, 0.25]);
+      foldArms(0.02);
       break;
     }
     case "browse": {
