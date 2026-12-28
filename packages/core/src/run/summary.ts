@@ -27,6 +27,7 @@ export function runSummary(content: Content, state: RunState): RunSummary {
         injuries: member.injuries.map((injury) => ({ ...injury })),
       };
     }),
+    finds: copyOf(state.finds),
     roomsVisited: rooms.filter((r) => r.visited).length,
     roomsTotal: rooms.length,
     legs: state.map.legs.map((leg) => ({ ...leg })),

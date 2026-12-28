@@ -7,7 +7,7 @@
  */
 import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
 import type { HexKey } from "../grid.ts";
-import { hexKey, type Hex } from "../hex.ts";
+import { hexEquals, hexKey, type Hex } from "../hex.ts";
 import type { Rng } from "../rng.ts";
 import { addCounts, rollLoot } from "./loot.ts";
 import { memberMaxHp } from "./party.ts";
@@ -106,6 +106,14 @@ export function seeRooms(ctx: Ctx, ids: Iterable<RoomId>): void {
   for (const id of ids) {
     if (ctx.s.map.rooms[id] && !ctx.s.map.rooms[id].seen) patchRoom(ctx, id, { seen: true });
   }
+}
+
+/** Notes down what the party has found, once for each thing. */
+export function find(ctx: Ctx, kind: string | undefined, at: Hex): void {
+  if (kind === undefined) return;
+  if (ctx.s.finds.some((f) => f.kind === kind && hexEquals(f.at, at))) return;
+  ctx.s.finds = [...ctx.s.finds, { kind, at: { ...at } }];
+  ctx.events.push({ type: "found", kind, at: { ...at } });
 }
 
 /** Adds hexes to the auto-map (kept sorted). */

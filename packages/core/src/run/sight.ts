@@ -3,7 +3,7 @@ import { indexContent, type Content } from "@dungeonsurge/content";
 import { worldToHex } from "../space.ts";
 import { hexKey } from "../hex.ts";
 import { visibleHexes } from "./geometry.ts";
-import { addExplored, patchRoom, roomAt, seeRooms, type Ctx } from "./shared.ts";
+import { addExplored, find, patchRoom, roomAt, seeRooms, type Ctx } from "./shared.ts";
 import type { HexKey } from "../grid.ts";
 import type { DungeonMap, RoomId, RunState } from "./types.ts";
 
@@ -46,5 +46,6 @@ export function updateSight(ctx: Ctx): void {
   if (room && !room.visited) {
     patchRoom(ctx, room.id, { visited: true, seen: true });
     ctx.events.push({ type: "roomEntered", room: room.id });
+    find(ctx, indexContent(ctx.content).rooms.get(room.template)?.find, room.centre);
   }
 }
