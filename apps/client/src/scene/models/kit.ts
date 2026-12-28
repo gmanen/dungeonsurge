@@ -142,6 +142,7 @@ function worn({ armor, fine }: KitLook): string {
 const STRAPPED: readonly string[] = [
   "outfit:plain",
   "outfit:cloth:common",
+  "outfit:cloth:rare",
   "outfit:leather:common",
   "outfit:leather:rare",
   "outfit:plate:common",

@@ -87,8 +87,13 @@ export function stillness(meshes: readonly SkinnedMesh[]): { keep(): void; wake(
   };
 }
 
+/**
+ * Whether two rests of a bone count as one. Every hairstyle was made on the head of one face, and those differ by up to 0.6
+ * millimetres: nobody sees that, but hair with a skeleton of its own is not drawn as one with the clothes (`joinParts`), and
+ * then their metal has neither its relief nor its light. A mouth lies further off, and keeps its own.
+ */
 const near = (a: Matrix4, b: Matrix4): boolean =>
-  a.elements.every((v, i) => Math.abs(v - (b.elements[i] as number)) < 1e-4);
+  a.elements.every((v, i) => Math.abs(v - (b.elements[i] as number)) < 8e-4);
 
 /** Binds every part to one skeleton that holds the bones of all. Parts that rest differently on a bone keep their own. */
 export function shareSkeleton(root: Object3D): void {
