@@ -68,6 +68,7 @@ import {
   hiddenUnits,
   hpText,
   inRoom,
+  inTheWay,
   packLocked,
   propOffers,
   tapped,
@@ -697,6 +698,16 @@ describe("the panels' text", () => {
       state.map.props = [{ id: "it", prop: prop.id, hex: hex(1, 0) }];
       state.party[1] = { ...state.party[1]!, hp: 1 };
       expect(propOffers(content, state), prop.id).toEqual([]);
+    }
+  });
+
+  it("a tap on ground that something stands on walks up to it, for nobody can stand there", () => {
+    for (const { id, blocksMove } of content.props) {
+      const state = fixture();
+      const placed = { id: "it", prop: id, hex: hex(1, 0) };
+      state.map.props = [placed];
+      expect(inTheWay(content, state, hex(1, 0)), id).toBe(blocksMove ? placed : null);
+      expect(inTheWay(content, state, hex(2, 0)), id).toBeNull();
     }
   });
 });

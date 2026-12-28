@@ -82,6 +82,7 @@ import type { RunSession } from "./session.ts";
 import {
   hiddenUnits,
   inRoom,
+  inTheWay,
   packLocked,
   type PropOffer,
   propOffers,
@@ -1129,6 +1130,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const { map } = session.state;
     const thing = tappedThing(e, hex);
     if (thing) return approach(thing.placed, thing.command);
+    const obstacle = session.explored().has(hexKey(hex)) && inTheWay(content, session.state, hex);
+    if (obstacle) return approach(obstacle, null);
     const why = clickRefusal(
       map,
       session.explored(),

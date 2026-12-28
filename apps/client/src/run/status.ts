@@ -10,6 +10,7 @@ import {
   hexKey,
   memberMaxHp,
   worldToHex,
+  type Hex,
   type HexKey,
   type PlacedProp,
   type RunCommand,
@@ -112,6 +113,13 @@ export function tapped(
   const prop = indexContent(content).props.get(placed.prop);
   if (!prop || !isGameplay(prop) || placed.used) return null;
   return { command: prop.camp ? null : { type: "useProp", prop: placed.id } };
+}
+
+/** What stands on that ground so that nobody else can: a tap there walks up to it. */
+export function inTheWay(content: Content, state: RunState, ground: Hex): PlacedProp | null {
+  const { props } = indexContent(content);
+  const at = hexKey(ground);
+  return state.map.props.find((p) => hexKey(p.hex) === at && props.get(p.prop)?.blocksMove) ?? null;
 }
 
 /**

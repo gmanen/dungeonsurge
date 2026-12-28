@@ -991,7 +991,8 @@ the client needs to know something about the rules, add a query to `core`.
     chest", "Rest at the old campfire") that sends `useProp`. E takes the first
     button. A tap on a chest walks up to it and opens it (`tapped`); a tap on
     a camp only walks up, as it has one rest. Props that are there to be seen
-    offer nothing. The auto-map
+    offer nothing; a tap on ground they take up walks up to them (`inTheWay`).
+    The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.
   - _What happens on the way._ One thing to read at a time: the name of a room
     waits for a banner, companions wait for both and for what was found, and
