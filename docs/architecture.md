@@ -53,7 +53,7 @@ The data files, each under the same key in `Content`:
 | `crafts.json`      | Crafting professions (D22): each companion has one (`craft` in `companions.json`, carried over to its build), each material names those that use it. `player`: the player's own, cartography (D4).                                                                                                                                                                                                                                                             |
 | `guilds.json`      | The guilds of the city: their craft, their `hall` (a building in `city.json`), and the quartermaster: what they say, sell and buy, with prices.                                                                                                                                                                                                                                                                                                                |
 | `recipes.json`     | What can be made in the city: the craft, what it `needs`, `surveys`, what it `makes`. For now only of the player's craft.                                                                                                                                                                                                                                                                                                                                      |
-| `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                                                                                                                                                                                                                                                                           |
+| `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey, chart (a map drawn in town: shows the main way or the chests).                                                                                                                                                                                                                                                                                                                            |
 | `loot.json`        | Loot tables: `always` (sure to be there), then rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                                                                                                                                                                                                                            |
 | `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                                                                                                                                                                                                                                                                                  |
 | `idles.json`       | What companions do at rest while exploring (sit, stretch, warm their hands): `action`, `seconds`, `everyone` or only those with the habit, `warmth` for what is done beside a `warm` prop. `offered`: only done at something in the town that offers it (`things` in city.json), by companions and by the player; what the player is asked there ("Read the notices"). Only to be looked at.                                                                   |
@@ -240,9 +240,15 @@ edit gives a legal build.
 `TownStore` (schema in `schemas/trade.ts`) is what the player owns in town: gold, gear, materials,
 supplies, surveyed rooms. Pure, like everything in `core`: whatever pays the player goes through
 `gain`, whatever costs them through `pay`, which refuses with a sentence. `broughtHome` is what a run
-adds: the pack, and the supplies that were not `lent` for that run. `moneyText` (`content`) writes an
-amount. In `city.json`, `opens` says whose page using a thing or speaking to somebody opens;
-one of `props` or `background` may open another page than its kind does.
+adds: the pack, and the supplies that were not `lent` for that run. `packedFor` is what comes along
+into the dungeon: up to `rules.run.carry` of each supply, given to `createRun` as `supplies`.
+`moneyText` (`content`) writes an amount.
+
+Whatever the player does with it is a `TownCommand` (buy, sell, make, equip, unequip, disassemble)
+through `applyTownCommand`, which gives the new `TownState` (store and party) or a sentence that says
+why not. Prices, stock and recipes are data (`guilds.json`, `recipes.json`). In `city.json`, `opens`
+says whose page using a thing or speaking to somebody opens, and the words on its button (`label`); one of `props` or `background` may open another
+page than its kind does.
 
 ## Encounters (`packages/core/src/encounter`)
 
@@ -871,6 +877,10 @@ the client needs to know something about the rules, add a query to `core`.
   city it can be turned over to spend skill points, the companions' too (`guild/spend.ts`, pure, and
   `guild/points.ts`);
   `main.ts` keeps every change in the story at once.
+- **Pages over the city** (`town/sheet.ts`: the empty frame, `openSheet`). In a story's city, using what
+  has `opens` calls the town screen's `onOpen`; nobody walks until the page is closed. `town/trade.ts` draws
+  the store ("Store", always at hand), a guild's quartermaster and the table where maps are drawn; it only
+  sends town commands. `dress` tells the town screen that the party has changed.
 - **Out of a door** (`town/leave.ts`, pure, and `wayOut` in `town/walk.ts`): with `from`, the
   first of the party comes out of that building before the player leads them. Without it the party
   stands in the square, as when a party is loaded.
@@ -1048,8 +1058,8 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   place's own words (`endings` in territories.json: won, left, lost, lost with
   the boss already beaten; `quiet` for a win after which nobody cheers), what
   there is to do in the city now (points to spend, a new place behind the
-  door), the gear somebody put on during the run, what stayed in the pack
-  (there is no store in the city yet), dungeon time, the run's shape (`summary.legs` as a small polyline
+  door), the gear somebody put on during the run, what goes
+  into the store in the city, dungeon time, the run's shape (`summary.legs` as a small polyline
   from the entrance and "North 3 rooms, then East 2", `legsText`: how it
   inscribes on the global map, D14), survey data,
   XP, levels and injuries per member. "New run" keeps the party with a new

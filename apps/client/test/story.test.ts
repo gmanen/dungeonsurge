@@ -4,6 +4,7 @@ import {
   createRun,
   emptyStore,
   isTogether,
+  packedFor,
   playRun,
   register,
   questsFor,
@@ -340,5 +341,33 @@ describe("rooms in sentences", () => {
   it("one that belongs to somebody needs no article", () => {
     expect(the("Hask's hall")).toBe("Hask's hall");
     expect(the("Rat nest")).toBe("the Rat nest");
+  });
+});
+
+describe("supplies of one's own, taken along", () => {
+  const begun = newStory(content, mina, 1);
+  const { carry } = content.rules.run;
+  const owner = {
+    ...begun,
+    store: { ...begun.store, supplies: { "route-map": carry + 1 } },
+  };
+  const state = createRun(content, {
+    ...owner,
+    supplies: packedFor(content, owner.store),
+    seed: 4,
+  });
+  const back = (outcome: "extracted" | "wiped") => {
+    const ended = { ...state, supplies: { "route-map": carry - 1 }, lent: {}, outcome };
+    return storyAfter(content, owner, ended, runSummary(content, ended)).store.supplies[
+      "route-map"
+    ];
+  };
+
+  it("what was not used comes home, to what had stayed there", () => {
+    expect(back("extracted")).toBe(carry);
+  });
+
+  it("a lost run costs what was taken along, and only that", () => {
+    expect(back("wiped")).toBe(1);
   });
 });

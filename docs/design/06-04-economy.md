@@ -25,6 +25,10 @@ Direction (Guillaume): in single-player there are no customers to simulate. Unwa
 
 Direction: the bank stays in async mode too. Its fixed prices act as a base price for materials, a floor that player-to-player workshop fees are measured against.
 
+**Quartermasters** (Guillaume, 28 Dec 2026): each guild's quartermaster can be talked to and has things for sale to the player that belong to the guild, for example what maps are made of at the adventurers' guild.
+
+*As built, to confirm:* money is called gold and the player starts with 30. Guilds sell plain common gear, supplies and materials at fixed prices, and buy only the materials of their own craft, for less than they sell them. Looted gear is not bought (D13). All of it is data (`guilds.json`).
+
 [GAP] Gold sinks are not described (repairs, supplies, map crafting, shop upgrades are candidates). An economy with only faucets inflates quickly, especially a shared one.
 
 Direction (Guillaume): **every craftsman job costs gold,** including your own companions' work and repairs. This is the main gold sink, next to the tax on player-to-player orders (D13). Repairs imply that gear has durability. [GAP] How fast does gear wear, and what happens at zero durability (broken until repaired, or destroyed)?

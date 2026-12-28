@@ -24,6 +24,8 @@ It is balanced by the living dungeon: unmapped and freshly surged areas hold exc
 - A map covers a **limited number of rooms and corridors**, so the player picks the key areas. Cartography level raises the limit and the detail.
 - Maps record when they were made. As the dungeon evolves, a map's **freshness** drops; when a surge hits, the map item gets a mention that it was made before the surge and is mostly obsolete (D15). [Q12]
 
+*As built, a first step, to confirm:* at the adventurers' guild the player makes survey kits, route maps (show the rooms on the way to the boss) and treasure maps (show the rooms with an unopened chest) from parchment, ink and rooms surveyed in earlier runs. A map is used up when it is laid out in a run. This settles nothing about Q13. Recipes are data (`recipes.json`).
+
 ## 3. What a map is: guide or instance [Q13]
 
 The original's ideas imply two different things, and this is the key choice for the system:

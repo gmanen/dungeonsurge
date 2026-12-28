@@ -335,6 +335,11 @@
   gap: calc(4 * var(--u));
 }
 
+/* No party's cards stand beside them in the city: they fit in one row on a phone too. */
+.town-screen .world-buttons {
+  max-width: none;
+}
+
 /* A boss: its name as it comes in, then its health across the top for as long as it stands. */
 .boss {
   position: absolute;
@@ -1622,9 +1627,6 @@ body:has(.run-end-screen) {
     flex-wrap: wrap;
     justify-content: flex-end;
     max-width: 170px;
-  }
-  .world-screen > .world-right > .world-buttons {
-    max-width: none;
   }
 
   /* Between the panels and the head of whoever walks in the middle. */
