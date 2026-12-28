@@ -15,6 +15,7 @@ const TEMPERS: Temper[] = [
   "ready",
   "sly",
   "still",
+  "eager",
 ];
 const pose = (): Pose => ({ turns: {}, lift: 0, rate: 12 }) as unknown as Pose;
 const hilt = { at: [0.22, 0.2, 0.08], way: [0, 0.9, 0.4] } as const;
