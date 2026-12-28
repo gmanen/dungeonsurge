@@ -789,84 +789,10 @@ def tail_of_sash(s, patch, a, long, wide=0.034, uv=(0.1, 0, 0.5, 1), n=2):
 
 
 def cloth_rare(s):
-    """A magister's long coat: split, edged and lined, with a short cape held by a stone."""
-    gold, stone = s.plain(GOLD, "metal"), s.plain((TRIM, 210), "gem")
-    inner = shirt(s, "#efe9e0", 0.004, lo=0.98)
-    # The coat's body, open on the shirt, with frogged edges.
-    p = s.patch(660, 340, (MAIN, 200))
-    weave(p, 21, 0.035)
-    p.creases([([(0.36, 0.4), (0.41, 0.7), (0.39, 1)], 15), ([(0.64, 0.4), (0.59, 0.7), (0.61, 1)], 15), ([(0.15, 0.5), (0.19, 0.8), (0.15, 1)], 18), ([(0.85, 0.5), (0.81, 0.8), (0.85, 1)], 18)], 0.74, 3.5)
-    for m in (0, 1):
-        e = lambda u: 1 - u if m else u
-        p.rect(min(e(0.0), e(0.028)), 0, max(e(0.0), e(0.028)), 1, GOLD)
-        p.rect(min(e(0.035), e(0.042)), 0, max(e(0.035), e(0.042)), 1, (TRIM, 200))
-    gap = lambda a: 1
-    # Open in front: from 11 degrees round the back to -11.
-    a0, a1 = 11, 349
-    s.wrap(1.0, 1.39, lambda a, t: 0.012 + 0.004 * smooth(0.6, 1, t), p, rows=18, cols=57, span=(a0, a1), thick=0.004, lining=s.plain((TRIM, 120)))
-    # Bars across the opening.
-    for y in (1.30, 1.245, 1.19, 1.135):
-        pts = [on_torso(a * D, y + 0.004 * math.cos(a * 0.12), 0.0175) for a in np.linspace(-17, 17, 9)]
-        s.part.tube([q[0] for q in pts], 0.0033, gold, trunk, sides=6)
-        for a in (-17, 17):
-            q, f = on_torso(a * D, y, 0.018)
-            s.knob(q, f, 0.0075, gold, trunk)
-    sl = sleeves(s, (MAIN, 196), off=0.011, to=0.547, puff=0.006, seed=22)
-    # Turned-back cuffs.
-    c = s.patch(320, 170, (TRIM, 196))
-    c.rect(0, 0, 1, 0.13, GOLD).rect(0, 0.9, 1, 1, GOLD)
-    key_pattern(c, 0, 1, 0.3, 0.7, GOLD, 14, 0.007)
-    c.shade(lambda u, v: 1.06 - 0.16 * v)
-    m = s.part.mark()
-    x = np.array([0.492, 0.494, 0.522, 0.557, 0.587, 0.589])
-    sleeve(s.part, x, [0.014, 0.034, 0.031, 0.027, 0.024, 0.008], c, cap=False)
-    s.part.mirror(m)
-    # The long skirts.
-    k = s.patch(1240, 520, (MAIN, 198))
-    weave(k, 23, 0.035)
-    pleats_paint(k, 8, 338, 0.7)
-    for u0, u1 in ((0, 0.016), (0.984, 1)):
-        k.rect(u0, 0, u1, 1, GOLD)
-    for u0, u1 in ((0.021, 0.0255), (0.9745, 0.979)):
-        k.rect(u0, 0, u1, 0.93, (TRIM, 200))
-    k.rect(0, 0.955, 1, 1, GOLD)
-    k.rect(0.021, 0.93, 0.979, 0.942, (TRIM, 200))
-    key_pattern(k, 0.03, 0.97, 0.845, 0.905, GOLD, 34, 0.0022)
-    for u, m in ((0.03, 1), (0.97, -1)):  # corner work
-        k.line([(u, 0.8), (u + m * 0.035, 0.8), (u + m * 0.035, 0.7), (u, 0.7)], 0.003, GOLD)
-        k.poly([(u + m * 0.017, 0.62), (u + m * 0.027, 0.655), (u + m * 0.017, 0.69), (u + m * 0.007, 0.655)], GOLD)
-    lin = s.patch(420, 260, (TRIM, 168)).shade(lambda u, v: 0.72 + 0.3 * v)
-    s.skirt("coat", 1.035, 0.66, k, lin, span=(13, 347), off=0.017, flare=0.17, pleats=8, deep=0.014, rows=24, cols=81, back=0.26, open_out=0.045)
-    # A broad sash and a belt over it.
-    sash = s.patch(500, 80, (TRIM, 190))
-    sash.creases([([(0, 0.3), (0.5, 0.42), (1, 0.3)], 9), ([(0, 0.66), (0.5, 0.56), (1, 0.66)], 9)], 0.66, 3)
-    s.belt(1.045, 0.068, 0.006, 0.021, sash)
-    b = s.patch(500, 36, LEATHER_DARK)
-    b.rect(0, 0, 1, 0.14, GOLD).rect(0, 0.86, 1, 1, GOLD)
-    s.belt(1.03, 0.022, 0.005, 0.027, b, tilt=0.006)
-    at, f = on_torso(0, 1.032, 0.034)
-    s.gem(at, f, 0.012, stone, gold, trunk)
-    tail_of_sash(s, sash, -38, 0.33, 0.045)
-    # The short cape: two layers, edged.
-    mant = s.patch(900, 300, (MAIN, 206))
-    weave(mant, 25, 0.03)
-    mant.shade(lambda u, v: 1 - 0.16 * smooth(-0.2, -1, np.cos(((u - 0.5) * 328 + 180) * D * 11)) * smooth(0.3, 1, v))
-    mant.rect(0, 0.87, 1, 1, GOLD).rect(0, 0.81, 1, 0.835, (TRIM, 200))
-    mant.rect(0, 0, 0.018, 1, GOLD).rect(0.982, 0, 1, 1, GOLD)
-    key_pattern(mant, 0.03, 0.97, 0.58, 0.76, GOLD, 26, 0.003)
-    s.mantle(mant, s.plain((TRIM, 150)), 0.2, span=(-166, 166), dip=lambda a: 1 + 0.25 * np.exp(-(((a % 360 - 180) / 50) ** 2)) + 0.12 * np.exp(-((np.minimum(a % 360, 360 - a % 360) / 40) ** 2)))
-    col = s.patch(400, 100, (MAIN, 190)).rect(0, 0, 1, 0.16, GOLD).rect(0, 0, 0.03, 1, GOLD).rect(0.97, 0, 1, 1, GOLD)
-    s.collar(col, 1.395, 1.462, 0.069, 0.066, gap=24, flare=0.010, point=0.008, lining=s.plain((TRIM, 180)))
-    cravat = s.patch(120, 120, "#f4efe6")
-    folds_round(cravat, 9, 5, 0.8, width=9)
-    s.collar(cravat, 1.40, 1.445, 0.054, 0.05, gap=0.5, thick=0.003)
-    for k2, (w, y) in enumerate(((0.024, 1.372), (0.03, 1.338), (0.022, 1.308))):
-        s.part.blob((0, y, 0.083 + 0.008 * k2), (w, 0.024, 0.012), cravat, "chest", n=7)
-    at = np.array([0, 1.396, 0.086])
-    s.gem(at, unit([[1, 0, 0], [0, 1, -0.25], [0, 0.25, 1]]), 0.014, stone, gold, "chest")
-    legs(s, "#e9e2d6", puff=0.012, stripe=GOLD)
-    boots(s, LEATHER_DARK, top=0.43, cuff=(MAIN, 176), cuff_drop=0.05, trim=GOLD, straps=((0.15, 0.0),), clasp=gold, wide=0.004)
-    gloves(s, "#f0ebe2")
+    """A master's robe: petals of blue wool over a pale one, sewn with silver branches."""
+    import vesper
+
+    vesper.outfit(s)
 
 
 def leather_common(s):
@@ -1107,7 +1033,7 @@ OUTFITS = {
 }
 # What carries a shield, a bow or a long weapon on the back, over each of these: a part of its own, shown with such a thing only
 # (`STRAPPED` in scene/models/kit.ts).
-STRAPS = {"plain": "starter", "cloth:common": "gown", "leather:common": "hide", "leather:rare": "hunt", "plate:common": "mail"}
+STRAPS = {"plain": "starter", "cloth:common": "gown", "cloth:rare": "vesper", "leather:common": "hide", "leather:rare": "hunt", "plate:common": "mail"}
 FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework", "town:tunic", "town:jerkin", "town:guard")  # folk.py, guild.py
 # In the file of the body: what a beginner and the town wear. Each set of armour is a file of its own, with its strap.
 NAMES = [f"outfit:{n}" for n in ("plain", *FOLK, "strap:plain")]

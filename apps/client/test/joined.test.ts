@@ -71,6 +71,16 @@ test("a part that rests differently on a bone keeps its own skeleton", () => {
   expect(parts[1]!.skeleton).toBe(parts[0]!.skeleton);
 });
 
+test("less than a millimetre is no other rest, or the player's hair would not be drawn as one with the clothes", () => {
+  const { frame, arm, parts } = figure();
+  arm.position.x += 0.0006;
+  arm.updateMatrixWorld(true);
+  const hair = part([arm]);
+  frame.add(hair);
+  shareSkeleton(frame);
+  expect(hair.skeleton).toBe(parts[0]!.skeleton);
+});
+
 test("skins beside the bones stand where they stood, and go along when the figure is moved", () => {
   const { frame, arm, parts } = figure();
   const root = new Group();
