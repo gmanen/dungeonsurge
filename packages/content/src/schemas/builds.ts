@@ -98,6 +98,8 @@ export const CharacterBuildSchema = z.strictObject({
   appearance: AppearanceSchema.optional(),
   /** The rank on the adventurer card, for members of the guild. */
   rank: z.string().min(1).max(3).optional(),
+  /** Who registered them at the guild and signed the card (receptionists.json). */
+  registeredBy: Id.optional(),
   /** One point to spend per level (D8). */
   level: PositiveInt,
   /** Earned on earlier runs towards the next level. */

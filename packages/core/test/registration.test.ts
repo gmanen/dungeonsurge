@@ -2,8 +2,11 @@
 import { describe, expect, it } from "vitest";
 import {
   blankForm,
+  createRng,
   nameProblem,
+  pickReceptionist,
   register,
+  signerOf,
   validateBuild,
   withFace,
   withSex,
@@ -75,5 +78,30 @@ describe("changing one's mind about the form", () => {
     expect(male!.faces.find((f) => f.id === he.face)?.gaze).toBe(he.gaze);
     expect(withSex(content, he, "male")).toEqual(he);
     expect(withSex(content, { ...form, hair: alone.id }, "male").hair).toBe(male!.hair[0]!.id);
+  });
+});
+
+describe("who registers a new adventurer", () => {
+  const [mirelle] = content.receptionists;
+  const other = { ...mirelle!, id: "other", name: "Other" };
+  const staffed = { ...content, receptionists: [mirelle!, other] };
+
+  it("is anybody on the list, by chance", () => {
+    const rng = createRng(1);
+    const seen = new Set(Array.from({ length: 40 }, () => pickReceptionist(staffed, rng).id));
+    expect(seen).toEqual(new Set([mirelle!.id, "other"]));
+  });
+  it("signs the card, and stays on it as the adventurer rises", () => {
+    const tess = register(staffed, form, "x", "other");
+    expect(validateBuild(staffed, tess)).toEqual([]);
+    expect(signerOf(staffed, tess).name).toBe("Other");
+    expect(signerOf(staffed, { ...tess, level: 9, rank: "C" }).name).toBe("Other");
+  });
+  it("is the first on the list for older cards, and for those of somebody who is gone", () => {
+    expect(signerOf(staffed, register(staffed, form, "x"))).toBe(mirelle);
+    expect(signerOf(content, register(staffed, form, "x", "other"))).toBe(mirelle);
+  });
+  it("is somebody who serves there", () => {
+    expect(() => register(content, form, "x", "hask")).toThrow('Nobody called "hask"');
   });
 });

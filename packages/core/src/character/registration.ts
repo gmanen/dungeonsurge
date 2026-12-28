@@ -2,7 +2,14 @@
  * Signing up at the guild: what is written on the form becomes a character.
  * The choices themselves are in registration.json.
  */
-import { rootJob, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import {
+  indexContent,
+  rootJob,
+  type CharacterBuild,
+  type Content,
+  type Receptionist,
+} from "@dungeonsurge/content";
+import type { Rng } from "../rng.ts";
 
 /** The form as it was filled in: a name, and ids from registration.json. */
 export interface RegistrationForm {
@@ -69,8 +76,27 @@ export function withSex(content: Content, form: RegistrationForm, sex: string): 
   return { ...form, sex, hair: kept(chosen.hair, form.hair), face, gaze };
 }
 
-/** The new adventurer: at level 1, with the skill they chose and what the guild gives them. Throws when the form can't be read. */
-export function register(content: Content, form: RegistrationForm, id: string): CharacterBuild {
+/** Whoever is at the desk today. */
+export const pickReceptionist = (content: Content, rng: Rng): Receptionist =>
+  rng.pick(content.receptionists);
+
+/**
+ * Who signed somebody's card. For cards from before there were several receptionists, and those of
+ * one the game no longer has, it is the first on the list.
+ */
+export const signerOf = (content: Content, build: CharacterBuild): Receptionist =>
+  indexContent(content).receptionists.get(build.registeredBy ?? "") ?? content.receptionists[0]!;
+
+/**
+ * The new adventurer: at level 1, with the skill they chose and what the guild gives them, registered
+ * by the receptionist `by`. Throws when the form can't be read.
+ */
+export function register(
+  content: Content,
+  form: RegistrationForm,
+  id: string,
+  by?: string,
+): CharacterBuild {
   const problem = nameProblem(content, form.name);
   if (problem) throw new Error(problem);
   const { registration } = content;
@@ -83,6 +109,8 @@ export function register(content: Content, form: RegistrationForm, id: string): 
   const hair = of(sex.hair, form.hair).part;
   if (!registration.skills.some((s) => s.skill === form.skill))
     throw new Error(`Nobody can begin with "${form.skill}".`);
+  if (by !== undefined && !indexContent(content).receptionists.has(by))
+    throw new Error(`Nobody called "${by}" serves at the guild's desk.`);
   return {
     id,
     name: tidyName(form.name),
@@ -100,6 +128,7 @@ export function register(content: Content, form: RegistrationForm, id: string): 
       },
     },
     rank: registration.rank,
+    ...(by !== undefined && { registeredBy: by }),
     level: 1,
     jobs: [rootJob(content)!.id],
     skills: { [form.skill]: 1 },
