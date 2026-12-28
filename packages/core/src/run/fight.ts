@@ -13,6 +13,7 @@ import { ELITE_TAG, monsterUnitSpec } from "../encounter/monster.ts";
 import type { HexKey, WalkGrid } from "../grid.ts";
 import { hexDistance, hexKey, type Hex } from "../hex.ts";
 import { distance, hexToWorld, worldToHex } from "../space.ts";
+import { searchForCraft } from "./craft.ts";
 import { seesHex } from "./geometry.ts";
 import { aroundFire, hearthOf, isBarred } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
@@ -334,6 +335,7 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
   for (const group of died) {
     const table = index.rooms.get(s.map.rooms[group.room]?.template ?? "")?.fightLoot;
     if (table) giveLoot(ctx, table, "fight");
+    if (outcome === "won") searchForCraft(ctx);
   }
   // Whoever is fleeing has not won, even if the boss fell behind them.
   if (outcome !== "escaped" && !s.complete) {

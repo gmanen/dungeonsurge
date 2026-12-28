@@ -301,6 +301,11 @@ export type RunEvent =
       materials: Record<string, number>;
       supplies: Record<string, number>;
     }
+  /** Companions picked up materials for their own craft. */
+  | {
+      type: "craftFound";
+      finds: Array<{ member: number; materials: Record<string, number> }>;
+    }
   | { type: "propUsed"; prop: string }
   /** The leader looks at a prop. `action`: the animation to play once (interests.json); null: it does `idleOf` until it walks on. */
   | { type: "lookedAt"; prop: string; action: string | null; line: string }

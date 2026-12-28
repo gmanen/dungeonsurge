@@ -75,6 +75,14 @@ export const RunRulesSchema = z.strictObject({
       }),
     ),
   }),
+  /**
+   * What companions pick up for their own craft (Guillaume, 28 Dec 2026): in a room nobody guards, and where a fight
+   * was won, each of them has this chance to find so many materials that their craft works with.
+   */
+  craftFinds: z.strictObject({
+    chance: z.number().min(0).max(1),
+    count: z.strictObject({ min: PositiveInt, max: PositiveInt }),
+  }),
   /** Exploring in real time (Guillaume, 18 Dec 2026). Distances in hexes, times in seconds. */
   explore: z.strictObject({
     /** Every character carries a torch: hexes within this many of them are lit. */

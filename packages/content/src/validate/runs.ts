@@ -420,6 +420,14 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       );
   }
 
+  const { count } = c.rules.run.craftFinds;
+  if (count.min > count.max)
+    err(`rules.run.craftFinds.count: min ${count.min} is above max ${count.max}`);
+  const drops = new Set(c.rarities.filter((r) => (r.dropWeight ?? 0) > 0).map((r) => r.id));
+  for (const craft of new Set(c.companions.map((p) => p.craft)))
+    if (!c.materials.some((m) => m.crafts.includes(craft) && drops.has(m.rarity)))
+      err(`crafts.${craft}: companions of this craft have no material they could ever find`);
+
   // Run rules.
   const { injuryRuns } = c.rules.run;
   if (injuryRuns.min > injuryRuns.max) {

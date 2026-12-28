@@ -558,3 +558,29 @@ describe("scenes", () => {
     fires((d) => room(d, (r) => r.scenes).scenes.push("ballet"), 'unknown scene "ballet"');
   });
 });
+
+describe("how hard a run is", () => {
+  const parties = (d: Record<string, any>) => d.rules.run.scaling.parties;
+
+  it("exactly one difficulty is chosen to begin with", () => {
+    fires((d) => d.difficulties.forEach((x: any) => delete x.usual), '0 are marked "usual"');
+    fires((d) => d.difficulties.forEach((x: any) => (x.usual = true)), 'are marked "usual"');
+  });
+
+  it("a dungeon knows how to fit every number of companions, and none too many", () => {
+    fires((d) => parties(d).pop(), "0 entries for 3 companions");
+    fires((d) => parties(d).push({ ...parties(d)[0] }), "2 entries for 0 companions");
+    fires((d) => parties(d).push({ ...parties(d)[0], companions: 4 }), "only 3 can come along");
+  });
+
+  it("a companion cannot find a minimum above its maximum", () => {
+    fires((d) => (d.rules.run.craftFinds.count.min = 9), "rules.run.craftFinds.count");
+  });
+
+  it("there is something to find for the craft of every companion", () => {
+    fires((d) => {
+      const { craft } = d.companions[0];
+      for (const m of d.materials) if (m.crafts.includes(craft)) m.rarity = "legendary";
+    }, "no material they could ever find");
+  });
+});

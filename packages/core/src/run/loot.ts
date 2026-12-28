@@ -28,7 +28,8 @@ export const addCounts = (
   return out;
 };
 
-const rarityWeight = (rarity: Content["rarities"][number], finer: number): number =>
+/** How often a rarity comes up; those with affixes `finer` times as often. */
+export const rarityWeight = (rarity: Content["rarities"][number], finer: number): number =>
   (rarity.dropWeight ?? 0) * (rarity.affixCount > 0 ? finer : 1);
 
 /**

@@ -906,6 +906,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           );
           break;
         }
+        case "craftFound":
+          for (const { member } of event.finds)
+            world.interact(member, "pick-up", content.rules.run.explore.interactSeconds);
+          break;
         case "rested": {
           // From the pack it is only a ration: whoever reads there would not see them sit.
           if (browsing) break;

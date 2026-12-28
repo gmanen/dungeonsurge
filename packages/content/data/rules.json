@@ -63,6 +63,7 @@
         { "companions": 3, "monsters": 1, "health": 1, "damage": 1, "xp": 1 }
       ]
     },
+    "craftFinds": { "chance": 0.25, "count": { "min": 1, "max": 2 } },
     "explore": {
       "torchRadius": 3,
       "sightRange": 10,

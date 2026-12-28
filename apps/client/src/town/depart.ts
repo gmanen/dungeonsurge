@@ -37,9 +37,10 @@ export interface DepartOptions {
 /** What this many companions make of the dungeon, in a sentence. */
 export function companyText(content: Content, companions: number): string {
   const most = content.rules.party.size - 1;
-  if (companions >= most) return "A full party. The dungeon is at its fullest too.";
-  const who = companions === 0 ? "You go alone" : `You go with ${count(companions, "companion")}`;
-  return `${who}: fewer monsters, and weaker ones.`;
+  const finds = "Companions pick up materials for their own craft on the way.";
+  if (companions >= most) return `A full party. The dungeon is at its fullest too. ${finds}`;
+  if (companions === 0) return "You go alone: fewer monsters, and weaker ones.";
+  return `You go with ${count(companions, "companion")}: fewer monsters, and weaker ones. ${finds}`;
 }
 
 /** Companions with one more, or one less. Nobody more once the party is full. */
@@ -77,6 +78,8 @@ export function openDepart(options: DepartOptions): { close(): void } {
       people,
       companions.map((one) => {
         const comes = going.includes(one.id);
+        const craft = index.crafts.get(one.craft ?? "")?.name.toLowerCase();
+        const trades = [jobName(content, one.jobs[0] ?? ""), craft].filter(Boolean).join(" and ");
         return h(
           "button",
           {
@@ -97,7 +100,7 @@ export function openDepart(options: DepartOptions): { close(): void } {
             },
           },
           h("b", null, one.name),
-          h("small", null, `${jobName(content, one.jobs[0] ?? "")}, level ${one.level}`),
+          h("small", null, `${trades}, level ${one.level}`),
           h("span", null, comes ? "Comes along" : "Stays in the city"),
         );
       }),

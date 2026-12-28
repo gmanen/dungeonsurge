@@ -134,6 +134,8 @@ export function describeRunEvent(
         ? `${where}: ${parts.join("; ")}.`
         : `${where}: nothing worth taking.`;
     }
+    case "craftFound":
+      return `${andList(event.finds.map((f) => `${who(f.member)} finds ${materialsText(content, f.materials)}`))}.`;
     case "propUsed": {
       const placed = before.map.props.find((p) => p.id === event.prop);
       const prop = placed ? index.props.get(placed.prop) : undefined;

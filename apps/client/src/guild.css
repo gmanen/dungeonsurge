@@ -1063,7 +1063,13 @@
     width: 100%;
   }
 
+  .depart-people small,
   .depart-choice span {
     grid-column: 1 / -1;
+  }
+
+  .depart-people .depart-choice span {
+    grid-area: 1 / 2;
+    justify-self: end;
   }
 }
