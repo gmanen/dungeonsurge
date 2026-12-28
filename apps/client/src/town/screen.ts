@@ -310,6 +310,18 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     "Card",
     cardPoints,
   );
+  /** The last portrait taken of each of the party: whoever is changing clothes has none meanwhile. */
+  const faces = new Map<number, HTMLCanvasElement>();
+  function face(member: number): Node | null {
+    const now = stage.portrait(memberKey(member), PAGE_FACE);
+    if (now) faces.set(member, now);
+    const last = faces.get(member);
+    if (now || !last) return now;
+    const copy = h("canvas");
+    [copy.width, copy.height] = [last.width, last.height];
+    copy.getContext("2d")?.drawImage(last, 0, 0);
+    return copy;
+  }
   function open(page: TownPage): void {
     if (card || !options.onOpen) return;
     onBlur();
@@ -322,7 +334,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         card = null;
         hand.stop();
       },
-      (member) => stage.portrait(memberKey(member), PAGE_FACE),
+      face,
     );
   }
   const storeButton = h(
