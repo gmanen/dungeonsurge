@@ -199,4 +199,15 @@ describe("companions find materials for their own craft", () => {
       expect(one.filter((e) => e.type === "craftFound").length).toBeLessThanOrEqual(1);
     expect(events.flat().some((e) => e.type === "craftFound")).toBe(true);
   });
+
+  it("somebody waiting for a choice at an odd encounter does not keep them from it", () => {
+    const events = [1, 2, 3, 4, 5, 6].map((seed) => {
+      const run = runOn(made, { party: crafted(), seed });
+      const rat = run.groups[0]!;
+      const waiting = { ...rat, id: "waiting", room: "store", state: "hidden" as const };
+      const state = { ...run, groups: [...run.groups, waiting], scale: fit(12).scale };
+      return play(state, 12, { goTo: made.at("a") }).events;
+    });
+    expect(events.flat().some((e) => e.type === "craftFound")).toBe(true);
+  });
 });

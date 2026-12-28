@@ -4,6 +4,7 @@ import { worldToHex } from "../space.ts";
 import { hexKey } from "../hex.ts";
 import { searchForCraft } from "./craft.ts";
 import { visibleHexes } from "./geometry.ts";
+import { findInSight } from "./secrets.ts";
 import { addExplored, find, patchRoom, roomAt, seeRooms, type Ctx } from "./shared.ts";
 import type { HexKey } from "../grid.ts";
 import type { DungeonMap, RoomId, RunState } from "./types.ts";
@@ -39,6 +40,7 @@ export function updateSight(ctx: Ctx): void {
     if (room) rooms.add(room);
   }
   seeRooms(ctx, rooms);
+  findInSight(ctx, visible);
   const leader = ctx.s.party[0];
   if (!leader) return;
   const here = roomAt(ctx.s.map, worldToHex(leader.pos));
@@ -48,7 +50,10 @@ export function updateSight(ctx: Ctx): void {
     patchRoom(ctx, room.id, { visited: true, seen: true });
     ctx.events.push({ type: "roomEntered", room: room.id });
     find(ctx, indexContent(ctx.content).rooms.get(room.template)?.find, room.centre);
-    const guarded = ctx.s.groups.some((g) => g.room === room.id && g.state !== "dead");
+    // Whoever is only waiting for a choice at an odd encounter keeps nobody from looking around.
+    const guarded = ctx.s.groups.some(
+      (g) => g.room === room.id && g.state !== "dead" && g.state !== "hidden",
+    );
     if (!guarded && !ctx.s.fight) searchForCraft(ctx);
   }
 }

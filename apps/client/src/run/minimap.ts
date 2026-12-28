@@ -11,7 +11,13 @@ const SIZE = 150;
 
 export interface Minimap {
   element: HTMLElement;
-  draw(state: RunState, explored: ReadonlySet<HexKey>, visible: ReadonlySet<HexKey>): void;
+  /** `unnoticed`: floor that nobody knows to be more than wall. */
+  draw(
+    state: RunState,
+    explored: ReadonlySet<HexKey>,
+    visible: ReadonlySet<HexKey>,
+    unnoticed: ReadonlySet<HexKey>,
+  ): void;
 }
 
 export function createMinimap(floor: ReadonlySet<HexKey>): Minimap {
@@ -32,10 +38,10 @@ export function createMinimap(floor: ReadonlySet<HexKey>): Minimap {
 
   return {
     element,
-    draw(state, explored, visible) {
+    draw(state, explored, visible, unnoticed) {
       const leader = state.party[0];
       const at = leader ? worldToHex(leader.pos) : null;
-      const key = `${explored.size}|${visible.size}|${at ? `${at.q},${at.r}` : ""}`;
+      const key = `${explored.size}|${visible.size}|${unnoticed.size}|${at ? `${at.q},${at.r}` : ""}`;
       if (key === shown) return;
       shown = key;
       const ctx = canvas.getContext("2d");
@@ -46,7 +52,7 @@ export function createMinimap(floor: ReadonlySet<HexKey>): Minimap {
       let maxX = -Infinity;
       let maxY = -Infinity;
       for (const k of explored) {
-        if (!floor.has(k)) continue;
+        if (!floor.has(k) || unnoticed.has(k)) continue;
         const p = groundToScreen(hexToPixel(hexFromKey(k), 1));
         points.push({ ...p, on: visible.has(k) });
         minX = Math.min(minX, p.x);

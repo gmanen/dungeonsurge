@@ -52,6 +52,7 @@ import {
   groundOf,
   HIGH_WALL,
   isLowWall,
+  layShut,
   neighbour,
   roomsByHex,
   TALL_WALL,
@@ -988,6 +989,49 @@ export function buildPlace(
   group.add(furniture);
   /** What stood here before the shaped props had come is built again once they have. */
   let again: readonly PropPlacement[] | null = null;
+  /** The wall over each way that is shut, made when it is first asked for. */
+  const walls = new Map<HexKey, Group>();
+  function wallOver(door: HexKey): Group | null {
+    const way = look.shut?.find((s) => s.door === door);
+    if (!way) return null;
+    let over = walls.get(door);
+    if (over) return over;
+    over = new Group();
+    for (const { kind, shape } of layShut(floor, look, whole, way)) {
+      const geometry = geometryOf(shape);
+      geometry.computeBoundingSphere();
+      const mesh = new Mesh(
+        geometry,
+        kind === "wall" ? materials.wall(style.wall.stone) : materials.fill(style.wall.inside),
+      );
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      mesh.userData = { part: "wall" } satisfies PlacePart;
+      if (kind === "wall") mesh.layers.enable(BY_FIRE);
+      over.add(mesh);
+    }
+    walls.set(door, over);
+    return over;
+  }
+
+  /** Where what stands in a way through a wall belongs, and how high the wall beside it is. */
+  function inDoorway(hex: Hex): { turn: number; high: number } {
+    const p = hexToPixel(hex, 1);
+    const room = hexNeighbors(hex).filter((n) => isFloor(n) && roomOf.has(hexKey(n)));
+    const x = room.reduce((sum, n) => sum + hexToPixel(n, 1).x - p.x, 0);
+    const z = room.reduce((sum, n) => sum + hexToPixel(n, 1).y - p.y, 0);
+    // Only the walls in line with it: those beside both it and its room.
+    const beside = hexNeighbors(hex)
+      .filter(
+        (n) =>
+          !isFloor(n) && hexNeighbors(n).some((m) => room.some((r) => hexKey(r) === hexKey(m))),
+      )
+      .map((n) => low.get(hexKey(n)) ?? 0);
+    return {
+      turn: Math.PI / 2 - Math.atan2(z, x),
+      high: Math.round(Math.max(WALL_HEIGHT, ...beside) * 10) / 10,
+    };
+  }
   let holes: Array<{ hex: Hex; at: [number, number]; radius: number }> = [];
   let flames: Array<{ hex: Hex; flame: Flame; at: [number, number, number] }> = [];
 
@@ -1017,6 +1061,7 @@ export function buildPlace(
         again = props;
       }
       clearFurniture();
+      for (const over of walls.values()) over.removeFromParent();
       const mounts = props.flatMap(({ model, hex }) =>
         PROP_MODELS[model]?.hung
           ? (wallMount(hex, isFloor, (h) => low.get(hexKey(h)) ?? 0) ?? [])
@@ -1056,6 +1101,21 @@ export function buildPlace(
         const p = hexToPixel(hex, 1);
         let model = named;
         let kind = prop.model;
+        if (named.walled) {
+          const over = wallOver(hexKey(hex));
+          if (over) group.add(over);
+        }
+        if (named.doorway) {
+          const { turn, high } = inDoorway(hex);
+          stand(stands, `${kind}-${high}`, (b) => named.doorway!(b, high), {
+            x: p.x,
+            z: p.y,
+            turn,
+            scale: 1,
+            hex,
+          });
+        }
+        if (named.walled || named.doorway) continue;
         let mount: Mount | null = null;
         if (named.hung) {
           mount = wallMount(hex, isFloor, (h) => low.get(hexKey(h)) ?? 0);
@@ -1160,6 +1220,7 @@ export function buildPlace(
         // What rests on the floor lets little light under it. Rubble and bones lie scattered.
         if (
           !mount &&
+          !model.flat &&
           ![
             "debris",
             "heap",
@@ -1202,6 +1263,7 @@ export function buildPlace(
     dispose() {
       gone = true;
       clearFurniture();
+      for (const over of walls.values()) group.add(over);
       group.removeFromParent();
       group.traverse((o) => {
         // Models are shared between places; the floors and walls are this one's own.

@@ -189,5 +189,445 @@
       { "kind": "material", "weight": 2, "material": "iron-scrap", "min": 2, "max": 4 },
       { "kind": "material", "weight": 1, "material": "green-essence", "min": 1, "max": 1 }
     ]
+  },
+  {
+    "id": "hidden-cache",
+    "rolls": 4,
+    "entries": [
+      {
+        "kind": "item",
+        "weight": 5
+      },
+      {
+        "kind": "supply",
+        "weight": 2,
+        "supply": "healing-draught",
+        "count": 1
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "rough-gem",
+        "min": 1,
+        "max": 2
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "green-essence",
+        "min": 1,
+        "max": 1
+      }
+    ]
+  },
+  {
+    "id": "old-vault",
+    "rolls": 5,
+    "entries": [
+      {
+        "kind": "item",
+        "weight": 7
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "green-essence",
+        "min": 1,
+        "max": 2
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "blue-essence",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "supply",
+        "weight": 1,
+        "supply": "healing-draught",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "old-forge",
+    "rolls": 4,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 6,
+        "material": "iron-scrap",
+        "min": 3,
+        "max": 6
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "timber",
+        "min": 2,
+        "max": 4
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "green-essence",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "item",
+        "weight": 2
+      }
+    ]
+  },
+  {
+    "id": "still-room",
+    "rolls": 4,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 6,
+        "material": "cave-herbs",
+        "min": 3,
+        "max": 6
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "bone",
+        "min": 2,
+        "max": 4
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "green-essence",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "supply",
+        "weight": 2,
+        "supply": "healing-draught",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "linen-store",
+    "rolls": 4,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 5,
+        "material": "cloth",
+        "min": 3,
+        "max": 6
+      },
+      {
+        "kind": "material",
+        "weight": 3,
+        "material": "spider-silk",
+        "min": 2,
+        "max": 4
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "green-essence",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "item",
+        "weight": 2
+      }
+    ]
+  },
+  {
+    "id": "cutters-cabinet",
+    "rolls": 4,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 6,
+        "material": "rough-gem",
+        "min": 2,
+        "max": 5
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "bone",
+        "min": 2,
+        "max": 4
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "green-essence",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "item",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "tannery-store",
+    "rolls": 4,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 6,
+        "material": "leather-scrap",
+        "min": 3,
+        "max": 6
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "timber",
+        "min": 2,
+        "max": 4
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "green-essence",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "item",
+        "weight": 2
+      }
+    ]
+  },
+  {
+    "id": "trap-needle-darts",
+    "rolls": 1,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "rough-gem",
+        "min": 1,
+        "max": 2
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "iron-scrap",
+        "min": 1,
+        "max": 2
+      }
+    ]
+  },
+  {
+    "id": "trap-floor-spikes",
+    "rolls": 1,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "iron-scrap",
+        "min": 2,
+        "max": 4
+      }
+    ]
+  },
+  {
+    "id": "trap-fire-grate",
+    "rolls": 1,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "cave-herbs",
+        "min": 2,
+        "max": 3
+      }
+    ]
+  },
+  {
+    "id": "trap-falling-stones",
+    "rolls": 1,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "spider-silk",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "cloth",
+        "min": 1,
+        "max": 3
+      }
+    ]
+  },
+  {
+    "id": "grave-goods",
+    "rolls": 2,
+    "entries": [
+      {
+        "kind": "item",
+        "weight": 3
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "rough-gem",
+        "min": 1,
+        "max": 2
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "bone",
+        "min": 1,
+        "max": 3
+      }
+    ]
+  },
+  {
+    "id": "grave-token",
+    "rolls": 1,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "rough-gem",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "bone",
+        "min": 1,
+        "max": 1
+      }
+    ]
+  },
+  {
+    "id": "well-bucket",
+    "rolls": 1,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "rough-gem",
+        "min": 1,
+        "max": 2
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "iron-scrap",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "kind": "item",
+        "weight": 1
+      }
+    ]
+  },
+  {
+    "id": "shrine-bowl",
+    "rolls": 1,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "rough-gem",
+        "min": 1,
+        "max": 1
+      },
+      {
+        "kind": "supply",
+        "weight": 2,
+        "supply": "ration",
+        "count": 1
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "cloth",
+        "min": 1,
+        "max": 1
+      }
+    ]
+  },
+  {
+    "id": "map-scraps",
+    "rolls": 1,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "parchment",
+        "min": 2,
+        "max": 3
+      }
+    ]
+  },
+  {
+    "id": "bench-parts",
+    "rolls": 2,
+    "entries": [
+      {
+        "kind": "material",
+        "weight": 3,
+        "material": "iron-scrap",
+        "min": 2,
+        "max": 4
+      },
+      {
+        "kind": "material",
+        "weight": 1,
+        "material": "timber",
+        "min": 1,
+        "max": 3
+      }
+    ]
+  },
+  {
+    "id": "stash",
+    "rolls": 2,
+    "entries": [
+      {
+        "kind": "item",
+        "weight": 3
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "cloth",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "kind": "material",
+        "weight": 2,
+        "material": "iron-scrap",
+        "min": 1,
+        "max": 3
+      },
+      {
+        "kind": "supply",
+        "weight": 1,
+        "supply": "healing-draught",
+        "count": 1
+      }
+    ]
   }
 ]

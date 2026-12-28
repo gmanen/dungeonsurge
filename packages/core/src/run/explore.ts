@@ -8,11 +8,12 @@ import { hexToWorld, worldToHex } from "../space.ts";
 import type { Vec } from "../space.ts";
 import { buildUnitSpec } from "../character/build.ts";
 import { walkSpeed } from "../combat/formulas.ts";
-import { isOpen, nextStep, walkSteps, type WalkGrid } from "../grid.ts";
+import { isOpen, nearestOpen, nextStep, walkSteps, type WalkGrid } from "../grid.ts";
 import { hexDistance, hexEquals, hexFromKey, hexKey, hexNeighbors, type Hex } from "../hex.ts";
 import { notices, startFight } from "./fight.ts";
 import { isBarred } from "./meeting.ts";
-import { walkGrid } from "./paths.ts";
+import { carefulGrid, walkGrid } from "./paths.ts";
+import { isInDanger, noticeThings, springTraps, stepOnTraps } from "./secrets.ts";
 import { memberName, propName, roomAt, type Ctx } from "./shared.ts";
 import { seen, sightKey, updateSight } from "./sight.ts";
 import type { PlacedProp, Roam, RunEvent, RunInput, RunMember, RunState } from "./types.ts";
@@ -20,6 +21,8 @@ import type { PlacedProp, Roam, RunEvent, RunInput, RunMember, RunState } from "
 /** Longest stretch a body moves in one go, so it never jumps over a hex (as in fights). */
 const SUBSTEP = 0.1;
 const EPS = 1e-6;
+/** How much faster than usual a companion walks who is left behind, or in danger. */
+const HURRY = 1.5;
 
 /** `dt`: the seconds that pass. */
 export function stepExplore(ctx: Ctx, input: RunInput, dt: number): void {
@@ -29,8 +32,11 @@ export function stepExplore(ctx: Ctx, input: RunInput, dt: number): void {
   const from = ctx.s.party[0] as RunMember;
   walkLeader(ctx, grid, input, dt);
   holdBack(ctx, from);
+  stepOnTraps(ctx, worldToHex(from.pos));
   follow(ctx, grid, dt);
   if (sightKey(ctx.s) !== before) updateSight(ctx);
+  noticeThings(ctx, dt);
+  springTraps(ctx);
   detect(ctx);
 }
 
@@ -133,7 +139,7 @@ function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, dt: number): void
     }
     return;
   }
-  const next = nextStep(grid, here, goal);
+  const next = nextStep(carefulGrid(ctx.content, s.map, here, goal), here, goal);
   if (!next || (!isOpen(grid, next) && !hexEquals(next, goal))) {
     s.goal = null;
     return;
@@ -165,6 +171,17 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
     const steps = walkSteps(grid, here, leaderHex);
     const roam = s.roam[i] ?? idle();
     const others = new Set(s.party.filter((_, j) => j !== i).map((m) => hexKey(worldToHex(m.pos))));
+    if (isInDanger(ctx.content, s, here)) {
+      // Somebody stepped on a trap: away from it, whatever they were at.
+      const out = nearestOpen(grid, here, (h) => !isInDanger(ctx.content, s, h));
+      const next = out && nextStep(grid, here, out);
+      s.roam[i] = { ...roam, to: null, prop: null, idle: null, restUntil: 0, busyUntil: 0 };
+      if (next) {
+        const speed = Math.max(walkingSpeed(ctx.content, member.build), leaderSpeed) * HURRY;
+        moveMember(ctx, grid, i, towards(member.pos, next), speed * dt);
+      }
+      continue;
+    }
     if (s.time < roam.busyUntil) continue;
 
     const inRoom = leaderRoom !== undefined && roomAt(s.map, here) === leaderRoom;
@@ -173,11 +190,16 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
       if (roam.to || roam.idle)
         s.roam[i] = { ...roam, to: null, prop: null, idle: null, restUntil: 0 };
       if (steps <= followDistance) continue;
-      const next = nextStep(grid, here, leaderHex, others);
+      const next = nextStep(
+        carefulGrid(ctx.content, s.map, here, leaderHex),
+        here,
+        leaderHex,
+        others,
+      );
       if (!next) continue;
       const own = walkingSpeed(ctx.content, member.build);
       // Never slower than the leader; quicker when left behind.
-      const speed = Math.max(own, leaderSpeed) * (steps > followDistance + 2 ? 1.5 : 1);
+      const speed = Math.max(own, leaderSpeed) * (steps > followDistance + 2 ? HURRY : 1);
       moveMember(ctx, grid, i, towards(member.pos, next), speed * dt);
       continue;
     }
@@ -206,7 +228,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
       }
       continue;
     }
-    const next = nextStep(grid, here, target, others);
+    const next = nextStep(carefulGrid(ctx.content, s.map, here, target), here, target, others);
     if (!next || (others.has(hexKey(next)) && hexEquals(next, target))) {
       // Someone stands there now: look for another spot.
       s.roam[i] = { ...(s.roam[i] as Roam), to: null, prop: null, idle: null };

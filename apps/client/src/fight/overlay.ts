@@ -13,7 +13,7 @@ import type { FightRenderer, Placed, Windup } from "./renderer.ts";
 import type { PlateRect } from "../scene/hud.ts";
 import { createWarnings } from "./warnings.ts";
 
-const DANGER = 0xff3b30;
+export const DANGER = 0xff3b30;
 /** What a monster does for its own side: the pale rose of the monsters' own rings. */
 const HELP = 0xffb3a6;
 const BRIGHT = 0xff8a7c;

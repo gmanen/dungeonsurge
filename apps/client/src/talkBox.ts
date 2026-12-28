@@ -5,11 +5,14 @@
  */
 import { h, replace } from "./dom.ts";
 
+/** An answer; `off`: it can't be given now. */
+export type Reply = string | { text: string; off: boolean };
+
 export interface Saying {
   name: string;
   text: string;
   /** The answers to choose from; without them, a tap goes on. */
-  replies?: readonly string[] | undefined;
+  replies?: readonly Reply[] | undefined;
   /** Something else has to be done before it goes on: a tap does not. */
   waits?: boolean;
   /** Whoever speaks, where they are not in the picture. */
@@ -90,13 +93,16 @@ export function createTalkBox(
       tell(what.text);
       replace(
         replies,
-        what.replies?.map((text, i) =>
-          h(
+        what.replies?.map((reply, i) => {
+          const { text, off } = typeof reply === "string" ? { text: reply, off: false } : reply;
+          const button = h(
             "button",
             { class: "talk-reply", attrs: { type: "button" }, on: { click: () => go(i) } },
             text,
-          ),
-        ),
+          );
+          button.disabled = off;
+          return button;
+        }),
       );
       element.classList.toggle("has-question", waits);
     },
@@ -108,5 +114,26 @@ export function createTalkBox(
       window.clearInterval(clock);
       element.remove();
     },
+  };
+}
+
+/** A tap or a key anywhere is for the box, unless something lies over it (`busy`). Gives back how to stop that. */
+export function listenForPresses(box: TalkBox, busy: () => boolean): () => void {
+  const onClick = (e: MouseEvent): void => {
+    if (e.target instanceof Element && e.target.closest("button")) return;
+    if (!busy()) box.press();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (busy()) return;
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (e.target instanceof Element && e.target.closest("button, input, textarea")) return;
+    e.preventDefault();
+    if (!e.repeat) box.press();
+  };
+  window.addEventListener("click", onClick);
+  window.addEventListener("keydown", onKey);
+  return () => {
+    window.removeEventListener("click", onClick);
+    window.removeEventListener("keydown", onKey);
   };
 }

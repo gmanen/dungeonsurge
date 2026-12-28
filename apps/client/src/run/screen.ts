@@ -79,10 +79,12 @@ import { createFinds } from "./finds.ts";
 import { createMinimap } from "./minimap.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { createRunPanels } from "./panels.ts";
+import { openChoice, type Choice } from "./choice.ts";
 import { openScene, type Scene } from "./scene.ts";
 import type { RunSession } from "./session.ts";
 import {
   hiddenUnits,
+  type PropUse,
   inRoom,
   inTheWay,
   packLocked,
@@ -153,6 +155,8 @@ const LEAVE = "Leave the dungeon";
 /** Not said under the room as well: a room has its title, a fight its banner, a find its drawing. */
 const SHOWN_OTHERWISE: ReadonlySet<RunEvent["type"]> = new Set([
   "roomEntered",
+  "found",
+  "hurt",
   "fightStarted",
   "fightWon",
   "ambient",
@@ -191,7 +195,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** A click not sent yet: the next exploring step walks there. */
   let click: Hex | undefined;
   /** What a tap on a thing asked for: done once the leader has walked up to it. */
-  let wanted: { prop: string; command: RunCommand } | null = null;
+  let wanted: { prop: string; command: PropUse } | null = null;
   let paused = false;
   let auto = options.auto;
   /** Time not yet turned into ticks, and the last exploring step, to draw in between. */
@@ -243,6 +247,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let walkKeys = ANY_WALK_KEYS;
   /** The party's things are open: the dungeon waits. */
   let browsing = false;
+  /** An odd encounter waits for an answer: the dungeon waits as well. */
+  let choice: Choice | null = null;
   /** Feedback is being written: everything waits. */
   let noting = false;
   let walked = 0;
@@ -326,6 +332,19 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   const collapse = content.biomes.find((b) => b.id === map.biome)?.layout.collapse.prop;
   const fallen = new Set(map.props.filter((p) => p.prop === collapse).map((p) => hexKey(p.hex)));
   const minimap = createMinimap(new Set(map.floor.filter((key) => !fallen.has(key))));
+  /** Ways nobody has noticed: on the map they are wall. */
+  let wall: { props: RunState["map"]["props"]; keys: ReadonlySet<HexKey> } | null = null;
+  function unnoticed({ map: { props } }: RunState): ReadonlySet<HexKey> {
+    if (wall?.props !== props) {
+      const known = indexContent(content).props;
+      const ways = props.filter(({ prop }) => {
+        const is = known.get(prop);
+        return is?.hidden && is.blocksSight;
+      });
+      wall = { props, keys: new Set(ways.map((p) => hexKey(p.hex))) };
+    }
+    return wall.keys;
+  }
   const logList = h("div", { class: "log-lines", attrs: { role: "log" } });
   const logPanel = h(
     "section",
@@ -551,10 +570,44 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (!result.ok) say(result.error);
   }
 
-  function use(command: RunCommand): void {
+  function use(command: PropUse): void {
     wanted = null;
     click = undefined;
-    send(command);
+    if (command.type === "consider") consider(command.prop);
+    else send(command);
+  }
+
+  /** What is at this prop, and what the player wants to do about it. */
+  function consider(id: string): void {
+    const { state } = session;
+    const placed = state.map.props.find((p) => p.id === id);
+    const known = indexContent(content);
+    const event = known.events.get(known.props.get(placed?.prop ?? "")?.event ?? "");
+    if (!event || choice || view || scene) return;
+    browse(false);
+    talk.hush();
+    line = null;
+    roomLeft = 0;
+    element.classList.add("is-in-talk");
+    choice = openChoice({
+      content,
+      state,
+      event,
+      busy: () => paused || noting,
+      choose(at) {
+        const result = session.send({ type: "answer", prop: id, choice: at });
+        if (!result.ok) return result.error;
+        // Whoever was waiting there gives nobody time to read.
+        if (session.state.fight) return null;
+        return result.events.flatMap((e) => (e.type === "answered" ? [e.text] : [])).join(" ");
+      },
+      onEnd() {
+        choice = null;
+        element.classList.remove("is-in-talk");
+        panelsDirty = true;
+      },
+    });
+    element.append(choice.element);
   }
 
   /** Time stands still, for whatever reason. */
@@ -576,7 +629,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   /** Opens or closes the party's things. */
   function browse(on: boolean): void {
-    if (on && (view || paused || scene)) return;
+    if (on && (view || paused || scene || choice)) return;
     browsing = on;
     if (!on) {
       // Whoever was given something to drink does so once one looks at them again.
@@ -690,7 +743,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   /** Whether somebody has to speak now; the first time as soon as the player comes to their fire. */
   function startTalk(now: number): void {
-    if (scene || aside || view || paused || browsing || noting) return;
+    if (scene || choice || aside || view || paused || browsing || noting) return;
     if (upcoming) {
       if (now < Math.max(bannerUntil, finds.until) || triumph > 0) return;
       const { lines, from } = upcoming;
@@ -895,6 +948,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           );
           break;
         }
+        case "hurt":
+          world.hurt(event.member);
+          break;
         case "craftFound":
           for (const { member } of event.finds)
             world.interact(member, "pick-up", content.rules.run.explore.interactSeconds);
@@ -1093,7 +1149,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       if (e.repeat) return;
       if (browsing) browse(false);
       else setPaused(!paused);
-    } else if (!view && !paused && !browsing && !scene && isWalkKey(e.code)) {
+    } else if (!view && !paused && !browsing && !scene && !choice && isWalkKey(e.code)) {
       held.add(e.code);
       click = undefined;
     } else if (
@@ -1102,6 +1158,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       !browsing &&
       !noting &&
       !scene &&
+      !choice &&
       e.code === USE_CODE &&
       !e.repeat
     ) {
@@ -1117,17 +1174,17 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function tappedThing(
     e: PointerEvent,
     ground: Hex,
-  ): { placed: PlacedProp; command: RunCommand | null } | null {
+  ): { placed: PlacedProp; command: PropUse | null } | null {
     const box = renderer.stage.canvas.getBoundingClientRect();
     const spot = renderer.stage.pick({ x: e.clientX - box.left, y: e.clientY - box.top });
     const at = hexKey(spot.prop && spot.hex ? spot.hex : ground);
     const { state } = session;
     const placed = state.map.props.find((p) => hexKey(p.hex) === at);
-    const means = placed && session.explored().has(at) ? tapped(content, placed) : null;
+    const means = placed && session.explored().has(at) ? tapped(content, state, placed) : null;
     return placed && means ? { placed, ...means } : null;
   }
   /** Walks up to a thing, then uses it if that is what was asked. */
-  function approach(placed: PlacedProp, command: RunCommand | null): void {
+  function approach(placed: PlacedProp, command: PropUse | null): void {
     if (inReach(session.state, placed)) return void (command && use(command));
     const beside = besideProp(content, session.state, placed);
     if (!beside) return say("There is no way to get there.");
@@ -1135,7 +1192,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     wanted = command && { prop: placed.id, command };
   }
   function onPointerDown(e: PointerEvent): void {
-    if (view || paused || browsing || noting || scene || e.button !== 0) return;
+    if (view || paused || browsing || noting || scene || choice || e.button !== 0) return;
     wanted = null;
     const at = renderer.groundAt(e.clientX, e.clientY);
     const hex = pixelToHex(at.x, at.y, WORLD_HEX);
@@ -1296,7 +1353,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       fallVeil.style.opacity = String(lifting);
       fallVeil.hidden = lifting === 0;
     }
-    if (!view) renderer.setTimeScale(paused || browsing || noting ? 0 : triumph > 0 ? SLOW : 1);
+    if (!view)
+      renderer.setTimeScale(paused || browsing || noting || choice ? 0 : triumph > 0 ? SLOW : 1);
 
     const fighting = new Set(
       Object.values(state.fight?.units ?? {}).flatMap((who) =>
@@ -1322,7 +1380,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     });
     element.classList.toggle("is-resting", restLeft > 0);
     finds.follow((place) => renderer.pagePoint(place));
-    minimap.draw(state, drawn.explored, visible);
+    minimap.draw(state, drawn.explored, visible, unnoticed(state));
     renderRoom(state);
     renderLesson();
     const still = state.complete && (triumph > 0 || now < finds.until);
@@ -1358,7 +1416,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       startTalk(performance.now());
       if (view) view.frame(deltaMs);
       else if (scene) carry = 0;
-      else if (!paused && !browsing && !noting) {
+      else if (!paused && !browsing && !noting && !choice) {
         if (triumph > 0) {
           triumph -= deltaMs / 1000;
           // Nobody cheers who has lost a friend here.
@@ -1399,6 +1457,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     close() {
       card?.close();
       scene?.close();
+      choice?.close();
       stopFrames();
       feedback.close();
       unsubscribe();

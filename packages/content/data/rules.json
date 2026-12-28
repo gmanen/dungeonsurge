@@ -87,7 +87,8 @@
         "habitWeight": 3
       },
       "interactSeconds": 3,
-      "chatRange": 2
+      "chatRange": 2,
+      "notice": { "radius": 3, "chance": 0.2, "eye": { "radius": 5, "chance": 0.5 } }
     }
   },
   "money": {

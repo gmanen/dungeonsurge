@@ -5,7 +5,7 @@
  */
 import type { MeetingLine } from "@dungeonsurge/content";
 import { nextLine } from "../guild/talk.ts";
-import { createTalkBox } from "../talkBox.ts";
+import { createTalkBox, listenForPresses } from "../talkBox.ts";
 
 export interface Scene {
   readonly element: HTMLElement;
@@ -69,23 +69,10 @@ export function openScene(options: SceneOptions): Scene {
     say(next);
   }
 
-  const onClick = (e: MouseEvent): void => {
-    if (e.target instanceof Element && e.target.closest("button")) return;
-    if (!options.busy()) box.press();
-  };
-  const onKey = (e: KeyboardEvent): void => {
-    if (options.busy()) return;
-    if (e.key !== "Enter" && e.key !== " ") return;
-    if (e.target instanceof Element && e.target.closest("button, input, textarea")) return;
-    e.preventDefault();
-    if (!e.repeat) box.press();
-  };
-  window.addEventListener("click", onClick);
-  window.addEventListener("keydown", onKey);
+  const stopListening = listenForPresses(box, options.busy);
 
   function close(): void {
-    window.removeEventListener("click", onClick);
-    window.removeEventListener("keydown", onKey);
+    stopListening();
     box.close();
   }
 

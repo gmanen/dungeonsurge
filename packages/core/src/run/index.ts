@@ -11,4 +11,5 @@ export { playRun, playFrom, type PlayRunOptions, type PlayedRun } from "./auto.t
 export { idleOf, walkingSpeed } from "./explore.ts";
 export { hearthOf, isTogether, isWithThem } from "./meeting.ts";
 export { besideProp, inReach } from "./reach.ts";
+export { canChoose, crafterOf, isInDanger } from "./secrets.ts";
 export { wearing } from "./commands.ts";

@@ -19,6 +19,7 @@ import { checkQuests } from "./quests.ts";
 import { checkRegistration } from "./registration.ts";
 import { checkRules } from "./rules.ts";
 import { checkRuns } from "./runs.ts";
+import { checkSecrets } from "./secrets.ts";
 import { checkSkills } from "./skills.ts";
 import { checkSounds } from "./sounds.ts";
 import { checkTrade } from "./trade.ts";
@@ -35,6 +36,7 @@ const checkers: Checker[] = [
   checkMonsters,
   checkRules,
   checkRuns,
+  checkSecrets,
   checkTrade,
   checkMeetings,
   checkCombat,

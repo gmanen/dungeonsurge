@@ -19,6 +19,8 @@ import { createRng } from "../rng.ts";
 import { addCounts, salvageOf } from "./loot.ts";
 import { isWithThem, welcome } from "./meeting.ts";
 import { memberMaxHp, shareOf } from "./party.ts";
+import { inReach } from "./reach.ts";
+import { answer as answerEvent, disarm, open, searchRoom } from "./secrets.ts";
 import {
   addExplored,
   addMinutes,
@@ -61,6 +63,8 @@ function dispatch(ctx: Ctx, command: RunCommand): string | null {
   switch (command.type) {
     case "useProp":
       return useProp(ctx, command);
+    case "answer":
+      return answer(ctx, command);
     case "useSupply":
       return useSupply(ctx, command);
     case "equip":
@@ -101,7 +105,7 @@ const useProp: Handler<"useProp"> = (ctx, command) => {
   const prop = indexContent(ctx.content).props.get(placed.prop);
   const name = propName(ctx.content, placed);
   if (!prop || !isGameplay(prop)) return `There is nothing to do with ${name}.`;
-  const refused = inFight(ctx, prop.chest ? "open a chest" : "rest");
+  const refused = inFight(ctx, prop.chest ? "open a chest" : prop.camp ? "rest" : "do that");
   if (refused) return refused;
   const leader = s.party[0] as RunMember;
   if (hexDistance(worldToHex(leader.pos), placed.hex) > 1) return `Walk up to ${name} first.`;
@@ -113,6 +117,10 @@ const useProp: Handler<"useProp"> = (ctx, command) => {
     giveLoot(ctx, prop.chest.loot, "chest");
     return null;
   }
+  if (prop.door) return open(ctx, placed, prop.door);
+  const trap = indexContent(ctx.content).traps.get(prop.trap ?? "");
+  if (trap) return disarm(ctx, placed, trap);
+  if (prop.event) return "Choose what to do here first.";
   if (placed.used) return `The party has already rested at ${name}.`;
   if (!s.party.some((m) => needsHealing(ctx.content, m))) {
     return "Everyone standing is already at full health.";
@@ -124,6 +132,18 @@ const useProp: Handler<"useProp"> = (ctx, command) => {
   ctx.events.push({ type: "propUsed", prop: placed.id });
   rest(ctx, share);
   return null;
+};
+
+const answer: Handler<"answer"> = (ctx, command) => {
+  const refused = inFight(ctx, "do that");
+  if (refused) return refused;
+  const { s } = ctx;
+  const placed = s.map.props.find((p) => p.id === command.prop);
+  const index = indexContent(ctx.content);
+  const event = index.events.get(index.props.get(placed?.prop ?? "")?.event ?? "");
+  if (!placed || !event) return "There is no such thing here.";
+  if (!inReach(s, placed)) return `Walk up to ${propName(ctx.content, placed)} first.`;
+  return answerEvent(ctx, placed, event, command.choice);
 };
 
 const useSupply: Handler<"useSupply"> = (ctx, command) => {
@@ -185,6 +205,7 @@ const useSupply: Handler<"useSupply"> = (ctx, command) => {
     s.pack = { ...s.pack, surveys: s.pack.surveys + 1 };
     addMinutes(ctx, ctx.content.rules.run.minutes.survey);
     ctx.events.push({ type: "surveyed", room: room.id, rooms: linked });
+    searchRoom(ctx, room.id);
   }
   s.supplies = { ...s.supplies, [supply.id]: left - 1 };
   s.lent = { ...s.lent, [supply.id]: Math.max(0, (s.lent[supply.id] ?? 0) - 1) };
@@ -192,7 +213,7 @@ const useSupply: Handler<"useSupply"> = (ctx, command) => {
   return null;
 };
 
-/** The rooms a map of this kind shows: those on the way to the boss, or those with a chest nobody has opened. */
+/** The rooms a map of this kind shows: those on the way to the boss, or those with a chest nobody has opened. No map knows of a room behind a shut or hidden way. */
 function chartedRooms({ s, content }: Ctx, shows: "way" | "chests"): RoomId[] {
   const rooms = Object.values(s.map.rooms);
   if (shows === "way") return rooms.filter((r) => r.path.main).map((r) => r.id);
@@ -200,7 +221,7 @@ function chartedRooms({ s, content }: Ctx, shows: "way" | "chests"): RoomId[] {
   const chests = new Set(
     s.map.props.filter((p) => !p.used && props.get(p.prop)?.chest).map((p) => roomAt(s.map, p.hex)),
   );
-  return rooms.filter((r) => chests.has(r.id)).map((r) => r.id);
+  return rooms.filter((r) => chests.has(r.id) && !r.behind).map((r) => r.id);
 }
 
 /** The hexes of some rooms and the rock around them: what a survey draws on the auto-map. */

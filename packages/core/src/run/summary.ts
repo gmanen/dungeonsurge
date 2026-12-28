@@ -29,7 +29,8 @@ export function runSummary(content: Content, state: RunState): RunSummary {
     }),
     finds: copyOf(state.finds),
     roomsVisited: rooms.filter((r) => r.visited).length,
-    roomsTotal: rooms.length,
+    // What lies behind a shut way counts once somebody has been there: nobody has to know of it.
+    roomsTotal: rooms.filter((r) => !r.behind || r.visited).length,
     legs: state.map.legs.map((leg) => ({ ...leg })),
   };
 }

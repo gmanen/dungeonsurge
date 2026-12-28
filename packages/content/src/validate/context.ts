@@ -36,6 +36,8 @@ export interface CheckContext {
     readonly biomes: ReadonlySet<string>;
     readonly rooms: ReadonlySet<string>;
     readonly finds: ReadonlySet<string>;
+    readonly traps: ReadonlySet<string>;
+    readonly events: ReadonlySet<string>;
     readonly territories: ReadonlySet<string>;
   };
   /** Reports unknown stat ids used as keys of a stat map. */
@@ -78,6 +80,8 @@ export function createContext(c: Content, err: (message: string) => void): Check
     biomes: set(c.biomes),
     rooms: set(c.rooms),
     finds: set(c.finds),
+    traps: set(c.traps),
+    events: set(c.events),
     territories: set(c.territories),
   };
   return {

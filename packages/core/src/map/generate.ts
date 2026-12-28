@@ -19,6 +19,9 @@
  * 4. Monsters: one encounter per room that has some, its layout kept around
  *    the room's middle where the hexes are free.
  *
+ * 5. Hide: rooms behind secret and locked ways, traps and odd encounters
+ *    (secrets.ts), where the territory has any.
+ *
  * Everything random comes from the `Rng` given, so a seed is a dungeon.
  */
 import {
@@ -27,12 +30,13 @@ import {
   type Content,
   type ContentIndex,
   type RoomTemplate,
+  type Secrets,
   type Territory,
 } from "@dungeonsurge/content";
 import { hexToWorld, worldToHex } from "../space.ts";
 import type { Vec } from "../space.ts";
-import { hexDistance, hexesWithin, hexLine, type Hex } from "../hex.ts";
-import type { Rng } from "../rng.ts";
+import { hexDistance, hexLine, type Hex } from "../hex.ts";
+import { createRng, type Rng } from "../rng.ts";
 import type {
   DungeonMap,
   GroupMonster,
@@ -44,7 +48,17 @@ import type {
   RoomId,
 } from "../run/types.ts";
 import { pickWeighted } from "../run/weighted.ts";
-import { crumble, furnitureCells, outlinesOf, shifted, sturdy, type Outline } from "./outline.ts";
+import {
+  Layout,
+  ROOM_GAP,
+  roomAt,
+  roomFits,
+  type Corridor,
+  type PlacedRoom,
+  type Slot,
+} from "./layout.ts";
+import { sturdy } from "./outline.ts";
+import { addEvents, addSecretRooms, addTraps, type Ground } from "./secrets.ts";
 import { sceneSpots } from "./scenes.ts";
 import { cellDistance, cellKey, cellNeighbors, cellOfHex, hexOfCell, type Cell } from "./cells.ts";
 
@@ -64,13 +78,13 @@ const turnsFrom = (h: Heading): Heading[] => {
 };
 
 // Layout tuning: geometry, not game rules.
-/** Rock hexes at least between two rooms. */
-const ROOM_GAP = 2;
 /** Two rooms no farther apart than this may get a second way between them, open or blocked. */
 const LOOP_REACH = 9;
 const BLOCKED_REACH = 13;
-/** Share of a disc's outer ring kept, for rooms that name no shape. */
-const OUTER_RING_KEPT = 0.6;
+/** Hexes between an odd encounter and those who were waiting for somebody to meddle with it. */
+const AMBUSH_AWAY = 3;
+/** Turns the generator's dice into those of what is hidden. */
+const OWN_DICE = 0x5ec2e75;
 const LAYOUT_ATTEMPTS = 60;
 const ROOM_TRIES = 30;
 /** Ways tried for a corridor, of which the best is dug. */
@@ -87,77 +101,16 @@ const STUB = { min: 2, max: 3 };
 /** A room keeps at least this share of its floor when part of it collapses. */
 const COLLAPSE_LEAVES = 0.7;
 
-interface Slot {
-  template: RoomTemplate;
-  radius: number;
-  forced: boolean;
-  path: Room["path"];
-}
-
-interface PlacedRoom {
-  centre: Hex;
-  cells: Cell[];
-  /** Hexes that corridors should leave alone: its furniture, and the walls it hangs in. */
-  kept: ReadonlySet<Cell>;
-  shape: string | null;
-}
-
-interface Corridor {
-  a: number;
-  b: number;
-  /** In order from room a to room b. */
-  cells: Cell[];
-}
-
-/** The rooms and corridors laid out so far. Cheap to copy (a side path is tried on a copy). */
-class Layout {
-  constructor(readonly biome: Biome) {}
-  owner = new Map<Cell, number>();
-  rooms: PlacedRoom[] = [];
-  corridors: Corridor[] = [];
-  /** Corridors that were ways once: only what is left of them at each end. */
-  blocked: Cell[][] = [];
-  /** Floor that lies under a collapse, in rooms and in blocked corridors. */
-  heaps = new Set<Cell>();
-  /** Hexes at the foot of a blocked corridor's heap, one list for each end. */
-  ends: Cell[][] = [];
-
-  clone(): Layout {
-    const copy = new Layout(this.biome);
-    copy.owner = new Map(this.owner);
-    copy.rooms = [...this.rooms];
-    copy.corridors = [...this.corridors];
-    return copy;
-  }
-
-  addRoom(index: number, room: PlacedRoom): void {
-    this.rooms[index] = room;
-    for (const c of room.cells) this.owner.set(c, index);
-  }
-
-  removeRoom(index: number): void {
-    for (const c of this.rooms[index]?.cells ?? []) this.owner.delete(c);
-    this.rooms.length = Math.min(this.rooms.length, index);
-  }
-
-  addCorridor(corridor: Corridor): void {
-    this.corridors.push(corridor);
-    for (const c of corridor.cells) this.owner.set(c, -1);
-  }
-
-  linked(a: number, b: number): boolean {
-    return this.corridors.some((c) => (c.a === a && c.b === b) || (c.a === b && c.b === a));
-  }
-}
-
 /**
  * A territory's dungeon for one run: see api.ts. Throws when the territory or
- * something it names is missing (content validation prevents that).
+ * something it names is missing (content validation prevents that). `crafts`:
+ * those of the party, whose doors come up more often.
  */
 export function generateDungeon(
   content: Content,
   territoryId: string,
   rng: Rng,
+  crafts: readonly string[] = [],
 ): { map: DungeonMap; groups: MonsterGroup[] } {
   const index = indexContent(content);
   const territory = index.territories.get(territoryId);
@@ -177,7 +130,12 @@ export function generateDungeon(
   blockDeadEnds(rng, layout, slots, blockWays(rng, layout, slots));
   collapseRooms(rng, layout, slots);
 
-  return furnish(content, biome, rng, layout, slots, legs, mainCount);
+  // Dice of their own, so that a seed keeps its rooms whatever is hidden behind them.
+  const dice = createRng({ state: rng.state ^ OWN_DICE });
+  const { secrets } = territory;
+  if (secrets) addSecretRooms(dice, index, layout, slots, secrets, new Set(crafts), mainCount);
+
+  return furnish(content, biome, rng, layout, slots, legs, mainCount, secrets && { secrets, dice });
 }
 
 // ---------------------------------------------------------------------------
@@ -390,54 +348,6 @@ function placeNext(
   return false;
 }
 
-/**
- * A room for this slot, ready to be set down anywhere: one of its template's
- * outlines, those the dungeon has least of first, with crumbled walls. A
- * template without shapes gets a disc.
- */
-function roomAt(
-  rng: Rng,
-  index: ContentIndex,
-  layout: Layout,
-  slot: Slot,
-): { at(centre: Hex): PlacedRoom } {
-  const { template } = slot;
-  const furniture = furnitureCells(template);
-  const outlines = outlinesOf(index, template);
-  let shape: string | null = null;
-  let cells: Cell[];
-  if (outlines.length === 0) cells = blob(rng, slot.radius, !!template.furniture);
-  else {
-    const times = (o: Outline) => layout.rooms.filter((r) => r.shape === o.shape).length;
-    const least = Math.min(...outlines.map(times));
-    const outline = rng.pick(outlines.filter((o) => times(o) === least));
-    const { wear, wearBroken } = layout.biome.layout;
-    const bites = template.floor === "broken" ? wearBroken : wear;
-    shape = outline.shape;
-    cells = crumble(rng, outline.cells, furniture, rng.int(bites.min, bites.max));
-  }
-  return {
-    at: (centre) => {
-      const by = cellOfHex(centre);
-      return {
-        centre,
-        cells: cells.map((c) => shifted(c, by)),
-        kept: new Set([by, ...furniture.map((c) => shifted(c, by))]),
-        shape,
-      };
-    },
-  };
-}
-
-/** A disc of `radius` hexes, its outer ring partly worn away unless it is kept `whole`. */
-function blob(rng: Rng, radius: number, whole: boolean): Cell[] {
-  const middle = { q: 0, r: 0 };
-  const c = cellOfHex(middle);
-  return hexesWithin(middle, radius)
-    .map(cellOfHex)
-    .filter((cell) => whole || cellDistance(cell, c) < radius || rng.chance(OUTER_RING_KEPT));
-}
-
 /** How far a room reaches from its middle in a direction. */
 function extent(room: PlacedRoom, dir: Vec): number {
   const m = hexToWorld(room.centre);
@@ -447,15 +357,6 @@ function extent(room: PlacedRoom, dir: Vec): number {
       return (p.x - m.x) * dir.x + (p.y - m.y) * dir.y;
     }),
   );
-}
-
-/** A room fits where at least `ROOM_GAP` hexes of rock are left around it. */
-function roomFits(layout: Layout, cells: readonly Cell[]): boolean {
-  let near = new Set(cells);
-  for (let ring = 0; ring < ROOM_GAP; ring++)
-    near = new Set([...near].flatMap((c) => [c, ...cellNeighbors(c)]));
-  for (const c of near) if (layout.owner.has(c)) return false;
-  return true;
 }
 
 /** The neighbour that lies most to the left of the way from one hex to another. */
@@ -736,7 +637,11 @@ function blockDeadEnds(rng: Rng, layout: Layout, slots: readonly Slot[], more: n
 /** Room hexes next to a corridor, open or blocked. */
 function doorways(layout: Layout): Set<Cell> {
   const found = new Set<Cell>();
-  for (const c of [...layout.corridors.map((d) => d.cells), ...layout.blocked].flat())
+  for (const c of [
+    ...layout.corridors.map((d) => d.cells),
+    ...layout.blocked,
+    ...layout.passages.map((p) => p.cells),
+  ].flat())
     for (const n of cellNeighbors(c)) if ((layout.owner.get(n) ?? -1) >= 0) found.add(n);
   return found;
 }
@@ -776,6 +681,7 @@ function furnish(
   slots: readonly Slot[],
   legs: readonly Leg[],
   mainCount: number,
+  hiding?: { secrets: Secrets; dice: Rng },
 ): { map: DungeonMap; groups: MonsterGroup[] } {
   const index = indexContent(content);
   const propDef = (id: string) => {
@@ -789,6 +695,7 @@ function furnish(
   const corridorCells = new Set<Cell>();
   for (const cor of layout.corridors) for (const c of cor.cells) corridorCells.add(c);
   for (const cells of layout.blocked) for (const c of cells) corridorCells.add(c);
+  for (const { cells } of layout.passages) for (const c of cells) corridorCells.add(c);
   const floor = new Set<Cell>([...roomCells, ...corridorCells]);
   const mouth = doorways(layout);
 
@@ -1060,6 +967,53 @@ function furnish(
     });
   });
 
+  // What the dungeon hides. The doors come last of all: until then every room is one that can be reached.
+  if (hiding) {
+    const { secrets, dice } = hiding;
+    const passages = new Set(layout.passages.flatMap((p) => p.cells));
+    const ground: Ground = {
+      layout,
+      slots,
+      start,
+      mouth,
+      homes: new Set(groups.flatMap((g) => g.monsters.map((m) => cellOfHex(m.home)))),
+      isFloor: (c) => floor.has(c),
+      isBare: (c) => floor.has(c) && !propAt.has(c) && !taken.has(c) && !passages.has(c),
+      canBlock,
+      put: (prop, c) => put(prop, c),
+    };
+    const events = addEvents(dice, index, ground, secrets);
+    addTraps(dice, index, ground, secrets);
+    for (const { at, room, ambush } of events) {
+      if (ambush === undefined) continue;
+      const encounter = index.encounters.get(ambush);
+      if (!encounter) throw new Error(`There is no encounter called "${ambush}".`);
+      const place = layout.rooms[room] as PlacedRoom;
+      const own = new Set(place.cells.filter((c) => cellDistance(c, at) >= AMBUSH_AWAY));
+      // Hidden until a choice wakes them, so they may wait where others do.
+      const here = new Set<Cell>();
+      groups.push({
+        id: `g${groups.length}`,
+        room: `r${room}`,
+        encounter: ambush,
+        monsters: encounter.monsters.map((m): GroupMonster => {
+          const home = nearestFree(at, place, (c) => free(c, own) && !here.has(c));
+          here.add(home);
+          return { monster: m.monster, home: hexOfCell(home), down: false };
+        }),
+        state: "hidden",
+        event: propAt.get(at)?.id as string,
+      });
+    }
+  }
+  /** Of each room behind a shut way: the prop that shuts it, and the room it starts from. */
+  const behind = new Map<number, { door: string; from: RoomId }>();
+  for (const { from, to, door, cells } of layout.passages) {
+    const at = cells[0] as Cell;
+    put(door, at, false);
+    behind.set(to, { door: propAt.get(at)?.id as string, from: `r${from}` });
+  }
+
   // The map.
   const links = new Map<number, Set<number>>();
   for (const cor of layout.corridors) {
@@ -1071,6 +1025,7 @@ function furnish(
   const rooms: Record<RoomId, Room> = {};
   slots.forEach((slot, i) => {
     const room = layout.rooms[i] as PlacedRoom;
+    const shut = behind.get(i);
     rooms[`r${i}`] = {
       id: `r${i}`,
       template: slot.template.id,
@@ -1082,6 +1037,7 @@ function furnish(
       seen: false,
       visited: false,
       surveyed: false,
+      ...(shut && { behind: shut }),
     };
   });
   const map: DungeonMap = {

@@ -28,13 +28,15 @@ describe("maps drawn in town", () => {
     }
   });
 
-  it("a treasure map shows the rooms with a chest", () => {
+  it("a treasure map shows the rooms with a chest, but gives no secret room away", () => {
     const { state } = layOut("chests");
+    expect(Object.values(state.map.rooms).some((room) => room.behind)).toBe(true);
     const chests = state.map.props.filter((p) => content.props.find((d) => d.id === p.prop)?.chest);
     expect(chests.length).toBeGreaterThan(0);
     for (const { hex } of chests) {
       const id = roomAt(state.map, hex)!;
-      expect(isShown(state, state.map.rooms[id]!)).toBe(true);
+      const room = state.map.rooms[id]!;
+      expect(isShown(state, room)).toBe(!room.behind);
     }
   });
 

@@ -111,7 +111,7 @@ export function runSubjects(
 ): Subject[] {
   const member = state.party.find((_, i) => memberKey(i) === spot.figure);
   const found = member ? person(content, member.build) : [];
-  for (const group of state.groups)
+  for (const group of state.groups.filter((g) => g.state !== "hidden"))
     group.monsters.forEach((m, i) => {
       if (monsterKey(group.id, i) === spot.figure)
         found.push(monster(content, m.monster, m.elite?.name, spot.figure));

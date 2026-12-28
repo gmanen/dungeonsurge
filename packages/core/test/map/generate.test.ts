@@ -17,7 +17,7 @@ import {
 } from "../../src/index.ts";
 import { cellOfHex } from "../../src/map/cells.ts";
 import { sturdy } from "../../src/map/outline.ts";
-import { content, dungeon, SEEDS, TERRITORY, now } from "./helpers.ts";
+import { content, dungeon, opened, openWays, SEEDS, TERRITORY, now } from "./helpers.ts";
 
 const index = indexContent(content);
 const territory = index.territories.get(TERRITORY)!;
@@ -36,8 +36,11 @@ const AHEAD: Record<Heading, { x: number; y: number }> = {
   west: { x: -1, y: 0 },
 };
 
+/** The rooms anybody finds: those behind shut ways have tests of their own (secrets.test.ts). */
 const rooms = (map: DungeonMap): Room[] =>
-  Object.values(map.rooms).sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
+  Object.values(map.rooms)
+    .filter((r) => !r.behind)
+    .sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)));
 const mainRooms = (map: DungeonMap) =>
   rooms(map).filter((r) => r.path.main && r.id !== map.entrance);
 const branchOf = (map: DungeonMap, b: number) =>
@@ -229,7 +232,7 @@ describe("the dungeon's shape", () => {
 describe("walking the dungeon", () => {
   it("lets the party reach every floor hex from the start, around the props that block", () => {
     for (const seed of SEEDS) {
-      const { map } = dungeon(seed);
+      const map = opened(dungeon(seed).map);
       expect(isWalkable(content, map, map.start)).toBe(true);
       expect(roomAt(map, map.start)?.id).toBe(map.entrance);
       const seen = new Set([hexKey(map.start)]);
@@ -251,7 +254,7 @@ describe("walking the dungeon", () => {
   it("makes corridors two hexes wide, so one character standing in one never blocks the way", () => {
     expect(index.biomes.get(territory.biome)!.corridorWidth).toBe(2);
     for (const seed of SEEDS) {
-      const { map } = dungeon(seed);
+      const map = openWays(dungeon(seed).map);
       const walkable = new Set(map.floor.filter((k) => isWalkable(content, map, hexFromKey(k))));
       const links = new Map(
         [...walkable].map((k) => [
@@ -280,7 +283,7 @@ describe("walking the dungeon", () => {
 
   it("never puts a prop that blocks on a corridor or in a doorway", () => {
     for (const seed of SEEDS) {
-      const { map } = dungeon(seed);
+      const map = openWays(dungeon(seed).map);
       const corridor = new Set(corridorHexes(map));
       const floor = new Set(map.floor);
       for (const p of map.props) {
@@ -505,7 +508,7 @@ describe("the monsters waiting in the dungeon", () => {
       const { map, groups } = dungeon(seed);
       for (const room of rooms(map)) {
         const t = index.rooms.get(room.template)!;
-        const mine = groups.filter((g) => g.room === room.id);
+        const mine = groups.filter((g) => g.room === room.id && g.state !== "hidden");
         if (!t.encounters) {
           expect(mine).toHaveLength(0);
           continue;
@@ -530,7 +533,7 @@ describe("the monsters waiting in the dungeon", () => {
     for (const seed of SEEDS) {
       const { map, groups } = dungeon(seed);
       const homes = new Set<string>();
-      for (const g of groups) {
+      for (const g of groups.filter((x) => x.state !== "hidden")) {
         const room = map.rooms[g.room]!;
         for (const m of g.monsters) {
           expect(isWalkable(content, map, m.home)).toBe(true);
@@ -548,7 +551,7 @@ describe("the monsters waiting in the dungeon", () => {
     let total = 0;
     for (const seed of SEEDS) {
       const { groups } = dungeon(seed);
-      for (const g of groups) {
+      for (const g of groups.filter((x) => x.state !== "hidden")) {
         const encounter = index.encounters.get(g.encounter)!;
         const a = encounter.monsters[0]!.position;
         const ha = g.monsters[0]!.home;
