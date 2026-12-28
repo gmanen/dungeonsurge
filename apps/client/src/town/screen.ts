@@ -341,7 +341,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   );
   const element = h(
     "div",
-    { class: "play world-screen" },
+    { class: "play world-screen town-screen" },
     host,
     stick?.element,
     sign,
