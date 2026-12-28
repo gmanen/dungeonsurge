@@ -151,11 +151,11 @@ class Wig(Locks):
         self._light(self.part.chunks[-1])
         self.part.chunks[-1][5] = 0.0
 
-    def gathered(self, start, past, knot, seams, off=2.6, swell=0.8, flat=1.2, ground=None):
+    def gathered(self, start, past, knot, seams, off=2.6, swell=0.8, flat=1.2, ground=None, tight=0.0):
         """Hair combed to one place, as one surface for each side of a parting: from `start`, (angle, height) for places along the hairline and
         back along the parting, every strand is drawn round the skull towards its place in `past` and on to `knot`; without that the shortest way
         from the brow to the nape leads across the face. Where two such surfaces overlap, give one a higher `off`. `seams`: where along `start`, from 0 to 1, one sheet
-        lies against the next; between them the hair swells. A surface has no lock that could stand off at the crown."""
+        lies against the next; between them the hair swells; `tight`: how much closer to the skull it lies on its last half, where it is pulled. A surface has no lock that could stand off at the crown."""
         n, m = (9, 40) if hair.CLOSE else (6, 22)
         high = 24.0
         s = np.concatenate([np.linspace(lo, hi, n, endpoint=False) for lo, hi in zip(seams, seams[1:])] + [[seams[-1]]])
@@ -192,7 +192,8 @@ class Wig(Locks):
         rise = off * (0.25 + 0.75 * smooth(0, 0.16, tt)) + swell * (np.sqrt(np.clip(1 - c * c, 0, 1)) - 0.35) * smooth(0.02, 0.2, tt) * (1 - 0.5 * smooth(0.75, 1, tt))
         p = np.stack([d[..., 0], d[..., 1], d[..., 2]], -1) * (lo * U)[..., None] + [0, CHIN + high * U, 0]
         rise = rise - flat * np.clip(-np.cos(np.radians(turn)), 0, 1) ** 1.5 * smooth(41, 32, y) * smooth(4, 14, y) * smooth(0, 0.3, tt)  # or the head gets too deep in profile
-        rise = np.maximum(rise, (off - 0.5) * smooth(0, 0.12, tt))  # but never into the dark cap below it
+        pull = tight * smooth(0.35, 0.65, tt) * smooth(1.0, 0.88, tt)
+        rise = np.maximum(rise - pull, (off - 0.5) * smooth(0, 0.12, tt) - pull)  # but never into the dark cap below it
         p = p + unit(d) * (rise * U)[..., None]
         # Turned in at the hairline, so that it has a thickness.
         p = np.concatenate([(p[:1] - unit(d[:1]) * 1.6 * U + (p[1:2] - p[:1]) * 0.5), p])

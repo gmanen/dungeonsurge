@@ -18,6 +18,7 @@ from drawn import pen, tone, under
 from herohair import Wig
 from mesh import METALS, TAU, curve, smooth, spline, unit
 from outfits import D, Suit, boots, gloves, legs, weave
+from planes import U
 
 STONE, STONE_DARK, SEAM = "#918b82", "#68625c", "#5f5952"
 COPPER, COPPER_LOW, COPPER_PALE = "#8d5b44", "#7c4e3a", "#b08468"
@@ -93,7 +94,7 @@ def shirt(s):
 
 def coat(s):
     p = cloth(s, 1200, 465, 7, 10, 3.875)
-    hi = lambda a: 1.404 - 0.024 * np.exp(-(((np.abs(a) - 90) / 30) ** 2))
+    hi = lambda a: 1.404 - 0.006 * np.exp(-(((np.abs(a) - 90) / 30) ** 2))
     lo = BELT - 0.02
 
     def off(a, t):
@@ -189,12 +190,12 @@ def shoulder(s):
 
 
 def strap(s):
-    """From under the plate over the breast to the left hip, up again behind; there a loop, and on it the hammer's head."""
+    """Over the right shoulder, where both ends meet under the plate, across the breast to the left hip and up again behind; there a loop, and on it the hammer's head."""
     p = s.patch(700, 58, HIDE)
     relief.tooled(p.rect(0, 0, 1, 0.14, HIDE_DARK).rect(0, 0.86, 1, 1, HIDE_DARK), THREAD, 0.14, 44)
     relief.studs(p, [(u, 0.5) for u in (0.10, 0.17, 0.24, 0.66, 0.74, 0.82, 0.90)], 0.0095, 2.4, COPPER_PALE)
-    s.strap([(-52, 1.378), (-32, 1.290), (0, 1.190), (32, 1.100), (48, 1.055)], 0.042, 0.007, 0.043, p, n=22, whole=True)
-    s.strap([(-128, 1.378), (-150, 1.290), (-184, 1.190), (-222, 1.100), (-238, 1.055)], 0.042, 0.007, 0.031, p, n=22, whole=True)
+    s.strap([(-94, 1.394), (-74, 1.391), (-52, 1.374), (-32, 1.290), (0, 1.190), (32, 1.100), (48, 1.055)], 0.042, 0.007, 0.043, p, n=30, whole=True)
+    s.strap([(-86, 1.394), (-106, 1.391), (-128, 1.374), (-150, 1.290), (-184, 1.190), (-222, 1.100), (-238, 1.055)], 0.042, 0.007, 0.031, p, n=30, whole=True)
     at, f = on_torso(-12 * D, 1.226, 0.053)
     along = unit(on_torso(-2 * D, 1.196)[0] - on_torso(-22 * D, 1.258)[0])
     s.buckle(at, (unit(np.cross(along, f[2])), along, f[2]), 0.027, 0.021, s.plain(COPPER_PALE, "metal"), trunk, 0.0042)
@@ -308,8 +309,8 @@ def hair():
     """Heavy and wavy, from a parting on her right: all of it brought round to her left, over the shoulder, and held on the breast by a band of
     copper, so that it keeps clear of the hammer."""
     h = Wig("ysolt", 9, [33.0, 31.5, 28, 23.5, 21, 14, 6.5, 4.6], base=200, ground=182, head=planes.stately())
-    h.gathered(RIGHT, PAST_RIGHT, KNOT, (0, 0.15, 0.32, 0.47, 0.63, 0.81, 1.0), swell=1.1)
-    h.gathered(START, PAST, KNOT, (0, 0.17, 0.33, 0.48, 0.65, 0.82, 1.0), off=3.4, swell=1.1)
+    far = h.gathered(RIGHT, PAST_RIGHT, KNOT, (0, 0.10, 0.27, 0.36, 0.56, 0.66, 0.79, 1.0), swell=1.6, tight=0.9)
+    near = h.gathered(START, PAST, KNOT, (0, 0.11, 0.29, 0.38, 0.57, 0.68, 0.84, 1.0), off=3.4, swell=1.6, tight=0.9)
     tie = h.skin(KNOT[0], KNOT[1], 4.0)[0]
     on = lambda a, y, off: on_torso(a * D, y, off)[0]
     over = np.array([0.070, CHIN + 0.010, -0.088])
@@ -341,22 +342,30 @@ def hair():
         way = pick(line) + pick(side) * (across * o + wave * np.sin(k * 15 + phase)[:, None] * (smooth(0.08, 0.3, k) * np.interp(k, [0, HELD - 0.08, HELD, HELD + 0.08, 1], [1, 1, 0, 1, 1.6]))[:, None]) + pick(out) * off * np.minimum(o, 1)
         h.skins = [h.painted(3.0, 1 if wd > 0.01 else 0, ((0.30, 0.05), None, (0.26, 0.05), None)[skin], 0.8)]
         h.blade(way, wd, raw=True, up=pick(out), weights=w, root=0.30, belly=0.42, thick=0.40, cup=0.2, fine=1.8, n=n, sides=8 if wd > 0.01 else 5)
-    # Where it comes from: the strands on the head run down to that one place, narrow there, and go on in the bundle.
-    for way, across, off, long, wd in (
-        ([(104, 25.0, 2.6), (118, 19.0, 4.2), (134, 12.5, 4.4), (145, 8.0, 4.2)], -0.010, 0.010, 0.44, 0.0150),
-        ([(128, 29.0, 2.6), (136, 21.5, 4.2), (144, 13.5, 4.5), (149, 8.4, 4.4)], 0.002, 0.013, 0.50, 0.0165),
-        ([(160, 28.0, 2.4), (161, 20.0, 4.0), (158, 12.5, 4.5), (153, 8.2, 4.6)], 0.012, 0.010, 0.46, 0.0160),
-        ([(-166, 22.0, 2.4), (178, 14.5, 4.0), (166, 9.6, 4.5), (156, 7.0, 4.6)], 0.020, 0.004, 0.42, 0.0140),
+    # Where it comes from: strands on the head, most of them from the parting, down to that one place. They lie in the very surface they part from, narrow
+    # where all of it comes together, and go on in the bundle. (which side, how far along its hairline, from how far down)
+    for top, place, begin, across, off, long, wd in (
+        (near, 0.30, 0.03, -0.012, 0.010, 0.44, 0.0140), (near, 0.62, 0.02, -0.002, 0.013, 0.50, 0.0165), (near, 0.91, 0.02, 0.008, 0.012, 0.46, 0.0115),
+        (far, 0.88, 0.02, 0.013, 0.008, 0.44, 0.0170), (far, 0.76, 0.10, 0.018, 0.005, 0.44, 0.0120), (far, 0.52, 0.02, 0.022, 0.003, 0.42, 0.0150),
     ):
         k = np.linspace(0.07, long, 9)
         pick = lambda q: np.stack([np.interp(k, s, q[:, j]) for j in range(3)], 1)
         o = broad(k)[:, None]
-        head_ = np.stack([h.skin(*q)[0] for q in way])
+        rows, col = top.shape[0] - 1, round(place * (top.shape[1] - 1))
+        at = np.linspace(begin, 0.90, 9)
+        lies = np.stack([np.interp(at, np.linspace(0, 1, rows), top[1:, col, j]) for j in range(3)], 1)
+        away = unit(lies - [0, CHIN + 0.12, 0])
+        lies = lies + away * np.interp(at, [begin, begin + 0.45, 1], [-1.0, 0.45, 0.3])[:, None] * U
         rest = pick(line) + pick(side) * across * o + pick(out) * off * np.minimum(o * 1.3, 1)
-        path = np.vstack([head_, rest])
-        away = np.vstack([unit(head_ - [0, CHIN + 0.12, 0]), pick(out)])
         h.skins = [h.painted(2.4, 2, None, 0.75)]
-        h.blade(path, wd, raw=True, up=spline(away, 40), weights=w, root=0.25, belly=0.22, tip=0.10, thick=0.42, cup=0.2, fine=2.4, n=40, sides=8)
+        h.blade(np.vstack([lies, rest]), wd, raw=True, up=spline(np.vstack([away, pick(out)]), 40), weights=w, root=0.35, belly=0.22, tip=0.10, thick=0.42, cup=0.2, fine=2.4, n=46, sides=8)
+    # What the hand missed when she gathered it: a few loose hairs at the neck, on both sides.
+    for path, wd in (
+        ([(-124, 15.0, 2.0), (-116, 9.0, 2.7), (-107, 3.0, 2.5), (-108, -2.5, 3.0)], 0.55),
+        ([(-150, 9.0, 1.8), (-141, 5.0, 2.6), (-137, 2.0, 2.4)], 0.40),
+        ([(122, 14.0, 3.0), (114, 8.0, 3.3), (106, 2.0, 3.0), (108, -2.5, 3.4)], 0.55),
+    ):
+        h.put(path, wd, 1, None, 0.6, whorl=False, root=0.5, belly=0.4, tip=0.9, rows=14, cols=5)
     # The band: beaten copper, as broad as two fingers.
     i = int(HELD * 47)
     c, ahead, u1, u2 = line[i] + out[i] * 0.002, t[i], side[i], out[i]

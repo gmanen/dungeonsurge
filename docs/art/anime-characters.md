@@ -1260,6 +1260,11 @@ What Veska, short hair and scales, taught:
   Sleek hair keeps one calm surface (`Wig.fall`) and gets its shape from three things: a hem that runs out in broad points
   of different heights (`points`), a parting pressed into the crown (`parting`), and one or two long locks that lie over
   the collar or scarf, where the game sees them. The roots of locks laid on top of the crown read as a cap.
+  Gathered hair shows its pull in two ways: sheets of unequal width with real valleys between them (`Wig.gathered`, uneven
+  `seams`, `swell` about 1.6, `tight` towards the nape), and a few strands that go on into the bundle. A sheet that begins
+  where the parting ends opens from one point and looks like a leaf laid on the head, so its seam belongs on the parting
+  itself; the strands begin there too. Take the path of a strand from the surface that `gathered` returns; guessed places
+  stand off the head like handles. Loose hairs at the neck: two or three, thin, of different lengths, before bare skin.
 - **Cropped hair is cropped behind too:** lift the edge at the neck (the last numbers of `rim`, the `hairline`, `nape`) together, or it hangs like a bob. The upper layer ends at the top of the ear.
 - Hair brushed up from the brow starts close to the skin and stands off only at its tips. Too much room at its root rolls it into a quiff. No single pale lock in the middle: it looks like a tooth.
 - A bracer round a bare wrist stands open like a bucket. Something soft has to fill it: here quilted linen that turns out at the hand.
