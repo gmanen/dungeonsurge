@@ -181,7 +181,13 @@ def girdle(s):
     s.gem(at, f, 0.0165, s.plain(SAPPHIRE, "gem"), silver, trunk)
     at, f = on_torso(-6 * D, BELT, 0.066)
     s.buckle(at, f, 0.021, 0.024, silver, trunk, 0.0046)
-    s.pouch(-140, BELT - 0.066, 0.066, (0.040, 0.046, 0.024), s.plain(BOOT), silver, tilt=0.06)
+    # The pouch hangs on a loop round the belt, low enough for the wide sleeve to pass over it.
+    def hold(p):
+        k = 0.14 * smooth(BELT - 0.030, BELT - 0.080, p[:, 1])
+        return {"hips": 1 - k, "rightUpperLeg": k}
+
+    s.strap([(-140, BELT + 0.026), (-140, BELT), (-140, BELT - 0.045), (-140, BELT - 0.100)], 0.026, 0.005, 0.066, s.plain(BOOT), hold, n=14)
+    s.pouch(-140, BELT - 0.108, 0.060, (0.038, 0.043, 0.023), s.plain(BOOT), silver)
 
 
 def arms(s):
