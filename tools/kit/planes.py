@@ -403,6 +403,14 @@ def daring():
     return Planes(out, front, BACK, mouth=7.2, nose=12.8, round=1.80, rise=1.2, cheek=(7.5, 12.8), nosed=nose, breadth=1.22, free=True)
 
 
+@lru_cache
+def merry():
+    """A woman of twenty-four who is about to laugh: full cheeks that sit high, under them an easy line to a small chin; a short nose that looks up."""
+    out = [(0, 0.9), (0.45, 2.0), (0.9, 2.8), (1.7, 4.0), (2.6, 5.15), (3.8, 6.7), (5.5, 8.8), (7.2, 10.6), (8.8, 11.9), (11, 13.0), (14, 13.7), (18, 13.8), (24, 14.2), (29, 14.3), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.7), (0.4, 12.0), (1.0, 12.7), (2.0, 13.2), (3.6, 13.7), (6, 14.4), (9, 14.8), (12, 14.5), (15, 13.6), (18, 13.1), (22, 13.5), (26, 13.8), (31, 13.0), (36, 10.6), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    return Planes(out, front, BACK, mouth=7.0, nose=12.3, round=1.79, rise=1.4, bridge=0.0, tip=1.15, free=True)
+
+
 def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
