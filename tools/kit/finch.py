@@ -206,7 +206,7 @@ def cape(s):
     )(d)
     f = -pleats.dips(aa, tt, CAPE, 7.5)
     # Room for his elbow, behind and at the side: he stands with that hand on his hip.
-    f = f + 0.020 * np.exp(-(((aa - 126) / 26) ** 2)) * smooth(0.12, 0.24, d) * smooth(0.46, 0.34, d)
+    f = f + 0.032 * np.exp(-(((aa - 126) / 26) ** 2)) * smooth(0.12, 0.24, d) * smooth(0.46, 0.34, d)
     x, z = ring(aa * D, shape[..., 0] + f, shape[..., 1] + f, shape[..., 2] + f, 2.25)
     q = np.stack([x, 1.420 - d * pleats.hem(aa, 2.0, 0.018, CAPE), z - 0.012], -1)
     p = s.patch(1000, 620, GREEN)
