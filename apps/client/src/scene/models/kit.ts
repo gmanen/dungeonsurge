@@ -143,6 +143,7 @@ const STRAPPED: readonly string[] = [
   "outfit:plain",
   "outfit:cloth:common",
   "outfit:leather:common",
+  "outfit:leather:rare",
   "outfit:plate:common",
 ];
 function strap(look: KitLook): string[] {
