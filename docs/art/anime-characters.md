@@ -971,6 +971,8 @@ So long cloth has bones of its own, and the game places them (`scene/models/lap.
   come (Corvin). A pouch in front would sink into the lap; behind the hip it hangs free.
 - The lining of such a robe lies about a centimetre behind the cloth and has no ink of its own (`ink=0.0` of `sheet`). Four
   centimetres behind it, it came through where a fold turns over a raised knee, as a dark slit.
+  The game leaves out the outline of cloth without ink (`outlined` in `scene/models/joined.ts`): with no width its back would still be
+  drawn dark, and this close it comes through while somebody runs.
 - A coat that swings on `chains` whose name begins with `long` keeps swinging, and each of its lines is laid down on the
   floor when somebody sits.
 - A poncho (`cloth_over(share, fold)`) follows the arm down to the height `fold`; below that it hangs. Without it, a

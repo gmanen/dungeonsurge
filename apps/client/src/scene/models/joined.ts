@@ -247,6 +247,20 @@ export interface Joined {
 }
 
 /**
+ * Which triangles of a part the outline goes round. Where it has no width its back would still be drawn dark: as the lining of a robe
+ * (`ink=0.0` of `sheet` in tools/kit/mesh.py) it comes through the folds in front of it while somebody runs. Skin and hair keep
+ * theirs, for there no width only means that it begins gently.
+ */
+export function outlined(
+  kind: CelKind,
+  geometry: BufferGeometry,
+): (corners: readonly number[]) => boolean {
+  const hull = geometry.getAttribute("_hull");
+  if (!hull || (kind !== "cloth" && kind !== "gear")) return () => true;
+  return (corners) => corners.some((i) => hull.getX(i) || hull.getY(i) || hull.getZ(i));
+}
+
+/**
  * Which points lie between the nose and the chin. Half turned, the lips and what is under the nose would each draw a piece of line
  * across the face; the outline there is only to be seen in front of what is behind the head. Null without a mouth that opens.
  */
@@ -393,10 +407,12 @@ export function joinParts(
     const mine = surface.get(alike)?.index ?? lists();
     if (!surface.has(alike)) surface.set(alike, { lender: mesh, index: mine });
     const whole = geometry.index as BufferAttribute;
+    const goesRound = outlined(kind, geometry);
     [whole, farOf(geometry) ?? whole].forEach((index, k) => {
-      for (let i = 0; i < index.count; i++) {
-        mine[k]!.push(at + index.getX(i));
-        order[k]!.push(at + index.getX(i));
+      for (let i = 0; i < index.count; i += 3) {
+        const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+        for (const c of corners) mine[k]!.push(at + c);
+        if (goesRound(corners)) for (const c of corners) order[k]!.push(at + c);
       }
     });
     at += own.count;

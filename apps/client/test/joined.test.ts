@@ -11,7 +11,13 @@ import {
   SkinnedMesh,
   Vector3,
 } from "three";
-import { bonesApart, fromAfar, shareSkeleton, sheetOf } from "../src/scene/models/joined.ts";
+import {
+  bonesApart,
+  fromAfar,
+  outlined,
+  shareSkeleton,
+  sheetOf,
+} from "../src/scene/models/joined.ts";
 
 /** A point one unit up, on the last of these bones. */
 function part(bones: Bone[]): SkinnedMesh {
@@ -98,6 +104,17 @@ test("skins beside the bones stand where they stood, and go along when the figur
   const after = at(parts[0]!);
   expect(after[0]).toBeCloseTo((before[0] as number) + 5);
   expect(after[1]).toBeCloseTo(before[1] as number);
+});
+
+test("cloth whose outline has no width is not drawn dark behind the cloth in front of it", () => {
+  const geometry = new BufferGeometry();
+  const hull = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0];
+  geometry.setAttribute("_hull", new BufferAttribute(new Float32Array(hull), 3));
+  expect(outlined("gear", geometry)([0, 1, 2])).toBe(false);
+  expect(outlined("gear", geometry)([1, 2, 3])).toBe(true);
+  // At the root of a lock and round the lips it only begins gently.
+  expect(outlined("hair", geometry)([0, 1, 2])).toBe(true);
+  expect(outlined("skin", geometry)([0, 1, 2])).toBe(true);
 });
 
 test("pictures on a sheet lie inside it and clear of each other", () => {
