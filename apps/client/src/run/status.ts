@@ -6,6 +6,7 @@
  */
 import { indexContent, isGameplay, type Content } from "@dungeonsurge/content";
 import {
+  crafterOf,
   hexDistance,
   hexKey,
   memberMaxHp,
@@ -56,12 +57,21 @@ export function packLocked(state: RunState): string | null {
   return null;
 }
 
+/** What a prop is used with: a command for the rules, or first a look at the choices of an odd encounter. */
+export type PropUse = RunCommand | { type: "consider"; prop: string };
+
 /** A prop next to the leader that can be used: a chest to open, a camp to rest at. */
 export interface PropOffer {
   prop: string;
   label: string;
   title: string;
-  command: RunCommand;
+  command: PropUse;
+}
+
+/** Whether somebody in the party can take this trap apart (`trap`: its id). */
+function canDisarm(content: Content, state: RunState, trap: string): boolean {
+  const craft = indexContent(content).traps.get(trap)?.craft;
+  return craft !== undefined && crafterOf(state, craft) >= 0;
 }
 
 /** The props next to the leader (or under it) the party can use now, nearest first. */
@@ -98,6 +108,26 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
           },
         ];
       }
+      const useIt = { prop: placed.id, command: { type: "useProp", prop: placed.id } } as const;
+      if (prop.door) {
+        const { craft, label } = prop.door;
+        const opens = craft === undefined || crafterOf(state, craft) >= 0;
+        // Whoever tries it without the right companion is told who it takes.
+        return [
+          { ...useIt, label: opens ? label : `Try the ${prop.name}`, title: prop.description },
+        ];
+      }
+      if (prop.trap && placed.goesOffAt === undefined && canDisarm(content, state, prop.trap))
+        return [{ ...useIt, label: `Take the ${prop.name} apart`, title: prop.description }];
+      if (prop.event)
+        return [
+          {
+            prop: placed.id,
+            label: `Look at the ${prop.name}`,
+            title: prop.description,
+            command: { type: "consider", prop: placed.id },
+          },
+        ];
       return [];
     });
 }
@@ -108,18 +138,27 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
  */
 export function tapped(
   content: Content,
+  state: RunState,
   placed: PlacedProp,
-): { command: RunCommand | null } | null {
+): { command: PropUse | null } | null {
   const prop = indexContent(content).props.get(placed.prop);
   if (!prop || !isGameplay(prop) || placed.used) return null;
+  // Without somebody for it, a trap is only ground to keep off.
+  if (prop.trap && (placed.goesOffAt !== undefined || !canDisarm(content, state, prop.trap)))
+    return null;
+  if (prop.event) return { command: { type: "consider", prop: placed.id } };
   return { command: prop.camp ? null : { type: "useProp", prop: placed.id } };
 }
 
-/** What stands on that ground so that nobody else can: a tap there walks up to it. */
+/** What stands on that ground so that nobody else can: a tap there walks up to it. A hidden way is a wall like any other. */
 export function inTheWay(content: Content, state: RunState, ground: Hex): PlacedProp | null {
   const { props } = indexContent(content);
   const at = hexKey(ground);
-  return state.map.props.find((p) => hexKey(p.hex) === at && props.get(p.prop)?.blocksMove) ?? null;
+  const blocks = (id: string) => {
+    const prop = props.get(id);
+    return !!prop?.blocksMove && !prop.hidden;
+  };
+  return state.map.props.find((p) => hexKey(p.hex) === at && blocks(p.prop)) ?? null;
 }
 
 /**

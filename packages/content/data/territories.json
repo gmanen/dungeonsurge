@@ -94,6 +94,117 @@
       }
     ],
     "loops": 0.15,
+    "secrets": {
+      "hidden": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "door": "sound-wall",
+        "rooms": [
+          {
+            "room": "hidden-cache",
+            "weight": 3
+          },
+          {
+            "room": "old-vault",
+            "weight": 1
+          }
+        ]
+      },
+      "locked": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "fitting": 0.75,
+        "rooms": [
+          {
+            "room": "old-forge",
+            "door": "iron-bound-door",
+            "weight": 1
+          },
+          {
+            "room": "still-room",
+            "door": "crusted-door",
+            "weight": 1
+          },
+          {
+            "room": "linen-store",
+            "door": "knotted-curtain",
+            "weight": 1
+          },
+          {
+            "room": "cutters-cabinet",
+            "door": "gem-lock-door",
+            "weight": 1
+          },
+          {
+            "room": "tannery-store",
+            "door": "hide-bound-door",
+            "weight": 1
+          }
+        ]
+      },
+      "traps": {
+        "count": {
+          "min": 3,
+          "max": 5
+        },
+        "kinds": [
+          {
+            "trap": "needle-darts",
+            "weight": 3
+          },
+          {
+            "trap": "floor-spikes",
+            "weight": 3
+          },
+          {
+            "trap": "fire-grate",
+            "weight": 2
+          },
+          {
+            "trap": "falling-stones",
+            "weight": 2
+          }
+        ]
+      },
+      "events": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "kinds": [
+          {
+            "event": "knocking-tomb",
+            "weight": 1,
+            "ambush": "woken-dead"
+          },
+          {
+            "event": "coin-well",
+            "weight": 1
+          },
+          {
+            "event": "candle-shrine",
+            "weight": 1
+          },
+          {
+            "event": "unfinished-map",
+            "weight": 1
+          },
+          {
+            "event": "trapmakers-bench",
+            "weight": 1
+          },
+          {
+            "event": "goblin-stash",
+            "weight": 1,
+            "ambush": "stash-owners"
+          }
+        ]
+      }
+    },
     "supplies": {
       "healing-draught": 3,
       "ration": 2,
@@ -209,6 +320,117 @@
       { "room": "store-room", "weight": 1 }
     ],
     "loops": 0.1,
+    "secrets": {
+      "hidden": {
+        "count": {
+          "min": 1,
+          "max": 1
+        },
+        "door": "sound-wall",
+        "rooms": [
+          {
+            "room": "hidden-cache",
+            "weight": 3
+          },
+          {
+            "room": "old-vault",
+            "weight": 1
+          }
+        ]
+      },
+      "locked": {
+        "count": {
+          "min": 1,
+          "max": 1
+        },
+        "fitting": 0.75,
+        "rooms": [
+          {
+            "room": "old-forge",
+            "door": "iron-bound-door",
+            "weight": 1
+          },
+          {
+            "room": "still-room",
+            "door": "crusted-door",
+            "weight": 1
+          },
+          {
+            "room": "linen-store",
+            "door": "knotted-curtain",
+            "weight": 1
+          },
+          {
+            "room": "cutters-cabinet",
+            "door": "gem-lock-door",
+            "weight": 1
+          },
+          {
+            "room": "tannery-store",
+            "door": "hide-bound-door",
+            "weight": 1
+          }
+        ]
+      },
+      "traps": {
+        "count": {
+          "min": 2,
+          "max": 3
+        },
+        "kinds": [
+          {
+            "trap": "needle-darts",
+            "weight": 3
+          },
+          {
+            "trap": "floor-spikes",
+            "weight": 3
+          },
+          {
+            "trap": "fire-grate",
+            "weight": 2
+          },
+          {
+            "trap": "falling-stones",
+            "weight": 2
+          }
+        ]
+      },
+      "events": {
+        "count": {
+          "min": 1,
+          "max": 1
+        },
+        "kinds": [
+          {
+            "event": "knocking-tomb",
+            "weight": 1,
+            "ambush": "loose-bones"
+          },
+          {
+            "event": "coin-well",
+            "weight": 1
+          },
+          {
+            "event": "candle-shrine",
+            "weight": 1
+          },
+          {
+            "event": "unfinished-map",
+            "weight": 1
+          },
+          {
+            "event": "trapmakers-bench",
+            "weight": 1
+          },
+          {
+            "event": "goblin-stash",
+            "weight": 1,
+            "ambush": "two-lookouts"
+          }
+        ]
+      }
+    },
     "supplies": { "healing-draught": 3, "ration": 1 }
   }
 ]

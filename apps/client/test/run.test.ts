@@ -5,7 +5,13 @@
  * from the real game data, and the core is a fake where one is needed.
  */
 import { describe, expect, it } from "vitest";
-import { readyBuilds, indexContent, loadContent, type ItemInstance } from "@dungeonsurge/content";
+import {
+  readyBuilds,
+  indexContent,
+  isGameplay,
+  loadContent,
+  type ItemInstance,
+} from "@dungeonsurge/content";
 import {
   applyRunCommand,
   createCombat,
@@ -493,6 +499,15 @@ const CONTRACT: Record<RunEvent["type"], true> = {
   joined: true,
   heldBack: true,
   found: true,
+  noticed: true,
+  trapStepped: true,
+  trapSprung: true,
+  trapDisarmed: true,
+  hurt: true,
+  opened: true,
+  answered: true,
+  revealed: true,
+  trapsDead: true,
   fightStarted: true,
   fightJoined: true,
   fight: true,
@@ -549,6 +564,16 @@ describe("the run log", () => {
     { type: "joined", members: [1, 2] },
     { type: "heldBack", room: "r1" },
     { type: "found", kind: content.finds[0]!.id, at: hex(1, 0) },
+    { type: "noticed", member: 1, prop: "p-plain" },
+    { type: "trapStepped", prop: "p-plain", trap: content.traps[0]!.id, seconds: 1, radius: 1 },
+    { type: "trapSprung", prop: "p-plain", trap: content.traps[0]!.id },
+    { type: "trapDisarmed", prop: "p-plain", trap: "any", member: 1, line: "Odo cuts a wire." },
+    { type: "hurt", member: 1, amount: 4, hp: 20 },
+    { type: "opened", prop: "p-plain", member: 0, line: "The door gives.", rooms: ["r0", "r1"] },
+    { type: "answered", prop: "p-plain", event: "any", choice: 0, member: 0, text: "Nothing." },
+    { type: "revealed", props: ["p-plain", "p-chest"] },
+    { type: "revealed", props: ["p-plain"] },
+    { type: "trapsDead" },
     { type: "rested", minutes: 10 },
     { type: "surveyed", room: "r0", rooms: ["r1"] },
     { type: "charted", rooms: ["r1"] },
@@ -694,27 +719,73 @@ describe("the panels' text", () => {
     expect(propOffers(content, far)).toEqual([]);
   });
 
+  /** A thing beside the leader, whose companion has this craft. */
+  const beside = (prop: string, craft?: string): RunState => {
+    const state = fixture();
+    state.map.props = [{ id: "it", prop, hex: hex(1, 0) }];
+    state.party = state.party.map((m, i) => {
+      const { craft: _, ...build } = m.build;
+      return { ...m, hp: 1, build: i === 1 && craft ? { ...build, craft } : build };
+    });
+    return state;
+  };
+  const labels = (state: RunState) => propOffers(content, state).map((o) => o.label);
+  const tap = (state: RunState) => tapped(content, state, state.map.props[0]!);
+  const useIt = { type: "useProp", prop: "it" };
+
   it("a tap opens a chest, only walks up to a camp, and passes over what is there to be seen", () => {
-    const tap = (prop: string, used = false) =>
-      tapped(content, { id: "it", prop, hex: hex(1, 0), used });
-    expect(tap(CHEST)).toEqual({ command: { type: "useProp", prop: "it" } });
-    expect(tap(CAMP)).toEqual({ command: null });
-    expect(tap(CHEST, true)).toBeNull();
-    for (const prop of content.props.filter((p) => !p.chest && !p.camp)) {
-      expect(tap(prop.id), prop.id).toBeNull();
-      const state = fixture();
-      state.map.props = [{ id: "it", prop: prop.id, hex: hex(1, 0) }];
-      state.party[1] = { ...state.party[1]!, hp: 1 };
-      expect(propOffers(content, state), prop.id).toEqual([]);
+    expect(tap(beside(CHEST))).toEqual({ command: useIt });
+    expect(tap(beside(CAMP))).toEqual({ command: null });
+    const used = beside(CHEST);
+    used.map.props[0]!.used = true;
+    expect(tap(used)).toBeNull();
+    for (const prop of content.props.filter((p) => !isGameplay(p))) {
+      expect(tap(beside(prop.id)), prop.id).toBeNull();
+      expect(labels(beside(prop.id)), prop.id).toEqual([]);
     }
   });
 
+  it("nothing hidden can be used or tapped, so nobody finds it that way", () => {
+    for (const prop of content.props.filter((p) => p.hidden)) {
+      expect(tap(beside(prop.id)), prop.id).toBeNull();
+      expect(labels(beside(prop.id)), prop.id).toEqual([]);
+    }
+  });
+
+  it("a door for a craft is offered to its companion; without one it can only be tried", () => {
+    const prop = content.props.find((p) => p.door?.craft)!;
+    expect(labels(beside(prop.id, prop.door!.craft))).toEqual([prop.door!.label]);
+    expect(labels(beside(prop.id))).toEqual([`Try the ${prop.name}`]);
+    expect(tap(beside(prop.id))).toEqual({ command: useIt });
+  });
+
+  it("a trap is taken apart by whoever knows how, and is ground to keep off for everybody else", () => {
+    const prop = content.props.find((p) => p.trap)!;
+    const { craft } = index.traps.get(prop.trap!)!;
+    expect(labels(beside(prop.id, craft))).toEqual([`Take the ${prop.name} apart`]);
+    expect(tap(beside(prop.id, craft))).toEqual({ command: useIt });
+    expect(labels(beside(prop.id))).toEqual([]);
+    expect(tap(beside(prop.id))).toBeNull();
+    const late = beside(prop.id, craft);
+    late.map.props[0]!.goesOffAt = 1;
+    expect(labels(late)).toEqual([]);
+  });
+
+  it("an odd encounter is looked at first: nothing happens before the player has chosen", () => {
+    const prop = content.props.find((p) => p.event)!;
+    const look = { type: "consider", prop: "it" };
+    expect(propOffers(content, beside(prop.id))).toMatchObject([
+      { label: `Look at the ${prop.name}`, command: look },
+    ]);
+    expect(tap(beside(prop.id))).toEqual({ command: look });
+  });
+
   it("a tap on ground that something stands on walks up to it, for nobody can stand there", () => {
-    for (const { id, blocksMove } of content.props) {
+    for (const { id, blocksMove, hidden } of content.props) {
       const state = fixture();
       const placed = { id: "it", prop: id, hex: hex(1, 0) };
       state.map.props = [placed];
-      expect(inTheWay(content, state, hex(1, 0)), id).toBe(blocksMove ? placed : null);
+      expect(inTheWay(content, state, hex(1, 0)), id).toBe(blocksMove && !hidden ? placed : null);
       expect(inTheWay(content, state, hex(2, 0)), id).toBeNull();
     }
   });

@@ -61,6 +61,12 @@ export function the(name: string): string {
   return /^(the|\S+'s)\s/i.test(name) ? name : `the ${name}`;
 }
 
+/** "a cracked wall", "an iron-bound door", "fallen stones". */
+function a(name: string): string {
+  if (/[^s]s$/.test(name)) return name;
+  return `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
+}
+
 /** First letter up, for a name that starts a sentence. */
 export function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -93,6 +99,27 @@ export function describeRunEvent(
       return `The party enters ${room(event.room)}.`;
     case "found":
       return `${index.finds.get(event.kind)?.name ?? event.kind} found.`;
+    case "noticed":
+      return `${who(event.member)} notices ${a(propName(content, after, event.prop))}.`;
+    case "trapStepped":
+      return `Something gives way under ${who(0)}'s foot. Get away from there!`;
+    case "trapSprung":
+      return index.traps.get(event.trap)?.lines.sprung ?? "A trap goes off.";
+    case "hurt":
+      return `${who(event.member)} loses ${event.amount} HP (${event.hp} left).`;
+    case "trapDisarmed":
+    case "opened":
+      return event.line;
+    case "answered":
+      return event.text;
+    case "revealed":
+      return `The party knows now where to find ${
+        event.props.length === 1
+          ? a(propName(content, after, event.props[0]!))
+          : `${event.props.length} hidden things`
+      }.`;
+    case "trapsDead":
+      return "No trap in here works any more.";
     case "fightStarted":
       return `${spottedText(content, before, event.spottedBy)} The fight begins.`;
     case "fightJoined":
@@ -129,9 +156,13 @@ export function describeRunEvent(
         ...[materialsText(content, event.materials)].filter(Boolean),
         ...[suppliesText(content, event.supplies)].filter(Boolean),
       ];
-      const where = { chest: "In the chest", fight: "Left by the monsters", gift: "Given to you" }[
-        event.source
-      ];
+      const where = {
+        chest: "In the chest",
+        fight: "Left by the monsters",
+        gift: "Given to you",
+        trap: "Saved from the trap",
+        event: "Found",
+      }[event.source];
       return parts.length > 0
         ? `${where}: ${parts.join("; ")}.`
         : `${where}: nothing worth taking.`;

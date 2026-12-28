@@ -37,6 +37,7 @@ import {
   TerritorySchema,
 } from "./runs.ts";
 import { CraftSchema, GuildSchema, RecipeSchema } from "./trade.ts";
+import { EventSchema, TrapSchema } from "./secrets.ts";
 import { SoundsSchema } from "./sounds.ts";
 import { SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
 
@@ -49,6 +50,7 @@ export * from "./gear.ts";
 export * from "./builds.ts";
 export * from "./monsters.ts";
 export * from "./rules.ts";
+export * from "./secrets.ts";
 export * from "./runs.ts";
 export * from "./trade.ts";
 export * from "./combat.ts";
@@ -90,6 +92,8 @@ export const ContentSchema = z.strictObject({
   biomes: z.array(BiomeSchema),
   rooms: z.array(RoomTemplateSchema),
   finds: z.array(FindSchema),
+  traps: z.array(TrapSchema),
+  events: z.array(EventSchema),
   meetings: z.array(MeetingSchema),
   territories: z.array(TerritorySchema),
   difficulties: z.array(DifficultySchema).min(1),

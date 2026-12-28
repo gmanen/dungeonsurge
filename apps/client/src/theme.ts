@@ -15,6 +15,8 @@ export const THEME = {
   leaderRing: 0xffffff,
   elite: 0xffc93c,
   move: 0x58a6ff,
+  /** Around a trap somebody has noticed. Red is only for what is about to hurt. */
+  trap: 0xe8c987,
   hpHigh: 0x57c26a,
   hpMid: 0xe0a030,
   hpLow: 0xd9463e,

@@ -20,6 +20,7 @@ import { walkGrid } from "./paths.ts";
 import { memberMaxHp, monsterXp, shareOf } from "./party.ts";
 import { scaledSpec } from "./scale.ts";
 import { endRun, giveLoot, injure, roomName, round, setMember, type Ctx } from "./shared.ts";
+import { settleTraps } from "./secrets.ts";
 import { updateSight } from "./sight.ts";
 import type { GroupMonster, LocalFight, MonsterGroup, Room, RunInput, RunMember } from "./types.ts";
 
@@ -130,6 +131,7 @@ export function startFight(ctx: Ctx, spotter: string): void {
     unseenFor: 0,
   };
   wakes(ctx, spotter);
+  settleTraps(ctx);
   ctx.events.push({ type: "fightStarted", groups: [spotter], spottedBy: spotter });
 }
 

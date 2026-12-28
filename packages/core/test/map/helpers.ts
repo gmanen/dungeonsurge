@@ -1,9 +1,11 @@
 /** Helpers for map tests: generated dungeons by seed, and small hand-made maps for sight and light. */
-import type { Content } from "@dungeonsurge/content";
+import { indexContent, type Content } from "@dungeonsurge/content";
 import {
   createRng,
   generateDungeon,
+  hexFromKey,
   hexKey,
+  hexNeighbors,
   hexToWorld,
   hexesWithin,
   type DungeonMap,
@@ -25,6 +27,35 @@ export function dungeon(seed: number): { map: DungeonMap; groups: MonsterGroup[]
     generated.set(seed, d);
   }
   return d;
+}
+
+/** The same dungeon with every shut way open. */
+export const opened = (map: DungeonMap): DungeonMap => ({
+  ...map,
+  floor: [...map.floor],
+  props: map.props.map((p) => {
+    const { props } = indexContent(content);
+    const prop = props.get(p.prop);
+    const seen = prop?.hidden ? props.get(prop.hidden.becomes) : prop;
+    return { ...p, prop: seen?.door?.opens ?? p.prop };
+  }),
+});
+
+/** The same dungeon without anything behind a shut way: what nobody can miss. */
+export function openWays(map: DungeonMap): DungeonMap {
+  const doors = new Set(Object.values(map.rooms).flatMap((r) => r.behind?.door ?? []));
+  const reached = new Set([hexKey(map.start)]);
+  const floor = new Set(map.floor);
+  for (const p of map.props) if (doors.has(p.id)) floor.delete(hexKey(p.hex));
+  for (const key of reached)
+    for (const n of hexNeighbors(hexFromKey(key)).map(hexKey)) if (floor.has(n)) reached.add(n);
+  return {
+    ...map,
+    floor: map.floor.filter((k) => reached.has(k)),
+    props: map.props.filter(
+      (p) => reached.has(hexKey(p.hex)) || hexNeighbors(p.hex).some((n) => reached.has(hexKey(n))),
+    ),
+  };
 }
 
 /** A hand-made map: these floor hexes, these props, one room "r0" holding every floor hex. */
