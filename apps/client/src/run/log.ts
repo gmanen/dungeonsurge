@@ -91,6 +91,8 @@ export function describeRunEvent(
   switch (event.type) {
     case "roomEntered":
       return `The party enters ${room(event.room)}.`;
+    case "found":
+      return `${index.finds.get(event.kind)?.name ?? event.kind} found.`;
     case "fightStarted":
       return `${spottedText(content, before, event.spottedBy)} The fight begins.`;
     case "fightJoined":

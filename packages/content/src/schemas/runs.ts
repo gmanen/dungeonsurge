@@ -32,6 +32,17 @@ export const MaterialSchema = z.strictObject({
   crafts: z.array(Id).min(1),
 });
 
+/**
+ * A kind of thing to be found in the dungeon (a treasure room, a trap). What is found names its kind in `find`; a run
+ * keeps a list of what the party has found, and quests ask for so many of a kind.
+ */
+export const FindSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  /** Several of them: "Treasure rooms". */
+  plural: z.string().min(1),
+});
+
 /** `count` of one material. */
 export const MaterialCountSchema = z.strictObject({ material: Id, count: PositiveInt });
 
@@ -414,6 +425,8 @@ export const RoomTemplateSchema = z.strictObject({
   tall: z.boolean().optional(),
   /** The room a run gets instead when this one has come up before, so that no two are alike. */
   again: Id.optional(),
+  /** What whoever enters it for the first time has found (finds.json). */
+  find: Id.optional(),
   /** Winning this room's fight completes the run (GDD 6.7, M2 proposal). */
   boss: z.boolean().optional(),
 });
@@ -495,6 +508,7 @@ export const TerritorySchema = z.strictObject({
   }),
 });
 
+export type Find = z.infer<typeof FindSchema>;
 export type Interest = z.infer<typeof InterestSchema>;
 export type Prop = z.infer<typeof PropSchema>;
 export type RoomShape = z.infer<typeof ShapeSchema>;

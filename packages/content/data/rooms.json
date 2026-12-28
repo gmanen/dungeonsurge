@@ -88,6 +88,7 @@
   {
     "id": "treasure-nook",
     "name": "Forgotten nook",
+    "find": "treasure-room",
     "description": "A dead end, and an old chest nobody came back for.",
     "floor": "broken",
     "radius": { "min": 3, "max": 3 },

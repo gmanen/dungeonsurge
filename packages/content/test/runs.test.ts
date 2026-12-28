@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isGameplay, rawContent, validateContent } from "../src/index.ts";
+import { findsIn, isGameplay, loadContent, rawContent, validateContent } from "../src/index.ts";
 import { buildHolder } from "../src/jobs.ts";
 import { issuesFor } from "./helpers.ts";
 
@@ -535,6 +535,20 @@ describe("outlines of rooms", () => {
       (d) => room(d, (r) => r.boss).shapes.push("small-hall"),
       'shape "small-hall" has no place for all of its own furniture',
     );
+  });
+});
+
+describe("finds", () => {
+  it("what is found in a room is of a known kind", () => {
+    fires((d) => (room(d, (r) => r.find).find = "unicorn"), 'unknown find "unicorn"');
+  });
+
+  it("a quest may ask only for what every run of a place holds", () => {
+    const content = loadContent();
+    // The nook with the chest is forced in the upper warrens; the first steps have none.
+    expect(findsIn(content, "upper-warrens")).toContain("treasure-room");
+    expect(findsIn(content, "first-steps")).toEqual([]);
+    expect(findsIn(content, "nowhere")).toEqual([]);
   });
 });
 

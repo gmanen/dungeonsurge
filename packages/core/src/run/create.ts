@@ -92,6 +92,7 @@ export function startRun(
         ]),
     ),
     touched: {},
+    finds: [],
     complete: false,
     outcome: null,
   };
