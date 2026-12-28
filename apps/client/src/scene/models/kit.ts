@@ -146,6 +146,7 @@ const STRAPPED: readonly string[] = [
   "outfit:leather:common",
   "outfit:leather:rare",
   "outfit:plate:common",
+  "outfit:plate:rare",
 ];
 function strap(look: KitLook): string[] {
   const over = worn(look);
