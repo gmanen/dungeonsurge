@@ -95,6 +95,36 @@ describe("long cloth", () => {
     expect(robe.at("rightBackDrop0").z).toBeGreaterThan(0);
   });
 
+  it("falls straight down beside a raised knee and between the knees", () => {
+    const { scene, hips, limbs, at } = robed(0.4, -0.4);
+    const falls = [
+      ["Beside", 0.2, -0.02],
+      ["Between", 0.02, 0.1],
+    ] as const;
+    for (const [place, x, z] of falls) {
+      const fold = bone(`left${place}0`, hips, x, -0.4, z);
+      bone(`tip${place}`, fold, 0, -0.4, 0);
+    }
+    const lap = laps(scene, hips, (name) => limbs.get(name) ?? null)!;
+    const made = falls.map(([place]) => at(`tip${place}`));
+    lap(0, 0, 1);
+    falls.forEach(([place], i) => {
+      expect(at(`tip${place}`).distanceTo(made[i]!)).toBeLessThan(1e-6);
+    });
+    const turn = new Vector3(1, 0, 0);
+    limbs.get("leftUpperLeg")!.quaternion.setFromAxisAngle(turn, -2.2);
+    limbs.get("leftLowerLeg")!.quaternion.setFromAxisAngle(turn, 1.3);
+    lap(1, 0, 1);
+    const slant = (upper: string, lower: string): number => {
+      const way = at(lower).sub(at(upper));
+      return -way.y / way.length();
+    };
+    for (const [place] of falls)
+      expect(slant(`left${place}0`, `tip${place}`)).toBeGreaterThan(0.95);
+    // Over the shin itself it lies on it, or the shin would come through.
+    expect(slant("leftFrontDrop0", "leftFrontHem")).toBeLessThan(0.9);
+  });
+
   it("has nothing to do for somebody without a long coat", () => {
     expect(laps(new Object3D(), new Object3D(), () => null)).toBeNull();
   });

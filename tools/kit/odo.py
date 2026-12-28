@@ -323,7 +323,7 @@ def outfit():
     from pack import Entry
 
     s = Suit("outfit:odo")
-    s.low = s.drops(BELT, 0.090, (0.505, 0.15), (0.625, -0.22), HEM, 84, shins=(70, 96), soft=0.11, sides=(40, 108), belt=0.15)
+    s.low = s.drops(BELT, 0.090, (0.505, 0.15), (0.625, -0.22), HEM, 84, shins=(70, 96), soft=0.11, sides=(40, 108), belt=0.15, falls=(38, 62, 0.085))
     feet(s)
     robe(s)
     stole(s)
