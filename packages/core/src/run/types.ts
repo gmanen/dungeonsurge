@@ -207,6 +207,8 @@ export interface RunState {
   party: RunMember[];
   pack: Pack;
   supplies: Record<string, number>;
+  /** Of these, how many are lent for this run only (the territory's own). They are used first, and do not go home. */
+  lent: Record<string, number>;
   /** Seconds of exploring and fighting since the run began. */
   time: number;
   /** The run clock (D3), in dungeon minutes. */

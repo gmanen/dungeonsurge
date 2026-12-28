@@ -5,6 +5,7 @@ import { nearestOpen, walkSteps } from "../grid.ts";
 import { hexKey, type Hex } from "../hex.ts";
 import { createRng, type Rng } from "../rng.ts";
 import { generateDungeon } from "./geometry.ts";
+import { addCounts } from "./loot.ts";
 import { prepareMeeting } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { newMember } from "./party.ts";
@@ -24,6 +25,8 @@ export function createRun(
     seed: number;
     /** Id in difficulties.json: the run is fitted to the party (scale.ts). Without: played as the territory was made. */
     difficulty?: string | undefined;
+    /** What the party brings from town, on top of what the territory gives. */
+    supplies?: Readonly<Record<string, number>>;
   },
 ): RunState {
   const rng = createRng(options.seed);
@@ -52,6 +55,7 @@ export function startRun(
     groups: MonsterGroup[];
     rng?: Rng;
     scale?: RunScale | null;
+    supplies?: Readonly<Record<string, number>>;
   },
 ): RunState {
   const rng = options.rng ?? createRng(options.seed);
@@ -77,7 +81,8 @@ export function startRun(
     groups: options.groups,
     party: options.party.map((build, i) => newMember(content, build, hexToWorld(spots[i] as Hex))),
     pack: { items: [], materials: {}, surveys: 0 },
-    supplies: { ...territory.supplies },
+    supplies: addCounts(territory.supplies, options.supplies ?? {}),
+    lent: { ...territory.supplies },
     time: 0,
     minutes: 0,
     explored: [],

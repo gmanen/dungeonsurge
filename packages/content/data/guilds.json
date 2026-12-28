@@ -1,0 +1,280 @@
+[
+  {
+    "id": "adventurers",
+    "name": "Adventurers' guild",
+    "craft": "cartographer",
+    "hall": "adventurers-hall",
+    "quartermaster": {
+      "greetings": [
+        "Going down again? Then you want to be able to say where you have been.",
+        "Parchment is on the left, ink on the right. Keep them apart until you need them."
+      ],
+      "sells": [
+        {
+          "kind": "material",
+          "material": "parchment",
+          "price": 6
+        },
+        {
+          "kind": "material",
+          "material": "ink",
+          "price": 4
+        },
+        {
+          "kind": "supply",
+          "supply": "ration",
+          "price": 20
+        },
+        {
+          "kind": "supply",
+          "supply": "survey-kit",
+          "price": 16
+        }
+      ],
+      "buys": []
+    }
+  },
+  {
+    "id": "blacksmiths",
+    "name": "Blacksmiths' guild",
+    "craft": "blacksmith",
+    "hall": "smiths-hall",
+    "quartermaster": {
+      "greetings": [
+        "Plain work, but it holds. Have a look.",
+        "Bring back what is bent, and we give you something for it."
+      ],
+      "sells": [
+        {
+          "kind": "material",
+          "material": "iron-scrap",
+          "price": 5
+        },
+        {
+          "kind": "material",
+          "material": "timber",
+          "price": 4
+        },
+        {
+          "kind": "item",
+          "item": "dagger",
+          "price": 25
+        },
+        {
+          "kind": "item",
+          "item": "short-sword",
+          "price": 40
+        },
+        {
+          "kind": "item",
+          "item": "mace",
+          "price": 40
+        },
+        {
+          "kind": "item",
+          "item": "spear",
+          "price": 45
+        },
+        {
+          "kind": "item",
+          "item": "wooden-shield",
+          "price": 30
+        },
+        {
+          "kind": "item",
+          "item": "iron-helm",
+          "price": 45
+        },
+        {
+          "kind": "item",
+          "item": "iron-gauntlets",
+          "price": 35
+        }
+      ],
+      "buys": [
+        {
+          "material": "iron-scrap",
+          "price": 2
+        },
+        {
+          "material": "timber",
+          "price": 1
+        }
+      ]
+    }
+  },
+  {
+    "id": "jewelers",
+    "name": "Jewelers' guild",
+    "craft": "jeweler",
+    "hall": "jewelers-hall",
+    "quartermaster": {
+      "greetings": [
+        "Please look with your eyes first, and with your fingers second.",
+        "Small things, and none of them light on the purse."
+      ],
+      "sells": [
+        {
+          "kind": "material",
+          "material": "rough-gem",
+          "price": 12
+        },
+        {
+          "kind": "item",
+          "item": "copper-ring",
+          "price": 50
+        },
+        {
+          "kind": "item",
+          "item": "silver-amulet",
+          "price": 60
+        }
+      ],
+      "buys": [
+        {
+          "material": "rough-gem",
+          "price": 5
+        },
+        {
+          "material": "bone",
+          "price": 1
+        },
+        {
+          "material": "green-essence",
+          "price": 12
+        },
+        {
+          "material": "blue-essence",
+          "price": 40
+        },
+        {
+          "material": "purple-essence",
+          "price": 120
+        },
+        {
+          "material": "orange-essence",
+          "price": 400
+        }
+      ]
+    }
+  },
+  {
+    "id": "leatherworkers",
+    "name": "Leatherworkers' guild",
+    "craft": "leatherworker",
+    "hall": "leather-hall",
+    "quartermaster": {
+      "greetings": [
+        "You get used to the smell. The boots are worth it.",
+        "Everything here has been rained on once, to be sure."
+      ],
+      "sells": [
+        {
+          "kind": "material",
+          "material": "leather-scrap",
+          "price": 4
+        },
+        {
+          "kind": "item",
+          "item": "leather-cap",
+          "price": 25
+        },
+        {
+          "kind": "item",
+          "item": "leather-vest",
+          "price": 40
+        },
+        {
+          "kind": "item",
+          "item": "leather-leggings",
+          "price": 30
+        },
+        {
+          "kind": "item",
+          "item": "leather-boots",
+          "price": 30
+        },
+        {
+          "kind": "item",
+          "item": "shortbow",
+          "price": 40
+        }
+      ],
+      "buys": [
+        {
+          "material": "leather-scrap",
+          "price": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "alchemists",
+    "name": "Alchemists' guild",
+    "craft": "alchemist",
+    "hall": "alchemists-hall",
+    "quartermaster": {
+      "greetings": [
+        "Red for wounds. Do not mix up the shelves, please.",
+        "Drink it all at once. Half a draught heals half a wound, and the wrong half."
+      ],
+      "sells": [
+        {
+          "kind": "material",
+          "material": "cave-herbs",
+          "price": 5
+        },
+        {
+          "kind": "supply",
+          "supply": "healing-draught",
+          "price": 30
+        }
+      ],
+      "buys": [
+        {
+          "material": "cave-herbs",
+          "price": 2
+        }
+      ]
+    }
+  },
+  {
+    "id": "tailors",
+    "name": "Tailors' guild",
+    "craft": "tailor",
+    "hall": "tailors-hall",
+    "quartermaster": {
+      "greetings": [
+        "Cloth by the length, or already in the shape of a robe.",
+        "Spider silk? We take all of it, and ask no questions."
+      ],
+      "sells": [
+        {
+          "kind": "material",
+          "material": "cloth",
+          "price": 4
+        },
+        {
+          "kind": "material",
+          "material": "spider-silk",
+          "price": 8
+        },
+        {
+          "kind": "item",
+          "item": "apprentice-robe",
+          "price": 45
+        }
+      ],
+      "buys": [
+        {
+          "material": "cloth",
+          "price": 2
+        },
+        {
+          "material": "spider-silk",
+          "price": 3
+        }
+      ]
+    }
+  }
+]

@@ -88,6 +88,10 @@
       "chatRange": 2
     }
   },
+  "money": {
+    "name": "gold",
+    "start": 30
+  },
   "elite": {
     "winsToElite": 1,
     "winsForExtraSkill": 3,

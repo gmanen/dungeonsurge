@@ -291,14 +291,11 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
       h(
         "section",
         { class: "run-end-loot" },
-        h("h3", null, lost ? "Lost with the pack" : "Left in the pack"),
+        h("h3", null, lost ? "Lost with the pack" : "Brought home"),
         !lost &&
           !nothing &&
-          h(
-            "p",
-            { class: "run-end-note" },
-            "There is nowhere to keep it, so only what somebody wears comes along.",
-          ),
+          options.onCity &&
+          h("p", { class: "run-end-note" }, "It is in your store in town now."),
         items.length > 0 &&
           h(
             "ul",

@@ -140,7 +140,8 @@ function fixture(): RunState {
   return {
     version: 2,
     territory: territory?.id ?? "",
-    seed: 1, scale: null,
+    seed: 1,
+    scale: null,
     rngState: 1,
     map: {
       biome: territory?.biome ?? "",
@@ -180,6 +181,7 @@ function fixture(): RunState {
     })),
     pack: { items: [], materials: {}, surveys: 0 },
     supplies: { ...territory?.supplies },
+    lent: { ...territory?.supplies },
     time: 0,
     minutes: 0,
     explored: [...r0.hexes].sort(),

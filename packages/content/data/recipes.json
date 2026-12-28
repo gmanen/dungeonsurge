@@ -1,0 +1,20 @@
+[
+  {
+    "id": "survey-kit",
+    "craft": "cartographer",
+    "needs": [
+      {
+        "material": "parchment",
+        "count": 1
+      },
+      {
+        "material": "ink",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "supply": "survey-kit",
+      "count": 1
+    }
+  }
+]
