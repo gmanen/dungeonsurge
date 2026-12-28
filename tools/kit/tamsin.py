@@ -14,7 +14,7 @@ from mesh import TAU, smooth, spline, unit
 from planes import U
 
 D = math.pi / 180
-BLUE, BLUE_DARK, SHAFT = "#4a7fc4", "#2f5c9c", "#efe6cf"
+BLUE, BLUE_DARK, SHAFT = "#9cc6ec", "#2f5c9c", "#efe6cf"
 
 ROWS = heroes.ROWS
 EAR = np.array([0.0785, CHIN + 0.0870, -0.0090])
@@ -39,8 +39,8 @@ def hair():
         end, u = line(a), h.rng.uniform(-1.0, 1.0)
         h.put([(a, 41, 1.6), (a - 2, 36, off), (a + u, (36 + end) / 2 + 1, off + 0.9), (a + 7, end + 2, off + 0.3), (a + 11, end - 1.0, 1.6)], w, 2, (0.40, 0.045) if light else None, 0.7, belly=0.55, tip=2.2)
     # On her right it runs from the parting back over the ear.
-    for y, top, w, off, light in ((25.0, 33.5, 3.2, 3.2, 1), (20.6, 29.5, 2.9, 2.9, 0)):
-        h.put([(-56, top, 1.0), (-72, top - 2.0, off), (-94, y + 1.5, off + 0.7), (-114, y - 5.5, off + 0.9), (-130, y - 13.5, off + 0.4), (-137, y - 17.5, 1.8)], w, 2, (0.42, 0.045) if light else None, 0.7, whorl=False, root=0.6, belly=0.5, tip=2.0)
+    for y, top, w, off, light in ((27.0, 33.5, 3.0, 3.2, 1), (21.6, 30.0, 2.0, 2.6, 0)):
+        h.put([(-56, top, 1.0), (-72, top - 2.0, off), (-95, y + 2.6 * (y < 22), off + 0.5), (-116, y - 3.5, off + 0.9), (-130, y - 11.5, off + 0.4), (-137, y - 16.5, 1.8)], w, 2, (0.42, 0.045) if light else None, 0.7, whorl=False, root=0.6, belly=0.5, tip=2.0)
     h.put([(-70, 40.5, 1.8), (-84, 36, 3.6), (-102, 28, 4.4), (-120, 18, 4.4), (-134, 8, 3.2)], 3.6, 2, (0.36, 0.045), 0.7, belly=0.55, tip=2.0)
     h.put([(-108, 41, 1.6), (-110, 36, 3.5), (-114, 28, 4.3), (-125, 17, 4.0), (-137, 6, 1.8)], 4.0, 1, None, 0.7, belly=0.55, tip=2.0)
     # Under the ends of the fringe, so that nobody looks in between.
@@ -115,13 +115,14 @@ def plait(h):
 
 def quill(h):
     """A blue quill behind her right ear, its vane split once by all the times she has pushed it back there."""
-    foot = h.skin(-101, 15.5, 4.2)[0]
-    way = unit(np.array([-0.22, 0.80, -0.50]))
+    # The nib is out of sight behind the top of the ear, which holds the shaft against the hair; the vane stands up and a little out.
+    nib, rest = h.skin(-102, 16.6, 0.4)[0], h.skin(-103, 21.0, 4.4)[0]
+    way = unit(np.array([-0.50, 0.78, -0.40]))
     t = np.linspace(0, 1, 20)
-    line = foot + way * (0.195 * t - 0.018)[:, None] + np.array([-0.35, 0.10, -0.90]) * (0.030 * t**2)[:, None]
+    line = spline(np.stack([nib, rest, rest + way * 0.060, rest + way * 0.150 + [-0.008, -0.004, -0.010]]), 20)
     out = unit(np.array([-0.92, 0.0, 0.40]))
     shaft = h.part.atlas.patch(30, 60).fill(SHAFT)
-    h.part.tube(line, np.interp(t, [0, 1], [0.0024, 0.0010]), shaft, "head", sides=6)
+    h.part.tube(line, np.interp(t, [0, 1], [0.0027, 0.0010]), shaft, "head", sides=6)
     vane = h.part.atlas.patch(60, 200).fill(BLUE)
     vane.shade(lambda u, v: 1 - 0.22 * (np.sin((v * 26 + 5 * np.abs((u * 2) % 1 - 0.5)) * TAU) > 0.72))
     side = unit(np.cross(way, out))
