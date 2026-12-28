@@ -1,0 +1,25 @@
+[
+  {
+    "id": "mirelle",
+    "name": "Mirelle",
+    "manner": "Warm and quick, with a dry word for every worry. She has seen many newcomers and still hopes for each of them.",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#efcb86",
+      "skin": "#f8dcc6",
+      "eyes": "#3a70c0",
+      "parts": {
+        "hair": "flowing",
+        "face": "bright",
+        "ears": "round",
+        "who": "mirelle",
+        "stance": "serving"
+      }
+    },
+    "colors": {
+      "main": "#35609e",
+      "trim": "#e6bf5a"
+    },
+    "wears": "cloth"
+  }
+]

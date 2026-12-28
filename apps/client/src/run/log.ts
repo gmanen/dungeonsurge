@@ -144,8 +144,6 @@ export function describeRunEvent(
       if (prop?.camp) return `The party settles by ${name}.`;
       return `The party uses ${name}.`;
     }
-    case "lookedAt":
-      return `${who(0)} takes a look at ${the(propName(content, before, event.prop))}. ${event.line}`;
     case "supplyUsed": {
       const name = index.supplies.get(event.supply)?.name ?? event.supply;
       return `${name} used (${event.left} left).`;

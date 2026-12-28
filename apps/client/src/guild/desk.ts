@@ -4,7 +4,7 @@
  * not look down on it; the materials and the people are the game's. The mirror
  * on the form is drawn here too, by the same renderer.
  */
-import type { Registration } from "@dungeonsurge/content";
+import type { Receptionist, Registration } from "@dungeonsurge/content";
 import {
   BoxGeometry,
   CanvasTexture,
@@ -121,7 +121,8 @@ function cardPaint(): MeshLambertMaterial[] {
 }
 
 export function openDesk(
-  { clerk, light }: Registration,
+  { light }: Registration,
+  clerk: Receptionist,
   models: TownModels,
   host: HTMLElement,
   /** The mirror of the desk before this one, which may be on the page. */

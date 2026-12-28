@@ -69,6 +69,9 @@ The data files, each under the same key in `Content`:
 | `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `rules.json`       | Tuning numbers: combat formulas, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, escape, follow, companion roaming and props, walk factor).                                                                                                                                                                                                                                                     |
 
+And `receptionists.json`: who may register a new adventurer: look, clothes,
+`manner` (a note for writers), and optionally `lines` (by the id of a line of the registration's `talk`) and `remarks` (by skill) in their own words.
+
 Adding a data file: JSON in `data/`, schema in `schemas/`, key in
 `ContentSchema` and `rawContent`, map in `lookup.ts`, id set in
 `validate/context.ts`, duplicate-id check in `validate/basics.ts`, checker,
@@ -410,12 +413,12 @@ Leather Cap is Common, so it carries no affix, not 1.").
   loot table once (`propUsed`, `lootFound`); a `camp` gives one free rest
   worth the first rest supply's (refused when everyone standing is at full
   health). Anything else: "There is nothing to do with the bookcase."
-- **`lookAt`** (`look.ts`), the leader within one hex of a prop with
-  `interests` or a fire (beside a fire, not in it): it turns to it and warms
-  its hands, or does what the first interest says: `look` (an idle, until it
-  walks on), else `action` once. `lookedAt` tells the next of the prop's
-  `lines`, or its description; `RunState.looked` counts. It gives nothing and
-  rolls no dice. Walking on or a fight ends it (`roam[0]`).
+  Which props those are is the list `GAMEPLAY` beside `PropSchema` (D38): a
+  prop with one of its fields is there for the player, any other is there to
+  be seen, and in the dungeon only companions toy with it. A prop with
+  something new to do gets a field in the schema, its name in `GAMEPLAY`, its
+  words in `propOffers` and its rule in `useProp`. A chest may have
+  `interests` too, so that companions notice it.
 - **`useSupply`**: `heal` gives one member `hpShare` of max HP (rounded up),
   or stands a downed one up with it; `rest` gives every standing member
   `hpShare` and runs `minutes.rest`; `survey` draws the room the leader
@@ -816,13 +819,15 @@ the client needs to know something about the rules, add a query to `core`.
     It shows the members as the run left them, their portraits, and `state.pack` as drawn tiles,
     the rarest first: brought home, or lost with the pack. After a defeat (`beaten`) everybody sits
     with a hanging head, the hurt with an arm pressed to the side (`brood`, `ache` in `idles.ts`).
-- **Signing up** (`guild/`, `?guild`, "New adventurer" on the start screen). Where a story
-  begins: the guild's desk from the newcomer's own eyes. What the clerk says, what the papers
-  offer and what a newcomer is given are data (`registration.json`); `core`'s `register` makes the
+- **Signing up** (`guild/`, `?guild`, "New adventurer" on the start screen). Where a story begins:
+  the guild's desk from the newcomer's own eyes. What the clerk says, what the papers offer and what
+  a newcomer is given are data (`registration.json`); who serves there is one of
+  `receptionists.json`, picked at random (`pickReceptionist`) and kept on the build (`registeredBy`,
+  read with `signerOf`). `?guild=<id>` opens the desk with that one. `core`'s `register` makes the
   build. `desk.ts` is a scene and a renderer of its own, `talk.ts` (pure) the order of the lines,
   `form.ts` the papers, `screen.ts` puts them together. Hair, faces and eyes are choices of what
-  `looks` a figure can wear, so a new part needs only its line in the data. Faces seen from so
-  near are lit from the front (`keyAhead` in `scene/cel.ts`). A face comes with eyes of its own (`gaze`)
+  `looks` a figure can wear, so a new part needs only its line in the data. Faces seen from so near
+  are lit from the front (`keyAhead` in `scene/cel.ts`). A face comes with eyes of its own (`gaze`)
   until others are chosen. The small pictures to choose by are taken by `scripts/choices.mjs`.
 - **The story so far** (`story.ts`): the party of whoever signed up at the desk, what they own in town (`store`), and the territory
   behind the door, kept in the browser. "Continue the story" is the first thing to press on the start screen, and goes on with it; so does
@@ -996,11 +1001,11 @@ the client needs to know something about the rules, add a query to `core`.
     (`whereText`, "A corridor" between rooms), the log, pause, and "Leave the
     dungeon". "Abandon run" and the seed are in the pause panel.
     Props next to the leader offer a button (`propOffers`: "Open the
-    chest", "Rest at the old campfire") that sends `useProp`. Whoever stands
-    still is also offered one thing to look at or a fire (`lookOffer`: least
-    looked at, then nearest and ahead). E takes the first button. A tap on a
-    thing (`tapCommand`) walks up to it and uses it, but never takes a camp's
-    only rest. The auto-map
+    chest", "Rest at the old campfire") that sends `useProp`. E takes the first
+    button. A tap on a chest walks up to it and opens it (`tapped`); a tap on
+    a camp only walks up, as it has one rest. Props that are there to be seen
+    offer nothing; a tap on ground they take up walks up to them (`inTheWay`).
+    The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.
   - _What happens on the way._ One thing to read at a time: the name of a room
     waits for a banner, companions wait for both and for what was found, and
