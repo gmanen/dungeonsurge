@@ -428,9 +428,11 @@ export const yardless = (id: string): boolean => id.endsWith("board");
 
 /** What a tap leads to: the door of every building, stall and house, and whatever stands about that is of some use. */
 export const tappable = (town: Town): Place[] => [
-  ...town.props
-    .filter(({ model }) => town.things[model])
-    .map(({ model, at, turn }) => ({ id: model, at, turn })),
+  ...[
+    ...town.props.filter(({ model }) => town.things[model]),
+    // Of what stands behind the square, only what has a page of its own.
+    ...town.background.filter(({ opens }) => opens),
+  ].map(({ model, at, turn }) => ({ id: model, at, turn })),
   ...town.buildings,
   ...town.stalls,
   ...houses(town).filter(({ id }) => id.startsWith("house-")),
