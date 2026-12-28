@@ -61,11 +61,11 @@ def hair():
 
     # Its inside, in shade, so that nobody looks through.
     b = np.linspace(108, 252, 19)
-    rows = [at(b, v, o) for v, o in ((16, 3.0), (8, 5.8))] + [on_back(180 + (b - 180) * 0.80, y, 0.006) for y in np.linspace(1.388, 1.320, 5)]
+    rows = [at(b, v, o) for v, o in ((16, 3.0), (8, 5.8))] + [on_back(180 + (b - 180) * 0.80, y, 0.006) for y in np.linspace(1.388, 1.350, 4)]
     inside = np.stack(rows)
     for _ in range(2):
         inside[1:-1] = 0.5 * inside[1:-1] + 0.25 * (inside[:-2] + inside[2:])
-    h.part.sheet(inside, 0.003, h.picture(60, 60, base=150), rear[180], away=np.stack([inside[:, 0, 0] * 0, inside[..., 1].mean(1), inside[:, 0, 0] * 0], 1))
+    h.part.sheet(inside, 0.003, h.picture(60, 60, base=150), "head", away=np.stack([inside[:, 0, 0] * 0, inside[..., 1].mean(1), inside[:, 0, 0] * 0], 1))
     for a, end, ph in ((118, 1.285, 0.4), (138, 1.245, 1.9), (160, 1.225, 0.2), (182, 1.215, 2.2), (204, 1.225, 0.8), (224, 1.250, 2.6), (242, 1.290, 1.1)):
         fall(a, end, 0.034, 1, None, 0.0, ph, 174)
     for a, end, wide, light, ph in ((112, 1.300, 0.027, None, 2.8), (128, 1.262, 0.031, (0.30, 0.035), 0.9), (150, 1.222, 0.033, None, 2.5), (172, 1.205, 0.034, (0.33, 0.030), 0.3), (194, 1.215, 0.033, None, 2.0), (214, 1.236, 0.031, (0.29, 0.034), 0.0), (234, 1.268, 0.030, None, 1.6), (249, 1.305, 0.026, (0.30, 0.03), 2.9)):

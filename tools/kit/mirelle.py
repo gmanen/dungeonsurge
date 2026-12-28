@@ -243,7 +243,7 @@ def hair():
     spring = dict(stiff=4.6, gravity=0.18, drag=0.5, radius=0.02)
     rear = {c: eased(h.chain(f"back{i}", np.stack([at(c, 9, 7.0), *(on_back(c, y, 0.012) for y in (1.31, 1.22, 1.14, 1.06))]), rest=1, **spring)) for i, c in enumerate((142, 180, 218))}
 
-    def fall(a, end, wide, lines, light, off, sway, base, start=41, dark=0.8):
+    def fall(a, end, wide, lines, light, off, sway, base, start=41, dark=0.8, near=None):
         """One lock from the crown to the small of her back."""
         h.base = base
         head = [at(a * 0.94 if a < 180 else 360 - (360 - a) * 0.94, start, 1.6 + 0.3 * off), at(a, 34, 2.5 + 0.7 * off), at(a, 25, 3.7 + 0.8 * off), at(a, 15, 5.0 + off), at(a, 7, 9.0 + off)]
@@ -257,17 +257,18 @@ def hair():
         up = unit(way * [1, 0, 1] + [0, 0, 0.004])
         up[0] = unit(up[0] + [0, 1.6, 0])
         h.skins = [h.painted(wide / 0.0085, lines, light, dark)]
-        near = min(rear, key=lambda c: abs(c - a))
+        near = near or min(rear, key=lambda c: abs(c - a))
         h.blade(way, wide, raw=True, up=spline(up, 40), weights=rear[near], n=44, root=0.62, belly=0.62, tip=0.03, thick=0.30, cup=0.22, fine=2.0, straight=(0, 1), sides=9)
 
-    # The inside of it, in shade: one quiet surface from the nape to between the shoulder blades, so that nobody looks through.
+    # The inside of it, in shade: one quiet surface over the nape, so that nobody looks through.
     b = np.linspace(128, 232, 17)
-    rows = [at(b, v, o) for v, o in ((14, 3.0), (8, 5.5))] + [on_back(180 + (b - 180) * 0.97, y, 0.004) for y in np.linspace(1.385, 1.16, 7)]
+    rows = [at(b, v, o) for v, o in ((14, 3.0), (8, 5.5))] + [on_back(180 + (b - 180) * 0.97, y, 0.004) for y in np.linspace(1.395, 1.378, 3)]
     inside = np.stack(rows)
-    h.part.sheet(inside, 0.003, h.picture(60, 60, base=150), rear[180], away=np.stack([inside[:, 0, 0] * 0, inside[..., 1].mean(1), inside[:, 0, 0] * 0], 1))
+    h.part.sheet(inside, 0.003, h.picture(60, 60, base=150), "head", away=np.stack([inside[:, 0, 0] * 0, inside[..., 1].mean(1), inside[:, 0, 0] * 0], 1))
     # Underneath, darker, then the broad ones that lie on it.
     for a, end, sway in ((124, 1.13, 3), (138, 1.08, -4), (160, 1.06, 4), (182, 1.05, -4), (204, 1.07, -4), (226, 1.09, 4), (238, 1.13, 2)):
-        fall(a, end, 0.042, 1, None, 0.0, sway, 172)
+        # The middle ones swing with those that cover them, or they come through.
+        fall(a, end, 0.042, 1, None, -0.6, sway, 184, near=180 if 150 < a < 210 else None)
     for a, end, wide, light, sway in ((124, 1.11, 0.044, (0.17, 0.03), 4), (150, 1.055, 0.044, (0.20, 0.028), -5), (174, 1.030, 0.046, None, 4), (196, 1.045, 0.046, (0.20, 0.028), 4), (218, 1.075, 0.044, None, -4), (240, 1.110, 0.044, (0.21, 0.028), 3)):
         fall(a, end, wide, 2, light, 1.3 + 0.9 * (sway > 0), sway, 199)
 
