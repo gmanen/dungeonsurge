@@ -171,6 +171,21 @@ describe("sight and the auto-map", () => {
     expect(s.explored.length).toBeGreaterThan(runOn(made).explored.length);
   });
 
+  it("a treasure room is found when the party walks in, and counted once", () => {
+    const made = asciiMap(["##########", "#@.......b#", "##########"], {
+      rooms: [
+        { id: "start", template: "warren-entrance", at: "@", radius: 1, links: ["nook"] },
+        { id: "nook", template: "treasure-nook", at: "b", radius: 1 },
+      ],
+    });
+    const first = play(stepRun(content, runOn(made), { goTo: made.at("b") }).state, 10);
+    const found = { kind: "treasure-room", at: made.at("b") };
+    expect(first.events.filter((e) => e.type === "found")).toEqual([{ type: "found", ...found }]);
+    let s = play(stepRun(content, first.state, { goTo: made.at("@") }).state, 10).state;
+    s = play(stepRun(content, s, { goTo: made.at("b") }).state, 10).state;
+    expect(s.finds).toEqual([found]);
+  });
+
   it("the auto-map keeps what was seen once the party has walked on", () => {
     const made = twoRooms();
     const first = runOn(made).explored;

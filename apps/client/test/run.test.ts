@@ -192,6 +192,7 @@ function fixture(): RunState {
     roam: {},
     touched: {},
     looked: {},
+    finds: [],
     complete: false,
     outcome: null,
   };
@@ -491,6 +492,7 @@ const CONTRACT: Record<RunEvent["type"], true> = {
   rescued: true,
   joined: true,
   heldBack: true,
+  found: true,
   fightStarted: true,
   fightJoined: true,
   fight: true,
@@ -546,6 +548,7 @@ describe("the run log", () => {
     { type: "rescued", room: "r0" },
     { type: "joined", members: [1, 2] },
     { type: "heldBack", room: "r1" },
+    { type: "found", kind: content.finds[0]!.id, at: hex(1, 0) },
     { type: "rested", minutes: 10 },
     { type: "surveyed", room: "r0", rooms: ["r1"] },
     { type: "charted", rooms: ["r1"] },
@@ -957,6 +960,7 @@ describe("keeping the party after a run", () => {
       injuries: [],
     })),
     roomsVisited: 2,
+    finds: [],
     roomsTotal: 3,
     legs: state.map.legs,
   });
