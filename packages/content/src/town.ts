@@ -6,6 +6,8 @@
  */
 import { z } from "zod";
 import city from "../data/city.json" with { type: "json" };
+import crafts from "../data/crafts.json" with { type: "json" };
+import guilds from "../data/guilds.json" with { type: "json" };
 import idles from "../data/idles.json" with { type: "json" };
 import interests from "../data/interests.json" with { type: "json" };
 
@@ -78,6 +80,16 @@ export const FOLK_FACES = ["elder", "granny", "heavy", "matron", "lad", "lass"] 
 /** What else than the usual build they may have. */
 export const FOLK_BUILDS = ["broad", "stooped"] as const;
 
+/** What opens over the city when the player uses a thing or speaks to somebody: the page of a guild, or of a craft. */
+export const OpensSchema = z.discriminatedUnion("panel", [
+  /** What the guild's quartermaster has for sale. */
+  z.strictObject({ panel: z.literal("shop"), guild: z.string() }),
+  /** The guild's quests. */
+  z.strictObject({ panel: z.literal("quests"), guild: z.string() }),
+  /** Where the player makes what their own craft knows. */
+  z.strictObject({ panel: z.literal("craft"), craft: z.string() }),
+]);
+
 /** Somebody who lives here: one of the general bodies, dressed for the work. */
 const FolkSchema = z
   .strictObject({
@@ -115,6 +127,8 @@ const FolkSchema = z
       legs: Color,
       boots: Color,
     }),
+    /** What speaking to them opens, instead of a greeting. */
+    opens: OpensSchema.optional(),
   })
   .refine(({ doing, holds }) => doing !== "practise" || holds, "practises with nothing in hand")
   .refine(({ doing, way }) => !doing || !way, "cannot walk and do something else");
@@ -173,6 +187,8 @@ export const TownSchema = z
         offers: z.array(OfferSchema).min(1),
         /** What the player reads or notices there, one after the other. Whatever one looks at has some. */
         lines: z.array(z.string().min(1)).min(1).optional(),
+        /** What using it opens. */
+        opens: OpensSchema.optional(),
       }),
     ),
     /** What companions and townspeople say in passing. It fits anybody and names nobody. */
@@ -206,6 +222,28 @@ export const TownSchema = z
           if (!idles.some((d) => d.id === id)) wrong([thing, i], `unknown habit "${id}"`);
       });
     }
+    const opens = [
+      ...town.folk.map((f) => ({ path: ["folk", f.id], opens: f.opens })),
+      ...Object.entries(town.things).map(([id, t]) => ({ path: ["things", id], opens: t.opens })),
+    ];
+    for (const { path, opens: page } of opens) {
+      if (!page) continue;
+      const known =
+        page.panel === "craft"
+          ? crafts.some((c) => c.id === page.craft && "player" in c)
+          : guilds.some((g) => g.id === page.guild);
+      const what =
+        page.panel === "craft" ? `craft of the player's "${page.craft}"` : `guild "${page.guild}"`;
+      if (!known)
+        ctx.addIssue({ code: "custom", path, message: `opens the page of no known ${what}` });
+    }
+    for (const { id, hall } of guilds)
+      if (!town.buildings.some((b) => b.id === hall))
+        ctx.addIssue({
+          code: "custom",
+          path: ["buildings"],
+          message: `the hall "${hall}" of the guild "${id}" is not there`,
+        });
     const twice = (ids: readonly string[], path: string) => {
       for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
         ctx.addIssue({ code: "custom", path: [path], message: `"${id}" is there twice` });
@@ -221,6 +259,7 @@ export const TownSchema = z
   });
 
 export type Town = z.infer<typeof TownSchema>;
+export type Opens = z.infer<typeof OpensSchema>;
 export type TownFolk = Town["folk"][number];
 export type TownLight = z.infer<typeof TownLightSchema>;
 

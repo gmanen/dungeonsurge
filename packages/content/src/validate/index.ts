@@ -20,6 +20,7 @@ import { checkRules } from "./rules.ts";
 import { checkRuns } from "./runs.ts";
 import { checkSkills } from "./skills.ts";
 import { checkSounds } from "./sounds.ts";
+import { checkTrade } from "./trade.ts";
 
 export type { CheckContext, Checker } from "./context.ts";
 
@@ -33,6 +34,7 @@ const checkers: Checker[] = [
   checkMonsters,
   checkRules,
   checkRuns,
+  checkTrade,
   checkMeetings,
   checkCombat,
   checkSounds,

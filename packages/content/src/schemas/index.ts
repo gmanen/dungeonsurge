@@ -34,6 +34,7 @@ import {
   SupplySchema,
   TerritorySchema,
 } from "./runs.ts";
+import { CraftSchema, GuildSchema, RecipeSchema } from "./trade.ts";
 import { SoundsSchema } from "./sounds.ts";
 import { SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
 
@@ -47,6 +48,7 @@ export * from "./builds.ts";
 export * from "./monsters.ts";
 export * from "./rules.ts";
 export * from "./runs.ts";
+export * from "./trade.ts";
 export * from "./combat.ts";
 export * from "./companions.ts";
 export * from "./sounds.ts";
@@ -71,8 +73,11 @@ export const ContentSchema = z.strictObject({
   presets: z.array(CharacterBuildSchema),
   companions: z.array(CompanionSchema),
   parties: z.array(PartySchema),
+  crafts: z.array(CraftSchema).min(1),
   materials: z.array(MaterialSchema),
   supplies: z.array(SupplySchema),
+  recipes: z.array(RecipeSchema),
+  guilds: z.array(GuildSchema),
   loot: z.array(LootTableSchema),
   interests: z.array(InterestSchema),
   idles: z.array(IdleSchema),

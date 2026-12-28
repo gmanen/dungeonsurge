@@ -26,6 +26,8 @@ export const MaterialSchema = z.strictObject({
   description: z.string().min(1),
   /** Rarity id: crafting an item of a rarity needs materials of that rarity (D12). */
   rarity: Id,
+  /** The crafts that work with it (crafts.json). */
+  crafts: z.array(Id).min(1),
 });
 
 /**

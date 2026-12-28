@@ -103,6 +103,12 @@ export const RulesSchema = z.strictObject({
   }),
   combat: CombatRulesSchema,
   run: RunRulesSchema,
+  money: z.strictObject({
+    /** What the money is called, as it follows a number: "40 gold". */
+    name: z.string().min(1),
+    /** What somebody new has in their purse. */
+    start: NonNegInt,
+  }),
   /** D14 elites: thresholds in wins against players, and what being an elite adds. */
   elite: z.strictObject({
     winsToElite: PositiveInt,

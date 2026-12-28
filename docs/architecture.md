@@ -50,6 +50,9 @@ The data files, each under the same key in `Content`:
 | `companions.json`  | The people who can come along, one entry each: look, `personality`, fighting style, build, what is `special` about them, voice `lines` and `bonds`.                                                                                                                                                                                                                                                                                                            |
 | `parties.json`     | Parties of four: a preset and three companions.                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `materials.json`   | Crafting materials, each of a rarity (D12, D13): looted or salvaged from gear.                                                                                                                                                                                                                                                                                                                                                                                 |
+| `crafts.json`      | Crafting professions (D22): each companion has one (`craft` in `companions.json`, carried over to its build), each material names those that use it. `player`: the player's own, cartography (D4).                                                                                                                                                                                                                                                             |
+| `guilds.json`      | The guilds of the city: their craft, their `hall` (a building in `city.json`), and the quartermaster: what they say, sell and buy, with prices.                                                                                                                                                                                                                                                                                                                |
+| `recipes.json`     | What can be made in the city: the craft, what it `needs`, `surveys`, what it `makes`. For now only of the player's craft.                                                                                                                                                                                                                                                                                                                                      |
 | `supplies.json`    | What a party carries and uses up in a run (D16): heal, rest, survey.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `loot.json`        | Loot tables: `always` (sure to be there), then rolls and weighted entries (an item, a material, a supply, nothing).                                                                                                                                                                                                                                                                                                                                            |
 | `interests.json`   | What companions take an interest in while exploring (books, shiny things...): lines with `{name}` and `{prop}`. Flavour only.                                                                                                                                                                                                                                                                                                                                  |
@@ -230,6 +233,14 @@ companion and a companion job on the player's character.
 Every edit is pure: it returns `{ ok: true, build }` with a new build or
 `{ ok: false, error }` with a sentence. From a legal build, every accepted
 edit gives a legal build.
+
+## Town (`packages/core/src/town`)
+
+`TownStore` (schema in `schemas/trade.ts`) is what the player owns in town: gold, gear, materials,
+supplies, surveyed rooms. Pure, like everything in `core`: whatever pays the player goes through
+`gain`, whatever costs them through `pay`, which refuses with a sentence. `broughtHome` is what a run
+adds: the pack, and the supplies that were not `lent` for that run. `moneyText` (`content`) writes an
+amount. In `city.json`, `opens` says whose page using a thing or speaking to somebody opens.
 
 ## Encounters (`packages/core/src/encounter`)
 
@@ -807,7 +818,7 @@ the client needs to know something about the rules, add a query to `core`.
   `looks` a figure can wear, so a new part needs only its line in the data. Faces seen from so
   near are lit from the front (`keyAhead` in `scene/cel.ts`). A face comes with eyes of its own (`gaze`)
   until others are chosen. The small pictures to choose by are taken by `scripts/choices.mjs`.
-- **The story so far** (`story.ts`): the party of whoever signed up at the desk, and the territory
+- **The story so far** (`story.ts`): the party of whoever signed up at the desk, what they own in town (`store`), and the territory
   behind the door, kept in the browser. "Continue the story" is the first thing to press on the start screen, and goes on with it; so does
   opening the page again (`?story`). Until the first boss is beaten every way back leads to the first
   run, alone (`storyAfter`). The workshop's own party is for practice and never the story's.

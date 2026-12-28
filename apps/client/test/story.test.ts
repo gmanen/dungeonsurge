@@ -2,6 +2,7 @@ import { loadContent } from "@dungeonsurge/content";
 import {
   blankForm,
   createRun,
+  emptyStore,
   isTogether,
   playRun,
   register,
@@ -112,11 +113,59 @@ describe("the story from the guild's desk on", () => {
       loadout: [...me!.loadout, "old-trick"],
       equipment: [...me!.equipment, gone],
     };
-    saveStory(storage, { party: [old, ...others], territory: "old-cellar" });
+    // Before there was a store in town, and before companions had a craft.
+    const { craft: _, ...odd } = others[0]!;
+    storage.setItem(
+      STORY_KEY,
+      JSON.stringify({ party: [old, odd, ...others.slice(1)], territory: "old-cellar" }),
+    );
     expect(loadStory(content, storage)).toEqual({
       party: after.party,
       territory: content.registration.territory,
+      store: emptyStore(content),
     });
+  });
+
+  it("what the party brings out stays in town, run after run", () => {
+    const item = { item: "dagger", rarity: "common", affixes: [] };
+    const full = { ...state, pack: { items: [item], materials: { bone: 2 }, surveys: 1 } };
+    const first = storyAfter(content, begun, full, runSummary(content, full));
+    expect(first.store).toMatchObject({ gold: 30, items: [item], materials: { bone: 2 } });
+    const second = storyAfter(content, first, full, runSummary(content, full));
+    expect(second.store).toMatchObject({ items: [item, item], materials: { bone: 4 }, surveys: 2 });
+    const storage = box();
+    saveStory(storage, second);
+    expect(loadStory(content, storage)).toEqual(second);
+  });
+
+  it("a pack that is lost brings nothing, and what is in town is safe", () => {
+    const store = { ...emptyStore(content), materials: { cloth: 3 } };
+    const lost = {
+      ...state,
+      territory: "market-cellars",
+      complete: false,
+      outcome: "wiped" as const,
+      meeting: null,
+      pack: { items: [], materials: { bone: 9 }, surveys: 0 },
+    };
+    const before = { ...after, store };
+    expect(storyAfter(content, before, lost, runSummary(content, lost)).store).toEqual(store);
+  });
+
+  it("the gift of people who are still to be met is not kept in town", () => {
+    const gift = content.meetings[0]!.gift!;
+    const tried = playRun(content, {
+      territory: begun.territory,
+      party: begun.party,
+      seed: 4,
+      until: isTogether,
+    }).state;
+    const left = {
+      ...tried,
+      outcome: "extracted" as const,
+      pack: { ...tried.pack, items: [gift] },
+    };
+    expect(storyAfter(content, begun, left, runSummary(content, left)).store.items).toEqual([]);
   });
 
   it("damaged, it counts as none", () => {

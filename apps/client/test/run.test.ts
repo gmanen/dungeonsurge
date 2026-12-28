@@ -180,6 +180,7 @@ function fixture(): RunState {
     })),
     pack: { items: [], materials: {}, surveys: 0 },
     supplies: { ...territory?.supplies },
+    lent: { ...territory?.supplies },
     time: 0,
     minutes: 0,
     explored: [...r0.hexes].sort(),
