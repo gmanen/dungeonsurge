@@ -106,6 +106,7 @@ export function startRun(
     ),
     touched: {},
     looked: {},
+    finds: [],
     complete: false,
     outcome: null,
   };

@@ -31,6 +31,7 @@ import biomes from "../data/biomes.json" with { type: "json" };
 import scenes from "../data/scenes.json" with { type: "json" };
 import shapes from "../data/shapes.json" with { type: "json" };
 import rooms from "../data/rooms.json" with { type: "json" };
+import finds from "../data/finds.json" with { type: "json" };
 import meetings from "../data/meetings.json" with { type: "json" };
 import territories from "../data/territories.json" with { type: "json" };
 import difficulties from "../data/difficulties.json" with { type: "json" };
@@ -50,6 +51,7 @@ export * from "./shape.ts";
 export * from "./drafts.ts";
 export * from "./outline.ts";
 export * from "./town.ts";
+export * from "./finds.ts";
 export * from "./money.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
@@ -83,6 +85,7 @@ export const rawContent = {
   scenes,
   biomes,
   rooms,
+  finds,
   meetings,
   territories,
   difficulties,
