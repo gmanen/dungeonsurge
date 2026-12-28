@@ -963,7 +963,15 @@ def mannequin(s):
     mannequin.outfit(s)
 
 
+def uniform(s):
+    """The adventurers' guild's, for its desks: `uniform.py`."""
+    import uniform
+
+    uniform.outfit(s)
+
+
 OUTFITS = {
+    "uniform": uniform,
     "mannequin": mannequin,
     "plain": plain_clothes,
     "cloth:common": cloth_common,

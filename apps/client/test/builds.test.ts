@@ -154,3 +154,24 @@ describe("the builds of people in the street", () => {
       }
   });
 });
+
+it("a surface keeps the side it faces, also where rounding made its normal a little too long", () => {
+  const { scene, clothes } = somebody();
+  // As the files have them: whole steps of 1/32767, here each up to one step longer than it should be.
+  const many = 4000;
+  const one = 32767;
+  const steps = Array.from({ length: many }, (_, i) => {
+    const y = (i - many / 2) * 8;
+    return [0, y, Math.min(one, Math.ceil(Math.sqrt(one ** 2 - y ** 2)))];
+  });
+  const at = steps.flatMap(() => [0, 1.1, 0.1]);
+  clothes.geometry.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
+  clothes.geometry.setAttribute(
+    "normal",
+    new BufferAttribute(new Int16Array(steps.flat()), 3, true),
+  );
+  rebuild(scene, { weight: 1, muscle: 0, shoulders: 0, waist: 0, hips: 0, bust: 0 });
+  const { normal } = clothes.geometry.attributes;
+  const turned = steps.filter((_, i) => normal!.getZ(i) < 0);
+  expect(turned).toEqual([]);
+});

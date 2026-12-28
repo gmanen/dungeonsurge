@@ -50,7 +50,7 @@ export const ReceptionistSchema = z.strictObject({
   appearance: AppearanceSchema,
   colors: FigureColorsSchema,
   /** What they wear of the clothes the characters share, for whoever is not drawn on their own. */
-  wears: z.enum(["plain", "cloth", "leather", "plate", "town:shirt", "town:skirt"]),
+  wears: z.enum(["plain", "cloth", "leather", "plate", "uniform", "town:shirt", "town:skirt"]),
   /**
    * What they say in their own way: the id of a line of the registration's `talk`, and what they say and show instead.
    * All other lines are said as they are written there.

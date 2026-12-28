@@ -254,7 +254,8 @@ export function rebuild(
       for (const which of [normal, hull]) {
         if (!which) continue;
         n.fromBufferAttribute(which, i);
-        const long = n.length();
+        // Rounded to whole steps, a normal may be a little longer than one: written back so, it would turn round.
+        const long = which.normalized ? Math.min(1, n.length()) : n.length();
         const [x, y, z] = [n.x, n.y, n.z];
         n.set(0, 0, 0).addScaledVector(bc, x).addScaledVector(ca, y).addScaledVector(ab, z);
         n.setLength(long);
