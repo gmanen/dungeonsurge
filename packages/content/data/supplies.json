@@ -27,5 +27,25 @@
     "use": {
       "kind": "survey"
     }
+  },
+  {
+    "id": "route-map",
+    "name": "Route map",
+    "description": "A map you drew yourself. Laid out in the dungeon, it shows the rooms on the way to the boss.",
+    "symbol": "route",
+    "use": {
+      "kind": "chart",
+      "shows": "way"
+    }
+  },
+  {
+    "id": "treasure-map",
+    "name": "Treasure map",
+    "description": "A map you drew yourself. Laid out in the dungeon, it shows every room with a chest nobody has opened yet.",
+    "symbol": "chest",
+    "use": {
+      "kind": "chart",
+      "shows": "chests"
+    }
   }
 ]

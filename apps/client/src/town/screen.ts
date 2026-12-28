@@ -3,7 +3,7 @@
  * For now it is a place to look at: no trade and no crafts yet, only the names
  * of the houses one stands before, and the way down.
  */
-import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
+import type { CharacterBuild, Content, Opens, Town } from "@dungeonsurge/content";
 import { createRng } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
 import {
@@ -54,6 +54,8 @@ export interface TownScreen {
   stand(at: Spot): void;
   /** Where the first of the party is. */
   readonly at: Spot;
+  /** The party wears or knows something else now. */
+  dress(party: readonly CharacterBuild[]): void;
   zoom(zoom: number): void;
   /** Where on the page a place is, or somebody of the town, for scripted taps. */
   page(at: Spot | string): { x: number; y: number };
@@ -63,6 +65,9 @@ export interface TownScreen {
   readonly element: HTMLElement;
   close(): void;
 }
+
+/** What can lie open over the city. */
+export type TownPage = Opens | { panel: "store" };
 
 export interface TownScreenOptions {
   content: Content;
@@ -77,6 +82,18 @@ export interface TownScreenOptions {
   from?: string | undefined;
   /** Somebody has learned something, on the card: `at` is their place in the party. Without it the card can only be looked at. */
   onBuild?: ((build: CharacterBuild, at: number) => void) | undefined;
+  /**
+   * Shows a page over the city, in `host`, and says when it is `done`. Without it nothing opens: there is only the city
+   * to look at. `face`: a portrait of somebody of the party.
+   */
+  onOpen?:
+    | ((
+        page: TownPage,
+        host: HTMLElement,
+        done: () => void,
+        face: (member: number) => Node | null,
+      ) => { close(): void } | null)
+    | undefined;
   /** What the sign says that points to the dungeon's door; none without it. */
   sign?: string | null | undefined;
   onDungeon(): void;
@@ -84,6 +101,8 @@ export interface TownScreenOptions {
 }
 
 const LONGEST = 0.1;
+/** Pixels of a portrait on a page. */
+const PAGE_FACE = 96;
 /**
  * Whom nobody sees yet is got ready one by one, so many seconds apart. A frame takes long for each (a tenth of a second
  * on a fast machine). So it waits until the party stands still, but for those who are so near that they will soon be seen.
@@ -162,7 +181,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const all = gather(town, built, at, walking.length);
     leader = all.slice(0, 1);
     company = new Company(settled(town), built, ground, content, all, likes, rng);
-    hand = new Hand(town, built, company);
+    hand = new Hand(town, built, company, options.onOpen !== undefined);
     party = all;
   }
   arrive(exit?.to ?? town.start);
@@ -251,8 +270,9 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     title: "See the town at another hour",
     on: { click: () => setLight(names[(names.indexOf(light) + 1) % names.length]!) },
   });
+  /** The card or a page lies open: nobody walks meanwhile. */
   let card: CardView | null = null;
-  /** The party as it is after what was learned here, the card's owner first. */
+  /** The party as it is after what happened here, the card's owner first. */
   const people = [...options.party];
   /** Points wait to be spent: the button says so. */
   const cardPoints = h("b", { class: "card-points" });
@@ -294,6 +314,30 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     "Card",
     cardPoints,
   );
+  function open(page: TownPage): void {
+    if (card || !options.onOpen) return;
+    onBlur();
+    way = [];
+    wanted = null;
+    card = options.onOpen(
+      page,
+      element,
+      () => {
+        card = null;
+        hand.stop();
+      },
+      (member) => stage.portrait(memberKey(member), PAGE_FACE),
+    );
+  }
+  const storeButton = h(
+    "button",
+    {
+      attrs: { type: "button", "data-town": "store", tabindex: -1 },
+      title: "What you own in town: gear, supplies, materials and money",
+      on: { click: () => open({ panel: "store" }) },
+    },
+    "Store",
+  );
   const back = h(
     "button",
     { attrs: { type: "button", "data-town": "back" }, on: { click: options.onBack } },
@@ -301,7 +345,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   );
   const element = h(
     "div",
-    { class: "play world-screen" },
+    { class: "play world-screen town-screen" },
     host,
     stick?.element,
     sign,
@@ -309,7 +353,14 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       "div",
       { class: "world-right" },
       h("div", { class: "run-place" }, where),
-      h("div", { class: "world-buttons" }, people.length > 0 && cardButton, lightButton, back),
+      h(
+        "div",
+        { class: "world-buttons" },
+        people.length > 0 && cardButton,
+        options.onOpen && storeButton,
+        lightButton,
+        back,
+      ),
     ),
     h(
       "div",
@@ -470,6 +521,8 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     const first = leader[0];
     if (first)
       company.step(people, first, was ? distance(first.at, was) > seconds : false, folk, seconds);
+    const page = hand.takePage();
+    if (page) open(page);
     party = [...leader, ...company.walkers];
     if (first) {
       const next = way[0];
@@ -605,6 +658,13 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       way = [];
       wanted = null;
       camera = { ...camera, ...point(ahead(town, at)) };
+    },
+    dress(next) {
+      next.forEach((build, i) => {
+        people[i] = build;
+        specs[i] = characterFigure(content, build);
+      });
+      showPoints();
     },
     zoom(zoom) {
       camera = { ...camera, zoom };

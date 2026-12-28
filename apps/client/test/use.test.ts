@@ -204,3 +204,42 @@ describe("the player's use of the town", () => {
     });
   });
 });
+
+describe("pages that open in the town", () => {
+  const keepers = city.folk.filter((f) => f.opens);
+  /** The party stands beside a keeper, who asks for nothing but to be spoken to. */
+  function speakTo(id: string, opens: boolean) {
+    const at = city.folk.find((f) => f.id === id)!.at;
+    const party = gather(city, all, clear(city, all, [at[0], at[1] - 1.5]), 1);
+    const company = new Company(settled(city), all, ground, content, party, [], createRng(1));
+    const hand = new Hand(city, all, company, opens);
+    const folk = gatherFolk(city);
+    const what = hand.tapped(at, null, folk)!;
+    hand.use(what, party[0]!, folk);
+    expect(hand.takePage()).toBeNull();
+    hand.step(party[0]!, folk, true, STEP);
+    return { what, hand };
+  }
+
+  it("every guild has a quartermaster to trade with, and the player's craft a table", () => {
+    const shops = keepers.flatMap((f) => (f.opens?.panel === "shop" ? [f.opens.guild] : []));
+    expect(shops.toSorted()).toEqual(content.guilds.map((g) => g.id).toSorted());
+    const own = content.crafts.find((c) => c.player)!.id;
+    expect(keepers.some((f) => f.opens?.panel === "craft" && f.opens.craft === own)).toBe(true);
+  });
+
+  it("speaking to a keeper opens their page, once", () => {
+    for (const { id, opens } of keepers) {
+      const { what, hand } = speakTo(id, true);
+      expect(what.label).toBe(opens!.label);
+      expect(hand.takePage()).toEqual(opens);
+      expect(hand.takePage()).toBeNull();
+    }
+  });
+
+  it("where there is nothing to trade with, they are greeted like anybody", () => {
+    const { what, hand } = speakTo(keepers[0]!.id, false);
+    expect(what.label).toBe("Say hello");
+    expect(hand.takePage()).toBeNull();
+  });
+});

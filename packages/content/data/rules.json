@@ -35,6 +35,7 @@
     }
   },
   "run": {
+    "carry": 3,
     "minutes": {
       "rest": 30,
       "survey": 5

@@ -26,6 +26,8 @@ export const MaterialSchema = z.strictObject({
   description: z.string().min(1),
   /** Rarity id: crafting an item of a rarity needs materials of that rarity (D12). */
   rarity: Id,
+  /** The small drawing that stands for it in the store. */
+  symbol: ThingSymbol,
   /** The crafts that work with it (crafts.json). */
   crafts: z.array(Id).min(1),
 });
@@ -41,6 +43,8 @@ export const SupplyUseSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("rest"), hpShare: z.number().positive().max(1) }),
   /** The leader surveys the room (GDD 6.6, placeholder): records it and what lies next door. */
   z.strictObject({ kind: z.literal("survey") }),
+  /** A map the player drew in town: it shows rooms the party has yet to find, on the way to the boss or with a chest in them. */
+  z.strictObject({ kind: z.literal("chart"), shows: z.enum(["way", "chests"]) }),
 ]);
 
 /** Something the party carries and uses up during a run (D16: limited heals, supplies, rest). */
