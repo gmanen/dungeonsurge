@@ -15,6 +15,7 @@ const TEMPERS: Temper[] = [
   "ready",
   "sly",
   "still",
+  "eager",
 ];
 const pose = (): Pose => ({ turns: {}, lift: 0, rate: 12 }) as unknown as Pose;
 const hilt = { at: [0.22, 0.2, 0.08], way: [0, 0.9, 0.4] } as const;
@@ -38,6 +39,17 @@ test("every stance has a pose for every bone it moves, at any time", () => {
         // The hand with the torch holds on to it.
         expect(open.R === undefined, temper).toBe(torch);
       }
+});
+
+test("a weapon at the belt gets the left hand, or both hands are away from it, folded or on a counter", () => {
+  const left = (temper: Temper, at?: typeof hilt) => {
+    const p = pose();
+    const manner = { temper };
+    standPose(p, { time: 0, frame: FRAME, manner, calm: 1, torch: false, hilt: at });
+    return p.turns.armL;
+  };
+  const away = TEMPERS.filter((t) => JSON.stringify(left(t)) === JSON.stringify(left(t, hilt)));
+  expect(away).toEqual(["shy", "serving"]);
 });
 
 test("somebody who walks keeps the pose they had", () => {

@@ -49,6 +49,14 @@ const PLACES = {
     palm: [-0.92, -0.05, -0.38],
     open: 0.62,
   },
+  /** On the hip from outside, the fingers lying over the belt, the elbow out. */
+  waistband: {
+    at: [0.262, 0.135, 0.02],
+    elbow: [1, 0.05, -0.3],
+    fingers: [-0.45, -0.25, 0.85],
+    palm: [-0.6, -0.75, -0.3],
+    open: 0.3,
+  },
   /** A thumb behind the belt, the fingers hanging before it. */
   belt: {
     at: [0.17, 0.13, 0.15],
@@ -73,6 +81,14 @@ const PLACES = {
     fingers: [-0.96, -0.12, 0.05],
     palm: [-0.05, -0.75, -0.66],
     open: 0.45,
+  },
+  /** On the mouth of a quiver at the hip, the fingers down its side. */
+  quiver: {
+    at: [0.335, 0.115, -0.045],
+    elbow: [0.75, 0.1, -1],
+    fingers: [-0.3, -0.9, 0.1],
+    palm: [-1, 0.25, 0.05],
+    open: 0.6,
   },
   /** Hanging, a little bent, the fingers curled. */
   loose: {
@@ -242,6 +258,20 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     R: "over",
     bare: "belt",
     torch: carried([0.23, 0.17, 0.34], [0.08, 0.85, 0.5]),
+  },
+  /** Ready to go before anybody has said where: up on one leg, the chin out, one hand on the hip and one at the arrows. */
+  eager: {
+    on: "L",
+    foot: [0.17, 0.1, 0.5],
+    sink: 0.1,
+    turn: -0.12,
+    back: 0.03,
+    head: [-0.05, 0.05, 0.09],
+    eyes: [0.6, 1.7],
+    L: "hilt",
+    R: "quiver",
+    bare: "waistband",
+    torch: carried([0.31, 0.26, 0.28], [0.26, 1, 0.24]),
   },
   weary: {
     on: "L",
