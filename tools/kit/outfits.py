@@ -69,6 +69,36 @@ class Suit:
                 self.bones[f"{side}OverDrop{share}"] = (side + "Shoulder", (SHOULDER[0] * m, fold, SHOULDER[2]))
         return f"leftOverFollow{share}"
 
+    def gives_way(self, hold, share=70, wide=(0.04, 0.13), high=(1.37, 1.20), round_=(88, 122), bow=None, takes=0.0, hem=None):
+        """`hold`, the weights of cloth over the shoulders, so that behind the arms it gives way to an elbow that goes back
+        (`share` hundredths of the way). `cloth_over` moves what lies on the arm; the cloth behind it stayed at the back, and at
+        every step of a run the elbow came through it. An arm that hangs or goes forward does not move it. `bow`: another
+        `wide` for the left side, where a bow lies on the back (see `gives` of `sling`); `takes`: how much it also takes of what goes with the arm;
+        `hem`: (from, to, share): cloth that reaches far below the elbow gives way less and less towards its hem, or it stands out like a wing."""
+        for side, m in (("left", 1), ("right", -1)):
+            self.bones[f"{side}BehindFollow{share}"] = (side + "Shoulder", (SHOULDER[0] * m, *SHOULDER[1:]))
+
+        def near(v):
+            out = hold(v)
+            x, a = np.abs(v[:, 0]), np.abs(np.degrees(np.arctan2(v[:, 0], v[:, 2] + 0.012)))
+            left = v[:, 0] > 0
+            k = np.where(left, smooth(*(bow or wide), x), smooth(*wide, x)) * smooth(*high, v[:, 1]) * smooth(*round_, a)
+            if hem:
+                k = k * (hem[2] + (1 - hem[2]) * smooth(hem[0], hem[1], v[:, 1]))
+            moved = 0
+            for n in out:
+                gone = out[n] * k * (takes if "Over" in n else 1)
+                out[n], moved = out[n] - gone, moved + gone
+            return {**out, f"leftBehindFollow{share}": moved * left, f"rightBehindFollow{share}": moved * ~left}
+
+        return near
+
+    def rides(self, first, way):
+        """What was made since chunk `first` lies on cloth that gives way, and goes with it: `way` is that cloth's `gives_way`."""
+        whole = lambda w: w if callable(w) else lambda v: {n: np.zeros(len(v)) + k for n, k in ({w: 1.0} if isinstance(w, str) else w).items()}
+        for c in self.part.chunks[first:]:
+            c[4] = way(whole(c[4]))
+
     def hinges(self, top, half, front, rear, share):
         """Weights for a stiff skirt that hangs from a belt at the height `top`: it turns there, before and behind each
         thigh, `share` hundredths of the way with it. Hung on the thighs themselves it swells, for the hips are lower."""
@@ -1050,15 +1080,21 @@ def guige(s, hide, dark, metal, thread, top=(-0.098, 1.40), low=(0.165, 1.135), 
         s.part.tube([c + f[2] * 0.0105 + f[0] * 0.0125 * math.cos(b_) + f[1] * (0.0125 * math.sin(b_) + 0.012) for b_ in turn_], 0.0026, metal, trunk, sides=5, up=f[2], loop=True)
 
 
-def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42, way=None, rim=1.372):
+def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42, way=None, rim=1.372, gives=None):
     """
     What carries a bow: a strap from under the collar, down the back over everything worn, through a stitched slit (or, without `slit`, open) to the belt,
     with two loops about the grip. The bow (each end `half` from its grip) lies on the back, flat against it; the bones `bow` and
     `bowfoot` say where its grip is and where it points. `bend`: 0 for a staff, which the strap
     then crosses, or it would hide it; `way`: places (x, y) the strap of a staff goes through instead, by its grip;
-    `rim`: how high the collar begins that it goes in under. Call it last.
+    `rim`: how high the collar begins that it goes in under; `gives`: how far (hundredths) the bow goes along when the cape under it
+    gives way to the left elbow (`gives_way`). Call it last.
     """
     z = behind(s.part)
+    on, laid = "chest", "chest"
+    if gives:
+        on = f"leftBehindFollow{gives}"
+        s.bones[on] = ("leftShoulder", SHOULDER)
+        laid = lambda v: {"chest": 1 - smooth(1.38, 1.26, v[:, 1]), on: smooth(1.38, 1.26, v[:, 1])}
     grip, foot = np.array(grip), np.array(foot)
     d = unit(foot - grip)
     side = np.array([-d[1], d[0]])  # to his left and up; the string is on the other side
@@ -1105,13 +1141,13 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
     p = s.patch(90, 640, hide)
     p.shade(lambda a, v: 1.05 - 0.10 * np.abs(a - 0.5))
     pen(p, [[(e, 0.02), (e, 0.98)] for e in (0.13, 0.87)], 4, (0.62,) * 3)
-    s.part.sheet(path[:, None] + across * np.linspace(-1, 1, 5)[None, :, None] * 0.0175 + np.array([0, 0, -0.0022]) * (1 - np.linspace(-1, 1, 5) ** 2)[None, :, None], 0.0045, p, "chest", away=path + [0, 0, 1.0], lining_patch=s.plain(dark))
+    s.part.sheet(path[:, None] + across * np.linspace(-1, 1, 5)[None, :, None] * 0.0175 + np.array([0, 0, -0.0022]) * (1 - np.linspace(-1, 1, 5) ** 2)[None, :, None], 0.0045, p, laid, away=path + [0, 0, 1.0], lining_patch=s.plain(dark))
     if staff:
         loops, r, wide, reach, rivet, lies_on = (0.0,), 0.0315, 0.017, 0.017, 0.0048, lambda q, k: float(np.interp(k, u, deep)) - 0.002
     else:
         # The holder: leather sewn to the strap, as thick as the gap between back and bow, and wider than the wood, or the bow would hide it.
         # It turns with the bow when somebody sits down (`bowrest`, scene/figure.ts).
-        s.bones["bowrest"] = ("chest", at(grip))
+        s.bones["bowrest"] = (on, at(grip))
         loops, r, wide, reach, rivet = (-0.112, 0.112), 0.0255, 0.0125, 0.034, 0.0066
         lies_on = lambda q, k: at(q)[2] + 0.0125
         k, w = np.meshgrid(np.linspace(-0.158, 0.158, 17), np.linspace(-1, 1, 9), indexing="ij")

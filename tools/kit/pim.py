@@ -216,7 +216,7 @@ def cape(s):
     for u, v, w, h, c in ((0.778, 0.66, 0.026, 0.13, "#6d5a45"), (0.11, 0.55, 0.030, 0.13, "#4c4a5c")):
         box = [(u - w, v - h), (u + w * 0.9, v - h * 0.8), (u + w, v + h), (u - w * 0.8, v + h * 0.9)]
         relief.mended(p, box, c, ROPE, 0.62)
-    share = s.cloth_over(75)
+    share = s.cloth_over(92)
     ks = [int(np.argmin(np.abs(a % 360 - w))) for w in (135, 180, 225)]
     at_y = lambda col, y: np.array([np.interp(-y, -q[:, col, 1], q[:, col, j]) for j in range(3)])
     chains = [[at_y(c, y) for y in np.linspace(1.24, q[-1, c, 1] + 0.01, 4)] for c in ks]
@@ -237,7 +237,7 @@ def cape(s):
         out["chest"] = out.get("chest", 0) + (1 - behind) * (1 - over)
         return out
 
-    s.part.sheet(q, 0.006, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(INSIDE), closed=True)
+    s.part.sheet(q, 0.006, p, s.gives_way(near, 85, round_=(78, 112)), away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(INSIDE), closed=True)
 
 
 # --- jerkin, belt, rope --------------------------------------------------------------------------------------------------

@@ -237,6 +237,7 @@ def cape(s):
         low = 0.5 * smooth(1.15, 0.95, v[:, 1]) * (1 - w)  # the long back part goes half with the hips
         return {share: w * left, share.replace("left", "right"): w * ~left, "chest": 1 - w - low, "hips": low}
 
+    near = s.gives_way(near)
     s.part.sheet(q, 0.007, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(ROSE_DARK))
     border(s, q, (0, 1.2, -0.02), near, 0.026)
     fringe(s, q, (0, 1.2, -0.02), near, 0.046, 0.0105, [s.plain(WOOL), s.plain(WOOL_DARK)])

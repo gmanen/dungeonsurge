@@ -187,6 +187,11 @@ FROM, TO = 14, 238  # from his breastbone over the left shoulder to the right sh
 CAPE = ((30, 0.020, 0.10, 1, 6), (54, 0.026, 0.16, 1, -5), (82, 0.022, 0.30, 1, 6), (108, 0.030, 0.12, 1, 5), (134, 0.017, 0.22, 1, -6), (158, 0.021, 0.08, 1, 5), (184, 0.017, 0.26, 1, -5), (206, 0.024, 0.10, 1, 6), (226, 0.018, 0.05, 0.7, 4))
 
 
+def WAY(s):
+    """How the half cape behind his arms gives way, and what lies on it with it."""
+    return lambda hold: s.gives_way(hold, 90, bow=(0.06, 0.14))
+
+
 def cape(s):
     cols, rows = 75, 27
     a = np.linspace(FROM, TO, cols)
@@ -200,6 +205,8 @@ def cape(s):
         [[0.080, 0.070, 0.082], [0.118, 0.092, 0.102], [0.172, 0.118, 0.118], [0.216, 0.140, 0.132], [0.248, 0.170, 0.150], [0.268, 0.182, 0.168], [0.276, 0.184, 0.186], [0.264, 0.156, 0.194], [0.276, 0.160, 0.222], [0.290, 0.164, 0.262]],
     )(d)
     f = -pleats.dips(aa, tt, CAPE, 7.5)
+    # Room for his elbow, behind and at the side: he stands with that hand on his hip.
+    f = f + 0.032 * np.exp(-(((aa - 126) / 26) ** 2)) * smooth(0.12, 0.24, d) * smooth(0.46, 0.34, d)
     x, z = ring(aa * D, shape[..., 0] + f, shape[..., 1] + f, shape[..., 2] + f, 2.25)
     q = np.stack([x, 1.420 - d * pleats.hem(aa, 2.0, 0.018, CAPE), z - 0.012], -1)
     p = s.patch(1000, 620, GREEN)
@@ -230,7 +237,7 @@ def cape(s):
 
     def near(v):
         b = np.degrees(np.arctan2(v[:, 0], v[:, 2] + 0.012)) % 360
-        over = smooth(0.11, 0.20, v[:, 0]) * smooth(1.40, 1.30, v[:, 1]) * smooth(178, 132, b) * smooth(48, 84, b)
+        over = smooth(0.11, 0.20, v[:, 0]) * smooth(1.40, 1.30, v[:, 1]) * smooth(138, 100, b) * smooth(48, 84, b)
         behind = smooth(100, 135, b)
         out = {share: over}
         for name, w in hold(v).items():
@@ -238,7 +245,7 @@ def cape(s):
         out["chest"] = out.get("chest", 0) + (1 - behind) * (1 - over)
         return out
 
-    s.part.sheet(q, 0.007, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=lining)
+    s.part.sheet(q, 0.007, p, WAY(s)(near), away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=lining)
     # The collar: turned up behind, its points before the jaw.
     c = s.patch(900, 150, GREEN)
     weave(c, 31, 0.02)
@@ -256,10 +263,12 @@ def cape(s):
     m = (spots[0] + spots[1]) / 2 + [0, -0.020, 0.006]
     s.part.tube(spline([spots[0], m, spots[1]], 11), 0.0032, brass, "chest", sides=5)
     # What keeps it on: a strap from the right clasp under the right arm to the shoulder blade.
+    first = len(s.part.chunks)
     s.strap([(-22, 1.372), (-55, 1.300), (-90, 1.245), (-122, 1.285), (-140, 1.340)], 0.020, 0.004, 0.026, s.plain(STRAP), weights="chest", n=22)
     # The quiver's one strap, from his right hip over the breast to the left shoulder and down the back again.
     s.strap([(44, 1.375), (28, 1.300), (4, 1.205), (-32, 1.110), (-66, 1.055), (-92, 1.030)], 0.026, 0.005, 0.021, s.plain(HIDE), n=26)
     s.strap([(136, 1.360), (160, 1.290), (196, 1.190), (232, 1.095), (256, 1.040)], 0.026, 0.005, 0.026, s.plain(HIDE), n=20)
+    s.rides(first, WAY(s))
 
 
 # --- legs, small things ------------------------------------------------------------------------------------------
@@ -292,7 +301,7 @@ def outfit():
     sash(s)
     cape(s)
     quiver(s, HIDE, STRAP, "#c9a45a", GREEN_DARK, band=MUSTARD, belt=(WAIST - 0.050, WAIST + 0.042, 0.038), stand=(0.076, 0.108))  # short ones, clear of the wide sleeve
-    sling(s, 0.48, STRAP, HIDE, s.plain(BRASS, "metal"), MUSTARD)
+    sling(s, 0.48, STRAP, HIDE, s.plain(BRASS, "metal"), MUSTARD, gives=35)
     earring(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 

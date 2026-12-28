@@ -867,14 +867,17 @@ async function loadOne(
     height: number;
     /** What brings the arm from its rest to hanging down, for cloth made as it lies over a hanging arm. */
     over: Quaternion | null;
+    /** Cloth behind the arm: it gives way to an elbow that goes back, and to nothing else. */
+    behind: boolean;
     /** How far a skirt stands off the legs (radians): so far it sinks when somebody lies down. */
     flares: number;
   }> = [];
   vrm.scene.traverse((plate) => {
     const [, side, skirt, share] =
-      /^(left|right)(Front|Back|Over)?Follow(\d+)$/.exec(plate.name) ?? [];
+      /^(left|right)(Front|Back|Over|Behind)?Follow(\d+)$/.exec(plate.name) ?? [];
     if (!side) return;
-    const over = skirt === "Over";
+    const behind = skirt === "Behind";
+    const over = skirt === "Over" || behind;
     const leg = skirt && !over;
     const limb = humanoid.getRawBoneNode(`${side}Upper${leg ? "Leg" : "Arm"}` as VRMHumanBoneName);
     if (!limb) return;
@@ -888,9 +891,21 @@ async function loadOne(
       way: skirt === "Front" ? -1 : leg ? 1 : 0,
       height: plate.position.y,
       over: over ? RAISE[own] : null,
+      behind,
       flares: leg ? flareOf(drawn, plate, skirt === "Front" ? 1 : -1) : 0,
     });
   });
+  // A bow on the back goes with its holder, which gives way to the elbow with the cape under it.
+  const holds = vrm.scene.getObjectByName("bowrest")?.parent;
+  const keeper = plates.find((p) => p.plate === holds);
+  const bow = keeper && bones.get("bow");
+  const slung =
+    bow &&
+    keeper.plate
+      .getWorldPosition(new Vector3())
+      .sub(places.get("chest") as Vector3)
+      .multiplyScalar(scale);
+  const hung = bow?.position.clone();
   const lap = laps(vrm.scene, hips, (name) => humanoid.getRawBoneNode(name as VRMHumanBoneName));
   const lifted = new Quaternion();
   const seen = new Vector3();
@@ -948,8 +963,14 @@ async function loadOne(
       const up = probe.set(0, 1, 0).applyQuaternion(hips.quaternion).y;
       const face = probe.set(0, 0, 1).applyQuaternion(hips.quaternion).y;
       const lying = (1 - MathUtils.smoothstep(Math.abs(up), 0.2, 0.7)) * face;
-      for (const { plate, limb, hangs, share, way, height, over, flares } of plates) {
+      for (const { plate, limb, hangs, share, way, height, over, behind, flares } of plates) {
         const turned = over ? lifted.multiplyQuaternions(limb.quaternion, over) : limb.quaternion;
+        if (behind) {
+          // How far back the elbow is, on the way round the shoulder.
+          const back = Math.max(0, -probe.set(0, -1, 0).applyQuaternion(turned).z);
+          plate.quaternion.setFromAxisAngle(ACROSS, share * Math.asin(Math.min(1, back)));
+          continue;
+        }
         // The half of a skirt that a thigh moves away from hangs down. The other
         // lies on the thigh of somebody who sits, a little over the hip.
         const away = way * turned.x < 0;
@@ -964,6 +985,10 @@ async function loadOne(
             sinks.setFromAxisAngle(ACROSS, -way * flares * Math.abs(lying)),
           );
         plate.position.y = height + 0.02 * sat;
+      }
+      if (keeper && bow && slung && hung) {
+        bow.quaternion.copy(keeper.plate.quaternion);
+        bow.position.copy(hung).sub(slung).applyQuaternion(bow.quaternion).add(slung);
       }
       let seated: Parameters<NonNullable<typeof lap>> | null = null;
       if (lap || train || poncho) {
