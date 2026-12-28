@@ -263,5 +263,9 @@ describe("pages that open in the town", () => {
     const near = hand.board("adventurers", city.start)!;
     expect(city.background.some(({ at }) => at === near.at)).toBe(true);
     expect(hand.board("blacksmiths", city.start)!.at).not.toBe(near.at);
+    // A tap on its face is seen as one on it, not on the ground behind it.
+    const seen = tappable(city).find(({ at }) => at === near.at)!;
+    const behind: Spot = [near.at[0], near.at[1] + 2];
+    expect(hand.tapped(behind, seen, [])).toEqual(near.what);
   });
 });
