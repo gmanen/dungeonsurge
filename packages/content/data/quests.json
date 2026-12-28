@@ -96,7 +96,7 @@
       "guild": "adventurers",
       "titles": ["Locate {some}", "Behind the wall"],
       "texts": [
-        "The outside of the halls is longer than the inside. Somebody walled something off. Look for draughts and loose stones, and locate {some}."
+        "The outside of the halls is longer than the inside. There are ways in between that are on no map. Look for draughts and loose stones, and locate {some}."
       ],
       "task": "Locate {some}",
       "goal": {
