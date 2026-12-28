@@ -12,6 +12,7 @@ export const StanceSchema = z.enum([
   "shy",
   "serving",
   "ready",
+  "sly",
 ]);
 export type StanceId = z.infer<typeof StanceSchema>;
 
