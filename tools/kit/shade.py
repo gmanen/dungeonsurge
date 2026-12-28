@@ -327,7 +327,7 @@ def mantle(s):
             relief.strapped(p, [(0.955, 1.0)], WOOL_DARK, 0.8)
             stitches(p, [(0.02, 0.935), (0.5, 0.935), (0.98, 0.935)], "#6f6f7a", 0.0030, 66)
             relief.darned(p, (0.60, 0.72), (0.635, 0.88), "#8c8c96", 6, 0.012, 0.0036)
-        s.part.sheet(q, 0.006, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(WOOL_DARK))
+        s.part.sheet(q, 0.006, p, s.gives_way(near), away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(WOOL_DARK))
     # What keeps it on: a strap from its front edge under the left arm to its edge behind.
     way = spline(np.array(STRAP) * [1 / 60, 8], 44) / [1 / 60, 8]
     # Under the arm it sinks into the cloth, or it would lie over the sleeve.

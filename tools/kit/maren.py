@@ -309,6 +309,11 @@ def sleeves(s):
     s.part.mirror(m)
 
 
+def WAY(s):
+    """How the shawl behind her arms gives way, and what lies on it with it: softly, or the strap would break where it begins."""
+    return lambda hold: s.gives_way(hold, 80, wide=(0.0, 0.17), high=(1.42, 1.13), round_=(80, 125))
+
+
 def wrapped(s):
     """The shawl: what lies over the shoulders, and its two broad ends, crossed over the breast and knotted behind."""
     q = shawl()
@@ -325,6 +330,7 @@ def wrapped(s):
         return {"chest": 1 - k, share: k * left, share.replace("left", "right"): k * ~left}
 
     first = len(s.part.chunks)
+    hold = WAY(s)(hold)
     s.part.sheet(q, 0.010, p, hold, away=middle_of(q), lining_patch=s.plain(SHAWL_DARK), closed=True)
     ease(s, first, 0.06)
     # A fringe all round its hem: knots of wool, no two as long.
@@ -361,7 +367,7 @@ def wrapped(s):
         roll = 0.26 + 0.24 * np.abs(np.sin((x[None] * 1.5 + 0.35 * np.sin(5 * s_)[:, None] + 0.2 * m) * math.pi)) ** 0.8
         g = path[:, None] + side[:, None] * (x[None] * w[:, None])[..., None] + out[:, None] * (y[None] * roll * w[:, None])[..., None]
         u = np.where(b <= math.pi, (1 - np.cos(b)) / 2, (1 + np.cos(b - math.pi)) / 2)
-        s.part.grid(g, c, trunk, away=path)
+        s.part.grid(g, c, WAY(s)(trunk), away=path)
         chunk = s.part.chunks[-1]
         chunk[2] = (c, np.stack([np.tile(u, 48), chunk[2][1][:, 1]], 1))
         ease(s, len(s.part.chunks) - 1, 0.05)
@@ -493,6 +499,7 @@ def outfit():
     strap = len(s.part.chunks)
     guige(s, BELT, BOOT, s.plain("#8d99a3", "metal"), "#b9925c")
     pressed(s, wool, strap)
+    s.rides(strap, WAY(s))
     s.bones["cloaked"] = ("chest", (0, 1.25, -0.27))  # a shield hangs clear of the knot
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 

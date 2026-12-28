@@ -174,7 +174,7 @@ def cape(s):
     p.rect(0, 0, 0.018, 1, LINEN).rect(0.982, 0, 1, 1, LINEN)
     stitches(p, [(0.02, 0.945), (0.5, 0.945), (0.98, 0.945)], BLUE_DARK, 0.0030, 90)
     relief.darned(p, (0.300, 0.62), (0.318, 0.80), HORN, 6, 0.008, 0.0024)
-    s.part.sheet(q, 0.006, p, near, away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(BLUE_DARK))
+    s.part.sheet(q, 0.006, p, s.gives_way(near), away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(BLUE_DARK))
     # Two horn buttons and the cord between them hold it.
     ends = [q[4, 1], q[4, -2]]
     f_ = np.eye(3)

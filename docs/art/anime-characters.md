@@ -689,6 +689,13 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
 
 - **An arm under a cape is thin.** The sleeve there is drawn close to the arm, and
   the cape goes `cloth_over(75)` of the way with it; a full sleeve comes through.
+- Behind the arm a cape needs `gives_way` as well. `cloth_over` moves only what lies on the arm, so the elbow came
+  through the cloth behind it at every step of a run, and with a hand on the hip. What lies on such cloth has to go
+  with it: a strap takes the same weights (`rides`), the stiff holder of a bow moves as one piece and takes the bow
+  along (`gives` of `sling`). A strap bends sharply where the cloth begins to give way, so let that begin softly there.
+  Cloth that reaches far below the elbow gives way less towards its hem (`hem`), or it stands out like a wing.
+  Long capes on chains (Corvin's feathers) stand out like a tent with it: leave them.
+- Look at such a cape at six moments of the run, three of a blow, sitting on the floor and on a bench, from both sides.
 - **A cape on one shoulder** is a ring cut short: over the arm it follows the arm,
   behind it swings on three chains, and a strap under the other arm holds it.
 - **A sash's ends hang from the hips,** not from the thigh, or they fly forward

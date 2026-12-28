@@ -202,6 +202,11 @@ def covers(p):
     return smooth(28, 74, a) * smooth(178, 100, a) * smooth(0.085, 0.165, np.abs(p[:, 0])) * (1 - points)
 
 
+def WAY(s):
+    """How the poncho behind her arms gives way, and what lies on it with it."""
+    return lambda hold: s.gives_way(hold, 95, bow=(0.06, 0.14), takes=0.6, hem=(0.78, 1.08, 0.3))
+
+
 def cape(s):
     q, fell = poncho()
     # Clear of the belt, before and behind.
@@ -258,7 +263,7 @@ def cape(s):
         return {b: w / total for b, w in out.items()}
 
     first = len(s.part.chunks)
-    s.part.sheet(q, 0.008, p, near, away=middle_of(q), lining_patch=s.plain("#6e4231"), closed=True)
+    s.part.sheet(q, 0.008, p, WAY(s)(near), away=middle_of(q), lining_patch=s.plain("#6e4231"), closed=True)
     # Light has to see the folds, so their directions are hardly evened out.
     ease(s, first, 0.06)
     return q
@@ -445,7 +450,7 @@ def outfit():
     del s.part.chunks[first + (len(s.part.chunks) - first) // 2 :]
     quiver(s, out=0.076)
     cape(s)
-    sling(s, 0.68, HIDE, "#3c2a20", s.plain(IRON, "metal"), "#c9b48c")
+    sling(s, 0.68, HIDE, "#3c2a20", s.plain(IRON, "metal"), "#c9b48c", gives=35)
     cowl(s)
     hat(s)
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
