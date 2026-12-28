@@ -117,6 +117,15 @@ export class Hand {
     return offer && this.does(offer);
   }
 
+  /** The nearest of a guild's quest boards, and where it stands. */
+  board(guild: string, from: Spot): { at: Spot; what: Usable } | null {
+    const offer = this.best(
+      this.company.offers.filter(({ opens }) => opens?.panel === "quests" && opens.guild === guild),
+      from,
+    );
+    return offer && { at: offer.thing.at, what: this.does(offer) };
+  }
+
   /** Whether a thing is there to be used. */
   has = ({ at }: Place): boolean => this.company.offers.some(({ thing }) => thing.at === at);
 
@@ -142,7 +151,7 @@ export class Hand {
   }
 
   private does(offer: Offer): Usable {
-    const opens = this.opens ? this.town.things[offer.thing.id]?.opens : undefined;
+    const opens = this.opens ? offer.opens : undefined;
     return { kind: "offer", offer, label: opens?.label ?? offer.label, opens };
   }
   private greets(who: string): Usable {

@@ -3,7 +3,7 @@
  * they like on the way, and once the first stands about they find something to do nearby: the dungeon's roaming
  * (`roam` in rules.json, idles, interests, habits), on open ground instead of hexes. Pure: no three.js, no page.
  */
-import type { CharacterBuild, Content, Town } from "@dungeonsurge/content";
+import type { CharacterBuild, Content, Opens, Town } from "@dungeonsurge/content";
 import type { Rng } from "@dungeonsurge/core";
 import type { Passer } from "./folk.ts";
 import {
@@ -67,16 +67,18 @@ export interface Offer {
   lines: readonly string[];
   interests: readonly string[];
   habits: readonly string[];
+  /** The page that using it opens. */
+  opens?: Opens | undefined;
 }
 
 /** All that the town's things offer (`things` in city.json), wherever one of them stands. */
 export function offersOf(town: Town, built: ReadonlySet<string>, idles: readonly Idle[]): Offer[] {
   const { model, at } = town.entrance;
-  const things: Place[] = [
+  const things: Array<Place & { opens?: Opens | undefined }> = [
     { id: model, at, turn: 0 },
     ...town.buildings,
     ...town.stalls,
-    ...[...town.props, ...town.background].map((p) => ({ id: p.model, at: p.at, turn: p.turn })),
+    ...[...town.props, ...town.background].map((p) => ({ ...p, id: p.model })),
   ];
   return things.flatMap((thing) => {
     const {
@@ -108,6 +110,7 @@ export function offersOf(town: Town, built: ReadonlySet<string>, idles: readonly
           lines: town.things[id]?.lines ?? [],
           interests: offer.interests ?? [],
           habits: offer.habits ?? [],
+          opens: thing.opens ?? town.things[id]?.opens,
         },
       ];
     });

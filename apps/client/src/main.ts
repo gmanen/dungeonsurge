@@ -55,9 +55,12 @@ import { openEditor } from "./editor/screen.ts";
 import { DESK_FILES } from "./guild/desk.ts";
 import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
+import { questBoard } from "./quests/board.ts";
+import { atBoard, type Deed } from "./quests/desk.ts";
 import { questLines } from "./quests/lines.ts";
 import { loadStory, newStory, saveStory, signFor, storyAfter, type Story } from "./story.ts";
 import { openTownScreen, type TownScreen } from "./town/screen.ts";
+import { openSheet } from "./town/sheet.ts";
 import { openTrade } from "./town/trade.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
@@ -330,6 +333,30 @@ async function boot(
     townScreen?.dress(party);
   }
 
+  /** A guild's quest board, near to. What is done there is so at once. */
+  function openBoard(host: HTMLElement, guild: string, onClose: () => void): { close(): void } {
+    const sheet = openSheet(host, { title: "Quest board", onClose });
+    const does = (deed: Deed) => (quest: string) => {
+      const { story: next, ok, text } = atBoard(content, story!, deed, quest);
+      if (ok) {
+        story = next;
+        traded(next);
+      }
+      return { ok, text };
+    };
+    sheet.body.append(
+      questBoard({
+        content,
+        guild,
+        state: () => ({ log: story!.quests, store: story!.store }),
+        onTake: does("take"),
+        onDrop: does("drop"),
+        onHandIn: does("handIn"),
+      }),
+    );
+    return sheet;
+  }
+
   /** The city, for the party of the setup. */
   async function showCity(light = "", from?: string): Promise<void> {
     inNoHurry(false);
@@ -351,9 +378,8 @@ async function boot(
         onBuild: story ? learned : undefined,
         onOpen: story
           ? (page, host, done, face) =>
-              // The quest boards have no page yet.
               page.panel === "quests"
-                ? null
+                ? openBoard(host, page.guild, done)
                 : openTrade(host, {
                     content,
                     page,
@@ -363,7 +389,7 @@ async function boot(
                     onClose: done,
                   })
           : undefined,
-        sign: story ? signFor(content, story) : null,
+        sign: () => story && signFor(content, story),
         onDungeon: () => {
           townScreen = null;
           void startRun();

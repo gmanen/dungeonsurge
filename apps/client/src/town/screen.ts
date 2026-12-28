@@ -67,6 +67,12 @@ export interface TownScreen {
 /** What can lie open over the city. */
 export type TownPage = Opens | { panel: "store" };
 
+/** A sign that points somewhere: to a guild's quest board, or without one to the dungeon's door. */
+export interface TownSign {
+  text: string;
+  board?: string;
+}
+
 export interface TownScreenOptions {
   content: Content;
   root: HTMLElement;
@@ -91,8 +97,8 @@ export interface TownScreenOptions {
         face: (member: number) => Node | null,
       ) => { close(): void } | null)
     | undefined;
-  /** What the sign says that points to the dungeon's door; none without it. */
-  sign?: string | null | undefined;
+  /** The sign for whoever is to go somewhere now; none without it. */
+  sign?: (() => TownSign | null) | undefined;
   onDungeon(): void;
   onBack(): void;
 }
@@ -111,6 +117,9 @@ const distance = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[
 const BESIDE = 3;
 /** Milliseconds of a frame for finding out where one can walk, until that is known. */
 const FINDS_OUT = 3;
+/** So near to a quest board nobody needs a sign to it, and so much higher up in the picture is its upper edge. */
+const AT_BOARD = 4;
+const BOARD_TALL = 3;
 /** Seconds between two looks at where the panels lie. */
 const MEASURED = 0.5;
 /** The nearest to a place of all that `is` true for. */
@@ -208,6 +217,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   );
   /** Where the dungeon is, for whoever has yet to find it: a tap walks there. */
   const arrow = h("i", { class: "town-arrow", attrs: { "aria-hidden": "true" } });
+  const signText = h("span");
   const sign = h(
     "button",
     {
@@ -216,29 +226,45 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       title: "The way there",
       on: {
         click: () => {
-          hand.stop();
-          goTo(clear(town, built, town.entrance.at));
+          const board = signBoard();
+          if (board) use(board.what);
+          else {
+            hand.stop();
+            goTo(clear(town, built, town.entrance.at));
+          }
           sign.blur();
         },
       },
     },
-    options.sign,
+    signText,
     arrow,
   );
+  let pointing: TownSign | null = null;
+  const signBoard = (): ReturnType<Hand["board"]> =>
+    pointing?.board && party[0] ? hand.board(pointing.board, party[0].at) : null;
   /** Measuring the page is slow, and its panels hardly change. */
   let panels: Box[] = [];
   let signSize = { width: 0, height: 0 };
   let measured = -Infinity;
   function showSign(): void {
-    sign.hidden = !options.sign || card !== null || out !== null || !down.hidden;
-    if (sign.hidden) return;
+    pointing = options.sign?.() ?? null;
+    const board = signBoard();
+    const goal = board?.at ?? town.entrance.at;
+    const there = board ? distance(goal, party[0]!.at) < AT_BOARD : !down.hidden;
+    sign.hidden = !pointing || card !== null || out !== null || there;
+    if (sign.hidden || !pointing) return;
+    if (signText.textContent !== pointing.text) {
+      signText.textContent = pointing.text;
+      measured = -Infinity;
+    }
     const screen = host.getBoundingClientRect();
     if (time - measured > MEASURED) {
       measured = time;
       panels = panelsOver(element);
       signSize = { width: sign.offsetWidth, height: sign.offsetHeight };
     }
-    const door = renderer.pagePoint(point(town.entrance.at));
+    // Over a board, not on it.
+    const door = renderer.pagePoint(point(board ? [goal[0], goal[1] + BOARD_TALL] : goal));
     const { at, angle } = signTo(
       { x: door.x - screen.left, y: door.y - screen.top },
       signSize,

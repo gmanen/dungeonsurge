@@ -242,4 +242,26 @@ describe("pages that open in the town", () => {
     expect(what.label).toBe("Say hello");
     expect(hand.takePage()).toBeNull();
   });
+
+  it("every guild has a quest board, and using one opens its notices, once", () => {
+    for (const { id: guild } of content.guilds) {
+      const [start] = gather(city, all, city.start, 1);
+      const company = new Company(settled(city), all, ground, content, [start!], [], createRng(1));
+      const hand = new Hand(city, all, company, true);
+      const { what } = hand.board(guild, city.start)!;
+      const at = hand.use(what, start!, []);
+      let first = { ...start!, at };
+      for (let i = 0; i < 200 && !hand.line; i++) first = hand.step(first, [], true, STEP) ?? first;
+      expect(hand.takePage()).toMatchObject({ panel: "quests", guild });
+      expect(hand.takePage()).toBeNull();
+    }
+  });
+
+  it("the board in the square is the adventurers', though its kind is the blacksmiths'", () => {
+    const company = new Company(settled(city), all, ground, content, [], [], createRng(1));
+    const hand = new Hand(city, all, company, true);
+    const near = hand.board("adventurers", city.start)!;
+    expect(city.background.some(({ at }) => at === near.at)).toBe(true);
+    expect(hand.board("blacksmiths", city.start)!.at).not.toBe(near.at);
+  });
 });

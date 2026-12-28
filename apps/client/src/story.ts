@@ -29,8 +29,10 @@ import {
   type RunSummary,
   withoutPacked,
 } from "@dungeonsurge/core";
+import { questLine } from "./quests/lines.ts";
 import { keptBuilds } from "./run/keep.ts";
 import type { StorageLike } from "./setup/library.ts";
+import type { TownSign } from "./town/screen.ts";
 
 export interface Story {
   party: CharacterBuild[];
@@ -58,13 +60,22 @@ export const newStory = (content: Content, build: CharacterBuild, seed: number):
 });
 
 /**
- * What the sign in the city says that leads to the dungeon's door; null when nobody needs it: only
- * newcomers do, until their first run is done, and whoever has yet to see where the door leads now.
+ * Where the sign in the city leads: a newcomer to the first quest, then through the dungeon's door until
+ * the first run is done; whoever has done what a guild asked for, back to its board; and once to the door
+ * when it leads somewhere new. Null when nobody needs it.
  */
-export function signFor(content: Content, story: Story): string | null {
+export function signFor(content: Content, story: Story): TownSign | null {
+  const { boards, taken, begun } = story.quests;
+  const guildOf = (quest: Quest) => questWords(content, quest)?.guild;
+  const done = taken.find((q) => questLine(content, q, { store: story.store })?.done);
+  const handsIn = done && guildOf(done);
+  if (handsIn) return { text: "Hand in your quest", board: handsIn };
+  const first = begun ? undefined : Object.values(boards).flat()[0];
+  const asks = first && guildOf(first);
+  if (asks && !story.entered) return { text: "Quest board", board: asks };
   const there = indexContent(content).territories.get(story.territory);
-  if (there?.newcomers) return "The dungeon";
-  return story.entered ? null : (there?.name ?? null);
+  if (there?.newcomers) return { text: "The dungeon" };
+  return story.entered || !there ? null : { text: there.name };
 }
 
 /** What the people met gave is theirs again; what `before` had in its place is back in hand. */

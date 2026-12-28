@@ -18,6 +18,7 @@ import { the } from "../src/run/log.ts";
 import { createLessons, lessonText } from "../src/run/lessons.ts";
 import { exploreHint } from "../src/run/text.ts";
 import type { StorageLike } from "../src/setup/library.ts";
+import { atBoard } from "../src/quests/desk.ts";
 import { loadStory, newStory, saveStory, signFor, STORY_KEY, storyAfter } from "../src/story.ts";
 
 const content = loadContent();
@@ -38,14 +39,24 @@ describe("the story from the guild's desk on", () => {
     expect(content.territories.find((t) => t.id === begun.territory)?.newcomers).toBe(true);
   });
 
-  it("a sign leads to the dungeon until the first run is done, and once when the door leads on", () => {
-    expect(signFor(content, begun)).toBe("The dungeon");
+  it("a sign leads to the first quest, to the dungeon until that is done, and back to the board", () => {
+    expect(signFor(content, begun)).toEqual({ text: "Quest board", board: "adventurers" });
+    const first = begun.quests.boards["adventurers"]![0]!;
+    const took = atBoard(content, begun, "take", first.id).story;
+    expect(signFor(content, took)).toEqual({ text: "The dungeon" });
+    const done = storyAfter(content, took, state, summaryOf(state));
+    expect(signFor(content, done)).toEqual({ text: "Hand in your quest", board: "adventurers" });
+    const paid = atBoard(content, done, "handIn", first.id).story;
+    expect(signFor(content, paid)).toEqual({ text: "Market cellars" });
+  });
+
+  it("a sign leads whoever went down without a quest to the door, and once when it leads on", () => {
     const fell = storyAfter(content, begun, state, {
       ...runSummary(content, state),
       complete: false,
     });
-    expect(signFor(content, fell)).toBe("The dungeon");
-    expect(signFor(content, after)).toBe("Market cellars");
+    expect(signFor(content, fell)).toEqual({ text: "The dungeon" });
+    expect(signFor(content, after)).toEqual({ text: "Market cellars" });
     const storage = box();
     saveStory(storage, { ...after, entered: true });
     expect(signFor(content, loadStory(content, storage)!)).toBeNull();
