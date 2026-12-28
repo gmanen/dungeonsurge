@@ -41,6 +41,14 @@ const PLACES = {
     palm: [-0.7, -0.5, -0.5],
     open: 0.25,
   },
+  /** The palm on the hip, the fingers ahead, the elbow out. */
+  waist: {
+    at: [0.232, 0.13, -0.02],
+    elbow: [1, 0.15, -0.55],
+    fingers: [-0.34, -0.36, 0.87],
+    palm: [-0.92, -0.05, -0.38],
+    open: 0.62,
+  },
   /** A thumb behind the belt, the fingers hanging before it. */
   belt: {
     at: [0.17, 0.13, 0.15],
@@ -198,6 +206,20 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     R: "loose",
     bare: "loose",
     torch: carried([0.23, 0.17, 0.34], [0.08, 0.85, 0.5]),
+  },
+  /** Up to something: one hip far out with a hand on it, the head on one side, the other hand never far from the blade. */
+  sly: {
+    on: "R",
+    foot: [0.19, 0.16, 0.6],
+    sink: 0.17,
+    turn: -0.12,
+    back: -0.05,
+    head: [0.04, 0.12, 0.15],
+    eyes: [0.55, 1.4],
+    L: "hilt",
+    R: "waist",
+    bare: "belt",
+    torch: carried([0.33, 0.22, 0.26], [0.34, 1, 0.16]),
   },
   weary: {
     on: "L",
