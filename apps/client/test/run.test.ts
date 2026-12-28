@@ -69,9 +69,8 @@ import {
   hpText,
   inRoom,
   packLocked,
-  lookOffer,
   propOffers,
-  tapCommand,
+  tapped,
   whereText,
 } from "../src/run/status.ts";
 import { clockText, escapeHint, itemLabel, legsPolyline, legsText } from "../src/run/text.ts";
@@ -191,7 +190,6 @@ function fixture(): RunState {
     ambientAt: {},
     roam: {},
     touched: {},
-    looked: {},
     complete: false,
     outcome: null,
   };
@@ -501,7 +499,6 @@ const CONTRACT: Record<RunEvent["type"], true> = {
   xpGained: true,
   ambient: true,
   lootFound: true,
-  lookedAt: true,
   propUsed: true,
   supplyUsed: true,
   healed: true,
@@ -538,7 +535,6 @@ describe("the run log", () => {
       materials: { [material]: 2 },
       supplies: {},
     },
-    { type: "lookedAt", prop: "p-plain", action: null, line: "Tall." },
     { type: "propUsed", prop: "p-chest" },
     { type: "supplyUsed", supply, left: 1 },
     { type: "healed", member: 0, amount: 10, hp: 30 },
@@ -689,69 +685,19 @@ describe("the panels' text", () => {
     expect(propOffers(content, far)).toEqual([]);
   });
 
-  describe("things to look at", () => {
-    const CURIO = propOf((p) => !!(!p.chest && !p.warm && p.interests?.length && p.blocksMove));
-    const LOOSE = propOf((p) => !!(!p.chest && !p.warm && p.interests?.length && !p.blocksMove));
-    const FIRE = propOf((p) => Boolean(p.warm && !p.camp));
-    /** The leader in the middle of these, looking east. */
-    function among(...things: Array<[id: string, prop: string, at: Hex]>): RunState {
+  it("a tap opens a chest, only walks up to a camp, and passes over what is there to be seen", () => {
+    const tap = (prop: string, used = false) =>
+      tapped(content, { id: "it", prop, hex: hex(1, 0), used });
+    expect(tap(CHEST)).toEqual({ command: { type: "useProp", prop: "it" } });
+    expect(tap(CAMP)).toEqual({ command: null });
+    expect(tap(CHEST, true)).toBeNull();
+    for (const prop of content.props.filter((p) => !p.chest && !p.camp)) {
+      expect(tap(prop.id), prop.id).toBeNull();
       const state = fixture();
-      state.map.props = things.map(([id, prop, at]) => ({ id, prop, hex: at }));
-      state.party[0] = { ...state.party[0]!, pos: hexToWorld(hex(0, 0)), angle: 0 };
-      return state;
+      state.map.props = [{ id: "it", prop: prop.id, hex: hex(1, 0) }];
+      state.party[1] = { ...state.party[1]!, hp: 1 };
+      expect(propOffers(content, state), prop.id).toEqual([]);
     }
-    const name = (id: string) => index.props.get(id)?.name;
-
-    it("offers what the leader faces first, then what it has not looked at yet", () => {
-      const state = among(["behind", CURIO, hex(-1, 0)], ["ahead", LOOSE, hex(1, 0)]);
-      expect(lookOffer(content, state)).toMatchObject({
-        prop: "ahead",
-        label: `Look at the ${name(LOOSE)}`,
-        command: { type: "lookAt", prop: "ahead" },
-      });
-      expect(lookOffer(content, { ...state, looked: { ahead: 1 } })?.prop).toBe("behind");
-    });
-
-    it("offers a fire beside the leader for its hands, and not again while they get warm", () => {
-      const state = among(["fire", FIRE, hex(1, 0)]);
-      expect(lookOffer(content, state)?.label).toBe("Warm your hands");
-      const result = applyRunCommand(content, state, { type: "lookAt", prop: "fire" });
-      if (!result.ok) throw new Error(result.error);
-      expect(lookOffer(content, { ...result.state, time: 60 })).toBeNull();
-    });
-
-    it("offers nothing in a fight, nor while the leader is busy, nor from afar", () => {
-      const state = among(["it", CURIO, hex(1, 0)]);
-      expect(lookOffer(content, { ...state, fight: {} as LocalFight })).toBeNull();
-      const result = applyRunCommand(content, state, { type: "lookAt", prop: "it" });
-      if (!result.ok) throw new Error(result.error);
-      expect(lookOffer(content, result.state)).toBeNull();
-      expect(lookOffer(content, among(["it", CURIO, hex(2, 0)]))).toBeNull();
-    });
-
-    it("a tap opens a chest and looks at a thing, but never takes a camp's only rest", () => {
-      const state = among(
-        ["it", CURIO, hex(3, 0)],
-        ["chest", CHEST, hex(2, 0)],
-        ["camp", CAMP, hex(0, 2)],
-      );
-      const tap = (id: string, s = state) =>
-        tapCommand(
-          content,
-          s,
-          s.map.props.find((p) => p.id === id)!,
-        );
-      expect(tap("it")).toEqual({ type: "lookAt", prop: "it" });
-      expect(tap("chest")).toEqual({ type: "useProp", prop: "chest" });
-      expect(tap("camp")?.type).not.toBe("useProp");
-    });
-
-    it("a tap on what one can walk over looks at it once, then walks there", () => {
-      const state = among(["it", LOOSE, hex(3, 0)]);
-      const tap = (s: RunState) => tapCommand(content, s, s.map.props[0]!);
-      expect(tap(state)?.type).toBe("lookAt");
-      expect(tap({ ...state, looked: { it: 1 } })).toBeNull();
-    });
   });
 });
 

@@ -404,12 +404,12 @@ Leather Cap is Common, so it carries no affix, not 1.").
   loot table once (`propUsed`, `lootFound`); a `camp` gives one free rest
   worth the first rest supply's (refused when everyone standing is at full
   health). Anything else: "There is nothing to do with the bookcase."
-- **`lookAt`** (`look.ts`), the leader within one hex of a prop with
-  `interests` or a fire (beside a fire, not in it): it turns to it and warms
-  its hands, or does what the first interest says: `look` (an idle, until it
-  walks on), else `action` once. `lookedAt` tells the next of the prop's
-  `lines`, or its description; `RunState.looked` counts. It gives nothing and
-  rolls no dice. Walking on or a fight ends it (`roam[0]`).
+  Which props those are is the list `GAMEPLAY` beside `PropSchema` (D38): a
+  prop with one of its fields is there for the player, any other is there to
+  be seen, and in the dungeon only companions toy with it. A prop with
+  something new to do gets a field in the schema, its name in `GAMEPLAY`, its
+  words in `propOffers` and its rule in `useProp`. A chest may have
+  `interests` too, so that companions notice it.
 - **`useSupply`**: `heal` gives one member `hpShare` of max HP (rounded up),
   or stands a downed one up with it; `rest` gives every standing member
   `hpShare` and runs `minutes.rest`; `survey` draws the room the leader
@@ -988,11 +988,10 @@ the client needs to know something about the rules, add a query to `core`.
     (`whereText`, "A corridor" between rooms), the log, pause, and "Leave the
     dungeon". "Abandon run" and the seed are in the pause panel.
     Props next to the leader offer a button (`propOffers`: "Open the
-    chest", "Rest at the old campfire") that sends `useProp`. Whoever stands
-    still is also offered one thing to look at or a fire (`lookOffer`: least
-    looked at, then nearest and ahead). E takes the first button. A tap on a
-    thing (`tapCommand`) walks up to it and uses it, but never takes a camp's
-    only rest. The auto-map
+    chest", "Rest at the old campfire") that sends `useProp`. E takes the first
+    button. A tap on a chest walks up to it and opens it (`tapped`); a tap on
+    a camp only walks up, as it has one rest. Props that are there to be seen
+    offer nothing. The auto-map
     (`run/minimap.ts`) draws explored floor, brighter where seen.
   - _What happens on the way._ One thing to read at a time: the name of a room
     waits for a banner, companions wait for both and for what was found, and
