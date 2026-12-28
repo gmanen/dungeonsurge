@@ -4,15 +4,10 @@
  * cannot be used now. Pure. The core still accepts or refuses every
  * command; these only pick what the screen offers.
  */
-import { indexContent, type Content } from "@dungeonsurge/content";
+import { indexContent, isGameplay, type Content } from "@dungeonsurge/content";
 import {
   hexDistance,
   hexKey,
-  hexToWorld,
-  idleOf,
-  inReach,
-  isLooking,
-  lookFor,
   memberMaxHp,
   worldToHex,
   type HexKey,
@@ -60,7 +55,7 @@ export function packLocked(state: RunState): string | null {
   return null;
 }
 
-/** A prop next to the leader that can be used: a chest to open, a camp to rest at, something to look at. */
+/** A prop next to the leader that can be used: a chest to open, a camp to rest at. */
 export interface PropOffer {
   prop: string;
   label: string;
@@ -106,59 +101,17 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
     });
 }
 
-/** What lies before the leader counts as so much nearer than what lies behind it (hexes). */
-const AHEAD = 0.35;
-
 /**
- * What the leader may look at where it stands, or the fire it may warm its hands at: what it has looked at least
- * often, then the nearest, what it faces first. Null while it is still busy with the last thing.
+ * What a tap on a prop means: walk up to it and send `command`, or only walk up, for what asks for a second thought (a
+ * camp has one rest). Null: the ground is meant, for there is nothing the player may do with it.
  */
-export function lookOffer(content: Content, state: RunState): PropOffer | null {
-  const leader = state.party[0];
-  if (!leader || state.fight !== null || state.outcome !== null || isLooking(state)) return null;
-  const warming = idleOf(state, 0) !== null ? state.roam[0]?.prop : null;
-  const cost = ({ hex }: PlacedProp): number => {
-    const at = hexToWorld(hex);
-    const [x, y] = [at.x - leader.pos.x, at.y - leader.pos.y];
-    const far = Math.hypot(x, y);
-    const ahead = far > 0 ? (x * Math.cos(leader.angle) + y * Math.sin(leader.angle)) / far : 0;
-    return far - AHEAD * ahead;
-  };
-  const times = ({ id }: PlacedProp): number => state.looked[id] ?? 0;
-  const [best] = state.map.props
-    .filter((placed) => {
-      const what = lookFor(content, placed);
-      return what && inReach(content, state, placed) && !(what === "warm" && placed.id === warming);
-    })
-    .sort((a, b) => times(a) - times(b) || cost(a) - cost(b) || a.id.localeCompare(b.id));
-  return best ? offerToLook(content, best) : null;
-}
-
-function offerToLook(content: Content, placed: PlacedProp): PropOffer | null {
-  const prop = indexContent(content).props.get(placed.prop);
-  const what = lookFor(content, placed);
-  if (!prop || !what) return null;
-  return {
-    prop: placed.id,
-    label: what === "warm" ? "Warm your hands" : `Look at the ${prop.name}`,
-    title: prop.name,
-    command: { type: "lookAt", prop: placed.id },
-  };
-}
-
-/**
- * What a tap on a prop asks for once the leader stands beside it; null when the ground is meant. A camp's one rest is
- * never taken by a tap, and what one can walk over is looked at once: from then on a tap walks there.
- */
-export function tapCommand(
+export function tapped(
   content: Content,
-  state: RunState,
   placed: PlacedProp,
-): RunCommand | null {
+): { command: RunCommand | null } | null {
   const prop = indexContent(content).props.get(placed.prop);
-  if (prop?.chest) return placed.used ? null : { type: "useProp", prop: placed.id };
-  if (prop && !prop.blocksMove && !prop.warm && state.looked[placed.id]) return null;
-  return offerToLook(content, placed)?.command ?? null;
+  if (!prop || !isGameplay(prop) || placed.used) return null;
+  return { command: prop.camp ? null : { type: "useProp", prop: placed.id } };
 }
 
 /**

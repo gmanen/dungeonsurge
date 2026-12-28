@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rawContent, validateContent } from "../src/index.ts";
+import { isGameplay, rawContent, validateContent } from "../src/index.ts";
 import { buildHolder } from "../src/jobs.ts";
 import { issuesFor } from "./helpers.ts";
 
@@ -320,14 +320,13 @@ describe("interests", () => {
   });
 });
 
-describe("what the player looks at", () => {
-  it("the player's character does something there that exists", () => {
-    fires((d) => (d.interests[0].look = "juggle"), 'unknown idle "juggle"');
-  });
+describe("what the player may use", () => {
+  const prop = (id: string) => byId((rawContent as any).props, id);
 
-  it("only what one can look at has lines", () => {
-    fires((d) => (byId(d.props, "pillar").lines = ["Tall."]), "nobody looks at it");
-    fires((d) => (byId(d.props, "chest").lines = ["Full?"]), "nobody looks at it");
+  it("is what does something for the party, not what companions toy with", () => {
+    for (const id of ["chest", "campfire"]) expect(isGameplay(prop(id)), id).toBe(true);
+    for (const id of ["crate", "bookcase", "brazier", "pillar"])
+      expect(isGameplay(prop(id)), id).toBe(false);
   });
 });
 
