@@ -13,6 +13,8 @@ import type { RunState, RunSummary } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { lightHearth } from "../setup/hearth.ts";
+import { questItem } from "../quests/watch.ts";
+import type { QuestLine } from "../quests/lines.ts";
 import { andList, count } from "../text.ts";
 import { bestFirst, itemFace } from "../things.ts";
 import { injuryText } from "./status.ts";
@@ -41,6 +43,8 @@ export interface RunEndOptions {
   onward?: string | undefined;
   /** What the pack held when the run ended: banked, or lost with it. */
   pack: RunState["pack"];
+  /** The taken quests as they stand after this run. */
+  quests?: readonly QuestLine[] | undefined;
   /** The page's 3D scene, for the picture of the party. The screen works without it. */
   scene(): Promise<FightRenderer>;
   /** Another run with the same party and a new seed. */
@@ -88,7 +92,11 @@ export function newGear(
 }
 
 /** What there is to do in the city now. */
-export function nextSteps(summary: RunSummary, onward?: string): string[] {
+export function nextSteps(
+  summary: RunSummary,
+  onward?: string,
+  quests: readonly QuestLine[] = [],
+): string[] {
   const risen = summary.party.filter((member) => member.levelsGained > 0);
   const names = andList(risen.map((member) => member.name));
   return [
@@ -97,6 +105,9 @@ export function nextSteps(summary: RunSummary, onward?: string): string[] {
           `${names} ${risen.length > 1 ? "have" : "has"} points to spend on the adventurer card, in the city.`,
         ]
       : []),
+    ...[...new Set(quests.flatMap((q) => (q.done ? [q.guild] : [])))].map(
+      (guild) => `A quest is done: hand it in at the board of the ${guild}.`,
+    ),
     ...(onward ? [`The dungeon's door leads on, to a new place: ${onward}.`] : []),
   ];
 }
@@ -164,7 +175,7 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
   const items = bestFirst(content, pack.items);
   const nothing = items.length + materials.length + pack.surveys === 0;
   const worn = newGear(options.before, options.party);
-  const steps = options.onCity ? nextSteps(summary, options.onward) : [];
+  const steps = options.onCity ? nextSteps(summary, options.onward, options.quests) : [];
 
   const button = (name: string, text: string, about: string, click: () => void) =>
     h(
@@ -277,6 +288,19 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
           h("p", { class: "run-end-note" }, "What everybody has learned and wears is not lost."),
         h("ul", { class: "run-end-party" }, party),
       ),
+      (options.quests?.length ?? 0) > 0 &&
+        h(
+          "section",
+          { class: "run-end-quests" },
+          h("h3", null, "Quests"),
+          lost &&
+            h(
+              "p",
+              { class: "run-end-note" },
+              "Nobody came back to tell: this run counts for none.",
+            ),
+          h("ul", { class: "quest-lines" }, options.quests?.map(questItem)),
+        ),
       worn.length > 0 &&
         h(
           "section",

@@ -1,0 +1,870 @@
+{
+  "first": "locate-hask",
+  "perBoard": 3,
+  "most": 4,
+  "perLevel": 0.15,
+  "goldStep": 5,
+  "templates": [
+    {
+      "id": "locate-hask",
+      "guild": "adventurers",
+      "titles": ["Locate Hask"],
+      "texts": [
+        "Adventurers come back from the first halls without their guild cards. Some don't come back. They speak of a goblin with a hammer, called Hask. Find out where he has settled. A party of four has gone in ahead of you, and they are late."
+      ],
+      "task": "Find where Hask has settled",
+      "goal": {
+        "kind": "room",
+        "room": "hask-hall"
+      },
+      "count": {
+        "min": 1,
+        "max": 1
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 40,
+          "each": 0
+        },
+        "xp": {
+          "base": 20,
+          "each": 0
+        }
+      }
+    },
+    {
+      "id": "locate-treasure-rooms",
+      "guild": "adventurers",
+      "titles": ["Locate {some}", "Somewhere worth guarding"],
+      "texts": [
+        "Old maps show rooms that were built to keep things in. Find {some} and tell us where. What lies inside is yours.",
+        "People hide what they value and then forget the way. We don't want it. We want to know where it is: {some}, on our map."
+      ],
+      "task": "Locate {some}",
+      "goal": {
+        "kind": "find",
+        "finds": ["treasure-room"]
+      },
+      "count": {
+        "min": 1,
+        "max": 2
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 20,
+          "each": 25
+        },
+        "xp": {
+          "base": 10,
+          "each": 20
+        }
+      }
+    },
+    {
+      "id": "locate-traps",
+      "guild": "adventurers",
+      "titles": ["Locate {some}", "Mind your feet"],
+      "texts": [
+        "Two of our members limp this week. Find {some} before somebody else's foot does, and tell us where to look.",
+        "We mark every trap we know of on the maps we sell. We don't know enough of them. Locate {some}, by eye if you can."
+      ],
+      "task": "Locate {some}",
+      "goal": {
+        "kind": "find",
+        "finds": ["trap"]
+      },
+      "count": {
+        "min": 1,
+        "max": 3
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 15,
+          "each": 20
+        },
+        "xp": {
+          "base": 10,
+          "each": 15
+        }
+      }
+    },
+    {
+      "id": "locate-secret-passages",
+      "guild": "adventurers",
+      "titles": ["Locate {some}", "Behind the wall"],
+      "texts": [
+        "The outside of the halls is longer than the inside. Somebody walled something off. Look for draughts and loose stones, and locate {some}."
+      ],
+      "task": "Locate {some}",
+      "goal": {
+        "kind": "find",
+        "finds": ["secret-passage"]
+      },
+      "count": {
+        "min": 1,
+        "max": 2
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 20,
+          "each": 30
+        },
+        "xp": {
+          "base": 10,
+          "each": 20
+        }
+      }
+    },
+    {
+      "id": "locate-craft-doors",
+      "guild": "adventurers",
+      "titles": ["Doors nobody opened", "Locate {some}"],
+      "texts": [
+        "Some doors down there want a craftsman and not a key. Locate {some}, so we know whom to send. If one of your party can open it, all the better."
+      ],
+      "task": "Locate {some}",
+      "goal": {
+        "kind": "find",
+        "finds": ["craft-door"]
+      },
+      "count": {
+        "min": 1,
+        "max": 2
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 20,
+          "each": 25
+        },
+        "xp": {
+          "base": 10,
+          "each": 20
+        }
+      }
+    },
+    {
+      "id": "strange-meetings",
+      "guild": "adventurers",
+      "titles": ["Tell us what you met"],
+      "texts": [
+        "Members come back with stories, and no two agree. When something out of the ordinary happens to you down there, remember it well and tell us. We are after {some}."
+      ],
+      "task": "Come across {some}",
+      "goal": {
+        "kind": "find",
+        "finds": ["event"]
+      },
+      "count": {
+        "min": 1,
+        "max": 2
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 15,
+          "each": 25
+        },
+        "xp": {
+          "base": 10,
+          "each": 20
+        }
+      }
+    },
+    {
+      "id": "walk-the-halls",
+      "guild": "adventurers",
+      "titles": ["The halls have moved", "Walk {count} rooms"],
+      "texts": [
+        "Yesterday's map is wrong again. We need people to walk the halls and tell us what stands where today: {some} will do."
+      ],
+      "task": "Walk through {some}",
+      "goal": {
+        "kind": "visit"
+      },
+      "count": {
+        "min": 8,
+        "max": 14
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 4
+        },
+        "xp": {
+          "base": 5,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "survey-rooms",
+      "guild": "adventurers",
+      "titles": ["Pen and parchment", "Draw {some}"],
+      "texts": [
+        "The map room has more paper than drawings. Take a survey kit along, draw {some} as they are today, and bring the sheets back dry."
+      ],
+      "task": "Survey {some}",
+      "goal": {
+        "kind": "survey"
+      },
+      "count": {
+        "min": 1,
+        "max": 3
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 15,
+          "each": 20
+        },
+        "xp": {
+          "base": 10,
+          "each": 10
+        }
+      }
+    },
+    {
+      "id": "to-the-far-end",
+      "guild": "adventurers",
+      "titles": ["To the far end"],
+      "texts": [
+        "Something always settles where the halls end, and it always thinks the place is its own. Go all the way, beat it, and come back."
+      ],
+      "task": "Beat what waits at the end of the dungeon",
+      "goal": {
+        "kind": "boss"
+      },
+      "count": {
+        "min": 1,
+        "max": 1
+      },
+      "weight": 1,
+      "reward": {
+        "gold": {
+          "base": 60,
+          "each": 0
+        },
+        "xp": {
+          "base": 40,
+          "each": 0
+        }
+      }
+    },
+    {
+      "id": "smiths-iron",
+      "guild": "blacksmiths",
+      "titles": ["Iron wanted", "Feed the forges"],
+      "texts": [
+        "The forges eat faster than the carts arrive. Bent, broken or rusty, we take it: {some}.",
+        "A smith without iron is a person standing in the heat. Bring us {some}."
+      ],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "iron-scrap",
+            "one": "piece of iron scrap",
+            "many": "pieces of iron scrap"
+          }
+        ]
+      },
+      "count": {
+        "min": 4,
+        "max": 8
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 8,
+          "each": 3
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "smiths-timber",
+      "guild": "blacksmiths",
+      "titles": ["Hafts for hammers"],
+      "texts": [
+        "Every hammer needs a handle, and the good wood is lying about in the halls. Bring {some}, dry if possible."
+      ],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "timber",
+            "one": "length of timber",
+            "many": "lengths of timber"
+          }
+        ]
+      },
+      "count": {
+        "min": 3,
+        "max": 6
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 8,
+          "each": 3
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "smiths-goblins",
+      "guild": "blacksmiths",
+      "titles": ["They stole our tongs"],
+      "texts": [
+        "Goblins have been at our deliveries again. Beat {some}, and tell the others who sent you."
+      ],
+      "task": "Beat {some}",
+      "goal": {
+        "kind": "defeat",
+        "prey": [
+          {
+            "id": "goblins",
+            "one": "goblin",
+            "many": "goblins",
+            "monsters": [
+              "goblin-scout",
+              "goblin-shieldbearer",
+              "goblin-chief",
+              "goblin-lookout",
+              "goblin-doorkeeper"
+            ]
+          }
+        ]
+      },
+      "count": {
+        "min": 5,
+        "max": 9
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 15,
+          "each": 6
+        },
+        "xp": {
+          "base": 10,
+          "each": 4
+        }
+      }
+    },
+    {
+      "id": "smiths-skeletons",
+      "guild": "blacksmiths",
+      "titles": ["Swords that walk"],
+      "texts": [
+        "The dead down there carry blades we would call antiques. Beat {some}. It is no way to treat good steel."
+      ],
+      "task": "Beat {some}",
+      "goal": {
+        "kind": "defeat",
+        "prey": [
+          {
+            "id": "skeletons",
+            "one": "skeleton",
+            "many": "skeletons",
+            "monsters": [
+              "skeleton-warrior",
+              "skeleton-archer",
+              "bone-priest",
+              "loose-bones",
+              "crooked-archer"
+            ]
+          }
+        ]
+      },
+      "count": {
+        "min": 3,
+        "max": 6
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 15,
+          "each": 8
+        },
+        "xp": {
+          "base": 10,
+          "each": 5
+        }
+      }
+    },
+    {
+      "id": "jewelers-chests",
+      "guild": "jewelers",
+      "titles": ["Look inside for us", "Hinges and locks"],
+      "texts": [
+        "We need to know what the old boxes hold and how they were made. Open {some}, remember the hinges, and keep what you find."
+      ],
+      "task": "Open {some}",
+      "goal": {
+        "kind": "open"
+      },
+      "count": {
+        "min": 2,
+        "max": 4
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 15,
+          "each": 12
+        },
+        "xp": {
+          "base": 10,
+          "each": 6
+        }
+      }
+    },
+    {
+      "id": "jewelers-bone",
+      "guild": "jewelers",
+      "titles": ["Bone for carving"],
+      "texts": [
+        "Beads, combs, small buttons. Clean white bone makes the best of them. Bring {some}, and please don't tell us whose it was."
+      ],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "bone",
+            "one": "bone",
+            "many": "bones"
+          }
+        ]
+      },
+      "count": {
+        "min": 4,
+        "max": 8
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 4
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "jewelers-gems",
+      "guild": "jewelers",
+      "titles": ["Dull pebbles wanted"],
+      "texts": [
+        "Leave the pretty ones to the others. The dull ones shine better once we are done with them. Bring {some}."
+      ],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "rough-gem",
+            "one": "rough gem",
+            "many": "rough gems"
+          }
+        ]
+      },
+      "count": {
+        "min": 2,
+        "max": 4
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 9
+        },
+        "xp": {
+          "base": 10,
+          "each": 5
+        }
+      }
+    },
+    {
+      "id": "jewelers-treasure",
+      "guild": "jewelers",
+      "titles": ["Where the shine is"],
+      "texts": [
+        "Where there is a treasure room, there was once somebody like us. Locate {some}. We would like to see their work."
+      ],
+      "task": "Locate {some}",
+      "goal": {
+        "kind": "find",
+        "finds": ["treasure-room"]
+      },
+      "count": {
+        "min": 1,
+        "max": 1
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 25,
+          "each": 20
+        },
+        "xp": {
+          "base": 10,
+          "each": 20
+        }
+      }
+    },
+    {
+      "id": "leather-scraps",
+      "guild": "leatherworkers",
+      "titles": ["Straps and patches", "Leather wanted"],
+      "texts": [
+        "Half the city walks on soles we patched, and we are out of patches. Bring {some}.",
+        "Old straps, worn hide, half a saddle. Nothing is too ugly for the tannery. Bring {some}."
+      ],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "leather-scrap",
+            "one": "scrap of leather",
+            "many": "scraps of leather"
+          }
+        ]
+      },
+      "count": {
+        "min": 4,
+        "max": 8
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 8,
+          "each": 3
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "leather-rats",
+      "guild": "leatherworkers",
+      "titles": ["Something ate the boots"],
+      "texts": [
+        "Rats came up from below and got into the store. They left the laces. Beat {some}, for every boot we lost."
+      ],
+      "task": "Beat {some}",
+      "goal": {
+        "kind": "defeat",
+        "prey": [
+          {
+            "id": "rats",
+            "one": "rat",
+            "many": "rats",
+            "monsters": ["giant-rat", "cellar-rat"]
+          }
+        ]
+      },
+      "count": {
+        "min": 6,
+        "max": 12
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 4
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "leather-spiders",
+      "guild": "leatherworkers",
+      "titles": ["Webs in the drying room"],
+      "texts": [
+        "No hide dries well with a web across it. They come up from the halls. Beat {some} where they live."
+      ],
+      "task": "Beat {some}",
+      "goal": {
+        "kind": "defeat",
+        "prey": [
+          {
+            "id": "spiders",
+            "one": "spider",
+            "many": "spiders",
+            "monsters": ["cave-spider", "cellar-spider"]
+          }
+        ]
+      },
+      "count": {
+        "min": 4,
+        "max": 8
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 6
+        },
+        "xp": {
+          "base": 10,
+          "each": 4
+        }
+      }
+    },
+    {
+      "id": "alchemists-spiders",
+      "guild": "alchemists",
+      "titles": ["Eight legs too many"],
+      "texts": [
+        "We have enough spiders for our work, thank you. The rest are only in the way of whoever gathers for us. Beat {some}."
+      ],
+      "task": "Beat {some}",
+      "goal": {
+        "kind": "defeat",
+        "prey": [
+          {
+            "id": "spiders",
+            "one": "spider",
+            "many": "spiders",
+            "monsters": ["cave-spider", "cellar-spider"]
+          }
+        ]
+      },
+      "count": {
+        "min": 4,
+        "max": 8
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 15,
+          "each": 6
+        },
+        "xp": {
+          "base": 10,
+          "each": 4
+        }
+      }
+    },
+    {
+      "id": "alchemists-bone",
+      "guild": "alchemists",
+      "titles": ["For the grey powder"],
+      "texts": [
+        "Ground bone settles a mixture that wants to boil over. We learned this late. Bring {some}."
+      ],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "bone",
+            "one": "bone",
+            "many": "bones"
+          }
+        ]
+      },
+      "count": {
+        "min": 4,
+        "max": 8
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 4
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "alchemists-herbs",
+      "guild": "alchemists",
+      "titles": ["Pale leaves, no roots"],
+      "texts": [
+        "What grows without sun is worth more than what grows with it. Bring {some}, and keep them out of your bread bag."
+      ],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "cave-herbs",
+            "one": "bundle of cave herbs",
+            "many": "bundles of cave herbs"
+          }
+        ]
+      },
+      "count": {
+        "min": 4,
+        "max": 8
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 4
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "alchemists-halls",
+      "guild": "alchemists",
+      "titles": ["What does it smell of?"],
+      "texts": [
+        "Damp, dust, sulphur, bread? Walk through {some} and tell us what each one smells of. It matters more than you think."
+      ],
+      "task": "Walk through {some}",
+      "goal": {
+        "kind": "visit"
+      },
+      "count": {
+        "min": 6,
+        "max": 10
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 5
+        },
+        "xp": {
+          "base": 5,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "tailors-silk",
+      "guild": "tailors",
+      "titles": ["Silk, still sticky", "Thread from below"],
+      "texts": [
+        "No worm spins like the ones with eight legs. Bring us {some}. We wash it ourselves."
+      ],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "spider-silk",
+            "one": "skein of spider silk",
+            "many": "skeins of spider silk"
+          }
+        ]
+      },
+      "count": {
+        "min": 3,
+        "max": 7
+      },
+      "weight": 3,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 6
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "tailors-cloth",
+      "guild": "tailors",
+      "titles": ["Rags are welcome"],
+      "texts": ["What you call a rag, we call a lining. Bring {some}, whatever the colour."],
+      "task": "Bring {some}",
+      "goal": {
+        "kind": "bring",
+        "materials": [
+          {
+            "material": "cloth",
+            "one": "length of cloth",
+            "many": "lengths of cloth"
+          }
+        ]
+      },
+      "count": {
+        "min": 3,
+        "max": 6
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 8,
+          "each": 3
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    },
+    {
+      "id": "tailors-rats",
+      "guild": "tailors",
+      "titles": ["Moths we can handle"],
+      "texts": [
+        "Rats are another matter. They nest in wool, and they don't pay. Beat {some} before they find the way up."
+      ],
+      "task": "Beat {some}",
+      "goal": {
+        "kind": "defeat",
+        "prey": [
+          {
+            "id": "rats",
+            "one": "rat",
+            "many": "rats",
+            "monsters": ["giant-rat", "cellar-rat"]
+          }
+        ]
+      },
+      "count": {
+        "min": 6,
+        "max": 12
+      },
+      "weight": 2,
+      "reward": {
+        "gold": {
+          "base": 10,
+          "each": 4
+        },
+        "xp": {
+          "base": 10,
+          "each": 3
+        }
+      }
+    }
+  ]
+}

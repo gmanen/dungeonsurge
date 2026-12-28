@@ -16,7 +16,7 @@ import {
   type CharacterBuild,
   type Content,
 } from "@dungeonsurge/content";
-import { packedFor, type TownState } from "@dungeonsurge/core";
+import { packedFor, withFirst, type TownState } from "@dungeonsurge/core";
 import { cityAhead, deskAhead, dungeonAhead } from "./ahead.ts";
 import { createMixer } from "./audio/mixer.ts";
 import { loadSoundSettings } from "./audio/settings.ts";
@@ -55,6 +55,7 @@ import { openEditor } from "./editor/screen.ts";
 import { DESK_FILES } from "./guild/desk.ts";
 import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
+import { questLines } from "./quests/lines.ts";
 import { loadStory, newStory, saveStory, signFor, storyAfter, type Story } from "./story.ts";
 import { openTownScreen, type TownScreen } from "./town/screen.ts";
 import { openTrade } from "./town/trade.ts";
@@ -283,7 +284,7 @@ async function boot(
         buildId: freshBuildId(content, library),
         onDone: (build) => {
           library.save(build);
-          void goOn(newStory(content, build), content.registration.hall);
+          void goOn(newStory(content, build, randomSeed()), content.registration.hall);
         },
         onBack: () => showTitle(),
       });
@@ -417,7 +418,7 @@ async function boot(
     }
     if (session !== run) return;
     if (story) {
-      story = { ...story, entered: true };
+      story = { ...story, entered: true, quests: withFirst(content, story.quests) };
       saveStory(browserStorage(), story);
     }
     mixer.open(run.state.party.map((m) => m.build.id));
@@ -456,6 +457,8 @@ async function boot(
           void goOn(isWon(run) ? afterRun(story, run) : story);
         },
         home: story ? "city" : "workshop",
+        quests: (now) =>
+          story ? questLines(content, story.quests, { store: story.store, run: now }) : [],
       });
     } catch (error) {
       console.error(error);
@@ -501,6 +504,7 @@ async function boot(
       before,
       onward: content.territories.find((t) => t.id === onward)?.name,
       pack: run.state.pack,
+      quests: after ? questLines(content, after.quests, { store: after.store }) : undefined,
       scene: () => (rendererReady ??= makeRenderer(content)),
       onCity: after ? () => void goOn(after) : undefined,
       onNewRun: () => {
