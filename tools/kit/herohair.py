@@ -408,9 +408,12 @@ def bob():
     h.base = 200
     for a, end, w, light, o, out in ((-176, 12.4, 4.2, 1, 0.0, 6.2), (-148, 8.0, 4.4, 0, 0.8, 5.6), (158, 8.8, 3.8, 0, 0.7, 5.4), (-122, 11.6, 4.0, 1, 0.6, 7.4), (138, 12.2, 3.4, 1, 0.5, 6.8)):
         h.put([(a * 0.97, 41, 1.8), (a, 34, 3.4 + o), (a * 1.01, 25, 4.8 + o), (a * 1.02, 17.5, 5.6 + o), (a * 0.97, end, out)], w, 2, (0.42, 0.045) if light else None, 0.9, belly=0.52, tip=1.35, rows=20)
-    # Two that turn outwards: from behind, where the game looks from, the outline would be a ball without them.
-    for a, end, w, out, m in ((144, 10.6, 2.9, 15.5, 1), (140, 9.2, 3.1, 16.5, -1)):
-        h.put([(a, 40, 1.8), (a + 2, 33, 4.2), (a + 3, 25, 6.0), (a + 2, 17.5, 7.0), (a - 3, 12.4, 9.4), (a - 14, end, out)], w, 2, None, 0.8, m, belly=0.52, tip=1.2, rows=20)
+    # Two that turn outwards: from behind, where the game looks from, the outline would be a ball without them. Below each lie two shorter
+    # ones that turn out less, or from the front it hangs beside the neck without a root.
+    for a, end, w, out, m in ((144, 10.4, 3.2, 13.0, 1), (140, 9.0, 3.4, 14.0, -1)):
+        for da, y, o, wide in ((-8, 8.6, 8.0, 2.8), (9, 7.4, 8.8, 2.8), (0, 9.4, 10.4, 3.0)):
+            h.put([(a + da, 27, 2.6), (a + da + 1, 18, 4.6), (a + da - 1, 12.6, 5.8), (a + da - 7, y, o)], wide, 1, None, 0.6, m, whorl=False, root=0.9, belly=0.62, tip=1.3, rows=12)
+        h.put([(a, 40, 1.8), (a + 2, 33, 4.2), (a + 3, 25, 6.0), (a + 2, 17.5, 7.0), (a - 3, 12.4, 8.6), (a - 12, end, out)], w, 2, None, 0.8, m, belly=0.62, tip=1.3, rows=20)
     # Her right: before the ear and over it, longest beside the chin.
     h.put([(-76, 41, 1.8), (-90, 33, 4.4), (-98, 23, 5.8), (-101, 14, 6.4), (-96, 5.4, 6.2)], 3.5, 2, (0.42, 0.045), 0.9, belly=0.52, tip=1.4, rows=20)
     h.put([(-58, 41, 1.8), (-69, 33, 4.6), (-77, 23, 5.8), (-81, 12, 6.0), (-77, 3.0, 5.2), (-68, -3.0, 4.2)], 2.6, 2, (0.40, 0.045), 0.9, belly=0.52, tip=1.3, rows=20)
@@ -418,6 +421,10 @@ def bob():
     # Over that ear it is combed back flat.
     for path, w, lines in (([(54, 28.0, 1.0), (70, 26.8, 2.0), (90, 26.2, 2.6), (112, 20.5, 3.6), (120, 12, 3.6)], 2.6, 2), ([(54, 31.5, 1.2), (70, 30.6, 2.8), (92, 29.6, 3.6), (116, 24.0, 4.4), (124, 15, 4.6)], 2.7, 1)):
         h.put(path, w, lines, None, 0.6, whorl=False, root=0.55, belly=0.45, tip=1.4)
+    h.put([(120, 41, 1.8), (124, 35, 3.6), (131, 28, 4.8), (136, 20, 5.4), (134, 12, 5.4)], 3.2, 1, None, 0.6, belly=0.5, tip=1.6, rows=16)
+    # A few strands over the top of the ear, or the hair ends above it in a straight edge.
+    for path, w in (([(58, 29.5, 1.6), (71, 27.0, 2.8), (85, 24.6, 4.4), (97, 20.6, 5.6), (103, 15.4, 4.6)], 1.15), ([(64, 30.5, 2.2), (80, 28.4, 3.4), (96, 25.2, 5.2), (109, 19.0, 6.0), (113, 12.0, 5.2)], 1.5), ([(56, 27.5, 1.2), (66, 25.0, 2.2), (75, 22.6, 2.4), (80, 19.6, 1.6)], 0.9)):
+        h.put(path, w, 1, None, 0.3, whorl=False, root=0.5, belly=0.42, tip=1.1)
     # Her left: over the ear and down behind it, and one strand that never stays there.
     h.put([(50, 40, 1.8), (65, 35.6, 4.2), (86, 32.4, 4.6), (108, 27.4, 5.6), (122, 18, 6.6), (122, 7, 6.2), (114, 0.4, 5.2)], 2.8, 2, (0.34, 0.045), 0.7, belly=0.55, tip=1.6, rows=22)
     h.put([(74, 41, 1.8), (90, 36, 3.6), (108, 30, 4.4), (122, 21, 4.8), (124, 10, 4.2)], 2.8, 1, None, 0.6, belly=0.5, tip=1.6, rows=16)

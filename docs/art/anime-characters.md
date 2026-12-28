@@ -1255,6 +1255,8 @@ What Veska, short hair and scales, taught:
   jaw. Down there the head faces the floor: a lock given more `off` below a height of about 9 grows longer, not wider.
   Lay the hair behind one ear, so that one profile shows ear, cheek and jaw; what lies flat above that ear needs strands
   of its own, or the scalp shows as a dark band. Inside, beside the neck, the ends are seen from the front: points there too.
+  A lock that turns outwards needs two or three shorter ones below it that turn out less, or from the front it hangs beside
+  the neck cut loose from the hair. Look at every new head of hair in twelve steps all round.
 - **Cropped hair is cropped behind too:** lift the edge at the neck (the last numbers of `rim`, the `hairline`, `nape`) together, or it hangs like a bob. The upper layer ends at the top of the ear.
 - Hair brushed up from the brow starts close to the skin and stands off only at its tips. Too much room at its root rolls it into a quiff. No single pale lock in the middle: it looks like a tooth.
 - A bracer round a bare wrist stands open like a bucket. Something soft has to fill it: here quilted linen that turns out at the hand.
