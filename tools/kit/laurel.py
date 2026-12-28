@@ -190,7 +190,7 @@ def buckled(s, edges, centre, turned):
             near = k[np.argmin(np.linalg.norm(v[:, None] - line[None], axis=2), axis=1)]
             if len(v) != 6 * len(line):  # metal does not bend
                 near[:] = near.mean()
-            go = 1 - smooth(lip, lip + (1 - lip) * 0.45, near)
+            go = 1 - smooth(lip * 0.8, 1.0, near)
             back = np.linalg.inv(np.eye(3) + (turned - np.eye(3)) * go[:, None, None])
             chunk[0] = joint + np.einsum("nij,nj->ni", back, v - joint)
             chunk[1] = unit(np.einsum("nij,nj->ni", back, chunk[1]))

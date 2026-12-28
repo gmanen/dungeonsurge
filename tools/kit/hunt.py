@@ -99,9 +99,9 @@ def body(s):
             stitches(p, [(u + m * 0.009, 0.05), (u + m * 0.009, 0.95)], SEAM, 0.0024, 16)
     s.wrap(lo, top, lambda a, t: out(a, t) - relief.creases(a, t, PULLS, 0.24), p, rows=18, cols=81, thick=0.009, lining=s.plain(OX_DARK))
     silver = s.plain(SILVER, "metal")
-    # The neck's edge.
-    a = np.linspace(-180, 180, 73)[:-1]
-    s.part.tube(np.array([on_torso(b * D, float(top(b)), 0.031)[0] for b in a]), 0.0042, silver, trunk, sides=6, loop=True)
+    # The neck's edge, before: behind, the collar covers it, and it would end in the open between that and the shoulder. So it goes in at the top of each shoulder.
+    a = np.linspace(-122, 122, 49)
+    s.part.tube(np.array([on_torso(b * D, float(top(b)), 0.031 - 0.020 * float(smooth(112, 122, abs(b))))[0] for b in a]), 0.0042, silver, trunk, sides=6)
     # Three bands round the waist, each over the next, their lower ends cut into waves.
     # The highest rises to a point before and behind.
     peak = lambda c: 0.034 * np.exp(-np.abs(c) / 26) + 0.026 * np.exp(-(180 - np.abs(c)) / 26)
@@ -242,7 +242,9 @@ def shoulders(s):
         points, centre = hale.plate(s, shoulder_plate(s, 640, 430, OX_LIGHT if not right else OX, 73 + right, True), big, -24, 76 if not right else 72, 70, flare=0.06, point=11, seed=5.0 + right, follow=60, edge=SILVER)
         hale.rivets(s, points, centre, ((2, 2), (2, 22)), r=0.0075, follow=60)
         # The edge towards the neck stands up and has silver too.
-        s.rim(points[0], 0.0042, s.plain(SILVER, "metal"), s.follower(60), loop=False, up=(1, 0.4, 0))
+        # Its ends sink in between the leaf and the vest.
+        k = np.linspace(-1, 1, len(points[0]))[:, None]
+        s.rim(points[0] + unit(centre - points[0]) * 0.022 * smooth(0.55, 1.0, np.abs(k)), 0.0042, s.plain(SILVER, "metal"), s.follower(60), loop=False, up=(1, 0.4, 0))
         legwear.only(s, m, right)
 
 

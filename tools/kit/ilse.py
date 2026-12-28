@@ -283,7 +283,7 @@ def outfit():
     gauntlets(s)
     collar(s)
     # For the spear: a strap from under the collar to her left side and down round the belt, so that nothing crosses the heron.
-    sling(s, 0.72, HIDE, HIDE_DARK, s.plain(STEEL_WORN, "metal"), PIPING, grip=GRIP, foot=(0.104, 0.985), slit=False, bend=0.0,
+    sling(s, 0.72, HIDE, HIDE_DARK, s.plain(STEEL_WORN, "metal"), PIPING, grip=GRIP, foot=(0.104, 0.985), slit=False, bend=0.0, belt=0.995,
           way=[(0.080, 1.388), (0.108, 1.335), (0.129, 1.250), GRIP, (0.112, 1.075), (0.108, 1.004)])
     return Entry(s.name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
 
