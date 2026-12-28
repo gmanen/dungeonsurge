@@ -6,6 +6,26 @@ const has = (text: string) => expect.arrayContaining([expect.stringContaining(te
 const line = (d: Record<string, any>, id: string) =>
   d.registration.talk.find((l: { id: string }) => l.id === id);
 
+describe("receptionists (receptionists.json)", () => {
+  const first = (change: Record<string, unknown>) =>
+    issuesFor((d) => Object.assign(d.receptionists[0], change));
+  it("are at least one, each with an id of their own", () => {
+    expect(issuesFor((d) => (d.receptionists = []))).not.toEqual([]);
+    expect(issuesFor((d) => d.receptionists.push(d.receptionists[0]))).toEqual(
+      has('receptionists: duplicate id "mirelle"'),
+    );
+  });
+  it("say in their own way only lines that belong to the talk, with blanks that can be filled in", () => {
+    expect(first({ lines: { farewell: { text: "Off you go, {name}." } } })).toEqual([]);
+    expect(first({ lines: { gossip: { text: "Psst." } } })).toEqual(has('unknown line "gossip"'));
+    expect(first({ lines: { farewell: { text: "Bye, {title}." } } })).toEqual(has('"{title}"'));
+  });
+  it("have a word only on skills one can begin with", () => {
+    expect(first({ remarks: { "stone-throw": "Good arm." } })).toEqual([]);
+    expect(first({ remarks: { swipe: "Ouch." } })).toEqual(has("not a skill to begin with"));
+  });
+});
+
 describe("signing up at the guild", () => {
   it("goes through the whole form: a question left out or asked twice is refused", () => {
     expect(issuesFor((d) => delete line(d, "your-name").asks)).toEqual(has("has to go through"));

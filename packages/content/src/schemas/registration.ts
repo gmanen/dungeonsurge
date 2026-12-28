@@ -1,5 +1,5 @@
 /**
- * How a new adventurer signs up at the guild's desk: who serves there, what is
+ * How a new adventurer signs up at the guild's desk: who may serve there, what is
  * said, what can be chosen on the form, and what a new member starts with.
  */
 import { z } from "zod";
@@ -40,15 +40,29 @@ export const TalkLineSchema = z.strictObject({
 const Swatch = z.strictObject({ id: Id, name: z.string().min(1), color: Color });
 const Part = z.strictObject({ id: Id, name: z.string().min(1), part: Id });
 
+/** Somebody who may serve at the desk (receptionists.json). One of them, picked at random, registers a new adventurer. */
+export const ReceptionistSchema = z.strictObject({
+  id: Id,
+  /** As they introduce themselves, and as they sign the adventurer card. */
+  name: z.string().min(1),
+  /** How they are with people, for whoever writes their lines. Not shown. */
+  manner: z.string().min(1),
+  appearance: AppearanceSchema,
+  colors: FigureColorsSchema,
+  /** What they wear of the clothes the characters share, for whoever is not drawn on their own. */
+  wears: z.enum(["plain", "cloth", "leather", "plate", "town:shirt", "town:skirt"]),
+  /**
+   * What they say in their own way: the id of a line of the registration's `talk`, and what they say and show instead.
+   * All other lines are said as they are written there.
+   */
+  lines: z
+    .record(Id, z.strictObject({ text: z.string().min(1), mood: TalkMoodSchema.optional() }))
+    .optional(),
+  /** Their own word on a skill to begin with (`{remark}`): skill id -> remark. */
+  remarks: z.record(Id, z.string().min(1)).optional(),
+});
+
 export const RegistrationSchema = z.strictObject({
-  /** Who serves at the desk. */
-  clerk: z.strictObject({
-    name: z.string().min(1),
-    appearance: AppearanceSchema,
-    colors: FigureColorsSchema,
-    /** What they wear of the clothes the characters share. */
-    wears: z.enum(["plain", "cloth", "leather", "plate", "town:shirt", "town:skirt"]),
-  }),
   /** The building of the city (city.json) with this desk in it: from there one sets out. */
   hall: Id,
   /**
@@ -92,5 +106,6 @@ export const RegistrationSchema = z.strictObject({
 });
 
 export type TalkLine = z.infer<typeof TalkLineSchema>;
+export type Receptionist = z.infer<typeof ReceptionistSchema>;
 export type FormPart = z.infer<typeof FormPartSchema>;
 export type Registration = z.infer<typeof RegistrationSchema>;

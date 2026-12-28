@@ -1,16 +1,39 @@
 /** What is said at the desk, and in which order. Pure. */
-import { indexContent, type Content, type TalkLine } from "@dungeonsurge/content";
+import {
+  indexContent,
+  type Content,
+  type Receptionist,
+  type TalkLine,
+} from "@dungeonsurge/content";
 import type { RegistrationForm } from "@dungeonsurge/core";
 
+/** What is said at the desk, as this one says it: their own words where they have some. */
+export const talkOf = ({ registration }: Content, { lines }: Receptionist): TalkLine[] =>
+  registration.talk.map((line) => {
+    const own = lines?.[line.id];
+    if (!own) return line;
+    // Their mood goes with their words: without one, their everyday look.
+    const { mood: _, ...rest } = line;
+    return { ...rest, ...own };
+  });
+
 /** A line with its blanks filled in from the form. */
-export function said(content: Content, text: string, form: RegistrationForm): string {
+export function said(
+  content: Content,
+  receptionist: Receptionist,
+  text: string,
+  form: RegistrationForm,
+): string {
   const { registration } = content;
   const words: Record<string, string> = {
     name: form.name.trim() || "stranger",
     skill: indexContent(content).skills.get(form.skill)?.name ?? form.skill,
-    remark: registration.skills.find((s) => s.skill === form.skill)?.remark ?? "",
+    remark:
+      receptionist.remarks?.[form.skill] ??
+      registration.skills.find((s) => s.skill === form.skill)?.remark ??
+      "",
     rank: registration.rank,
-    clerk: registration.clerk.name,
+    clerk: receptionist.name,
   };
   return text.replace(/\{(.*?)\}/g, (all, blank: string) => words[blank] ?? all);
 }

@@ -82,11 +82,11 @@ import type { RunSession } from "./session.ts";
 import {
   hiddenUnits,
   inRoom,
-  lookOffer,
+  inTheWay,
   packLocked,
   type PropOffer,
   propOffers,
-  tapCommand,
+  tapped,
   whereText,
 } from "./status.ts";
 import { burning, easeShot, lying, shotOf, standing, type Shot } from "./shots.ts";
@@ -153,17 +153,12 @@ const SHOWN_OTHERWISE: ReadonlySet<RunEvent["type"]> = new Set([
   "fightWon",
   "ambient",
   "propUsed",
-  "lookedAt",
   "lootFound",
   "xpGained",
   "rested",
   "healed",
   "runComplete",
 ]);
-/** Half the dungeon has something to look at: it is only offered to whoever has stood still for so many seconds. */
-const STOPS = 0.25;
-/** What one read stays this long once one walks on. */
-const WALKED_OFF_MS = 1500;
 /** The walking keys stay on screen until the party has walked this many seconds. */
 const LEARNING = 6;
 /** Whoever talks to the player waits so long at most for their picture to be there. */
@@ -193,12 +188,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let click: Hex | undefined;
   /** What a tap on a thing asked for: done once the leader has walked up to it. */
   let wanted: { prop: string; command: RunCommand } | null = null;
-  /** Seconds the leader has stood still. */
-  let stood = 0;
-  /** The leader has looked at something and not walked since. */
-  let looking = false;
-  /** Whoever still holds a key or the stick when they look at something stays there, until they walk anew. */
-  let heldOn = false;
   let paused = false;
   let auto = options.auto;
   /** Time not yet turned into ticks, and the last exploring step, to draw in between. */
@@ -783,7 +772,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     held.clear();
     click = undefined;
     wanted = null;
-    looking = heldOn = false;
     panelsDirty = true;
     if (learning) lessons.begin();
     renderHint();
@@ -887,13 +875,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           break;
         case "propUsed":
           used = session.state.map.props.find((p) => p.id === event.prop)?.hex ?? null;
-          break;
-        case "lookedAt":
-          if (event.action)
-            world.interact(0, event.action, content.rules.run.explore.interactSeconds);
-          else world.leave(0);
-          looking = heldOn = true;
-          line = { text: event.line, until: Infinity };
           break;
         case "lootFound": {
           const leader = toPixels(session.state.party[0]?.pos ?? { x: 0, y: 0 });
@@ -1024,8 +1005,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   let shownOffers = "";
   let offered: readonly PropOffer[] = [];
   function renderOffers(state: RunState): void {
-    const look = stood >= STOPS && !scene ? lookOffer(content, state) : null;
-    const list = [...propOffers(content, state), ...(look ? [look] : [])];
+    const list = propOffers(content, state);
     // Whoever asked for a moment says when they are ready.
     const won = state.complete && !upcoming && !scene && !savouring;
     const ready = thinking && isWithThem(state) && meeting;
@@ -1050,7 +1030,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           "button",
           {
             // Nothing is as bright as the way home.
-            class: offer === look || won ? "run-use" : "run-use primary",
+            class: won ? "run-use" : "run-use primary",
             attrs: { type: "button", "data-use-prop": offer.prop, tabindex: -1 },
             title: offer.title,
             on: pressed(() => use(offer.command)),
@@ -1129,23 +1109,22 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function tappedThing(
     e: PointerEvent,
     ground: Hex,
-  ): { placed: PlacedProp; command: RunCommand } | null {
+  ): { placed: PlacedProp; command: RunCommand | null } | null {
     const box = renderer.stage.canvas.getBoundingClientRect();
     const spot = renderer.stage.pick({ x: e.clientX - box.left, y: e.clientY - box.top });
     const at = hexKey(spot.prop && spot.hex ? spot.hex : ground);
     const { state } = session;
     const placed = state.map.props.find((p) => hexKey(p.hex) === at);
-    const command =
-      placed && session.explored().has(at) ? tapCommand(content, state, placed) : null;
-    return placed && command ? { placed, command } : null;
+    const means = placed && session.explored().has(at) ? tapped(content, placed) : null;
+    return placed && means ? { placed, ...means } : null;
   }
-  /** Walks up to a thing, then uses it. */
-  function approach(placed: PlacedProp, command: RunCommand): void {
-    if (inReach(content, session.state, placed)) return use(command);
+  /** Walks up to a thing, then uses it if that is what was asked. */
+  function approach(placed: PlacedProp, command: RunCommand | null): void {
+    if (inReach(session.state, placed)) return void (command && use(command));
     const beside = besideProp(content, session.state, placed);
     if (!beside) return say("There is no way to get there.");
     click = beside;
-    wanted = { prop: placed.id, command };
+    wanted = command && { prop: placed.id, command };
   }
   function onPointerDown(e: PointerEvent): void {
     if (view || paused || browsing || noting || scene || e.button !== 0) return;
@@ -1155,6 +1134,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     const { map } = session.state;
     const thing = tappedThing(e, hex);
     if (thing) return approach(thing.placed, thing.command);
+    const obstacle = session.explored().has(hexKey(hex)) && inTheWay(content, session.state, hex);
+    if (obstacle) return approach(obstacle, null);
     const why = clickRefusal(
       map,
       session.explored(),
@@ -1184,25 +1165,18 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     carry = Math.max(0, carry - ticks * tickSeconds);
     last = { before: session.state.party.map((m) => m.pos), ticks };
     const asked = exploreInput(held, click, stick?.way());
-    heldOn &&= asked.move !== undefined;
-    const input: RunInput = heldOn || aside ? {} : asked;
+    const input: RunInput = aside ? {} : asked;
     if (input.move) wanted = null;
     click = undefined;
     const from = session.state.party[0]?.pos;
     session.step(input, { ticks });
     const to = session.state.party[0]?.pos;
     const moved = !!from && !!to && (from.x !== to.x || from.y !== to.y);
-    stood = moved ? 0 : stood + ticks * tickSeconds;
-    if (moved && looking) {
-      looking = false;
-      world.leave(0);
-      if (line) line.until = Math.min(line.until, performance.now() + WALKED_OFF_MS);
-    }
     if (wanted && !session.state.goal && !session.state.fight) {
       const { prop, command } = wanted;
       const placed = session.state.map.props.find((p) => p.id === prop);
       wanted = null;
-      if (placed && inReach(content, session.state, placed)) use(command);
+      if (placed && inReach(session.state, placed)) use(command);
     }
     if (walked < LEARNING && moved) {
       walked += ticks * tickSeconds;

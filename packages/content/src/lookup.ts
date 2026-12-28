@@ -37,6 +37,7 @@ export interface ContentIndex {
   readonly rooms: ById<Content["rooms"][number]>;
   readonly finds: ById<Content["finds"][number]>;
   readonly meetings: ById<Content["meetings"][number]>;
+  readonly receptionists: ById<Content["receptionists"][number]>;
   readonly territories: ById<Content["territories"][number]>;
   readonly difficulties: ById<Content["difficulties"][number]>;
   /** Skill id -> the skill that evolves (replaces) it, if any (D7). */
@@ -83,6 +84,7 @@ export function indexContent(content: Content): ContentIndex {
       rooms: byId(content.rooms),
       finds: byId(content.finds),
       meetings: byId(content.meetings),
+      receptionists: byId(content.receptionists),
       territories: byId(content.territories),
       difficulties: byId(content.difficulties),
       evolvedBy: new Map(

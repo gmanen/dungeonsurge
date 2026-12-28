@@ -4,6 +4,11 @@ import type { Checker } from "./context.ts";
 
 const BLANKS = new Set(["name", "skill", "remark", "rank", "clerk"]);
 
+function checkBlanks(text: string, where: string, err: (issue: string) => void): void {
+  for (const [, blank = ""] of text.matchAll(/\{(.*?)\}/g))
+    if (!BLANKS.has(blank)) err(`${where}: nothing is known to put in for "{${blank}}"`);
+}
+
 /** Signing up at the guild: the talk leads through the whole form to its end, and every choice exists. */
 export const checkRegistration: Checker = ({ c, err, ids }) => {
   const { talk, skills, equipment, sexes } = c.registration;
@@ -19,9 +24,19 @@ export const checkRegistration: Checker = ({ c, err, ids }) => {
     }
     if (line.asks && line.replies)
       err(`${where}: asks for a part of the form and has answers to choose from; it can't do both`);
-    for (const [, blank = ""] of line.text.matchAll(/\{(.*?)\}/g))
-      if (!BLANKS.has(blank)) err(`${where}: nothing is known to put in for "{${blank}}"`);
+    checkBlanks(line.text, where, err);
   });
+
+  for (const { id, lines = {}, remarks = {} } of c.receptionists) {
+    const where = `receptionists.${id}`;
+    for (const [line, { text }] of Object.entries(lines)) {
+      if (!at.has(line)) err(`${where}.lines: unknown line "${line}"`);
+      checkBlanks(text, `${where}.lines.${line}`, err);
+    }
+    for (const skill of Object.keys(remarks))
+      if (!skills.some((s) => s.skill === skill))
+        err(`${where}.remarks: "${skill}" is not a skill to begin with`);
+  }
 
   const { hearth } = c.registration;
   const met = new Set(c.meetings.flatMap((m) => m.members.map((x) => x.companion)));
