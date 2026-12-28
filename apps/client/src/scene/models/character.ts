@@ -280,9 +280,10 @@ async function load(source: CharacterSource, blank = false): Promise<Loaded> {
       await shortLists(part);
       return { scene: part.scene, springs: part.userData.vrmSpringBoneManager ?? null };
     };
-    if (clothes?.file) wearing(await piece(clothes.file), gltf.scene, springs);
     const [head, eyes, hair] = await Promise.all(pieces.map(piece));
     if (hero) assembled([head!, eyes!, hair!], gltf.scene, springs);
+    // Clothes come last: a cape moves long hair back, so that it lies on it.
+    if (clothes?.file) wearing(await piece(clothes.file), gltf.scene, springs);
   }
   return {
     scene: gltf.scene,

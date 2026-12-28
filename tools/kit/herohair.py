@@ -7,6 +7,7 @@ import numpy as np
 import hair
 import heroes
 import planes
+import outfits
 from body import CHIN
 from locks import SHOWS, Locks
 from mesh import TAU, smooth, spline, unit
@@ -371,30 +372,38 @@ def loose():
     """Long and loose, in broad soft locks over the shoulders; a parting beside the middle, a long lock before each ear."""
     h = Wig("she-loose", 41, [32, 30, 27, 22, 15, 7, 4.6, 3.4], ground=174)
     h.fringe(186)
-    spring = dict(stiff=4.6, gravity=0.2, drag=0.5, radius=0.02)
+    # It lies on the back, which is flat, and not round the body: at its sides it would go through every collar and cape.
+    # A set with a cape moves the bone it hangs on back (`under_hair` in outfits.py).
+    h.bones["nape"] = ("chest", outfits.NAPE)
+    back = lambda y: np.interp(y, [1.08, 1.20, 1.30, 1.37, 1.40, 1.43], [-0.160, -0.163, -0.160, -0.154, -0.150, -0.138])
+    # Each joint is softer than the one above, so that it leaves the neck in a bow when somebody runs.
+    spring = dict(stiff=[18.0, 14.0, 12.0, 10.0, 10.0], gravity=0.2, drag=0.5, radius=0.02)
     chains = {}
     for i, a in enumerate((128, 180, 232)):
-        s, c = math.sin(math.radians(a)), math.cos(math.radians(a))
-        top = h.skin(a, 8, 5.0)[0]
-        chains[a] = h.chain(f"back{i}", np.stack([top, *[np.array([s * r, y, c * r2 - 0.03]) for y, r, r2 in ((1.39, 0.128, 0.150), (1.30, 0.142, 0.168), (1.20, 0.140, 0.155))]]), rest=1, **spring)
+        top = h.skin(a, 19, 5.0)[0]
+        chains[a] = h.chain(f"back{i}", np.stack([top, *[np.array([(180 - a) / 72 * 0.120, y, back(y) - 0.008]) for y in (1.43, 1.36, 1.29, 1.21, 1.12)]]), rest=1, over="nape", **spring)
 
     def fall(a, end, wide, lines, light, off, base):
         h.base = base
-        s, c = math.sin(math.radians(a)), math.cos(math.radians(a))
-        low = [np.array([s * (r + off * U * 0.6), y, c * (r2 + off * U * 0.6) - 0.03]) for y, r, r2 in ((1.41, 0.124, 0.150), (1.36, 0.138, 0.172), (1.30, 0.146, 0.178), (0.5 * (1.30 + end), 0.147, 0.172), (end, 0.140, 0.155))]
+        x = (180 - a) / 72
+        # The locks on top stand off further down and end higher: from the side its end is a few tips and not one needle.
+        low = [np.array([x * r, y, back(y) - off * U * k + 0.010 * x * x]) for y, r, k in ((1.42, 0.112, 0.6), (1.36, 0.120, 0.9), (1.30, 0.126, 1.7), (0.5 * (1.30 + end), 0.126, 2.8), (end, 0.098, 4.0))]
         up3 = 360 - (360 - a) * 0.94 if a > 180 else a * 0.94
         way = np.stack([h.skin(up3, 41, 1.6 + 0.3 * off)[0], *(h.skin(a, y, o + off)[0] for y, o in ((35, 2.6), (26, 3.6), (15, 4.2), (6, 5.6))), *low])
+        # At the sides it starts on its way behind the shoulder beside the jaw already, or it would lie on it as on a shelf.
+        way[3:5, 2] -= np.array([0.010, 0.030]) * x * x
         for _ in range(3):
             way[4:-1] = 0.5 * way[4:-1] + 0.25 * (way[3:-2] + way[5:])
         out = unit(way * [1, 0, 1] + [0, 0, 0.02])
         out[0] = unit(out[0] + [0, 1.6, 0])
+        out[5:] = unit(out[5:] * [0.4, 1, 1])
         h.skins = [h.painted(wide / 0.0085, lines, light, 0.8)]
         near = min(chains, key=lambda k: abs(k - a))
         h.blade(way, wide, raw=True, up=spline(out, 40), weights=chains[near], n=36, root=0.62, belly=0.62, tip=0.03, thick=0.32, cup=0.22, fine=2.0, straight=(0, 1), sides=8)
 
-    for a, end in ((118, 1.19), (142, 1.15), (166, 1.13), (194, 1.13), (218, 1.15), (242, 1.19)):
+    for a, end in ((118, 1.215), (142, 1.16), (166, 1.09), (194, 1.10), (218, 1.155), (242, 1.21)):
         fall(a, end, 0.044, 1, None, 0.0, 172)
-    for a, end, light, off in ((108, 1.17, (0.24, 0.03), 0.8), (132, 1.13, None, 1.4), (156, 1.10, (0.27, 0.03), 0.8), (180, 1.085, None, 1.5), (204, 1.11, (0.26, 0.03), 0.9), (228, 1.14, None, 1.4), (251, 1.17, (0.24, 0.03), 0.9)):
+    for a, end, light, off in ((108, 1.225, (0.24, 0.03), 0.8), (132, 1.195, None, 1.4), (156, 1.105, (0.27, 0.03), 0.6), (180, 1.150, None, 1.6), (204, 1.125, (0.26, 0.03), 0.8), (228, 1.205, None, 1.3), (251, 1.215, (0.24, 0.03), 0.9)):
         fall(a, end, 0.042, 2, light, off, 198)
     h.base = 198
     h.cap()

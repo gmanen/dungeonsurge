@@ -330,8 +330,8 @@ def mantle(s):
         s.part.sheet(q, 0.006, p, s.gives_way(near), away=np.stack([t * 0, q[..., 1].mean(1), t * 0 - 0.02], 1), lining_patch=s.plain(WOOL_DARK))
     # What keeps it on: a strap from its front edge under the left arm to its edge behind.
     way = spline(np.array(STRAP) * [1 / 60, 8], 44) / [1 / 60, 8]
-    # Under the arm it sinks into the cloth, or it would lie over the sleeve.
-    spots = [on_torso(b * D, y, 0.0325 - 0.031 * float(np.exp(-(((b - 106) / 13) ** 4)))) for b, y in way]
+    # Under the arm it lies closer, or it would come through the sleeve.
+    spots = [on_torso(b * D, y, 0.0325 - 0.0115 * float(np.exp(-(((b - 106) / 13) ** 4)))) for b, y in way]
     s.band([c for c, _ in spots], [g[2] for _, g in spots], 0.026, 0.005, s.plain(HIDE), "chest")
     at, f = on_torso(2 * D, 1.293, 0.038)
     tilt = 0.24
