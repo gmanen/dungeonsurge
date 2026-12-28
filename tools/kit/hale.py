@@ -182,9 +182,12 @@ def stuffed(s, w, h, across, down, stuff=LINEN, seam=0.60, seed=0):
 
 def coat(s):
     """Quilted linen under the steel, each cushion stuffed: seen at the neck, on the arms and below the belt."""
-    hi, lo = 1.402, 1.245
+    lo = 1.245
+    # On the shoulders it goes in under the collar, and clear of the skin.
+    over = lambda a: np.exp(-(((np.abs(a) - 90) / 42) ** 2))
+    hi = lambda a: 1.402 + 0.024 * over(a)
     p = stuffed(s, 1000, 190, 14, 2.5)
-    full = lambda a, t: 0.0100 + 0.0100 * relief.puff((a + 180) / 360, t, 14, 2.5) * smooth(0, 0.12, t)
+    full = lambda a, t: 0.0100 + 0.0100 * relief.puff((a + 180) / 360, t, 14, 2.5) * smooth(0, 0.12, t) + 0.012 * over(a) * smooth(0.45, 0.10, t)
     s.wrap(lo, hi, full, p, rows=16, cols=85)
     relief.cushions(s.part.chunks[-1], 14, 2.5, loop=True)
     s.wrap(0.98, 1.085, 0.008, s.plain(LINEN_LOW), rows=3, cols=33)
