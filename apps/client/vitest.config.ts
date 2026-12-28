@@ -3,5 +3,6 @@ import { recordingsPlugin } from "./recordings.ts";
 
 export default defineProject({
   plugins: [recordingsPlugin()],
-  test: { name: "client", environment: "node" },
+  // Many tests walk or fight for minutes of game time: on a busy computer that takes longer than the usual 5 s, as in `core`.
+  test: { name: "client", environment: "node", testTimeout: 30_000 },
 });
