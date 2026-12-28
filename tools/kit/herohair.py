@@ -379,25 +379,50 @@ def parted(h):
         h.put(path, wide, lines, light, front=True)
 
 
-def straight(h, end=21.6):
-    """A full fringe that ends just over the eyes, in a few broad pieces with small gaps between them."""
-    for x, dx, e, w, lines, light in ((-15.6, -1.4, -3.4, 2.9, 1, None), (15.6, 1.4, -3.8, 2.9, 1, None), (-11.4, -1.0, 0.0, 3.1, 2, (0.46, 0.05)), (11.8, 0.8, -0.6, 3.1, 2, (0.46, 0.05)), (-6.6, -0.6, 0.6, 3.2, 1, None), (7.0, 0.8, 0.8, 2.7, 1, None), (-1.8, -0.2, -0.4, 3.2, 2, (0.47, 0.05)), (3.0, 0.4, 0.9, 2.4, 1, None)):
-        h.put([(x * 0.42, 41, 1.8), (x * 0.74, 37.4, 4.4), (x * 0.94, 32.0, 4.6), (x, 27.0, 4.0), (x + dx, end + e, 3.0)], w, lines, light, 0.7, front=True, belly=0.6, tip=3.0)
+def straight(h):
+    """A full fringe just over the eyes in a few broad pieces, the outer ones longer; between two of them it is open over her left brow."""
+    for path, w, lines, light in [
+        ([(5, 41, 1.8), (9.6, 37.2, 4.4), (14.2, 31.6, 4.8), (17.0, 25.0, 4.4), (17.4, 15.4, 3.6)], 3.1, 2, (0.42, 0.05)),
+        ([(-6, 41, 1.8), (-11.0, 37.2, 4.4), (-15.0, 31.6, 4.8), (-17.2, 25.0, 4.4), (-17.4, 14.6, 3.6)], 3.2, 2, None),
+        ([(4, 41, 1.8), (8.2, 37.0, 4.6), (12.0, 31.6, 4.8), (14.0, 25.8, 4.2), (13.4, 19.0, 3.2)], 3.1, 1, None),
+        ([(-4, 41, 1.8), (-8.0, 37.0, 4.6), (-12.0, 31.8, 5.0), (-13.8, 26.0, 4.4), (-13.0, 18.6, 3.3)], 3.3, 2, (0.46, 0.05)),
+        ([(2, 41, 1.8), (4.8, 37.0, 4.6), (7.4, 31.8, 4.6), (8.4, 26.4, 3.9), (7.0, 20.2, 3.0)], 3.0, 1, None),
+        ([(-2, 41, 1.8), (-4.0, 37.2, 4.8), (-6.8, 32.0, 5.0), (-8.0, 26.4, 4.3), (-7.4, 19.4, 3.2)], 3.3, 2, (0.47, 0.05)),
+        ([(0, 41, 1.8), (-0.4, 37.4, 4.8), (-1.6, 32.0, 4.9), (-2.4, 26.6, 4.1), (-1.4, 19.8, 3.1)], 3.0, 2, None),
+        ([(1, 41, 1.8), (2.0, 37.4, 4.9), (2.8, 32.0, 5.0), (2.8, 27.0, 4.2), (3.6, 21.4, 3.0)], 2.2, 1, None),
+    ]:
+        h.put(path, w, lines, light, 0.7, front=True, tip=1.7, belly=0.55)
 
 
 def bob():
-    """To the chin, turned in at the ends, with a full fringe over the brows."""
-    h = Wig("she-bob", 42, [32, 30, 27, 22, 15, 8, 6.0, 5.0], ground=174)
-    h.base = 174
-    for a, end in ((180, 1.6), (150, 1.4), (-150, 1.6), (122, 1.0), (-122, 1.2)):
-        h.put([(a, 41, 1.6), (a, 32, 3.2), (a, 18, 4.2), (a, 8, 4.0), (a, end, 2.4)], 4.6, 1, None, 0.6, belly=0.65, tip=2.2, rows=16)
-    h.base = 198
-    for a, end, w, light, o in ((-166, 0.4, 4.6, (0.40, 0.045), 0.8), (168, -0.4, 4.6, None, 1.3), (140, 0.2, 4.4, (0.42, 0.045), 0.9), (-138, -0.6, 4.4, None, 1.4), (113, -0.8, 4.2, None, 1.5), (-112, -0.2, 4.2, (0.41, 0.045), 1.0)):
-        h.put([(a * 0.96, 41, 1.8), (a, 34, 3.8 + o), (a, 22, 5.0 + o), (a, 10, 5.0 + o), (a * 0.99, 3, 3.8 + o), (a * 0.97, end - 1.4, 2.2 + o)], w, 2, light, 0.8, belly=0.68, tip=2.4, rows=20)
-    for m in (-1, 1):
-        d = 0.0 if m < 0 else 0.8
-        h.put([(78, 41, 1.8), (88, 33, 4.6), (92, 22, 5.8), (92, 10, 5.6), (87, 2, 4.4), (80, -1.6 + d, 3.0)], 3.8, 2, (0.42, 0.045), 0.7, m, belly=0.66, tip=2.2, rows=20)
-        h.put([(60, 41, 1.8), (68, 33, 4.6), (72, 23, 5.4), (74, 12, 5.0), (70, 4, 4.0), (62, 0.2 + d, 3.0)], 2.6, 1, None, 0.6, m, belly=0.62, tip=1.8, rows=20)
+    """To the chin, shorter at the nape, in two layers; two locks behind turn outwards. On her right it falls before the ear, on her left she
+    keeps it behind it; a full fringe in long pieces, with the brow between them."""
+    h = Wig("she-bob", 42, [32, 30, 27.5, 28, 28.5, 18, 6.0, 5.0], ground=174)
+    # The lower layer: one surface, longer towards the face.
+    h.base = 172
+    h.fall((126, 144, 162, 180, 199, 218, 234), (6.4, 5.0, 4.8, 5.0, 5.2, 6.6), off=((-1, 2.4), (4, 3.8), (10, 4.4), (20, 3.8), (33, 2.8), (42, 2.4)), swell=1.3, flat=1.6, front=36.0, lights=())
+    # From the front its hem shows beside the neck: there it ends in points.
+    for a, end, w, m in ((133, 0.6, 2.0, 1), (147, 2.4, 2.2, 1), (112, 0.4, 2.4, -1), (127, 2.2, 2.2, -1), (145, 1.4, 2.2, -1)):
+        h.put([(a, 26, 1.8), (a + 1, 18, 3.4), (a, 10, 4.4), (a - 5, end, 3.6)], w, 1, None, 0.5, m, whorl=False, root=0.8, belly=0.5, tip=1.2, rows=11)
+    # The upper one, from the crown: broad locks that end apart, each at its own height, and turn in.
+    h.base = 200
+    for a, end, w, light, o, out in ((-176, 12.4, 4.2, 1, 0.0, 6.2), (-148, 8.0, 4.4, 0, 0.8, 5.6), (158, 8.8, 3.8, 0, 0.7, 5.4), (-122, 11.6, 4.0, 1, 0.6, 7.4), (138, 12.2, 3.4, 1, 0.5, 6.8)):
+        h.put([(a * 0.97, 41, 1.8), (a, 34, 3.4 + o), (a * 1.01, 25, 4.8 + o), (a * 1.02, 17.5, 5.6 + o), (a * 0.97, end, out)], w, 2, (0.42, 0.045) if light else None, 0.9, belly=0.52, tip=1.35, rows=20)
+    # Two that turn outwards: from behind, where the game looks from, the outline would be a ball without them.
+    for a, end, w, out, m in ((144, 10.6, 2.9, 15.5, 1), (140, 9.2, 3.1, 16.5, -1)):
+        h.put([(a, 40, 1.8), (a + 2, 33, 4.2), (a + 3, 25, 6.0), (a + 2, 17.5, 7.0), (a - 3, 12.4, 9.4), (a - 14, end, out)], w, 2, None, 0.8, m, belly=0.52, tip=1.2, rows=20)
+    # Her right: before the ear and over it, longest beside the chin.
+    h.put([(-76, 41, 1.8), (-90, 33, 4.4), (-98, 23, 5.8), (-101, 14, 6.4), (-96, 5.4, 6.2)], 3.5, 2, (0.42, 0.045), 0.9, belly=0.52, tip=1.4, rows=20)
+    h.put([(-58, 41, 1.8), (-69, 33, 4.6), (-77, 23, 5.8), (-81, 12, 6.0), (-77, 3.0, 5.2), (-68, -3.0, 4.2)], 2.6, 2, (0.40, 0.045), 0.9, belly=0.52, tip=1.3, rows=20)
+    h.put([(-50, 40, 1.8), (-60, 33, 4.6), (-66, 24, 5.2), (-69, 14, 4.8), (-63, 5.4, 3.8)], 1.5, 1, None, 0.5, belly=0.48, tip=1.2)
+    # Over that ear it is combed back flat.
+    for path, w, lines in (([(54, 28.0, 1.0), (70, 26.8, 2.0), (90, 26.2, 2.6), (112, 20.5, 3.6), (120, 12, 3.6)], 2.6, 2), ([(54, 31.5, 1.2), (70, 30.6, 2.8), (92, 29.6, 3.6), (116, 24.0, 4.4), (124, 15, 4.6)], 2.7, 1)):
+        h.put(path, w, lines, None, 0.6, whorl=False, root=0.55, belly=0.45, tip=1.4)
+    # Her left: over the ear and down behind it, and one strand that never stays there.
+    h.put([(50, 40, 1.8), (65, 35.6, 4.2), (86, 32.4, 4.6), (108, 27.4, 5.6), (122, 18, 6.6), (122, 7, 6.2), (114, 0.4, 5.2)], 2.8, 2, (0.34, 0.045), 0.7, belly=0.55, tip=1.6, rows=22)
+    h.put([(74, 41, 1.8), (90, 36, 3.6), (108, 30, 4.4), (122, 21, 4.8), (124, 10, 4.2)], 2.8, 1, None, 0.6, belly=0.5, tip=1.6, rows=16)
+    h.put([(98, 41, 1.8), (110, 34.5, 4.4), (122, 27, 5.6), (130, 17, 6.2), (128, 7.4, 6.0)], 2.9, 2, (0.44, 0.045), 0.9, belly=0.5, tip=1.4, rows=20)
+    h.put([(50, 35, 1.4), (59, 30.5, 3.6), (67, 24, 3.8), (71, 15, 3.8), (66, 5.6, 3.2)], 1.5, 1, None, 0.4, whorl=False, root=0.6, belly=0.45)
     h.cap()
     straight(h)
     return h
