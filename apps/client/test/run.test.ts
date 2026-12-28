@@ -141,6 +141,7 @@ function fixture(): RunState {
     version: 2,
     territory: territory?.id ?? "",
     seed: 1,
+    scale: null,
     rngState: 1,
     map: {
       biome: territory?.biome ?? "",
@@ -502,6 +503,7 @@ const CONTRACT: Record<RunEvent["type"], true> = {
   xpGained: true,
   ambient: true,
   lootFound: true,
+  craftFound: true,
   propUsed: true,
   supplyUsed: true,
   healed: true,
@@ -532,6 +534,7 @@ describe("the run log", () => {
     { type: "injured", member: 0, injury },
     { type: "xpGained", member: 0, xp: 48 },
     { type: "ambient", member: 1, prop: "p-plain", action: "kick", line: "Odo kicks a stone." },
+    { type: "craftFound", finds: [{ member: 1, materials: { [material]: 2 } }] },
     {
       type: "lootFound",
       source: "chest",

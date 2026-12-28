@@ -23,6 +23,7 @@ import { ReceptionistSchema, RegistrationSchema } from "./registration.ts";
 import { RulesSchema } from "./rules.ts";
 import {
   BiomeSchema,
+  DifficultySchema,
   FindSchema,
   IdleSchema,
   InterestSchema,
@@ -91,6 +92,7 @@ export const ContentSchema = z.strictObject({
   finds: z.array(FindSchema),
   meetings: z.array(MeetingSchema),
   territories: z.array(TerritorySchema),
+  difficulties: z.array(DifficultySchema).min(1),
   combat: CombatSchema,
   sounds: SoundsSchema,
   receptionists: z.array(ReceptionistSchema).min(1),

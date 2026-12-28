@@ -37,6 +37,13 @@ describe("at a guild's board", () => {
     expect(paid.story.quests.begun).toBe(true);
   });
 
+  it("whoever stays in the city this time learns as much, and still stays", () => {
+    const story = { ...found(), others: [{ ...mina, id: "tess", name: "Tess" }] };
+    const paid = atBoard(content, story, "handIn", story.quests.taken[0]!.id).story;
+    expect(paid.party.map((b) => b.id)).toEqual(["mina"]);
+    expect(paid.others!.map((b) => [b.id, b.xp])).toEqual([["tess", 20]]);
+  });
+
   it("what is refused changes nothing, and is explained", () => {
     const quests = withFirst(content, begun.quests);
     const story = { ...begun, quests };

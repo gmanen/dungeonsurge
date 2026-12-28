@@ -312,6 +312,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
   function renderFirst(): void {
     const run = model.kind === "run";
     encounters.hidden = run;
+    howHard.hidden = !run;
     territories.hidden = !run;
     if (run) renderTerritories();
     else renderEncounters();
@@ -741,6 +742,26 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
       " The game plays my character",
     ),
   );
+  const difficulty = h(
+    "select",
+    {
+      attrs: { id: "difficulty" },
+      on: { change: () => change({ difficulty: difficulty.value }) },
+    },
+    content.difficulties.map((one) =>
+      h("option", { title: one.description, attrs: { value: one.id } }, one.name),
+    ),
+  );
+  difficulty.value = model.difficulty;
+  const howHard = h(
+    "p",
+    {
+      class: "how-hard",
+      title: "A run fits itself to your character's level and to how many come along",
+    },
+    h("label", { attrs: { for: "difficulty" } }, "How hard "),
+    difficulty,
+  );
   const element = h(
     "div",
     { class: "play setup-screen" },
@@ -789,6 +810,7 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
         { class: "setup-section setup-encounter" },
         h("h2", null, "Where to"),
         kindChoice,
+        howHard,
         territories,
         encounters,
       ),
