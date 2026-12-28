@@ -1,0 +1,207 @@
+/*
+ * A guild's quest board from near: dark planks in a frame, and paper notices pinned to them. The guild's
+ * paper and ink are those of the desk (guild.css).
+ */
+.quest-board {
+  --guild-blue: #2f5690;
+  --guild-deep: #223f6c;
+  --guild-gold: #d9ab45;
+  --guild-paper: #f3e6cb;
+  --guild-shade: #dcc79c;
+  --guild-ink: #33261f;
+  --guild-faint: #7d6650;
+
+  box-sizing: border-box;
+  width: min(100%, calc(1080 * var(--u)));
+  padding: calc(16 * var(--u)) calc(22 * var(--u)) calc(22 * var(--u));
+  border: calc(9 * var(--u)) solid #6b4a2f;
+  border-radius: calc(6 * var(--u));
+  background: repeating-linear-gradient(
+    0deg,
+    #4a3323 0 calc(74 * var(--u)),
+    #35241a calc(75 * var(--u)) calc(77 * var(--u))
+  );
+  box-shadow:
+    0 0 0 calc(2 * var(--u)) #1d130d,
+    inset 0 0 0 calc(2 * var(--u)) #1d130d,
+    inset 0 calc(7 * var(--u)) calc(16 * var(--u)) #0008,
+    0 calc(10 * var(--u)) calc(26 * var(--u)) #0009;
+}
+
+.quest-board > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--u)) calc(18 * var(--u));
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.play .quest-board h2 {
+  margin: 0;
+  color: #f6e3b4;
+  font-size: calc(32 * var(--u));
+}
+
+.board-purse {
+  color: #e3cfa6;
+  font-size: calc(17 * var(--u));
+  font-weight: 700;
+}
+
+.board-said {
+  min-height: calc(24 * var(--u));
+  margin: calc(4 * var(--u)) 0 calc(8 * var(--u));
+  color: #b9dc93;
+  font-size: calc(18 * var(--u));
+  font-weight: 700;
+}
+
+.board-said.is-refused {
+  color: #f5a48f;
+}
+
+.board-sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(280 * var(--u)), 1fr));
+  gap: calc(22 * var(--u)) calc(20 * var(--u));
+}
+
+.board-notice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: calc(26 * var(--u)) calc(18 * var(--u)) calc(14 * var(--u));
+  background: linear-gradient(172deg, var(--guild-paper) 62%, var(--guild-shade));
+  box-shadow: 0 calc(5 * var(--u)) calc(9 * var(--u)) #0008;
+  color: var(--guild-ink);
+}
+
+/* Nobody pins paper up quite straight. */
+.board-notice:nth-child(3n + 1) {
+  transform: rotate(-0.7deg);
+}
+
+.board-notice:nth-child(3n + 2) {
+  transform: rotate(0.5deg);
+}
+
+/* The nail. */
+.board-notice::before {
+  position: absolute;
+  top: calc(8 * var(--u));
+  left: 50%;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #cfd3d6, #6d7276 60%, #3c3f42);
+  box-shadow: calc(1 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u)) #0006;
+  content: "";
+}
+
+.play .board-notice h3 {
+  margin: 0 0 calc(6 * var(--u));
+  color: var(--guild-deep);
+  font-size: calc(25 * var(--u));
+  line-height: 1.05;
+}
+
+.board-notice p {
+  margin: 0 0 calc(10 * var(--u));
+  font-size: calc(17 * var(--u));
+  line-height: 1.3;
+}
+
+.board-notice .board-task {
+  display: flex;
+  gap: calc(10 * var(--u));
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: calc(8 * var(--u));
+  border-top: calc(1 * var(--u)) solid #7d665088;
+  font-weight: 700;
+}
+
+.board-task b {
+  flex: none;
+  color: #9c5a1c;
+}
+
+.is-done .board-task b {
+  color: #3f7426;
+}
+
+.board-notice .board-pay {
+  margin: 0;
+  color: var(--guild-faint);
+  font-weight: 700;
+}
+
+.board-foot {
+  display: flex;
+  gap: calc(8 * var(--u));
+  justify-content: flex-end;
+  margin-top: calc(10 * var(--u));
+}
+
+.play .board-foot button {
+  min-height: calc(44 * var(--u));
+  padding: 0 calc(18 * var(--u)) calc(2 * var(--u));
+  border: calc(2 * var(--u)) solid var(--guild-faint);
+  border-image: none;
+  border-radius: calc(5 * var(--u));
+  background: none;
+  color: var(--guild-ink);
+  font-size: calc(18 * var(--u));
+}
+
+.play .board-foot button:hover:not(:disabled) {
+  background: #fff8;
+}
+
+.play .board-foot button.primary,
+.play .board-foot button.primary:hover:not(:disabled) {
+  border-color: var(--guild-gold);
+  background: var(--guild-blue);
+  color: #fbf3e2;
+}
+
+/* What is taken has the guild's ribbon across its corner. */
+:is(.board-notice.is-taken, .board-notice.is-done)::after {
+  position: absolute;
+  top: 0;
+  right: calc(18 * var(--u));
+  width: calc(20 * var(--u));
+  height: calc(34 * var(--u));
+  background: var(--guild-blue);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+  content: "";
+}
+
+.board-notice.is-done::after {
+  background: #5a8f3a;
+}
+
+.board-empty {
+  grid-column: 1 / -1;
+  margin: calc(20 * var(--u)) 0;
+  color: #e3cfa6;
+  font-size: calc(19 * var(--u));
+  text-align: center;
+}
+
+.board-others:not(:empty) {
+  margin-top: calc(22 * var(--u));
+  padding: calc(10 * var(--u)) calc(16 * var(--u)) calc(12 * var(--u));
+  background: #1d130dcc;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .quest-board {
+    padding: calc(12 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u));
+  }
+
+  .board-sheets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

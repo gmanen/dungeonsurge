@@ -18,6 +18,7 @@ import { JobSchema } from "./jobs.ts";
 import { LookSchema } from "./moves.ts";
 import { MeetingSchema } from "./meetings.ts";
 import { ArenaSchema, EncounterSchema, MonsterSchema } from "./monsters.ts";
+import { QuestsSchema } from "./quests.ts";
 import { RegistrationSchema } from "./registration.ts";
 import { RulesSchema } from "./rules.ts";
 import {
@@ -54,6 +55,7 @@ export * from "./companions.ts";
 export * from "./sounds.ts";
 export * from "./registration.ts";
 export * from "./meetings.ts";
+export * from "./quests.ts";
 
 /** One key per file in `data/`. */
 export const ContentSchema = z.strictObject({
@@ -92,6 +94,7 @@ export const ContentSchema = z.strictObject({
   combat: CombatSchema,
   sounds: SoundsSchema,
   registration: RegistrationSchema,
+  quests: QuestsSchema,
   rules: RulesSchema,
 });
 

@@ -15,6 +15,7 @@ import { checkGear } from "./gear.ts";
 import { checkJobs } from "./jobs.ts";
 import { checkMeetings } from "./meetings.ts";
 import { checkMonsters } from "./monsters.ts";
+import { checkQuests } from "./quests.ts";
 import { checkRegistration } from "./registration.ts";
 import { checkRules } from "./rules.ts";
 import { checkRuns } from "./runs.ts";
@@ -39,6 +40,7 @@ const checkers: Checker[] = [
   checkCombat,
   checkSounds,
   checkRegistration,
+  checkQuests,
 ];
 
 export type ValidationResult =

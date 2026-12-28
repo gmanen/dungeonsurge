@@ -2077,3 +2077,75 @@ body:has(.run-end-screen) {
     background: linear-gradient(transparent, rgb(13 9 8 / 94%) 40%);
   }
 }
+
+/* --- quests ------------------------------------------------------------------ */
+
+.quest-lines,
+.run-quests {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quest-lines li {
+  display: flex;
+  gap: calc(14 * var(--u));
+  align-items: baseline;
+  justify-content: space-between;
+  padding: calc(5 * var(--u)) 0;
+  border-bottom: calc(1 * var(--u)) solid var(--line);
+}
+
+.quest-lines b {
+  flex: none;
+  color: var(--accent);
+}
+
+.quest-lines .is-done b {
+  color: var(--good);
+}
+
+.things-columns .things-quests {
+  margin-bottom: calc(18 * var(--u));
+}
+
+/* They come and go: as one sets out, and whenever one of them gets further. */
+.run-quests {
+  display: grid;
+  gap: calc(4 * var(--u));
+  justify-items: end;
+  max-width: calc(330 * var(--u));
+  opacity: 0;
+  transition: opacity 0.5s;
+  pointer-events: none;
+}
+
+.run-quests.is-on {
+  opacity: 1;
+}
+
+.run-quests li {
+  padding: calc(3 * var(--u)) calc(10 * var(--u)) calc(4 * var(--u)) calc(22 * var(--u));
+  background: linear-gradient(90deg, transparent, rgba(14, 9, 7, 0.8) 22%);
+  font-size: calc(17 * var(--u));
+  line-height: 1.2;
+  text-align: right;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 5px #000;
+}
+
+.run-quests b {
+  margin-left: calc(8 * var(--u));
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.run-quests .is-done b {
+  color: #a5d17f;
+}
+
+.run-end-quests .quest-lines {
+  max-width: calc(620 * var(--u));
+  font-size: calc(17 * var(--u));
+}

@@ -6,9 +6,13 @@ import {
   isTogether,
   playRun,
   register,
+  questsFor,
   runSummary,
+  withFirst,
+  type RunState,
 } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
+import { howFar, lineText, questLines } from "../src/quests/lines.ts";
 import { nextLine } from "../src/guild/talk.ts";
 import { the } from "../src/run/log.ts";
 import { createLessons, lessonText } from "../src/run/lessons.ts";
@@ -18,13 +22,14 @@ import { loadStory, newStory, saveStory, signFor, STORY_KEY, storyAfter } from "
 
 const content = loadContent();
 const mina = register(content, { ...blankForm(content), name: "Mina" }, "mina");
+const summaryOf = (state: RunState) => runSummary(content, state);
 const box = (): StorageLike & { kept: Map<string, string> } => {
   const kept = new Map<string, string>();
   return { kept, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) };
 };
 
 describe("the story from the guild's desk on", () => {
-  const begun = newStory(content, mina);
+  const begun = newStory(content, mina, 1);
   const { state } = playRun(content, { territory: begun.territory, party: begun.party, seed: 4 });
   const after = storyAfter(content, begun, state, runSummary(content, state));
 
@@ -123,6 +128,10 @@ describe("the story from the guild's desk on", () => {
       party: after.party,
       territory: content.registration.territory,
       store: emptyStore(content),
+      quests: questsFor(content, 1, {
+        territory: content.registration.territory,
+        level: after.party[0]!.level,
+      }),
     });
   });
 
@@ -166,6 +175,66 @@ describe("the story from the guild's desk on", () => {
       pack: { ...tried.pack, items: [gift] },
     };
     expect(storyAfter(content, begun, left, runSummary(content, left)).store.items).toEqual([]);
+  });
+
+  describe("quests", () => {
+    const first = withFirst(content, begun.quests);
+    const adventurers = content.guilds.find((g) => g.id === "adventurers")!.name;
+
+    it("begin with Hask, and the first run finds him", () => {
+      expect(questLines(content, first, {})).toEqual([
+        {
+          id: first.taken[0]!.id,
+          task: "Find where Hask has settled",
+          guild: adventurers,
+          have: 0,
+          of: 1,
+          done: false,
+        },
+      ]);
+      const back = storyAfter(content, { ...begun, quests: first }, state, summaryOf(state));
+      expect(questLines(content, back.quests, {})).toMatchObject([{ have: 1, done: true }]);
+    });
+
+    it("say how far they are, with what the run under way has found", () => {
+      const [quest] = first.taken;
+      const log = {
+        ...first,
+        taken: [
+          { ...quest!, template: "smiths-iron", target: "iron-scrap", count: 5 },
+          { ...quest!, template: "gone" },
+        ],
+      };
+      const store = { ...emptyStore(content), materials: { "iron-scrap": 1 } };
+      const run = { ...state, pack: { ...state.pack, materials: { "iron-scrap": 2 } } };
+      const [line, ...rest] = questLines(content, log, { store, run });
+      expect(rest).toEqual([]);
+      expect(lineText(line!)).toBe("Bring 5 pieces of iron scrap · 3 of 5");
+      expect(howFar({ ...line!, done: true })).toBe("done");
+    });
+
+    it("that the game no longer knows are left out of an earlier story", () => {
+      const storage = box();
+      const [quest] = first.taken;
+      const taken = [{ ...quest!, template: "gone" }, quest!];
+      saveStory(storage, { ...begun, quests: { ...first, taken } });
+      expect(loadStory(content, storage)?.quests.taken).toEqual([quest]);
+    });
+
+    it("are pinned up anew after a run, and not on the way through the city", () => {
+      const done = {
+        ...after,
+        quests: questsFor(content, 1, { territory: "market-cellars", level: 4 }),
+      };
+      const ids = (story: typeof done) =>
+        Object.values(story.quests.boards)
+          .flat()
+          .map((q) => q.id);
+      const storage = box();
+      saveStory(storage, done);
+      expect(ids(loadStory(content, storage)!)).toEqual(ids(done));
+      expect(ids(storyAfter(content, done, state, summaryOf(state)))).not.toEqual(ids(done));
+    });
   });
 
   it("damaged, it counts as none", () => {
