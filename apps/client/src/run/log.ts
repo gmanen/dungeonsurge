@@ -154,6 +154,8 @@ export function describeRunEvent(
       return event.rooms.length > 0
         ? `${capital(room(event.room))} is surveyed: the ${count(event.rooms.length, "room")} next to it ${event.rooms.length === 1 ? "is" : "are"} on the map.`
         : `${capital(room(event.room))} is surveyed.`;
+    case "charted":
+      return `The map shows ${count(event.rooms.length, "room")} the party had not found.`;
     case "equipped": {
       const replaced =
         event.replaced.length > 0 ? `; ${itemsText(content, event.replaced)} goes to the pack` : "";
