@@ -63,10 +63,12 @@ class Wig(Locks):
         self._light(self.part.chunks[-1])
         self.part.chunks[-1][5] = 0.0
 
-    def fall(self, seams, hems, off=((0, 3.4), (10, 3.7), (22, 3.7), (33, 3.2), (42, 3.0)), swell=0.9, flat=1.3, front=34.0, lights=((0.36, 0.72), (1.22, 1.64))):
+    def fall(self, seams, hems, off=((0, 3.4), (10, 3.7), (22, 3.7), (33, 3.2), (42, 3.0)), swell=0.9, flat=1.3, front=34.0, lights=((0.36, 0.72), (1.22, 1.64)), parting=None, points=0.0):
         """Straight heavy hair all round the back as one surface, from the crown to a cut hem, so that no edge of a lock shows on it.
         `seams`: the angles, 0 to 360, at which one sheet lies against the next, `hems`: how far down each sheet reaches; between them
-        the hair swells by `swell`; straight behind it lies closer by `flat`, or the head gets too deep in profile. In front of the outer seams it goes on under the fringe down to `front`, lower at the temples."""
+        the hair swells by `swell`; straight behind it lies closer by `flat`, or the head gets too deep in profile. In front of the outer seams it goes on under the fringe down to `front`, lower at the temples.
+        `parting`: places (beside, ahead of the middle) over the crown along which the hair is parted, from the brow back.
+        `points`: how much higher the hem ends between two sheets: each of them then runs out in one broad point."""
         n, m = (11, 46) if hair.CLOSE else (7, 26)
         s = np.linspace(0, 1, n)
         s = 0.5 * s + 0.5 * (0.5 - 0.5 * np.cos(np.pi * s))
@@ -74,7 +76,7 @@ class Wig(Locks):
         c = np.concatenate([2 * s[:-1] - 1 for _ in hems] + [[1.0]])
         joined = [hems[0], *(0.5 * (x + y) for x, y in zip(hems, hems[1:])), hems[-1]]
         end = np.interp(a, sorted([*seams, *(0.5 * (x + y) for x, y in zip(seams, seams[1:]))]), [h for x, y in zip(joined, [*hems, 0]) for h in (x, y)][:-1])
-        end = end + 1.3 * np.abs(c) ** 3
+        end = end + 1.3 * np.abs(c) ** 3 + points * np.abs(c) ** 1.4
         lift = lambda a, y: np.interp(y, *zip(*off)) - flat * np.clip(-np.cos(np.radians(a)), 0, 1) ** 1.5 * smooth(41, 30, y) * smooth(4, 14, y)
 
         def over(a, end, c, m):
@@ -85,7 +87,15 @@ class Wig(Locks):
             q = self.skin(a, y, lift(a, y) + swell * grow * (np.sqrt(np.clip(1 - c * c, 0, 1)) - 0.35))[0]
             return y, q
 
+        def parted(q):
+            if parting is None:
+                return q
+            # Room for the strip that lies in it.
+            d = np.linalg.norm(q[..., None, [0, 2]] - (spline(parting, 60) * U + [0, EAR]), axis=-1).min(-1) / U
+            return q - np.stack([d * 0, 1.5 * smooth(5.0, 2.0, d) * U, d * 0], -1) * smooth(30, 36, (q[..., 1:2] - CHIN) / U)
+
         y, q = over(a, end, c, m)
+        q = parted(q)
         top = np.repeat(q[:1].mean(1, keepdims=True) + [0, 0.10 * U, 0], len(a), 1)
         # At the hem it turns in, so that it has a thickness.
         turn = [self.skin(a, end + u, lift(a, end) - d)[0] for u, d in ((0.3, 1.0), (2.6, 1.8))]
@@ -107,9 +117,39 @@ class Wig(Locks):
         self._light(self.part.chunks[-1])
         a = np.linspace(seams[-1] - 360, seams[0], 19)
         low = np.interp(np.abs(a), [0, 44, 62, 80], [front, front, front - 9, front - 15])
-        q = over(a, low, a * 0 + 1, 14)[1]
+        q = parted(over(a, low, a * 0 + 1, 14)[1])
         self.part.grid(np.concatenate([np.repeat(top[:1, :1], 19, 1), q]), self.picture(60, 60), "head", away=(0, CHIN + 0.12, 0))
         self._light(self.part.chunks[-1])
+        if parting is not None:
+            self._parting(parting, lift)
+
+    def _parting(self, line, lift, wide=7.5):
+        """The strip along a parting: fine enough for its fold; its edges sink into the hair around it."""
+        n, m = (30, 23) if hair.CLOSE else (15, 13)
+        p = spline(line, n)
+        t, w = np.linspace(0, 1, n), np.linspace(-1, 1, m)
+        w = np.sign(w) * np.abs(w) ** 1.5
+        ahead = np.gradient(p, axis=0)
+        side = np.stack([-ahead[:, 1], ahead[:, 0]], 1) / np.linalg.norm(ahead, axis=1)[:, None]
+        side *= np.sign(side[:, :1])
+        d = np.abs(w) * (wide * (1 - 0.75 * smooth(0.55, 1.0, t)))[:, None]
+        xz = p[:, None] + side[:, None] * (np.sign(w) * d)[..., None]
+        # How high the hair lies at each place.
+        ys = np.linspace(26, 41.9, 60)
+        high = np.zeros(xz.shape[:2])
+        for i, j in np.ndindex(*high.shape):
+            x, z = xz[i, j]
+            a = math.degrees(math.atan2(x, z))
+            q = self.skin(a, ys, lift(a, ys))[0] / U
+            high[i, j] = np.interp(-math.hypot(x, z), -np.hypot(q[:, 0], q[:, 2] - EAR / U), q[:, 1])
+        open_ = smooth(1.0, 0.6, t)[:, None]
+        high += 0.15 + open_ * (0.35 * np.exp(-(((d - 3.0) / 1.8) ** 2)) - 1.3 * np.exp(-((d / 0.9) ** 2)))
+        high -= 1.6 * np.maximum(smooth(0.45, 1.0, np.abs(w))[None], np.maximum(smooth(0.12, 0.0, t), smooth(0.66, 1.0, t))[:, None])
+        lines = [([(1, 0.0), (1, 0.35), (1, 0.80)], 15, 0.30)]
+        q = np.stack([xz[..., 0], high, xz[..., 1] + EAR / U], -1) * U
+        self.part.grid(q, self.picture(300, 300, [], lines, base=int(self.base * 0.98)), "head", (0, 0, SHOWS, 1), away=(0, CHIN + 0.12, 0))
+        self._light(self.part.chunks[-1])
+        self.part.chunks[-1][5] = 0.0
 
     def gathered(self, start, past, knot, seams, off=2.6, swell=0.8, flat=1.2, ground=None):
         """Hair combed to one place, as one surface for each side of a parting: from `start`, (angle, height) for places along the hairline and

@@ -1257,6 +1257,9 @@ What Veska, short hair and scales, taught:
   of its own, or the scalp shows as a dark band. Inside, beside the neck, the ends are seen from the front: points there too.
   A lock that turns outwards needs two or three shorter ones below it that turn out less, or from the front it hangs beside
   the neck cut loose from the hair. Look at every new head of hair in twelve steps all round.
+  Sleek hair keeps one calm surface (`Wig.fall`) and gets its shape from three things: a hem that runs out in broad points
+  of different heights (`points`), a parting pressed into the crown (`parting`), and one or two long locks that lie over
+  the collar or scarf, where the game sees them. The roots of locks laid on top of the crown read as a cap.
 - **Cropped hair is cropped behind too:** lift the edge at the neck (the last numbers of `rim`, the `hairline`, `nape`) together, or it hangs like a bob. The upper layer ends at the top of the ear.
 - Hair brushed up from the brow starts close to the skin and stands off only at its tips. Too much room at its root rolls it into a quiff. No single pale lock in the middle: it looks like a tooth.
 - A bracer round a bare wrist stands open like a bucket. Something soft has to fill it: here quilted linen that turns out at the hand.
