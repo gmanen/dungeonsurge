@@ -1,5 +1,5 @@
 /**
- * Small drawings of what one carries: an item, a supply. The data says which one stands for a
+ * Small drawings of what one carries: an item, a supply, a material. The data says which one stands for a
  * thing (`symbol`), its rarity gives the frame. Simple shapes until there are painted ones.
  */
 import {
@@ -8,8 +8,10 @@ import {
   type ItemInstance,
   type ThingSymbol,
 } from "@dungeonsurge/content";
-import { h } from "./dom.ts";
+import { itemFacts } from "./describe.ts";
+import { h, type Child } from "./dom.ts";
 import { drawShapes, type Shapes } from "./fight/symbols.ts";
+import { itemLabel } from "./run/text.ts";
 
 const upright = (...paths: string[]): Shapes => ({ paths });
 /** Long things are drawn standing and laid across the square. */
@@ -128,6 +130,51 @@ const DRAWINGS: Record<ThingSymbol, Shapes> = {
   map: upright(
     "M5 8L17 12L31 8L43 12V42L31 38L17 42L5 38ZM16.3 15V38.500H17.700V15ZM30.3 11.500V35H31.700V11.500ZM21 29L23 31L25.5 28.500L28 31L30 29L27.5 26.500L30 24L28 22L25.5 24.500L23 22L21 24L23.5 26.500ZM8 18L13 20V22L8 20ZM34 17L40 19V21L34 19Z",
   ),
+  route: upright(
+    "M5 6H43V42H5ZM9 33V38H14V33ZM16 28V33H21V28ZM23 30V35H28V30ZM29 24V29H34V24ZM30 10V21H32V17H39L36.5 13.500L39 10Z",
+  ),
+  chest: upright(
+    "M9 9H39C43 9 45 13 45 20H28V17H20V20H3C3 13 5 9 9 9ZM3 22H20V29H28V22H45V41H3Z",
+    "M22 19H26V27H22Z",
+  ),
+  metal: upright(
+    "M9 27L16 17H36L43 27L41 38H7ZM17.5 19.5L13 26H38L34.5 19.5Z",
+    "M20 5L30 8L27 14L17 12Z",
+  ),
+  hide: upright(
+    "M12 4L18 9H30L36 4L43 10L38 17V31L43 39L35 44L30 39H18L13 44L5 39L10 31V17L5 10ZM15 14V34H16.5V14ZM31.5 14V34H33V14Z",
+  ),
+  cloth: upright(
+    "M6 14L30 6L42 12L18 21ZM6 17L17 23.5V29L6 22.5ZM19.5 23.5L42 15V20.5L19.5 29ZM6 26L17 32.5V38L6 31.5ZM19.5 32.5L42 24V29.5L19.5 38Z",
+  ),
+  timber: upright(
+    `M12 6L42 16V28L12 18Z${disc(9, 12, 6)}${disc(9, 12, 2.5)}`,
+    `M12 24L42 34V46L12 36Z${disc(9, 30, 6)}${disc(9, 30, 2.5)}`,
+  ),
+  bone: across(
+    "M20.5 12V36C15 34 11 39 14.5 43C16.5 45.5 20 45 24 41.5C28 45 31.5 45.5 33.5 43C37 39 33 34 27.5 36V12C33 14 37 9 33.5 5C31.5 2.5 28 3 24 6.5C20 3 16.5 2.5 14.5 5C11 9 15 14 20.5 12Z",
+  ),
+  thread: upright(
+    "M11 4H37V10H33V38H37V44H11V38H15V10H11ZM17 13V15.5L31 18V15.5ZM17 20V22.5L31 25V22.5ZM17 27V29.5L31 32V29.5Z",
+    "M34.5 30C41 30 39 38 45 36V38.5C37 40.5 40 32.5 34.5 32.5Z",
+  ),
+  leaf: upright(
+    "M42 5C44 24 35 37 17 34C13 25 20 8 42 5ZM36 11L20 30L21.5 31.5L37.5 12Z",
+    "M16 32L18.5 34.5L8 45L5 43Z",
+  ),
+  gem: upright(
+    "M14 8H34L44 20L24 44L4 20ZM14.5 11L8.5 18.5H16L21 11ZM27 11L32 18.5H39.5L33.5 11ZM17.5 21.5L24 38.5L30.5 21.5Z",
+  ),
+  scroll: upright(
+    "M12 4H38C43 4 44 12 39 12H36V36H40C44 36 43 44 38 44H12C5 44 5 36 10 36H12V12H10C5 12 6 4 12 4ZM17 16V18H31V16ZM17 22V24H31V22ZM17 28V30H26V28Z",
+  ),
+  ink: upright(
+    "M17 17H31V22C38 25 41 31 40 44H8C7 31 10 25 17 22ZM12 34V41H36V34C28 31 20 37 12 34Z",
+    "M44 2C33 3 27 8 25 15H28C31 11 38 12 44 2Z",
+  ),
+  essence: upright(
+    "M24 2C26 16 32 22 46 24C32 26 26 32 24 46C22 32 16 26 2 24C16 22 22 16 24 2ZM24 15C23 20 20 23 15 24C20 25 23 28 24 33C25 28 28 25 33 24C28 23 25 20 24 15Z",
+  ),
 };
 
 export const drawThing = (symbol: ThingSymbol): SVGSVGElement => drawShapes(DRAWINGS[symbol]);
@@ -145,6 +192,30 @@ export function itemFace(content: Content, instance: ItemInstance): HTMLElement 
     symbol && drawThing(symbol),
   );
 }
+
+/** What an item tells about itself, and what can be done with it. */
+export function aboutItem(content: Content, item: ItemInstance, ...actions: Child[]): HTMLElement {
+  const label = itemLabel(content, item);
+  const base = indexContent(content).items.get(item.item);
+  return h(
+    "div",
+    { class: "thing-about" },
+    h("b", { class: "item-name", style: { color: label.color } }, label.name),
+    h("span", { class: "muted" }, ` ${label.rarity}`),
+    base && h("p", null, itemFacts(content, base).join(" · ")),
+    label.details.map((detail) => h("p", { class: "affix-name" }, detail)),
+    actions,
+  );
+}
+
+/** The face of a supply, a material or a plain thing to buy, with how many there are. */
+export const thingFace = (symbol: ThingSymbol, count?: number, color = "transparent") =>
+  h(
+    "span",
+    { class: "slot-face", style: { "--rarity": color }, attrs: { "aria-hidden": "true" } },
+    drawThing(symbol),
+    count !== undefined && h("b", { class: "thing-count" }, count),
+  );
 
 /** What was found, the rarest first; things of one rarity stay in the order they were found. */
 export function bestFirst(content: Content, items: readonly ItemInstance[]): ItemInstance[] {

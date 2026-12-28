@@ -19,6 +19,7 @@ import {
   isTogether,
   type RunState,
   type RunSummary,
+  withoutPacked,
 } from "@dungeonsurge/core";
 import { keptBuilds } from "./run/keep.ts";
 import type { StorageLike } from "./setup/library.ts";
@@ -84,10 +85,10 @@ export function storyAfter(
   const here = indexContent(content).territories.get(state.territory);
   const done = summary.complete && (summary.outcome === "extracted" || here?.newcomers === true);
   const party = keptBuilds(state, summary);
+  // What they took along comes home with them, or is lost with the pack.
+  const left = withoutPacked(content, before.store);
   const store =
-    done || summary.outcome === "extracted"
-      ? storeAfter(content, before.store, state, done)
-      : before.store;
+    done || summary.outcome === "extracted" ? storeAfter(content, left, state, done) : left;
   if (!done && state.meeting && isTogether(state))
     return {
       party: party

@@ -64,6 +64,23 @@ export function pay(
   };
 }
 
+/** The supplies the party takes along from town: some of each, up to `rules.run.carry`. */
+export const packedFor = (content: Content, store: TownStore): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(store.supplies)
+      .map(([id, n]) => [id, Math.min(n, content.rules.run.carry)] as const)
+      .filter(([, n]) => n > 0),
+  );
+
+/** The store without the supplies the party has gone down with. */
+export function withoutPacked(content: Content, store: TownStore): TownStore {
+  const packed = packedFor(content, store);
+  const left = Object.entries(store.supplies).map(
+    ([id, n]) => [id, n - (packed[id] ?? 0)] as const,
+  );
+  return { ...store, supplies: Object.fromEntries(left.filter(([, n]) => n > 0)) };
+}
+
 /** What the party brings out of a run: the whole pack, and the supplies that were not lent for this run only. */
 export function broughtHome(state: RunState): Omit<TownStore, "gold"> {
   const supplies = Object.fromEntries(

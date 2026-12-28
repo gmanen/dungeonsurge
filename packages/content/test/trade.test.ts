@@ -71,11 +71,11 @@ describe("guilds", () => {
 
   it("nobody in the city opens the page of a guild that is not there", () => {
     const city = structuredClone(loadCity());
-    city.folk[0]!.opens = { panel: "shop", guild: "bakers" };
+    city.folk[0]!.opens = { panel: "shop", guild: "bakers", label: "Shop" };
     expect(TownSchema.safeParse(city).error?.issues[0]?.message).toContain('guild "bakers"');
-    city.folk[0]!.opens = { panel: "craft", craft: "tailor" };
+    city.folk[0]!.opens = { panel: "craft", craft: "tailor", label: "Work" };
     expect(TownSchema.safeParse(city).error?.issues[0]?.message).toContain('"tailor"');
-    city.folk[0]!.opens = { panel: "craft", craft: "cartographer" };
+    city.folk[0]!.opens = { panel: "craft", craft: "cartographer", label: "Work" };
     expect(TownSchema.safeParse(city).success).toBe(true);
   });
 });

@@ -40,7 +40,7 @@ import {
   type Ctx,
 } from "./shared.ts";
 import type { HexKey } from "../grid.ts";
-import type { RunCommand, RunMember, RunResult, RunState } from "./types.ts";
+import type { RoomId, RunCommand, RunMember, RunResult, RunState } from "./types.ts";
 
 type Handler<C extends RunCommand["type"]> = (
   ctx: Ctx,
@@ -163,6 +163,15 @@ const useSupply: Handler<"useSupply"> = (ctx, command) => {
       return "Everyone standing is already at full health.";
     }
     rest(ctx, use.hpShare);
+  } else if (use.kind === "chart") {
+    const known = new Set(s.explored);
+    const rooms = chartedRooms(ctx, use.shows).filter((id) =>
+      s.map.rooms[id]?.hexes.some((key) => !known.has(key)),
+    );
+    if (rooms.length === 0) return `The ${supply.name} shows nothing the party has not seen yet.`;
+    seeRooms(ctx, rooms);
+    addExplored(ctx, withWalls(s, rooms));
+    ctx.events.push({ type: "charted", rooms });
   } else {
     const leader = s.party[0] as RunMember;
     const id = roomAt(s.map, worldToHex(leader.pos));
@@ -184,6 +193,17 @@ const useSupply: Handler<"useSupply"> = (ctx, command) => {
   ctx.events.push({ type: "supplyUsed", supply: supply.id, left: left - 1 });
   return null;
 };
+
+/** The rooms a map of this kind shows: those on the way to the boss, or those with a chest nobody has opened. */
+function chartedRooms({ s, content }: Ctx, shows: "way" | "chests"): RoomId[] {
+  const rooms = Object.values(s.map.rooms);
+  if (shows === "way") return rooms.filter((r) => r.path.main).map((r) => r.id);
+  const { props } = indexContent(content);
+  const chests = new Set(
+    s.map.props.filter((p) => !p.used && props.get(p.prop)?.chest).map((p) => roomAt(s.map, p.hex)),
+  );
+  return rooms.filter((r) => chests.has(r.id)).map((r) => r.id);
+}
 
 /** The hexes of some rooms and the rock around them: what a survey draws on the auto-map. */
 function withWalls(s: RunState, rooms: readonly string[]): HexKey[] {
@@ -224,6 +244,13 @@ export function wearing(
   return problem === undefined ? edit : { ok: false, error: problem };
 }
 
+/** What a member's build becomes without something it wears, or why it can't take it off. */
+export function takingOff(content: Content, build: CharacterBuild, item: number): BuildEdit {
+  const edit = withoutItem(content, build, item);
+  const problem = edit.ok ? newProblems(content, build, edit.build)[0] : undefined;
+  return problem === undefined ? edit : { ok: false, error: problem };
+}
+
 const equip: Handler<"equip"> = (ctx, command) => {
   const refused = inFight(ctx, "change gear");
   if (refused) return refused;
@@ -260,12 +287,9 @@ const unequip: Handler<"unequip"> = (ctx, command) => {
     ? member.build.equipment[command.item]
     : undefined;
   if (!instance) return `${memberName(member)} wears no such item.`;
-  const cant = (why: string) =>
-    `${memberName(member)} can't take off the ${itemName(ctx.content, instance)}: ${why}`;
-  const edit = withoutItem(ctx.content, member.build, command.item);
-  if (!edit.ok) return cant(edit.error);
-  const problem = newProblems(ctx.content, member.build, edit.build)[0];
-  if (problem) return cant(problem);
+  const edit = takingOff(ctx.content, member.build, command.item);
+  if (!edit.ok)
+    return `${memberName(member)} can't take off the ${itemName(ctx.content, instance)}: ${edit.error}`;
   ctx.s.pack = { ...ctx.s.pack, items: [...ctx.s.pack.items, instance] };
   rebuild(ctx, command.member, edit.build);
   ctx.events.push({ type: "unequipped", member: command.member, item: copyOf(instance) });

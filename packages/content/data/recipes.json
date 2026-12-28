@@ -16,5 +16,43 @@
       "supply": "survey-kit",
       "count": 1
     }
+  },
+  {
+    "id": "route-map",
+    "craft": "cartographer",
+    "needs": [
+      {
+        "material": "parchment",
+        "count": 1
+      },
+      {
+        "material": "ink",
+        "count": 1
+      }
+    ],
+    "surveys": 2,
+    "makes": {
+      "supply": "route-map",
+      "count": 1
+    }
+  },
+  {
+    "id": "treasure-map",
+    "craft": "cartographer",
+    "needs": [
+      {
+        "material": "parchment",
+        "count": 2
+      },
+      {
+        "material": "ink",
+        "count": 2
+      }
+    ],
+    "surveys": 3,
+    "makes": {
+      "supply": "treasure-map",
+      "count": 1
+    }
   }
 ]

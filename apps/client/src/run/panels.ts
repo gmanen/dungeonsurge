@@ -12,9 +12,8 @@ import {
   type RunCommand,
   type RunState,
 } from "@dungeonsurge/core";
-import { itemFacts } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
-import { drawThing, itemFace } from "../things.ts";
+import { aboutItem, drawThing, itemFace } from "../things.ts";
 import { memberName } from "./log.ts";
 import { hpText, injuryText, packLocked } from "./status.ts";
 import { itemLabel, itemsText, materialLines, materialsText, surveysText } from "./text.ts";
@@ -112,20 +111,6 @@ export function createRunPanels(
     h("span", null, h("b", null, memberName(state, member)), h("span", { class: "muted" }, what)),
   ];
 
-  function aboutItem(item: ItemInstance, ...actions: Child[]): HTMLElement {
-    const label = itemLabel(content, item);
-    const base = index.items.get(item.item);
-    return h(
-      "div",
-      { class: "thing-about" },
-      h("b", { class: "item-name", style: { color: label.color } }, label.name),
-      h("span", { class: "muted" }, ` ${label.rarity}`),
-      base && h("p", null, itemFacts(content, base).join(" · ")),
-      label.details.map((detail) => h("p", { class: "affix-name" }, detail)),
-      actions,
-    );
-  }
-
   function renderParty(state: RunState, locked: string | null): void {
     replace(
       party,
@@ -177,6 +162,7 @@ export function createRunPanels(
           ),
           worn &&
             aboutItem(
+              content,
               worn,
               action(
                 "Take off",
@@ -207,7 +193,11 @@ export function createRunPanels(
             ),
           )
         : action(
-            kind === "rest" ? "Rest (everyone)" : "Survey this room",
+            kind === "rest"
+              ? "Rest (everyone)"
+              : kind === "chart"
+                ? "Lay it out"
+                : "Survey this room",
             { type: "useSupply", supply: supply.id },
             { off, data: "use" },
           ),
@@ -280,6 +270,7 @@ export function createRunPanels(
         ),
       item &&
         aboutItem(
+          content,
           item,
           forWhom(state, (member) => wearLine(state, shown, member, locked)),
           !index.items.get(item.item)?.unique &&
