@@ -82,7 +82,7 @@ class Suit:
 
         return near
 
-    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None, belt=None, shared=False):
+    def drops(self, top, half, front, rear, hem, share, soft=0.05, shins=(0, 0), sides=None, belt=None, shared=False, falls=None):
         """`hinges` for long cloth, with a second joint where it folds over a knee or on the floor when somebody sits or
         kneels (scene/models/lap.ts). `front` and `rear`: its height and depth in each half, `hem`: how low the cloth
         ends. `shins`: how many hundredths of the way the lower part goes with a bent knee while somebody walks. `sides`: for a wide
@@ -90,12 +90,18 @@ class Suit:
         lies on the knees and the other on the floor: where they part within a hand's breadth, the lining comes out in scraps.
         `belt`: how deep the front joint at the belt lies. Deeper than usual, the lap lies lower, under the hands, while the cloth
         keeps its distance before the shins. `shared`: other outfits in the same file have skirts too. Then its hem says
-        which joint at the belt is its own (scene/models/lap.ts); `share` and `shins` have to be others than theirs, for they name the joints."""
+        which joint at the belt is its own (scene/models/lap.ts); `share` and `shins` have to be others than theirs, for they name the joints.
+        `falls`: between which angles round her the front half, over raised knees, no longer lies along the shin but falls down beside
+        it; between the knees, nearer to the middle than its third number, it falls as well. Without it the cloth ends as a lid over the knees, and its lining shows."""
         self.hinges(top, half, belt or front[1] * 0.6, rear[1] * 0.6, share)
         for side, m in (("left", 1), ("right", -1)):
             for name, (y, z), shin in (("Front", front, shins[0]), ("Back", rear, shins[1])):
                 self.bones[f"{side}{name}Drop{shin}"] = ("hips", (half * m, y, z))
                 self.bones[f"{side}{name}Hem{share if shared else ''}"] = (f"{side}{name}Drop{shin}", (half * m, hem, z))
+
+            if falls:
+                self.bones[f"{side}Beside{shins[0]}"] = ("hips", ((half + 0.10) * m, front[0], front[1] - 0.12))
+                self.bones[f"{side}Between{shins[0]}"] = ("hips", (0.02 * m, front[0], front[1]))
 
         def near(v):
             left, ahead = smooth(-0.085, 0.085, v[:, 0]), smooth(-0.09, 0.07, v[:, 2])
@@ -106,6 +112,12 @@ class Suit:
                 for b, j, (y, _), shin in (("Front", ahead, front, shins[0]), ("Back", 1 - ahead, rear, shins[1])):
                     low = smooth(y + soft, y - soft, v[:, 1])
                     out[f"{a}{b}Follow{share}"], out[f"{a}{b}Drop{shin}"] = i * j * (1 - low), i * j * low
+                if falls:
+                    drop, middle = f"{a}FrontDrop{shins[0]}", smooth(falls[2], falls[2] * 0.2, np.abs(v[:, 0]))
+                    beside = smooth(*falls[:2], np.degrees(np.arctan2(np.abs(v[:, 0]), v[:, 2] + 0.02)))
+                    whole = out[drop]
+                    out[f"{a}Between{shins[0]}"], out[f"{a}Beside{shins[0]}"] = whole * middle, whole * (1 - middle) * beside
+                    out[drop] = whole * (1 - middle) * (1 - beside)
             return out
 
         return near

@@ -321,10 +321,11 @@ class Part:
         self.chunks.append([flat, n, st, faces, weights, 1.0])
         return self
 
-    def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None, closed=False, as_one=False):
+    def sheet(self, outer, thick, patch, weights, uv=(0, 0, 1, 1), lining=(0, 0, 1, 1), lining_patch=None, away=None, edge=None, closed=False, as_one=False, ink=None):
         """Cloth with two sides and a rim: `outer` is a grid of points, open all round, or only above and below (`closed`).
         `as_one`: every place inside goes with the bones of the place outside it. Where cloth is pulled far apart, as between the knee
-        and the floor, its lining comes through otherwise."""
+        and the floor, its lining comes through otherwise. `ink`: how strong the outline of the inside is; 0 for a robe, or it shows as a dark slit
+        where a fold turns over a raised knee."""
         p = np.asarray(outer, float)
         rows, cols, _ = p.shape
         i = np.arange(rows * cols).reshape(rows, cols)
@@ -345,6 +346,8 @@ class Part:
         if np.sum(self.chunks[-1][1] * side[1]) > 0:
             self.chunks[-1][1] *= -1
             self.chunks[-1][3] = self.chunks[-1][3][:, ::-1]
+        if ink is not None:
+            self.chunks[-1][5] = ink
         rim_o = np.concatenate([p[0, :-1], p[:-1, -1], p[-1, :0:-1], p[:0:-1, 0], p[:1, 0]])
         rim_i = np.concatenate([inner[0, :-1], inner[:-1, -1], inner[-1, :0:-1], inner[:0:-1, 0], inner[:1, 0]])
         centre = p.reshape(-1, 3).mean(0)

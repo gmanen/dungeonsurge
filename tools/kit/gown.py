@@ -75,9 +75,9 @@ def gown(s):
     stitches(k, [(0.0, 0.935), (0.5, 0.935), (1.0, 0.935)], HORN, 0.0022, 100)
     # A spark went through it: the hole is patched with what somebody had left of a better robe.
     relief.mended(k, [(0.408, 0.66), (0.446, 0.645), (0.450, 0.775), (0.412, 0.785)], HEATHER, LINEN, 0.45)
-    # Deep behind the cloth except at both edges: the dark hull of the lining came through the folds.
-    deep = 0.007 + 0.033 * smooth(0, 0.12, tt) * smooth(1, 0.86, tt)
-    s.part.sheet(q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(GREY_DARK), closed=True, as_one=True)
+    # Close behind the cloth and without ink: the dark hull of the lining came through the folds, and deep behind them through the lap.
+    deep = 0.007 + 0.005 * smooth(0, 0.12, tt) * smooth(1, 0.86, tt)
+    s.part.sheet(q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(GREY_DARK), closed=True, as_one=True, ink=0.0)
     # The pale edge of the upper half, above the belt and below it.
     line = spline(np.array(EDGE) * [1 / 60, 8], 20) / [1 / 60, 8]
     spots = [on_torso(b * D, y, float(full(np.array(b), (float(hi(b)) - y) / (float(hi(b)) - lo))) + 0.005) for b, y in line]
@@ -206,10 +206,10 @@ def belt(s):
     brass = s.plain(BRASS, "metal")
     at, f = on_torso(-10 * D, BELT, 0.044)
     s.buckle(at, f, 0.022, 0.025, brass, trunk, 0.0046)
+    s.pouch(-96, BELT - 0.050, 0.052, (0.042, 0.048, 0.026), s.plain(HIDE), brass, tilt=0.06)
     s.low = "hips"
-    s.pouch(-64, BELT - 0.050, 0.052, (0.042, 0.048, 0.026), s.plain(HIDE), brass, tilt=0.06)
     # A roll of notes in a loop, behind the pouch.
-    at, f = on_torso(-100 * D, BELT - 0.030, 0.056)
+    at, f = on_torso(-130 * D, BELT - 0.030, 0.056)
     way = unit(f[1] * 0.95 + f[0] * 0.30)
     s.part.tube([at - way * 0.080, at + way * 0.075], 0.0165, s.plain(LINEN), "hips", sides=10)
     for h in (-0.030, 0.034):
@@ -220,7 +220,7 @@ def belt(s):
     side = unit(np.cross(way, f[2]))
     loop = [c + 0.0205 * (f[2] * math.sin(x) + side * math.cos(x)) for x in ring_]
     s.band(loop, [unit(q - c) for q in loop], 0.026, 0.0035, s.plain(BOOT_DARK), "hips")
-    tab = [on_torso(-100 * D, BELT + y, o)[0] for y, o in ((0.010, 0.036), (0.027, 0.046), (0.020, 0.055), (-0.010, 0.056))] + [c + f[2] * 0.0225]
+    tab = [on_torso(-130 * D, BELT + y, o)[0] for y, o in ((0.010, 0.036), (0.027, 0.046), (0.020, 0.055), (-0.010, 0.056))] + [c + f[2] * 0.0225]
     s.band(tab, [[0, 1.0, 0], unit(f[2] + [0, 1.5, 0]), f[2], f[2], f[2]], 0.026, 0.0035, s.plain(BOOT_DARK), "hips")
 
 
@@ -234,7 +234,7 @@ STRAP = (HIDE, BOOT_DARK, "#8d99a3", HORN)  # hide, keepers, metal, thread
 
 
 def hanging(s):
-    s.low = s.drops(BELT, 0.090, (0.505, 0.15), (0.625, -0.22), HEM, 84, shins=(70, 96), soft=0.11, sides=(40, 108), belt=0.15, shared=True)
+    s.low = s.drops(BELT, 0.090, (0.505, 0.15), (0.625, -0.22), HEM, 84, shins=(70, 96), soft=0.11, sides=(40, 108), belt=0.15, shared=True, falls=(38, 62, 0.085))
 
 
 def under_strap(s):

@@ -79,8 +79,8 @@ def under_robe(s):
     weave(k, 5, 0.008)
     pleats.drawn(k, gown.FOLDS, SHADE, 3)
     relief.strapped(k, [(0.900, 0.975)], NIGHT, 1.4)
-    deep = 0.007 + 0.033 * smooth(0, 0.12, tt) * smooth(1, 0.86, tt)
-    s.part.sheet(q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(IVORY_DARK), closed=True, as_one=True)
+    deep = 0.007 + 0.005 * smooth(0, 0.12, tt) * smooth(1, 0.86, tt)
+    s.part.sheet(q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(IVORY_DARK), closed=True, as_one=True, ink=0.0)
 
 
 def petal(s, mid, half, low, off, colour, seed, sewn=True, thread=THREAD, lean=0.0):
@@ -181,7 +181,7 @@ def girdle(s):
     s.gem(at, f, 0.0165, s.plain(SAPPHIRE, "gem"), silver, trunk)
     at, f = on_torso(-6 * D, BELT, 0.066)
     s.buckle(at, f, 0.021, 0.024, silver, trunk, 0.0046)
-    s.pouch(-64, BELT - 0.056, 0.082, (0.040, 0.046, 0.024), s.plain(BOOT), silver, tilt=0.06)
+    s.pouch(-102, BELT - 0.056, 0.082, (0.040, 0.046, 0.024), s.plain(BOOT), silver, tilt=0.06)
 
 
 def arms(s):

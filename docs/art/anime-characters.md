@@ -965,6 +965,14 @@ So long cloth has bones of its own, and the game places them (`scene/models/lap.
 - When the hips are low, the front lies on the thigh as far as the knee and falls from there; behind, the cloth hangs
   from the belt. Whatever is longer than the way to the floor lies on it. Under a raised thigh the back goes forward
   and closes the side.
+- Over raised knees such a front ends as a lid and shows its lining. `falls` gives it two more joints a side: beside the
+  knee and between the knees the cloth falls straight down, and only the strip over the shin lies on it. It does not suit
+  every robe: a pattern near the knee is pulled out of shape (Maren), and through one that ends at the ankles the shins
+  come (Corvin). A pouch in front would sink into the lap; behind the hip it hangs free.
+- The lining of such a robe lies about a centimetre behind the cloth and has no ink of its own (`ink=0.0` of `sheet`). Four
+  centimetres behind it, it came through where a fold turns over a raised knee, as a dark slit.
+  The game leaves out the outline of cloth without ink (`outlined` in `scene/models/joined.ts`): with no width its back would still be
+  drawn dark, and this close it comes through while somebody runs.
 - A coat that swings on `chains` whose name begins with `long` keeps swinging, and each of its lines is laid down on the
   floor when somebody sits.
 - A poncho (`cloth_over(share, fold)`) follows the arm down to the height `fold`; below that it hangs. Without it, a

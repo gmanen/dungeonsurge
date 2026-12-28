@@ -21,6 +21,9 @@ interface Quarter {
   hem: number;
   thigh: Object3D;
   shin: Object3D;
+  /** Its parts beside the knee and between the knees, which fall down there: from the joint at the knee as made. */
+  falls: Array<{ bone: Object3D; from: Vector3; beside: boolean }>;
+  side: number;
 }
 
 /** How far over the knee's joint the cloth lies on it, and over the floor. */
@@ -31,6 +34,8 @@ const OVER_FLOOR_FOLDS = 0.045;
 /** Lying cloth is gathered a little. */
 const GATHERED = 0.8;
 const HEAPED = 0.6;
+/** Beside a raised knee it hangs nearly straight down: wide cloth keeps a little of its slant. */
+const ASIDE = 0.98;
 
 /** From the elbow to the hem of a poncho. */
 const REACH = 0.32;
@@ -60,7 +65,17 @@ export function laps(
       if (name.test(o.name)) above = o;
     });
     if (!above) return;
+    const falls = [];
+    for (const [place, beside] of [
+      ["Beside", true],
+      ["Between", false],
+    ] as const) {
+      const bone = half === "Front" && drop.parent?.getObjectByName(`${side}${place}${share}`);
+      if (bone) falls.push({ bone, from: bone.position.clone().sub(drop.position), beside });
+    }
     quarters.push({
+      falls,
+      side: side === "left" ? 1 : -1,
       front: half === "Front",
       above,
       drop,
@@ -75,6 +90,7 @@ export function laps(
 
   const turn = new Quaternion();
   const over = new Quaternion();
+  const lap = new Quaternion();
   const ahead = new Vector3();
   const out = new Vector3();
   const pivot = new Vector3();
@@ -111,18 +127,23 @@ export function laps(
 
   return (low, floor, scale) => {
     // The coat's lower part goes on from its upper one.
-    for (const { above, drop, shin, long, share } of quarters) {
+    for (const { above, drop, shin, long, share, falls } of quarters) {
       above.scale.copy(one);
       drop.scale.copy(one);
       drop.quaternion.copy(above.quaternion);
       if (share > 0) drop.quaternion.multiply(turn.identity().slerp(shin.quaternion, share));
       drop.position.copy(long).applyQuaternion(above.quaternion).add(above.position);
+      for (const { bone, from } of falls) {
+        bone.scale.copy(one);
+        bone.quaternion.copy(drop.quaternion);
+        bone.position.copy(from).applyQuaternion(drop.quaternion).add(drop.position);
+      }
     }
     if (low <= 0) return;
     hips.getWorldQuaternion(over);
     ahead.set(0, 0, 1).applyQuaternion(over).setY(0).normalize();
     const ground = floor + OVER_FLOOR * scale;
-    for (const { front, above, drop, long, hem, thigh, shin } of quarters) {
+    for (const { front, above, drop, long, hem, thigh, shin, falls, side } of quarters) {
       let short = false;
       let steep = 1;
       thigh.getWorldQuaternion(turn);
@@ -167,6 +188,7 @@ export function laps(
       spot.copy(long).normalize().applyQuaternion(over);
       turn.setFromUnitVectors(spot, way).multiply(over);
       lay(above, pivot, turn, reach, low);
+      lap.copy(turn);
       if (!front && up > 0)
         out
           .copy(ahead)
@@ -178,6 +200,17 @@ export function laps(
       const flat = upper ? 0 : 1 - Math.max(0, -lies.y);
       turn.setFromUnitVectors(DOWN, lies).multiply(over);
       lay(drop, end, turn, MathUtils.lerp(1, GATHERED, flat), low);
+      const fallen = low * up;
+      if (fallen <= 0) continue;
+      for (const { bone, from, beside } of falls) {
+        // It goes on from the lap's edge, wherever that lies, and straight down.
+        spot.copy(from).multiplyScalar(scale).applyQuaternion(lap).add(end);
+        if (beside) out.set(side, 0, 0).applyQuaternion(over).setY(0).normalize();
+        else out.copy(ahead);
+        const falling = hang(probe.copy(spot), hem * scale, ground, beside ? ASIDE : 1);
+        turn.setFromUnitVectors(DOWN, falling).multiply(over);
+        lay(bone, probe, turn, 1, fallen);
+      }
     }
   };
 }
