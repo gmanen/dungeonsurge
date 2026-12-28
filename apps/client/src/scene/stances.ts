@@ -268,8 +268,9 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     back: 0.03,
     head: [-0.05, 0.05, 0.09],
     eyes: [0.6, 1.7],
-    L: "waistband",
+    L: "hilt",
     R: "quiver",
+    bare: "waistband",
     torch: carried([0.31, 0.26, 0.28], [0.26, 1, 0.24]),
   },
   weary: {
