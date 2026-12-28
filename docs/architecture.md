@@ -241,7 +241,8 @@ edit gives a legal build.
 supplies, surveyed rooms. Pure, like everything in `core`: whatever pays the player goes through
 `gain`, whatever costs them through `pay`, which refuses with a sentence. `broughtHome` is what a run
 adds: the pack, and the supplies that were not `lent` for that run. `moneyText` (`content`) writes an
-amount. In `city.json`, `opens` says whose page using a thing or speaking to somebody opens.
+amount. In `city.json`, `opens` says whose page using a thing or speaking to somebody opens;
+one of `props` or `background` may open another page than its kind does.
 
 ## Encounters (`packages/core/src/encounter`)
 
@@ -503,7 +504,9 @@ on each guild's board, what is taken, and the state of the dice).
 
 A new kind of goal needs an option in `QuestGoalSchema`, and a case in `targetsIn`, `countIn` and `questWords` (and
 `askedThere` in the checks). In the client, `quests/board.ts` is the board, `quests/desk.ts` what is done at it, and
-`quests/watch.ts` the lines that show during a run whenever a quest gets further.
+`quests/watch.ts` the lines that show during a run whenever a quest gets further. In the city a thing whose `opens`
+names the panel `quests` is a board; `signFor` (`story.ts`) says when the sign leads to one: for the first quest, and
+whenever a quest is done.
 
 ## Dungeon map (`packages/core/src/map`)
 
