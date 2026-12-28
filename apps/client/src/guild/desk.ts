@@ -4,7 +4,7 @@
  * not look down on it; the materials and the people are the game's. The mirror
  * on the form is drawn here too, by the same renderer.
  */
-import type { Receptionist, Registration } from "@dungeonsurge/content";
+import type { Content, Receptionist } from "@dungeonsurge/content";
 import {
   BoxGeometry,
   CanvasTexture,
@@ -29,7 +29,7 @@ import {
   WebGLRenderer,
   type Material,
 } from "three";
-import type { FigureSpec } from "../scene/appearance.ts";
+import { ownBody, type FigureSpec } from "../scene/appearance.ts";
 import { keyAhead } from "../scene/cel.ts";
 import { daylight, sunlit } from "../scene/daylight.ts";
 import { createFigure, type Figure } from "../scene/figure.ts";
@@ -121,7 +121,7 @@ function cardPaint(): MeshLambertMaterial[] {
 }
 
 export function openDesk(
-  { light }: Registration,
+  { registration: { light }, bodies }: Pick<Content, "registration" | "bodies">,
   clerk: Receptionist,
   models: TownModels,
   host: HTMLElement,
@@ -216,10 +216,11 @@ export function openDesk(
   const ink: FigureInk = { fog: createFogField(createShaft()) };
   const { appearance: look } = clerk;
   const { main, trim } = clerk.colors;
+  const own = ownBody({ bodies }, look.parts);
   const serving = createFigure(
     {
       body: "human",
-      scale: 1,
+      scale: own?.scale ?? 1,
       skin: look.skin,
       colors: clerk.colors,
       gear: [],
@@ -228,6 +229,7 @@ export function openDesk(
         ? {
             parts: {
               ...look.parts,
+              ...own?.look,
               close: look.parts.who !== undefined,
               armor: clerk.wears,
               fine: true,

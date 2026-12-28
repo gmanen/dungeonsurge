@@ -1,3 +1,5 @@
+import { ownBody } from "../src/scene/appearance.ts";
+import { clothesFile, kitParts } from "../src/scene/models/kit.ts";
 import { BODY_SETTINGS, loadContent, type Body } from "@dungeonsurge/content";
 import { Vector3 } from "three";
 import { expect, test } from "vitest";
@@ -68,4 +70,16 @@ test("somebody short and slight has a smaller head, everybody else the usual one
   expect(headOf(usual.shape, usual.scale)).toBe(1);
   const slight = bodyOf(bodies, { base: "male", height: 160, weight: -1 })!;
   expect(headOf(slight.shape, slight.scale)).toBeLessThan(0.97);
+});
+
+test("whoever has a body of their own wears clothes that others wear too, also with a head of their own", () => {
+  const parts = { hair: "flowing", face: "bright", ears: "round", who: "mirelle" };
+  expect(ownBody({ bodies }, parts)).toBeNull();
+  const own = ownBody({ bodies }, { ...parts, body: { base: "female", height: 175 } })!;
+  expect(own.scale).toBe(1);
+  const colors = { skin: "#fff", hair: "#fff", eyes: "#fff", main: "#fff", trim: "#fff" };
+  const look = { ...parts, ...own.look, armor: "leather", fine: true, colors } as const;
+  expect(clothesFile(look)).toBe("leather-rare");
+  expect(kitParts(look)).toContain("face:mirelle");
+  expect(kitParts(look)).not.toContain("outfit:mirelle");
 });

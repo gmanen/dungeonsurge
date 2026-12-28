@@ -170,6 +170,10 @@ export const bentDown = (t: number, down: boolean): boolean => down || t < 0.78;
 /** Where the end of the torch that was in the hand lies: at its right side, clear of its legs. */
 export const LAID: Point = [-0.42, 0.05, 0.26];
 
+/** Under the breast of the usual body, from the hips' joint, and how much further out it is on somebody who can't fold their arms. */
+const BREAST: Point = [0, 0.28, 0.17];
+const STOUT = 0.075;
+
 /** Changes the standing pose `p` into somebody busy with `m.doing`, or bent down to its torch. */
 export function idlePose(p: Pose, m: Motion): void {
   const doing = m.stoop ? "stoop" : m.doing;
@@ -215,13 +219,16 @@ export function idlePose(p: Pose, m: Motion): void {
     v.applyMatrix4(new Matrix4().makeRotationFromEuler(lean).invert());
     hand(side, [v.x, v.y, v.z], pole, tilt);
   };
-  /** Folds the arms, `low` higher or lower. Before a stout belly they can't cross: the hands meet on it instead. */
-  const foldArms = (low: number) => {
-    const at: Point = [0, 0.12 + f.chest, 0.18];
-    const out = (m.manner?.fits?.(at)[2] ?? at[2]) - at[2];
-    const stout = smooth((out - 0.03) / 0.07);
-    hand("R", [mix(0.12, -0.03, stout), mix(0.11, 0.02, stout) - low, 0.17 + 0.03 * stout], [-1, mix(-1, -0.5, stout), mix(0.25, 0, stout)]); // prettier-ignore
-    hand("L", [mix(-0.11, 0.03, stout), mix(0.14, 0.05, stout) - low, 0.22], [1, mix(-1, -0.5, stout), mix(0.25, 0, stout)]); // prettier-ignore
+  /** Folds the arms, `low` further down. Round a stout body they don't reach: then the hands go to the hips. */
+  const foldArms = (low = 0) => {
+    const [, , front] = m.manner?.fits?.(BREAST) ?? BREAST;
+    if (front > BREAST[2] + STOUT) {
+      hand("R", [-0.215, 0.105 - f.chest, 0.05], [-1, 0.1, -0.45]);
+      hand("L", [0.215, 0.105 - f.chest, 0.05], [1, 0.1, -0.45]);
+      return;
+    }
+    hand("R", [0.12, 0.11 - low, 0.17], [-1, -1, 0.25]);
+    hand("L", [-0.11, 0.14 - low, 0.22], [1, -1, 0.25]);
   };
   /** How high the hips are over a bench. */
   const BENCH = 0.68;
@@ -316,7 +323,7 @@ export function idlePose(p: Pose, m: Motion): void {
       foot("L", [0.2, 0, 0.13], [0.3, 0, 1], -0.35 * tap);
       t.chest = [-0.06 + breath * 0.02, 0.08, -0.04];
       t.head = [0.12, Math.sin(m.time * 0.6) * 0.45, 0.05];
-      foldArms(0);
+      foldArms();
       break;
     }
     case "lean": {

@@ -58,7 +58,10 @@ export const AppearanceSchema = z.strictObject({
        * (`public/heroes`), and `face` and `hair` are names of those.
        */
       eyes: Id.optional(),
-      /** A body of its own (bodies.json), for characters who wear the shared clothes. Without it: the one the clothes are made for. */
+      /**
+       * A body of its own (bodies.json). Whoever has one wears clothes that others wear too, also somebody drawn on their
+       * own (`who`). Without it: the body the clothes are made for.
+       */
       body: BodySchema.optional(),
       /** The colours of trousers and boots; without them, some that suit are picked. */
       legs: Color.optional(),

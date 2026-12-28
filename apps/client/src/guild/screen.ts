@@ -85,7 +85,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     h("div", { class: "guild-buttons" }, skip, back),
   );
   replace(root, element);
-  let desk = openDesk(registration, receptionist, options.models, host);
+  let desk = openDesk(content, receptionist, options.models, host);
   desk.onLost = () => void again();
 
   /** The graphics chip let go of the picture: the same desk once more, while what is said and written stays. */
@@ -99,7 +99,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
         await pause(document.hidden ? 300 : 500);
         if (document.hidden || closed) continue;
         try {
-          desk = openDesk(registration, receptionist, options.models, host, old.mirror);
+          desk = openDesk(content, receptionist, options.models, host, old.mirror);
           break;
         } catch (error) {
           console.warn("No picture yet:", error);

@@ -27,5 +27,6 @@ export const checkBodies: Checker = ({ c, err }) => {
   };
   for (const one of [...c.presets, ...c.companions])
     check(`${one.id}.appearance.parts.body`, one.appearance?.parts?.body);
-  check("registration.clerk.appearance.parts.body", c.registration.clerk.appearance.parts?.body);
+  for (const one of c.receptionists)
+    check(`receptionists.${one.id}.appearance.parts.body`, one.appearance.parts?.body);
 };

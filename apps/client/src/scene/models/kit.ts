@@ -26,7 +26,11 @@ export const KIT_TOWN = [
   "town:jerkin",
   "town:guard",
 ] as const;
-export type KitWear = KitArmor | (typeof KIT_TOWN)[number] | "mannequin";
+export type KitWear = KitArmor | (typeof KIT_TOWN)[number] | (typeof KIT_ALONE)[number];
+
+/** Clothes in a file of their own that come in one version only. The mannequin's are for trying bodies out. */
+export const KIT_ALONE = ["mannequin", "uniform"] as const;
+const alone = (armor: KitWear): boolean => (KIT_ALONE as readonly string[]).includes(armor);
 
 /** The heads in the file (`tools/kit/crowd.py`), of people met in the street: the name of the face brings ears and hair of its own. */
 export const KIT_CROWD = ["elder", "granny", "heavy", "matron", "lad", "lass"] as const;
@@ -112,7 +116,7 @@ export const creatureParts = (look: CreatureLook, named: readonly string[]): str
 export const clothesFile = ({ who, shared, armor, fine }: KitLook): string | null =>
   (who && !shared) || armor === "plain" || armor.startsWith("town:")
     ? null
-    : armor === "mannequin"
+    : alone(armor)
       ? armor
       : `${armor}-${fine ? "rare" : "common"}`;
 
@@ -143,7 +147,7 @@ export function kitParts(look: KitLook): string[] {
 
 /** The part with the clothes of whoever wears the shared ones. */
 function worn({ armor, fine }: KitLook): string {
-  const shared = armor === "plain" || armor === "mannequin" || armor.startsWith("town:");
+  const shared = armor === "plain" || alone(armor) || armor.startsWith("town:");
   return `outfit:${shared ? armor : `${armor}:${fine ? "rare" : "common"}`}`;
 }
 
