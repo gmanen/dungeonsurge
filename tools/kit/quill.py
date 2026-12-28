@@ -8,6 +8,7 @@ import math
 
 import numpy as np
 
+import hair as hair_kit
 import legwear
 import planes
 import pleats
@@ -514,16 +515,18 @@ def hair():
     """
     h = Locks("hair:quill", planes.young(), 11)
     loose = trailing.loose(h, (-150, -84, 84, 150))
+    # The head for close-ups doubles these steps and has a limit of its own; in play too few of them let one lock cut through another.
+    near = hair_kit.CLOSE
     # Behind the ears: the inside in shade, close to the neck, and over it a quiet dome.
     def hem(a0, a1, n, tip, notch, off, seed):
         rng = np.random.default_rng(seed)
         return [(a + rng.uniform(-3, 5), tip + rng.uniform(-1.6, 1.8), off + 1.2) if i % 2 == 0 else (a, notch + rng.uniform(-1.4, 1.4), off) for i, a in enumerate(np.linspace(a0, a1, 2 * n + 1))]
 
     plain = h.picture(120, 200, base=125)
-    h.sheet(hem(107, 253, 6, 2.2, 6.0, 2.6, 3), plain, crown=40, near=0.6, mid=3.0, rows=9, per=4, weights=loose)
+    h.sheet(hem(107, 253, 6, 2.2, 6.0, 2.6, 3), plain, crown=40, near=0.6, mid=3.0, rows=7, per=3, weights=loose)
     ways = [([(c, h.rng.uniform(0.32, 0.55)), (c, 0.75), (c, 1.0)], 3.2, 0.50) for c in np.arange(1, 10, 2) * 0.2] + [([(c + 0.05, 0.62), (c + 0.03, 0.80), (c + 0.02, 0.95)], 2.4, 0.74) for c in np.arange(0, 10, 2) * 0.2]
-    dome = h.picture(700, 470, lines=ways, lights=[q for c in (0.40, 1.0, 1.6) for q in h.torn(0.34, 0.05, c - 0.14, c + 0.16, 3)])
-    h.sheet(hem(122, 238, 5, 4.6, 8.6, 6.6, 5), dome, crown=41.4, near=3.4, mid=6.0, rows=14, per=5, weights=loose)
+    dome = h.picture(620, 416, lines=ways, lights=[q for c in (0.40, 1.0, 1.6) for q in h.torn(0.34, 0.05, c - 0.14, c + 0.16, 3)])
+    h.sheet(hem(122, 238, 5, 4.6, 8.6, 6.6, 5), dome, crown=41.4, near=3.4, mid=6.0, rows=10 if near else 14, per=4 if near else 5, weights=loose)
     # The scalp at the crown, under all roots.
     under = h.picture(60, 60, base=175)
     aa, k = np.meshgrid(np.linspace(-180, 180, 49), np.linspace(0, 1, 9))
@@ -536,8 +539,8 @@ def hair():
         (lambda u: [(172 + 5 * u, 41, 1.5), (166 + 7 * u, 35, 4.8 + 0.5 * u), (162 + 9 * u, 27, 6.8 + 0.6 * u), (160 + 9 * u, 18, 7.6 + 0.6 * u), (159 + 8 * u, 9, 8.2 + 0.5 * u), (165 + 9 * u, 3.2 - 1.2 * u, 11.8)], 4.7, 2, (0.33, 0.05), dict(dark=0.0)),
         (lambda u: [(150, 41, 1.5), (145, 35, 4.6), (142, 27, 6.6), (141, 18, 7.6), (140, 11, 8.8), (131 - 4 * u, 5.6 + u, 15.0)], 4.4, 2, None, {}),
         # Swept back over the ear, and out at the jaw.
-        (lambda u: [(100, 41, 1.6), (102, 35, 4.6), (108, 27, 6.0), (121, 18.6, 6.4), (126, 10.4, 7.8), (115, 6.0 - 1.2 * u, 14.6)], 4.3, 2, None, {}),
-        (lambda u: [(112, 40, 1.6), (119, 33, 4.8), (128, 25, 6.8), (131, 17, 8.0), (126, 11.2 - u, 10.6), (112, 9.6 - 1.4 * u, 17.0)], 2.9, 1, None, {}),
+        (lambda u: [(100, 41, 1.6), (102, 35, 4.6), (108, 27, 6.0), (121, 18.6, 6.4), (126, 10.4, 7.8), (117, 6.4 - 1.2 * u, 12.6)], 4.3, 2, None, {}),
+        (lambda u: [(112, 40, 1.6), (119, 33, 4.8), (128, 25, 6.8), (131, 17, 8.0), (126, 11.6 - u, 10.0), (114, 9.6 - 1.4 * u, 14.6)], 3.1, 1, None, dict(belly=0.6)),
         # The one that never lies down: it leaves the others above the ear and runs out behind.
         (lambda u: [(96, 40, 2.0), (106, 34, 4.9), (113, 28, 6.9), (120, 23.4, 8.6), (126, 20.4 - 0.6 * u, 11.8), (128, 19.6 - 0.8 * u, 17.0)], 2.7, 1, None, dict(belly=0.42)),
         # From the parting down before the ear and in at the jaw, with a thin one on its front edge.
@@ -549,7 +552,23 @@ def hair():
     for path, wide, lines, light, how in pairs:
         picture = h.painted(wide, lines, light, how.pop("dark", 1.0))
         for s in (-1, 1):
-            h.lock(path(s > 0), wide, picture, s, weights=loose, **how)
+            h.lock(path(s > 0), wide, picture, s, weights=loose, rows=13 if near else 15, **how)
+    # Under the parting, back over the top of the ear: without them the scalp shows there as a dark slit.
+    quiet = h.painted(2.6, 1, None, 0.5)  # one picture for all that is half hidden
+    for s in (-1, 1):
+        h.lock([(78, 41, 1.2), (84, 35.5, 3.6), (92, 30, 4.8), (106, 24.5, 5.2), (118, 18, 5.4)], 2.9, quiet, s, weights=loose, belly=0.5, cols=3 if near else 7, rows=10 if near else 15)
+        # Thinner ones across the top of the ear itself, or the hair ends above it in a straight edge.
+        h.lock([(72, 33, 2.6), (82, 29.6, 4.4), (93, 26.2, 5.6), (104, 21.4, 6.2), (110, 14.6, 5.4)], 1.5, quiet, s, weights=loose, belly=0.42, cols=3, rows=9)
+        h.lock([(70, 30, 2.2), (79, 27.0, 3.4), (88, 24.2, 4.6), (96, 20.4, 5.0), (99, 16.4 + 1.2 * s, 4.0)], 1.0, quiet, s, weights=loose, belly=0.42, cols=3, rows=9)
+        # Between the fringe and the lock before the ear, close to the skin: a slit of temple showed there in profile.
+        h.lock([(45, 40, 1.0), (50, 35, 2.6), (56, 28.5, 3.4), (61, 22.0, 3.4), (63, 17.0 + s, 3.0)], 2.2, quiet, s, weights=loose, belly=0.45, cols=3, rows=9)
+        # Below the ends that turn out at the jaw, shorter ones that turn out less: from the front those hung there without a root.
+        for a, y, o, wide in ((140, 7.4, 8.8, 2.6), (126, 8.8, 11.0, 2.8), (115, 10.2, 9.6, 2.4)):
+            h.lock([(a + 2, 26, 3.4), (a + 3, 18, 5.0), (a + 1, 12.4, 6.0), (a - 6, y + 0.8 * s, o)], wide, quiet, s, weights=loose, belly=0.62, cols=3, rows=9)
+    # An upper storey, shorter, each broken off at a height of its own: from behind the dome was one smooth lid.
+    upper = [h.painted(3.0, 2, light, 0.9) for light in (None, (0.42, 0.05))]
+    for a, end, wide, to, light in ((177, 14.5, 3.3, -9, 1), (150, 19.0, 3.0, 9, 0), (-157, 17.5, 3.1, 8, 0), (127, 15.0, 2.8, -9, 1), (-133, 20.5, 3.0, -8, 1)):
+        h.lock([(a * 0.98, 41, 1.8), (a, 35, 5.4), (a, 28, 7.6), (a + to * 0.35, end + 4.5, 8.8), (a + to, end, 12.0)], wide, upper[light], weights=loose, belly=0.45, tip=1.25, rows=12 if near else 15, cols=5 if near else 7)
     # The fringe leaves a gap on each side of one broad lock that swings across the brow.
     for path, wide, lines, light, how in [
         ([(-4, 41, 1.7), (-9.0, 36.5, 3.9), (-12.4, 30.5, 5.0), (-15.2, 24, 5.0), (-16.5, 18.0, 4.4), (-15.9, 13.4, 3.8)], 4.0, 2, (0.36, 0.05), {}),
