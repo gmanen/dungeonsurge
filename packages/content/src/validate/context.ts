@@ -22,8 +22,11 @@ export interface CheckContext {
     readonly presets: ReadonlySet<string>;
     readonly companions: ReadonlySet<string>;
     readonly parties: ReadonlySet<string>;
+    readonly crafts: ReadonlySet<string>;
     readonly materials: ReadonlySet<string>;
     readonly supplies: ReadonlySet<string>;
+    readonly recipes: ReadonlySet<string>;
+    readonly guilds: ReadonlySet<string>;
     readonly loot: ReadonlySet<string>;
     readonly interests: ReadonlySet<string>;
     readonly idles: ReadonlySet<string>;
@@ -60,8 +63,11 @@ export function createContext(c: Content, err: (message: string) => void): Check
     presets: set(c.presets),
     companions: set(c.companions),
     parties: set(c.parties),
+    crafts: set(c.crafts),
     materials: set(c.materials),
     supplies: set(c.supplies),
+    recipes: set(c.recipes),
+    guilds: set(c.guilds),
     loot: set(c.loot),
     interests: set(c.interests),
     idles: set(c.idles),

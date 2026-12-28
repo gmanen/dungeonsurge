@@ -3,9 +3,23 @@
  * now, the player's character first, and where the dungeon's door leads.
  * Kept between visits where the browser allows it.
  */
-import { CharacterBuildSchema, indexContent, type Content } from "@dungeonsurge/content";
-import type { CharacterBuild } from "@dungeonsurge/content";
-import { isTogether, type RunState, type RunSummary } from "@dungeonsurge/core";
+import {
+  CharacterBuildSchema,
+  indexContent,
+  TownStoreSchema,
+  type CharacterBuild,
+  type Content,
+  type ItemInstance,
+  type TownStore,
+} from "@dungeonsurge/content";
+import {
+  broughtHome,
+  emptyStore,
+  gain,
+  isTogether,
+  type RunState,
+  type RunSummary,
+} from "@dungeonsurge/core";
 import { keptBuilds } from "./run/keep.ts";
 import type { StorageLike } from "./setup/library.ts";
 
@@ -13,6 +27,8 @@ export interface Story {
   party: CharacterBuild[];
   /** The territory behind the door (territories.json). */
   territory: string;
+  /** What the player owns in town. */
+  store: TownStore;
   /** The party has been behind the door since it leads there. */
   entered?: true;
 }
@@ -23,6 +39,7 @@ export const STORY_KEY = "dungeonsurge.story.v1";
 export const newStory = (content: Content, build: CharacterBuild): Story => ({
   party: [build],
   territory: content.registration.territory,
+  store: emptyStore(content),
 });
 
 /**
@@ -55,6 +72,7 @@ function withoutGift(
 /**
  * After a run: everybody as they came out, and the next dungeon once this one's boss is beaten.
  * Newcomers have done it as soon as the boss is beaten, as nothing can be lost there any more.
+ * What is in the pack stays in town from then on: when the party walked out, or can lose nothing any more.
  * Until then the first run begins again as it was: alone, with those to be met still to be met.
  */
 export function storyAfter(
@@ -66,33 +84,66 @@ export function storyAfter(
   const here = indexContent(content).territories.get(state.territory);
   const done = summary.complete && (summary.outcome === "extracted" || here?.newcomers === true);
   const party = keptBuilds(state, summary);
+  const store =
+    done || summary.outcome === "extracted"
+      ? storeAfter(content, before.store, state, done)
+      : before.store;
   if (!done && state.meeting && isTogether(state))
     return {
       party: party
         .slice(0, 1)
         .map((me) => withoutGift(content, me, state.meeting!.id, before.party[0])),
       territory: state.territory,
+      store,
       entered: true,
     };
-  if (done && here?.next) return { party, territory: here.next };
-  return { party, territory: state.territory, entered: true };
+  if (done && here?.next) return { party, territory: here.next, store };
+  return { party, territory: state.territory, store, entered: true };
+}
+
+/** The store with what the run brought. A gift of people who are yet to be met again is theirs until then. */
+function storeAfter(content: Content, store: TownStore, state: RunState, done: boolean): TownStore {
+  const home = broughtHome(state);
+  const gift = done ? undefined : indexContent(content).meetings.get(state.meeting?.id ?? "")?.gift;
+  return gain(store, { ...home, items: home.items.filter(({ item }) => item !== gift?.item) });
 }
 
 /** A build from an older version of the game, without what the game no longer knows. */
 function known(content: Content, build: CharacterBuild): CharacterBuild {
   const index = indexContent(content);
-  const { special, ...rest } = build;
+  const { special, craft: _, ...rest } = build;
+  const craft = index.companions.get(build.id)?.craft;
   return {
     ...rest,
+    ...(craft !== undefined && { craft }),
     ...(special !== undefined && index.skills.has(special) && { special }),
     skills: Object.fromEntries(Object.entries(build.skills).filter(([id]) => index.skills.has(id))),
     loadout: build.loadout.filter((id) => index.skills.has(id)),
-    equipment: build.equipment.filter(
-      ({ item, rarity, affixes }) =>
-        index.items.has(item) &&
-        index.rarities.has(rarity) &&
-        affixes.every((id) => index.affixes.has(id)),
-    ),
+    equipment: build.equipment.filter((item) => isKnown(content, item)),
+  };
+}
+
+function isKnown(content: Content, { item, rarity, affixes }: ItemInstance): boolean {
+  const index = indexContent(content);
+  return (
+    index.items.has(item) &&
+    index.rarities.has(rarity) &&
+    affixes.every((id) => index.affixes.has(id))
+  );
+}
+
+/** The store of an earlier visit, without what the game no longer knows. Before there was one, everybody had nothing. */
+function knownStore(content: Content, raw: unknown): TownStore {
+  const parsed = TownStoreSchema.safeParse(raw);
+  if (!parsed.success) return emptyStore(content);
+  const { materials, supplies } = indexContent(content);
+  const only = (counts: Record<string, number>, known: ReadonlyMap<string, unknown>) =>
+    Object.fromEntries(Object.entries(counts).filter(([id]) => known.has(id)));
+  return {
+    ...parsed.data,
+    items: parsed.data.items.filter((item) => isKnown(content, item)),
+    materials: only(parsed.data.materials, materials),
+    supplies: only(parsed.data.supplies, supplies),
   };
 }
 
@@ -112,6 +163,7 @@ export function loadStory(content: Content, storage: StorageLike | null): Story 
       territory: indexContent(content).territories.has(there)
         ? there
         : content.registration.territory,
+      store: knownStore(content, raw?.store),
       ...(raw?.entered === true && { entered: true }),
     };
   } catch {

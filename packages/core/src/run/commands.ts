@@ -180,6 +180,7 @@ const useSupply: Handler<"useSupply"> = (ctx, command) => {
     ctx.events.push({ type: "surveyed", room: room.id, rooms: linked });
   }
   s.supplies = { ...s.supplies, [supply.id]: left - 1 };
+  s.lent = { ...s.lent, [supply.id]: Math.max(0, (s.lent[supply.id] ?? 0) - 1) };
   ctx.events.push({ type: "supplyUsed", supply: supply.id, left: left - 1 });
   return null;
 };

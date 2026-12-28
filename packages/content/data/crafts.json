@@ -1,0 +1,33 @@
+[
+  {
+    "id": "blacksmith",
+    "name": "Blacksmith",
+    "description": "Makes weapons, shields and plate."
+  },
+  {
+    "id": "alchemist",
+    "name": "Alchemist",
+    "description": "Brews draughts and elixirs."
+  },
+  {
+    "id": "tailor",
+    "name": "Tailor",
+    "description": "Sews robes, cloth and linings."
+  },
+  {
+    "id": "jeweler",
+    "name": "Jeweler",
+    "description": "Cuts stones, and makes rings and amulets."
+  },
+  {
+    "id": "leatherworker",
+    "name": "Leatherworker",
+    "description": "Makes caps, vests, gloves and boots of leather."
+  },
+  {
+    "id": "cartographer",
+    "name": "Cartographer",
+    "description": "Draws maps from what was surveyed in the dungeon.",
+    "player": true
+  }
+]
