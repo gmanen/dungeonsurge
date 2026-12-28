@@ -65,6 +65,7 @@ The data files, each under the same key in `Content`:
 | `scenes.json`      | Small groups of props that belong together: where they stand (`wall`, `corner`, `open`), the `turns` allowed, `pieces` with their offsets and the way they face.                                                                                                                                                                                                                                                                                               |
 | `territories.json` | How runs are generated: `biome`, main `path` (`legs` with `roomsPerLeg`, or with `rooms`: every room by name, in order), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies. `newcomers`: whoever falls wakes at the last camp. `meeting`: people found on the way. `next`: where the door leads once the boss is beaten.                                                            |
 | `meetings.json`    | People found in the dungeon who come along: where (`room`, with a camp), who and how good they are now (`members`), the `talk` with its answers, a `gift`, a word after a fall (`again`), the talk `after` the boss. A line may have the view go to a prop of the room (`shows`).                                                                                                                                                                              |
+| `quests.json`      | Quests: how many notices a board has and how many one can take, how rewards grow, the `first` quest, and the `templates` they are drawn from (guild, words with blanks, goal, how many, levels, weight, reward).                                                                                                                                                                                                                                               |
 | `combat.json`      | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                                                                                                                                                                                                                                                                            |
 | `sounds.json`      | Which sound plays when: takes, volumes, what each move sounds like.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `rules.json`       | Tuning numbers: combat formulas, loadout limit, elite bonuses, the run (`run`: clock, XP, injuries; `run.explore`: torch, sight, monster sight, escape, follow, companion roaming and props, walk factor).                                                                                                                                                                                                                                                     |
@@ -481,6 +482,28 @@ the final state, the events without the fights' own, and the number of
 fights. `pnpm sim --run [--seeds N]` prints, per party, the runs completed,
 extracted and wiped, and per run the fights, dungeon minutes and items
 found.
+
+## Quests (`packages/core/src/quests`)
+
+Quests are drawn from the templates in `quests.json` and kept in the story (`Story.quests`, a `QuestLog`: what hangs
+on each guild's board, what is taken, and the state of the dice).
+
+- **`pinBoards`** puts new notices on every board, for the territory the door leads to and the level of the player's
+  character: after every run, and once the first quest is handed in. `targetsIn` leaves out what cannot be there
+  (`findsIn` and `holds` of the content package), and nobody is offered the like of what they have taken. Until the
+  `first` quest is done it is the only one. Whoever goes down without it has it all the same (`withFirst`).
+- **Counting** needs no events: `countIn` reads the state of a run (its finds, rooms, chests, fallen monsters).
+  `questsAfter` adds it to the taken quests when somebody came back to tell (`isTold`): a lost run counts for
+  nothing, but a first run is won once its boss is beaten. Several runs add up.
+- **Materials to be brought** are counted in the town's store, whatever way they came there, and `handIn` takes them out.
+- **`handIn`** pays the reward: gold into the store, experience to everybody in the party. It is fixed when the
+  notice is drawn, so what was read on the board is what is paid.
+- **`questWords`** fills in the words. A saved quest keeps ids and numbers, never sentences: edited words change at once,
+  and a quest whose template is gone is dropped when the story is loaded.
+
+A new kind of goal needs an option in `QuestGoalSchema`, and a case in `targetsIn`, `countIn` and `questWords` (and
+`askedThere` in the checks). In the client, `quests/board.ts` is the board, `quests/desk.ts` what is done at it, and
+`quests/watch.ts` the lines that show during a run whenever a quest gets further.
 
 ## Dungeon map (`packages/core/src/map`)
 
