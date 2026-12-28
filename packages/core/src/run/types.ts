@@ -174,6 +174,12 @@ export interface RunMeeting {
   people: MetPerson[];
 }
 
+/** Something the party has found: its kind (finds.json) and where it is. */
+export interface Found {
+  kind: string;
+  at: Hex;
+}
+
 export type RunOutcome = "extracted" | "wiped";
 
 export interface RunState {
@@ -207,6 +213,8 @@ export interface RunState {
   touched: Record<string, number[]>;
   /** How often the player's character looked at each prop: it is told something else the next time. */
   looked: Record<string, number>;
+  /** What the party has found, each thing once, in the order it was found. */
+  finds: Found[];
   /** The boss room's fight has been won. */
   complete: boolean;
   outcome: RunOutcome | null;
@@ -240,6 +248,8 @@ export type RunCommand =
 export type RunEvent =
   /** The party entered a room for the first time. */
   | { type: "roomEntered"; room: RoomId }
+  /** The party found something worth telling (finds.json), for the first time. */
+  | ({ type: "found" } & Found)
   /** Monsters saw the party: a fight begins here. `spottedBy`: the group that saw it first. */
   | { type: "fightStarted"; groups: string[]; spottedBy: string }
   /** Another group saw the party during a fight, and comes in. */
@@ -316,6 +326,8 @@ export interface RunSummary {
     level: number;
     injuries: Injury[];
   }>;
+  /** What the party found on the way, brought home or not. */
+  finds: Found[];
   roomsVisited: number;
   roomsTotal: number;
   /** The run's shape for the global map (D14). */

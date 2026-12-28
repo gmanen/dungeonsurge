@@ -303,6 +303,8 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
       )
         err(`${where}: shape "${id}" has no place for all of its own furniture, either way round`);
     }
+    if (room.find !== undefined && !ids.finds.has(room.find))
+      err(`${where}: unknown find "${room.find}"`);
     if (room.boss && !room.encounters) {
       err(`${where}: a boss room needs encounters; the run is completed by winning its fight`);
     }
