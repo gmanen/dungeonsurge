@@ -51,6 +51,7 @@ export * from "./shape.ts";
 export * from "./drafts.ts";
 export * from "./outline.ts";
 export * from "./town.ts";
+export * from "./finds.ts";
 export * from "./money.ts";
 export * from "./finds.ts";
 export * from "./places.ts";
