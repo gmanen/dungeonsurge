@@ -316,9 +316,17 @@ def hair():
     # Three shorter ones over them, each broken off where it liked.
     for a, end, w, to in ((166, 20.5, 2.3, -9), (-172, 17.0, 2.0, 8), (-144, 21.5, 2.4, 9)):
         h.put([(a, 39, 1.6), (a, 32, 3.0), (a + to * 0.4, end + 5, 3.8), (a + to, end, 6.4)], w, 1, None, whorl=False, root=0.4, belly=0.42, tip=1.2)
+    # A third storey at the crown, where the game looks down on him: short ones that part from each other and end at heights of their own.
+    for a, end, w, to, light in ((-176, 25.0, 2.6, 12, 1), (156, 27.5, 2.4, -10, 0), (-150, 28.5, 2.3, 10, 0), (134, 24.0, 2.2, -9, 0), (-126, 25.5, 2.3, -10, 1)):
+        h.put([(a, 41, 2.2), (a, 37, 4.4), (a + to * 0.4, end + 4.5, 5.0), (a + to, end, 7.4)], w, 1, (0.45, 0.05) if light else None, whorl=False, root=0.5, belly=0.45, tip=1.25)
     # His left side, combed back from the parting over the top of the ear.
     for a, y, end, w, light in ((52, 29.5, 15.0, 2.7, 0), (46, 33.0, 18.5, 3.0, 1), (40, 36.0, 22.0, 3.0, 0)):
         h.put([(a, y, 0.6), (a + 20, y + 0.2, 2.2), (a + 44, (y + end) / 2 + 2.5, 2.8), (a + 62, end + 3, 3.0), (a + 74, end, 5.4)], w, 2, (0.44, 0.05) if light else None, 0.7, whorl=False, root=0.45, belly=0.42, tip=1.2)
+    # Behind that ear, between what is combed back and what falls down: a bare smooth patch without them.
+    for a, y, end, w in ((98, 36.0, 12.5, 2.2), (108, 38.0, 17.5, 2.3)):
+        h.put([(a, y, 1.4), (a + 5, y - 6, 3.2), (a + 12, (y + end) / 2, 4.0), (a + 17, end + 4, 4.0), (a + 21, end, 5.6)], w, 1, None, whorl=False, root=0.5, belly=0.45, tip=1.2)
+    # Where the wave leaves the parting, close to the head: from above one looked into a hollow there.
+    h.put([(48, 34.0, 1.0), (62, 37.0, 3.4), (84, 38.4, 4.6), (108, 37.4, 4.6), (130, 32.0, 3.8)], 3.0, 1, None, whorl=False, root=0.6, belly=0.5)
     h.cap(9.0, 3.4)
     # The wave, from behind forward: over the crown to his right and down, no two ending at one height.
     for (x0, up0), (x1, up1), end, rise, w, light in (
@@ -331,12 +339,12 @@ def hair():
     # Close to the skin along the hairline, over to his right.
     h.put([(27, 34.6, 0.5), (16, 35.6, 2.2), (3, 34.8, 3.0), (-9, 31.6, 2.9), (-18, 25.8, 1.9)], 2.2, 2, None, front=True, whorl=False, root=0.6, belly=0.45)
     # From the hairline: up, forward and over, the broad one down to the temple, the next ones on the forehead, each its own length.
-    h.put([(27, 32.0, 0.4), (21, 36.4, 5.0), (6, 38.6, 9.2), (-15, 36.4, 10.8), (-34, 30.6, 9.0), (-47, 25.6, 6.4), (-55, 21.0, 5.6)], 3.3, 2, (0.46, 0.05), front=True, whorl=False, root=0.45, belly=0.42)
+    h.put([(27, 32.0, 0.4), (21, 36.4, 4.6), (6, 38.6, 7.6), (-15, 36.4, 8.2), (-34, 30.6, 7.0), (-47, 25.6, 5.8), (-55, 21.0, 5.6)], 3.3, 2, (0.46, 0.05), front=True, whorl=False, root=0.45, belly=0.42)
     h.put([(22, 31.8, 0.4), (15, 35.4, 5.0), (1, 36.6, 8.8), (-14, 33.2, 8.4), (-23, 28.4, 5.8), (-27, 24.0, 3.6)], 3.1, 2, (0.40, 0.05), front=True, whorl=False, root=0.5, belly=0.45)
     h.put([(20, 31.6, 0.4), (14, 34.4, 4.4), (3, 34.0, 7.0), (-8, 28.6, 5.8), (-13, 22.4, 3.4)], 2.3, 1, None, front=True, whorl=False, root=0.5, belly=0.45)
     h.put([(20, 32.6, 2.4), (14, 33.6, 5.4), (6, 30.6, 5.6), (2, 26.0, 3.6)], 1.2, 1, None, front=True, whorl=False, root=0.35, belly=0.42)
     # One that has gone the other way.
-    h.put([(24, 32.0, 0.4), (30, 34.8, 3.8), (42, 32.8, 5.0), (53, 26.6, 4.0), (57, 20.4, 2.4)], 2.3, 1, None, front=True, whorl=False, root=0.4, belly=0.42)
+    h.put([(24, 32.0, 0.4), (30, 34.8, 2.6), (42, 32.8, 3.0), (53, 26.6, 2.9), (57, 20.4, 2.4)], 2.3, 1, None, front=True, whorl=False, root=0.4, belly=0.42)
     return h
 
 
