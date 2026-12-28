@@ -316,6 +316,10 @@ export interface Manner {
   temper: Temper;
   /** How far the clothes stand out in front, where hands lie on them, in metres. */
   round?: number | undefined;
+  /** Where a place on the usual body is on theirs (`fitsOn` in models/bodies.ts). */
+  fits?: ((at: Point) => Point) | undefined;
+  /** How tall they are beside the usual, for what stands before them and doesn't grow with them. */
+  tall?: number | undefined;
   /** How somebody runs. */
   gait?: Gait | undefined;
   /**
@@ -496,10 +500,21 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
   }
 
   // --- the hands -----------------------------------------------------------------
+  // Somebody tall bends down to the counter a little.
+  const over = s.L === "counter" ? Math.max(0, (m.manner.tall ?? 1) - 1) * 4 : 0;
+  if (over) t.chest = [t.chest[0] + over, t.chest[1], t.chest[2]];
   const chest = turned(t.chest);
   const open: { R?: number; L?: number } = {};
-  const lay = (side: Side, rest: Resting) => {
-    layHand(t, side, rest, chest, f);
+  /** Where a place is for them: those on the body go with it, those off it stay. */
+  const placeOf = (rest: Resting): Point => {
+    const [x, y, z] = rest.at;
+    const tall = m.manner.tall ?? 1;
+    if (rest === PLACES.counter) return [x, (f.hip + y) / tall - f.hip, z / tall];
+    return rest === PLACES.offer ? rest.at : (m.manner.fits?.(rest.at) ?? rest.at);
+  };
+  const lay = (side: Side, rest: Resting, hilt = false) => {
+    const at = hilt ? rest.at : placeOf(rest);
+    layHand(t, side, { ...rest, at }, chest, f);
     open[side] = rest.open;
   };
   const placed = (side: Side, place: Place): Resting => {
@@ -541,7 +556,7 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
       open: broad ? 0.2 : 0.45,
     };
   };
-  lay("L", placed("L", s.L));
+  lay("L", placed("L", s.L), s.L === "hilt" && !!m.hilt);
   if (!m.torch) lay("R", m.offers ? PLACES.offer : placed("R", s.R));
 
   const k = m.calm;

@@ -956,7 +956,15 @@ def plate_rare(s):
     laurel.outfit(s)
 
 
+def mannequin(s):
+    """TRIAL: `mannequin.py`."""
+    import mannequin
+
+    mannequin.outfit(s)
+
+
 OUTFITS = {
+    "mannequin": mannequin,
     "plain": plain_clothes,
     "cloth:common": cloth_common,
     "cloth:rare": cloth_rare,

@@ -53,6 +53,7 @@ import {
 } from "./models/gear.ts";
 import { layAgain, letDown, type Lying, type Skin, skinOf } from "./settle.ts";
 import { loadCharacter } from "./models/character.ts";
+import { fitsOn } from "./models/bodies.ts";
 import { buildHumanoid, HIP_HEIGHT } from "./models/humanoid.ts";
 import {
   backAcross,
@@ -478,9 +479,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   let pulled = 0;
   /** How far an archer's arms are lined up with the shot, 0 to 1. */
   let aimed = 0;
-  const who = spec.parts && "who" in spec.parts ? spec.parts.who : undefined;
-  const stance = spec.parts && "who" in spec.parts ? spec.parts.stance : undefined;
-  const gait = spec.parts && "who" in spec.parts ? spec.parts.gait : undefined;
+  const who = spec.parts && "armor" in spec.parts ? spec.parts.who : undefined;
+  const stance = spec.parts && "armor" in spec.parts ? spec.parts.stance : undefined;
+  const gait = spec.parts && "armor" in spec.parts ? spec.parts.gait : undefined;
   const taken = new Set<string>();
   let style: StrikeStyle | null = null;
   let both = false;
@@ -528,7 +529,9 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
 
   /** Those drawn on their own, and whoever the player made, wear coats and skirts that stand out from the leg. */
   const skirted = !!who || (!!spec.parts && "eyes" in spec.parts && !!spec.parts.eyes);
-  const manner = mannerOf(who, stance, gait);
+  const usual = mannerOf(who, stance, gait);
+  const shape = spec.parts && "shape" in spec.parts ? spec.parts.shape : undefined;
+  const manner = usual && shape ? { ...usual, fits: fitsOn(shape), tall: spec.scale } : usual;
   /** What a hand rests on at the belt, and how far it presses it down. */
   const leant = restsOnHilt(manner)
     ? held.findIndex((h) => h.stow === "belt" && !h.floats && !h.shines)

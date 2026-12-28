@@ -414,3 +414,48 @@
 span.ed-voice {
   font-size: 0.8rem;
 }
+
+.ed-look {
+  margin: 12px 0 18px;
+}
+
+.ed-look-stage {
+  height: 340px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.ed-look-stage canvas {
+  display: block;
+}
+
+.ed-look .ed-actions {
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+
+.ed-look [aria-pressed="true"] {
+  border-color: currentcolor;
+  font-weight: 600;
+}
+
+.ed-slider {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 58px;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.ed-slider select {
+  grid-column: 2 / -1;
+}
+
+.ed-slider output {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

@@ -8,6 +8,7 @@
  */
 import type { Gait, StanceId } from "@dungeonsurge/content";
 import { CanvasTexture, SRGBColorSpace, type MeshStandardMaterial } from "three";
+import type { BodyShape } from "./bodies.ts";
 import type { KitBuild } from "./builds.ts";
 import { dyeOnChip } from "./dyer.ts";
 
@@ -25,7 +26,11 @@ export const KIT_TOWN = [
   "town:jerkin",
   "town:guard",
 ] as const;
-export type KitWear = KitArmor | (typeof KIT_TOWN)[number];
+export type KitWear = KitArmor | (typeof KIT_TOWN)[number] | (typeof KIT_ALONE)[number];
+
+/** Clothes in a file of their own that come in one version only. The mannequin's are for trying bodies out. */
+export const KIT_ALONE = ["mannequin", "uniform"] as const;
+const alone = (armor: KitWear): boolean => (KIT_ALONE as readonly string[]).includes(armor);
 
 /** The heads in the file (`tools/kit/crowd.py`), of people met in the street: the name of the face brings ears and hair of its own. */
 export const KIT_CROWD = ["elder", "granny", "heavy", "matron", "lad", "lass"] as const;
@@ -63,6 +68,12 @@ export interface KitLook {
   passing?: boolean | undefined;
   /** Another build than the usual one: `builds.ts`. */
   build?: KitBuild | undefined;
+  /** A body with settings of its own, in place of a build (`bodies.ts`). */
+  shape?: BodyShape | undefined;
+  /** How large the head of that body is, beside the usual. */
+  head?: number | undefined;
+  /** Somebody drawn on their own who wears clothes that others wear too, not those of their own file. */
+  shared?: boolean | undefined;
   hair: string;
   face: string;
   ears: string;
@@ -102,10 +113,12 @@ export const creatureParts = (look: CreatureLook, named: readonly string[]): str
   named.filter((n) => !n.startsWith("outfit:") || n === `outfit:${look.wears}`);
 
 /** The file with the set of armour a look wears. Null where the clothes are in the file of the body. */
-export const clothesFile = ({ who, armor, fine }: KitLook): string | null =>
-  who || armor === "plain" || armor.startsWith("town:")
+export const clothesFile = ({ who, shared, armor, fine }: KitLook): string | null =>
+  (who && !shared) || armor === "plain" || armor.startsWith("town:")
     ? null
-    : `${armor}-${fine ? "rare" : "common"}`;
+    : alone(armor)
+      ? armor
+      : `${armor}-${fine ? "rare" : "common"}`;
 
 export const clothesUrl = (file: string): string => `./clothes/${file}.glb`;
 
@@ -123,7 +136,7 @@ export function kitParts(look: KitLook): string[] {
       `face:${look.who}`,
       `face:${look.who}${SHUT}`,
       `hair:${look.who}`,
-      `outfit:${look.who}`,
+      ...(look.shared ? clothes : [`outfit:${look.who}`]),
     ];
   return [
     ...["body", "ears", "face", "hair"].map((part) => `${part}:${look.face}`),
@@ -134,7 +147,7 @@ export function kitParts(look: KitLook): string[] {
 
 /** The part with the clothes of whoever wears the shared ones. */
 function worn({ armor, fine }: KitLook): string {
-  const shared = armor === "plain" || armor.startsWith("town:");
+  const shared = armor === "plain" || alone(armor) || armor.startsWith("town:");
   return `outfit:${shared ? armor : `${armor}:${fine ? "rare" : "common"}`}`;
 }
 

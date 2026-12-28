@@ -1,3 +1,4 @@
+import { Euler, Quaternion, Vector3 } from "three";
 import { expect, test } from "vitest";
 import { loadContent, readyBuilds, type Gait } from "@dungeonsurge/content";
 import { FRAME } from "../src/scene/idles.ts";
@@ -97,4 +98,36 @@ test("a way of running is a person's own: without one they run as everybody does
   expect(Math.abs(leaning.turns.chest![1])).toBeGreaterThan(Math.abs(plain.turns.chest![1]));
   // It is for a run only.
   expect(run(eager, { pace: 0.4 })).toEqual(run(undefined, { pace: 0.4 }));
+});
+
+test("the hands of somebody shorter, taller or stouter lie on the same counter", () => {
+  const f = FRAME;
+  const hand = (
+    tall: number,
+    fits?: (at: readonly [number, number, number]) => [number, number, number],
+  ) => {
+    const p = pose();
+    standPose(p, {
+      time: 0,
+      frame: f,
+      manner: { temper: "serving", tall, fits },
+      calm: 1,
+      torch: false,
+    });
+    const turned = (part: string) => new Quaternion().setFromEuler(new Euler(...p.turns[part]!));
+    // From the hand up to the ground: forearm, arm, chest.
+    const at = new Vector3(0, -f.fore, 0)
+      .applyQuaternion(turned("foreL"))
+      .add(new Vector3(0, -f.upper, 0));
+    at.applyQuaternion(turned("armL")).add(new Vector3(f.wide, f.shoulder, 0));
+    at.applyQuaternion(turned("chest")).add(new Vector3(0, f.hip + f.chest + p.lift, 0));
+    return at.multiplyScalar(tall);
+  };
+  const usual = hand(1);
+  for (const tall of [0.94, 1.06]) {
+    expect(Math.abs(hand(tall).y - usual.y)).toBeLessThan(0.01);
+    expect(Math.abs(hand(tall).z - usual.z)).toBeLessThan(0.01);
+  }
+  // Wider hips move a hand that rests on them, never one on the counter.
+  expect(hand(1, ([x, y, z]) => [x + 0.1, y, z]).distanceTo(usual)).toBeLessThan(1e-9);
 });

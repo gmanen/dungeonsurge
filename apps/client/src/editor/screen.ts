@@ -18,6 +18,7 @@ import { blank, brief, differences, idFrom, label } from "./data.ts";
 import type { DraftStore, SaveState } from "./drafts.ts";
 import { buildForm, showProblems, type Choice } from "./form.ts";
 import { linksOf, type Links } from "./links.ts";
+import { createLookPanel } from "./look.ts";
 import { findProblems, problemsOf, type Problem } from "./problems.ts";
 import { layoutTree } from "./tree.ts";
 import { showVoices } from "./voices.ts";
@@ -732,6 +733,15 @@ export function openEditor({ root, store, notes, onBack, hear }: EditorOptions):
   }
 
   let form: HTMLElement | null = null;
+  const look = createLookPanel({
+    raw: () => raw,
+    change: (value, redraw, step) => {
+      if (!selected) return;
+      formStale = redraw;
+      save(selected.collection, selected.entry, value, step);
+    },
+    settled: () => draw(),
+  });
   const leftOver = h("p", { class: "ed-problem", attrs: { id: "ed-problems" } });
 
   function drawSide(): void {
@@ -739,6 +749,7 @@ export function openEditor({ root, store, notes, onBack, hear }: EditorOptions):
     const value = selected && entriesOf(raw, selected.collection).get(selected.entry);
     side.hidden = !value;
     page.classList.toggle("has-side", Boolean(value));
+    look.show(selected?.collection.id ?? "", value || null);
     if (!selected || !value) return replace(side);
     const { collection: c, entry } = selected;
     form = buildForm({
@@ -844,6 +855,7 @@ export function openEditor({ root, store, notes, onBack, hear }: EditorOptions):
               )),
       ),
       feedbackOn(c, entry, entry === "" ? `${label(c.id)} settings` : nameOf(value, c.key, entry)),
+      look.element,
       leftOver,
       form,
     );
@@ -901,6 +913,11 @@ export function openEditor({ root, store, notes, onBack, hear }: EditorOptions):
       problems = findProblems(raw);
       return draw();
     }
+    if (selected)
+      look.show(
+        selected.collection.id,
+        entriesOf(raw, selected.collection).get(selected.entry) ?? null,
+      );
     // Typing: the checks wait for a pause.
     drawHead();
     clearTimeout(checking);
@@ -932,6 +949,7 @@ export function openEditor({ root, store, notes, onBack, hear }: EditorOptions):
       clearTimeout(checking);
       unsubscribe();
       unsubscribeNotes();
+      look.close();
       document.removeEventListener("keydown", keys);
       page.remove();
     },
