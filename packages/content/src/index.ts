@@ -10,6 +10,7 @@ import combat from "../data/combat.json" with { type: "json" };
 import sounds from "../data/sounds.json" with { type: "json" };
 import receptionists from "../data/receptionists.json" with { type: "json" };
 import registration from "../data/registration.json" with { type: "json" };
+import quests from "../data/quests.json" with { type: "json" };
 import rules from "../data/rules.json" with { type: "json" };
 import statuses from "../data/statuses.json" with { type: "json" };
 import terrains from "../data/terrains.json" with { type: "json" };
@@ -54,6 +55,8 @@ export * from "./outline.ts";
 export * from "./town.ts";
 export * from "./finds.ts";
 export * from "./money.ts";
+export * from "./finds.ts";
+export * from "./places.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
 export const rawContent = {
@@ -94,6 +97,7 @@ export const rawContent = {
   sounds,
   receptionists,
   registration,
+  quests,
   rules,
 };
 

@@ -35,6 +35,14 @@ describe("the city's plan", () => {
     expect(beyond(3)).toBe(true);
     expect(beyond(0)).toBe(false);
   });
+  it("refuses a board that opens the page of a guild nobody knows", () => {
+    const opens = (guild: string) =>
+      changed((t) => {
+        t.background[0]!.opens = { panel: "quests", guild, label: "Read" };
+      }).success;
+    expect(opens("adventurers")).toBe(true);
+    expect(opens("bakers")).toBe(false);
+  });
   it("refuses a light that is not there", () => {
     expect(changed((t) => (t.light = "midnight")).success).toBe(false);
   });

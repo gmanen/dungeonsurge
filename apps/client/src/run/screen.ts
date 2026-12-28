@@ -60,6 +60,8 @@ import { roomNear, runSubjects } from "../feedback/subjects.ts";
 import { createFightView, type FightView } from "../fight/view.ts";
 import { hexToPixel, pixelToHex, type Point } from "../layout.ts";
 import { toPixels, viewToWorld, WORLD_HEX, worldToView } from "../scene/iso.ts";
+import type { QuestLine } from "../quests/lines.ts";
+import { createQuestWatch } from "../quests/watch.ts";
 import { count } from "../text.ts";
 import { standAside } from "./aside.ts";
 import {
@@ -111,6 +113,8 @@ export interface WorldScreenOptions {
   onEnd(faces: Array<HTMLCanvasElement | null>): void;
   /** Out of the run, back `home`: nothing is banked. */
   onAbandon(): void;
+  /** The taken quests, and how far they are with what this run has found by now. */
+  quests?: ((run: RunState) => QuestLine[]) | undefined;
   home: "city" | "workshop";
 }
 
@@ -367,6 +371,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     },
     "Party and pack",
   );
+  const quests = createQuestWatch(() => options.quests?.(session.state) ?? []);
   const things = h(
     "div",
     { class: "things", attrs: { hidden: true, "data-things": "" } },
@@ -400,7 +405,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         "div",
         { class: "things-columns" },
         panels.party,
-        h("div", null, panels.supplies, panels.pack),
+        h("div", null, quests.list, panels.supplies, panels.pack),
       ),
     ),
   );
@@ -504,6 +509,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         pauseButton,
         !byTouch() && leaveButton,
       ),
+      quests.element,
       logPanel,
     ),
     roomTitle,
@@ -851,6 +857,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   }
 
   function onEvents(batch: readonly RunEvent[]): void {
+    // Nothing that is counted changes with a single blow.
+    if (batch.some((e) => e.type !== "fight")) quests.update();
     for (const member of drinkers(batch))
       if (browsing) thirsty.add(member);
       else world.drink(member);
@@ -1326,9 +1334,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       panelsDirty = false;
       renderPanels(state);
     }
-    // One thing to read at a time: the name of the room waits for the banner.
+    // One thing to read at a time: the name of the room waits for the banner,
+    // and the quests wait for both.
     const free = !view && now > bannerUntil;
     roomTitle.classList.toggle("is-on", free && roomLeft > 0);
+    quests.step(seconds, !free || roomLeft > 0 || scene !== null || !logPanel.hidden);
     if (free) roomLeft -= seconds;
     renderNotice();
     const said =

@@ -12,7 +12,7 @@ const companions = content.companions
   .map((p) => content.presets.find((b) => b.id === p.id) ?? { ...me, id: p.id, name: p.name })
   .map((b) => b as CharacterBuild);
 const ids = companions.map((b) => b.id);
-const story = { ...newStory(content, me), party: [me, ...companions] };
+const story = { ...newStory(content, me, 1), party: [me, ...companions] };
 
 describe("who comes along", () => {
   it("whoever is not chosen stays in the city, and nobody is lost", () => {

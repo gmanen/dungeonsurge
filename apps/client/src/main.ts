@@ -23,6 +23,7 @@ import {
   packedFor,
   pickReceptionist,
   usualDifficulty,
+  withFirst,
   type TownState,
 } from "@dungeonsurge/core";
 import { cityAhead, deskAhead, dungeonAhead } from "./ahead.ts";
@@ -63,6 +64,9 @@ import { openEditor } from "./editor/screen.ts";
 import { DESK_FILES } from "./guild/desk.ts";
 import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
+import { questBoard } from "./quests/board.ts";
+import { atBoard, type Deed } from "./quests/desk.ts";
+import { lineText, questLines } from "./quests/lines.ts";
 import {
   everybody,
   loadStory,
@@ -75,6 +79,7 @@ import {
 } from "./story.ts";
 import { openDepart } from "./town/depart.ts";
 import { openTownScreen, type TownScreen } from "./town/screen.ts";
+import { openSheet } from "./town/sheet.ts";
 import { openTrade } from "./town/trade.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
@@ -82,6 +87,7 @@ import "./play.css";
 import "./setup.css";
 import "./talk.css";
 import "./guild.css";
+import "./quests.css";
 
 /** How long a place is left alone before the files of the next one are fetched (ms). */
 const SETTLE = 1000;
@@ -308,7 +314,7 @@ async function boot(
         onDone: (build) => {
           library.save(build);
           receptionist = someone();
-          void goOn(newStory(content, build), content.registration.hall);
+          void goOn(newStory(content, build, randomSeed()), content.registration.hall);
         },
         onBack: () => showTitle(),
       });
@@ -368,6 +374,7 @@ async function boot(
       territory: now.territory,
       me,
       companions,
+      quests: questLines(content, now.quests, { store: now.store }).map(lineText),
       chosen: {
         companions: now.party.slice(1).map((one) => one.id),
         difficulty: model.difficulty,
@@ -401,6 +408,30 @@ async function boot(
     townScreen?.dress(party);
   }
 
+  /** A guild's quest board, near to. What is done there is so at once. */
+  function openBoard(host: HTMLElement, guild: string, onClose: () => void): { close(): void } {
+    const sheet = openSheet(host, { title: "Quest board", onClose });
+    const does = (deed: Deed) => (quest: string) => {
+      const { story: next, ok, text } = atBoard(content, story!, deed, quest);
+      if (ok) {
+        story = next;
+        traded({ store: next.store, party: everybody(next) });
+      }
+      return { ok, text };
+    };
+    sheet.body.append(
+      questBoard({
+        content,
+        guild,
+        state: () => ({ log: story!.quests, store: story!.store }),
+        onTake: does("take"),
+        onDrop: does("drop"),
+        onHandIn: does("handIn"),
+      }),
+    );
+    return sheet;
+  }
+
   /** The city, for the party of the setup. */
   async function showCity(light = "", from?: string): Promise<void> {
     inNoHurry(false);
@@ -422,9 +453,8 @@ async function boot(
         onBuild: story ? learned : undefined,
         onOpen: story
           ? (page, host, done, face) =>
-              // The quest boards have no page yet.
               page.panel === "quests"
-                ? null
+                ? openBoard(host, page.guild, done)
                 : openTrade(host, {
                     content,
                     page,
@@ -434,7 +464,7 @@ async function boot(
                     onClose: done,
                   })
           : undefined,
-        sign: story ? signFor(content, story) : null,
+        sign: () => story && signFor(content, story),
         onDungeon: atTheDoor,
         onBack: () => leave(),
       });
@@ -487,7 +517,7 @@ async function boot(
     }
     if (session !== run) return;
     if (story) {
-      story = { ...story, entered: true };
+      story = { ...story, entered: true, quests: withFirst(content, story.quests) };
       saveStory(browserStorage(), story);
     }
     mixer.open(run.state.party.map((m) => m.build.id));
@@ -526,6 +556,8 @@ async function boot(
           void goOn(isWon(run) ? afterRun(story, run) : story);
         },
         home: story ? "city" : "workshop",
+        quests: (now) =>
+          story ? questLines(content, story.quests, { store: story.store, run: now }) : [],
       });
     } catch (error) {
       console.error(error);
@@ -571,6 +603,7 @@ async function boot(
       before,
       onward: content.territories.find((t) => t.id === onward)?.name,
       pack: run.state.pack,
+      quests: after ? questLines(content, after.quests, { store: after.store }) : undefined,
       scene: () => (rendererReady ??= makeRenderer(content)),
       onCity: after ? () => void goOn(after) : undefined,
       onNewRun: () => {

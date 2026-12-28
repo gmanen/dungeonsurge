@@ -1473,6 +1473,27 @@ async function guild(page, origin) {
   await page.keyboard.press("Escape");
   check((await page.locator(".card-view").count()) === 0, "the card is not put away");
   step("out of the guild, with the card in hand");
+  // The sign leads to the board with the first quest, and opens it.
+  await until(
+    page,
+    () => !document.querySelector('[data-town="sign"]').hidden,
+    null,
+    "no sign leads a newcomer to the first quest",
+  );
+  await page.locator('[data-town="sign"]').dispatchEvent("click");
+  await until(
+    page,
+    () => document.querySelector(".quest-board") !== null,
+    null,
+    "the quest board does not open",
+    4 * TIMEOUT,
+  );
+  await shot(page, "quest-board");
+  await page.click('[data-board="take"]');
+  check((await page.locator(".board-notice.is-taken").count()) === 1, "the quest is not taken");
+  await page.keyboard.press("Escape");
+  check((await page.locator(".quest-board").count()) === 0, "the quest board is not put away");
+  step("the first quest is taken from its board");
   // The story is there again on the next visit, and the door leads a newcomer in alone.
   await page.goto(`${origin}/?quality=3`);
   await expectTitle(page);
@@ -1501,6 +1522,10 @@ async function guild(page, origin) {
     () => JSON.parse(localStorage.getItem("dungeonsurge.story.v1")).party.length,
   );
   check(party === 1, "somebody joined the story without having been met");
+  const quests = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("dungeonsurge.story.v1")).quests.taken.length,
+  );
+  check(quests === 1, "the quest is gone after a reload");
   step("a reload leads back into the story");
 }
 

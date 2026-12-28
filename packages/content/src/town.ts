@@ -93,6 +93,14 @@ export const OpensSchema = z.discriminatedUnion("panel", [
   z.strictObject({ panel: z.literal("craft"), craft: z.string(), ...Label }),
 ]);
 
+/** One of many of its kind. `opens`: what using this one opens, instead of what its kind does. */
+const StandsAboutSchema = z.strictObject({
+  model: z.string(),
+  at: Place,
+  turn: z.number(),
+  opens: OpensSchema.optional(),
+});
+
 /** Somebody who lives here: one of the general bodies, dressed for the work. */
 const FolkSchema = z
   .strictObject({
@@ -181,7 +189,7 @@ export const TownSchema = z
     /** The ways most people take: there the paving is trodden pale. `wide`: to either side. */
     paths: z.array(z.strictObject({ way: z.array(Place).min(2), wide: z.number().positive() })),
     /** What stands about: a well, carts, trees. */
-    props: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
+    props: z.array(StandsAboutSchema),
     folk: z.array(FolkSchema),
     /** What there is to do at a kind of thing, by its model or its id: wherever one stands, it is offered. */
     things: z.record(
@@ -197,7 +205,7 @@ export const TownSchema = z
     /** What companions and townspeople say in passing. It fits anybody and names nobody. */
     greetings: z.array(z.strictObject({ say: z.string().min(1), reply: z.string().min(1) })).min(1),
     /** Houses, walls and towers behind the square: nobody goes there. */
-    background: z.array(z.strictObject({ model: z.string(), at: Place, turn: z.number() })),
+    background: z.array(StandsAboutSchema),
     /** Which of `lights` it is seen in. */
     light: z.string(),
     lights: z.record(z.string(), TownLightSchema),
@@ -228,6 +236,9 @@ export const TownSchema = z
     const opens = [
       ...town.folk.map((f) => ({ path: ["folk", f.id], opens: f.opens })),
       ...Object.entries(town.things).map(([id, t]) => ({ path: ["things", id], opens: t.opens })),
+      ...(["props", "background"] as const).flatMap((all) =>
+        town[all].map((p, i) => ({ path: [all, i], opens: p.opens })),
+      ),
     ];
     for (const { path, opens: page } of opens) {
       if (!page) continue;

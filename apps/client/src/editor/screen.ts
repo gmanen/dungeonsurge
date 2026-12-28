@@ -44,7 +44,7 @@ export interface EditorScreen {
 const NODE = { width: 164, height: 50, across: 212, down: 62 };
 
 /** What is edited most, when the data has it; the rest follows in the order of the data. */
-const OFTEN = ["companions", "items", "affixes", "presets", "statuses"];
+const OFTEN = ["companions", "items", "affixes", "presets", "statuses", "quests.templates"];
 
 const SAVED: Record<SaveState, string> = {
   browser: "Saved in this browser only",

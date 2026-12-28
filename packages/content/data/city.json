@@ -5103,7 +5103,8 @@
     {
       "model": "quest-board",
       "at": [11.4, -19.4],
-      "turn": -1
+      "turn": -1,
+      "opens": { "panel": "quests", "guild": "adventurers", "label": "Read the notices" }
     }
   ],
   "light": "afternoon",
@@ -5215,6 +5216,7 @@
       ]
     },
     "quest-board": {
+      "opens": { "panel": "quests", "guild": "blacksmiths", "label": "Read the notices" },
       "offers": [
         {
           "idle": "read-notices",
@@ -5262,6 +5264,7 @@
       ]
     },
     "jewelers-board": {
+      "opens": { "panel": "quests", "guild": "jewelers", "label": "Read the notices" },
       "offers": [
         {
           "idle": "read-notices",
@@ -5282,6 +5285,7 @@
       ]
     },
     "leather-board": {
+      "opens": { "panel": "quests", "guild": "leatherworkers", "label": "Read the notices" },
       "offers": [
         {
           "idle": "read-notices",
@@ -5302,6 +5306,7 @@
       ]
     },
     "alchemists-board": {
+      "opens": { "panel": "quests", "guild": "alchemists", "label": "Read the notices" },
       "offers": [
         {
           "idle": "read-notices",
@@ -5322,6 +5327,7 @@
       ]
     },
     "tailors-board": {
+      "opens": { "panel": "quests", "guild": "tailors", "label": "Read the notices" },
       "offers": [
         {
           "idle": "read-notices",
@@ -5342,6 +5348,7 @@
       ]
     },
     "adventurers-board": {
+      "opens": { "panel": "quests", "guild": "adventurers", "label": "Read the notices" },
       "offers": [
         {
           "idle": "read-notices",
