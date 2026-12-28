@@ -59,6 +59,8 @@ export interface TownScreen {
   page(at: Spot | string): { x: number; y: number };
   /** Somebody is still on their way out of a door, and not yet the player's to lead. */
   readonly leaving: boolean;
+  /** What a panel of the city lies over. */
+  readonly element: HTMLElement;
   close(): void;
 }
 
@@ -68,6 +70,7 @@ export interface TownScreenOptions {
   renderer: FightRenderer;
   town: Town;
   models: TownModels;
+  /** The player's character first. Everybody has their page on the card; as many as fit in a party walk about. */
   party: readonly CharacterBuild[];
   light?: string;
   /** The building the first of the party comes out of; without one they stand in the square. */
@@ -124,6 +127,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   const { content, renderer, models } = options;
   const { town } = options;
   const { stage } = renderer;
+  const walking = options.party.slice(0, content.rules.party.size);
   const built = new Set(models.keys());
   const names = Object.keys(town.lights);
   let light = options.light && town.lights[options.light] ? options.light : town.light;
@@ -147,7 +151,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   /** Where one can walk. It is found out a little in every frame, so that no tap has to wait for it. */
   const ground = new Ground(settled(town), built);
   const rng = createRng(Math.floor(Math.random() * 2 ** 31));
-  const likes = options.party.slice(1).map((build) => build.personality);
+  const likes = walking.slice(1).map((build) => build.personality);
   /** The first, who is led by hand, and the others, who come along as they like. */
   let leader: Walker[];
   let company: Company;
@@ -155,7 +159,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   let hand: Hand;
   let party: readonly Walker[];
   function arrive(at: Spot): void {
-    const all = gather(town, built, at, options.party.length);
+    const all = gather(town, built, at, walking.length);
     leader = all.slice(0, 1);
     company = new Company(settled(town), built, ground, content, all, likes, rng);
     hand = new Hand(town, built, company);
@@ -346,7 +350,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   renderer.setCamera(camera);
   let arrived = false;
   const comes = stage.prepare([
-    ...options.party.map((build) => characterFigure(content, build)),
+    ...walking.map((build) => characterFigure(content, build)),
     ...dwellers.filter(
       (_, i) => inView(folk[i]!.at) || distance(folk[i]!.at, exit?.to ?? town.start) < SOON,
     ),
@@ -434,7 +438,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   window.addEventListener("pointercancel", onPointerEnd);
   host.addEventListener("wheel", onWheel, { passive: false });
 
-  const specs = options.party.map((build) => characterFigure(content, build));
+  const specs = walking.map((build) => characterFigure(content, build));
   const stopFrames = renderer.onFrame((deltaMs) => {
     const seconds = Math.min(deltaMs / 1000, LONGEST);
     const pushed = out === null && !card ? (walkDirection(held) ?? stick?.way() ?? null) : null;
@@ -586,6 +590,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   });
 
   return {
+    element,
     get light() {
       return light;
     },

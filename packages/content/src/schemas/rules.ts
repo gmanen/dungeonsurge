@@ -48,6 +48,33 @@ export const RunRulesSchema = z.strictObject({
   eliteXpFactor: z.number().positive(),
   /** XP to go from level L to L + 1 = base + perLevel * L (D8: each level is one job point). */
   xpToLevel: z.strictObject({ base: PositiveInt, perLevel: NonNegInt }),
+  /**
+   * How a run fits whoever goes in (Guillaume, 28 Dec 2026). A territory's fights are made for its `level` and a full
+   * party; these numbers take them from there to the level of the run and to the party at hand. The player's own
+   * choice is in difficulties.json.
+   */
+  scaling: z.strictObject({
+    /** Monsters' health at level L, times what it is at level 1: 1 + this * (L - 1). */
+    healthPerLevel: z.number().nonnegative(),
+    /** The same for the harm they do. */
+    damagePerLevel: z.number().nonnegative(),
+    /** Things found: 1 + this * (L - 1) times as many. */
+    lootPerLevel: z.number().nonnegative(),
+    /** Gear better than common: 1 + this * (L - 1) times as likely. */
+    rarityPerLevel: z.number().nonnegative(),
+    /** One entry for every number of companions that can come along. */
+    parties: z.array(
+      z.strictObject({
+        companions: NonNegInt,
+        /** How many of a group's monsters there are, as a share. Bosses always come. */
+        monsters: z.number().positive(),
+        health: z.number().positive(),
+        damage: z.number().positive(),
+        /** On everybody's share of XP: fewer to share with must not be the quick way to learn. */
+        xp: z.number().positive(),
+      }),
+    ),
+  }),
   /** Exploring in real time (Guillaume, 18 Dec 2026). Distances in hexes, times in seconds. */
   explore: z.strictObject({
     /** Every character carries a torch: hexes within this many of them are lit. */

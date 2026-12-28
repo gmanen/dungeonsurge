@@ -29,7 +29,12 @@ import {
 export interface RunCore {
   createRun(
     content: Content,
-    options: { territory: string; party: readonly CharacterBuild[]; seed: number },
+    options: {
+      territory: string;
+      party: readonly CharacterBuild[];
+      seed: number;
+      difficulty?: string | undefined;
+    },
   ): RunState;
   stepRun(content: Content, state: RunState, input: RunInput, options?: StepOptions): RunStep;
   applyRunCommand(content: Content, state: RunState, command: RunCommand): RunResult;

@@ -403,6 +403,23 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     }
   }
 
+  // Difficulties, and how a run fits its party.
+  const usual = c.difficulties.filter((d) => d.usual);
+  if (usual.length !== 1)
+    err(`difficulties: ${usual.length} are marked "usual"; exactly one is chosen to begin with`);
+  const { parties } = c.rules.run.scaling;
+  for (let n = 0; n < c.rules.party.size; n++) {
+    const found = parties.filter((p) => p.companions === n).length;
+    if (found !== 1)
+      err(`rules.run.scaling.parties: ${found} entries for ${n} companions; there must be one`);
+  }
+  for (const { companions } of parties) {
+    if (companions >= c.rules.party.size)
+      err(
+        `rules.run.scaling.parties: has an entry for ${companions} companions, but only ${c.rules.party.size - 1} can come along`,
+      );
+  }
+
   // Run rules.
   const { injuryRuns } = c.rules.run;
   if (injuryRuns.min > injuryRuns.max) {

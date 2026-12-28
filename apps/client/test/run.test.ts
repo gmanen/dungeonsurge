@@ -140,7 +140,7 @@ function fixture(): RunState {
   return {
     version: 2,
     territory: territory?.id ?? "",
-    seed: 1,
+    seed: 1, scale: null,
     rngState: 1,
     map: {
       biome: territory?.biome ?? "",

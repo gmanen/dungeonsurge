@@ -174,12 +174,33 @@ export interface RunMeeting {
   people: MetPerson[];
 }
 
+/** What a run was fitted to as it began: the party, and the difficulty the player chose. All shares are 1 for "as made". */
+export interface RunScale {
+  /** Id in difficulties.json. */
+  difficulty: string;
+  /** The level the run is played at. */
+  level: number;
+  /** Levels its monsters are above (or below) what monsters.json says. */
+  levels: number;
+  /** Shares of monsters.json: health, and harm done. */
+  health: number;
+  damage: number;
+  /** Things found, times this many. */
+  loot: number;
+  /** Gear better than common is this many times as likely. */
+  rarity: number;
+  /** On everybody's share of the XP. */
+  xp: number;
+}
+
 export type RunOutcome = "extracted" | "wiped";
 
 export interface RunState {
   version: 2;
   territory: string;
   seed: number;
+  /** Null: played as the territory was made. */
+  scale: RunScale | null;
   rngState: number;
   map: DungeonMap;
   groups: MonsterGroup[];
