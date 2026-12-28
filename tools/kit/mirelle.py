@@ -13,6 +13,7 @@ import planes
 import relief
 from body import CHIN, hand, on_torso, ring, sleeve, torso, trunk
 from drawn import tone, under, wedge
+from hair import eased
 from locks import SHOWS, Locks
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, Suit, lined, stitches, weave
@@ -240,7 +241,7 @@ def hair():
     h.part.grid(h.skin(aa, 41.6 * (1 - k) + rim * k, 1.5 - 1.1 * (k > 0.99))[0], h.picture(60, 60, base=180), "head", away=(0, CHIN + 0.12, 0.0))
     h._light(h.part.chunks[-1])
     spring = dict(stiff=4.6, gravity=0.18, drag=0.5, radius=0.02)
-    rear = {c: h.chain(f"back{i}", np.stack([at(c, 9, 7.0), *(on_back(c, y, 0.012) for y in (1.36, 1.25, 1.15, 1.06))]), rest=1, **spring) for i, c in enumerate((142, 180, 218))}
+    rear = {c: eased(h.chain(f"back{i}", np.stack([at(c, 9, 7.0), *(on_back(c, y, 0.012) for y in (1.31, 1.22, 1.14, 1.06))]), rest=1, **spring)) for i, c in enumerate((142, 180, 218))}
 
     def fall(a, end, wide, lines, light, off, sway, base, start=41, dark=0.8):
         """One lock from the crown to the small of her back."""

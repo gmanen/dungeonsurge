@@ -612,6 +612,24 @@ EYES["dauntless"] = {
     "points": [(1.0, (34, -14), 34)],
     "shut": ([(-262, -30), (-124, -62), (44, -68), (198, -38), (300, 14)], [5, 20, 28, 24, 4]),
 }
+# She has a bet running on whoever looks into them: long, the outer corner high, the lid a little low, a lash that flicks up. Teal with a green light.
+EYES["daring"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0268,
+    "tall": 1.10,
+    "lid": [(-250, -40), (-200, 26), (-112, 78), (0, 104), (120, 112), (220, 96), (286, 62)],
+    "foot": [(268, 20), (230, -36), (164, -92), (66, -124), (-50, -128), (-140, -106), (-206, -68)],
+    "heavy": 72,
+    "iris": (4, 8, 156, 168),
+    "second": "#8fe6c8",
+    "ramp": [(0, "#0f2f38"), (0.22, "#15525a"), (0.42, "#1f8580"), (0.60, "#2fa595"), (0.80, "#74d3b4"), (1, "#c4f2da")],
+    "fold": ([(-140, 150), (-34, 188), (98, 200), (232, 176)], [1, 8, 9, 1]),
+    "brow": ([(-262, 196), (-108, 244), (100, 288), (322, 228)], [30, 54, 42, 3]),
+    "points": [(1.0, (94, 56), 52), (0.88, (68, 68), 38)],
+    "ticks": [(0.11, (28, -14), 12)],
+    "shut": ([(-248, -24), (-118, -70), (42, -82), (190, -48), (292, 18)], [5, 21, 32, 28, 4]),
+}
 # The eyes a player chooses from, for men. Their colour is the player's as well: `dyed` gives the steps of light in it.
 GLASS = [(0, 62), (0.20, 92), (0.40, 150), (0.60, 196), (0.80, 222), (1, 238)]
 # Open and level, under a straight brow.
@@ -789,6 +807,7 @@ FACES = {
     "thessaly": dict(x=0.0385, y=0.0945, eyes="sleepy", mouth="still", nose="drawn", brows=(34, 26, -6), smirk=0.0022, blush=0.1, pleased=dict(bow=4)),
     "corvin": dict(x=0.0374, y=0.0938, eyes="storm", mouth="soft", deep=dict(lid=6, rise=6), nose="strong", brows=(8, 24, -4), smile=0.0012, smirk=0.0044, wide=1.35, blush=0.0, lines="worn", pleased=dict(mouth="soft", smile=0.0036, smirk=0.0050, wide=1.55, brows=(0, 30, 6), blush=0.0, deep=dict(lid=14, rise=54, pupil=1.1, glint=1.4))),
     "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(lid=20, tilt=6, rise=20, gaze=(28, -4)), pleased=dict(deep=dict(lid=-6, tilt=-8, rise=38, pupil=1.15, glint=1.5, gaze=(20, 0)), brows=(6, 34, 28)), smile=0.0010, smirk=0.0052, wide=1.30, nose="drawn", brows=(10, 34, 2), blush=0.28),
+    "saffi": dict(x=0.0388, y=0.0935, eyes="daring", mouth="soft", deep=dict(lid=8, rise=16), nose="drawn", brows=(-8, 36, 8), smile=0.0022, smirk=0.0050, wide=1.42, lips=0.45, blush=0.10, pleased=dict(mouth="soft", smile=0.0054, smirk=0.0046, wide=1.62, brows=(-10, 44, 24), blush=0.14, deep=dict(lid=8, rise=58, pupil=1.12, glint=1.4))),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
     # The player's own: the eyes they chose, with the mouth that suits them. Every one fits every head in heroes.py.
     "he-frank": dict(lit=0.8, x=0.0384, y=0.0940, eyes="frank", mouth="still", deep=dict(), nose="strong", brows=(4, 8, 2), smirk=0.0018, wide=1.5, blush=0.0),
@@ -839,7 +858,7 @@ for _how, _who in HURT.items():
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
 CROWD = ("elder", "granny", "heavy", "matron", "lad", "lass")  # who is only met in the street (crowd.py)
-PLANE = ("quill", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", "tomas", "corvin", "anselma", "hale", *CHOSEN, *CROWD)
+PLANE = ("quill", "saffi", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", "tomas", "corvin", "anselma", "hale", *CHOSEN, *CROWD)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 

@@ -371,6 +371,19 @@ class Hair:
         return weights
 
 
+def eased(weights):
+    """The same, but what follows the head goes over into what lies on the back little by little, from the nape to below the shoulder:
+    where the head tilts, hair would be pushed into a fold if that happened in one short place."""
+
+    def way(p):
+        out, k = weights(p), smooth(1.24, 1.50, p[:, 1])
+        first, second, *rest = [n for n in out if n != "head"]
+        held = sum(out[n] for n in rest)
+        return {"head": k * (1 - held), second: (1 - k) * (1 - held), **{n: out[n] for n in rest}}
+
+    return way
+
+
 def above(x, z, off):
     """A place on top of the head, `off` over the scalp."""
     aa, hh = np.meshgrid(np.linspace(-180, 180, 181), np.linspace(0.17, 0.2365, 60))
