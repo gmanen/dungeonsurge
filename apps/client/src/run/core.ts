@@ -27,10 +27,7 @@ import {
 } from "@dungeonsurge/core";
 
 export interface RunCore {
-  createRun(
-    content: Content,
-    options: { territory: string; party: readonly CharacterBuild[]; seed: number },
-  ): RunState;
+  createRun(content: Content, options: Parameters<typeof createRun>[1]): RunState;
   stepRun(content: Content, state: RunState, input: RunInput, options?: StepOptions): RunStep;
   applyRunCommand(content: Content, state: RunState, command: RunCommand): RunResult;
   visibleHexes(content: Content, state: RunState): Set<HexKey>;

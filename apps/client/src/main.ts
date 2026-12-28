@@ -16,6 +16,7 @@ import {
   type CharacterBuild,
   type Content,
 } from "@dungeonsurge/content";
+import { packedFor, type TownState } from "@dungeonsurge/core";
 import { cityAhead, deskAhead, dungeonAhead } from "./ahead.ts";
 import { createMixer } from "./audio/mixer.ts";
 import { loadSoundSettings } from "./audio/settings.ts";
@@ -56,6 +57,7 @@ import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
 import { loadStory, newStory, saveStory, signFor, storyAfter, type Story } from "./story.ts";
 import { openTownScreen, type TownScreen } from "./town/screen.ts";
+import { openTrade } from "./town/trade.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
 import "./style.css";
 import "./play.css";
@@ -317,6 +319,15 @@ async function boot(
     model = withParty(content, model, story.party);
   }
 
+  /** What the player owns in town, and what the party wears of it, is so at once. */
+  function traded({ store, party }: TownState): void {
+    if (!story) return;
+    story = { ...story, store, party };
+    saveStory(browserStorage(), story);
+    model = withParty(content, model, party);
+    townScreen?.dress(party);
+  }
+
   /** The city, for the party of the setup. */
   async function showCity(light = "", from?: string): Promise<void> {
     inNoHurry(false);
@@ -336,6 +347,20 @@ async function boot(
         light,
         from,
         onBuild: story ? learned : undefined,
+        onOpen: story
+          ? (page, host, done, face) =>
+              // The quest boards have no page yet.
+              page.panel === "quests"
+                ? null
+                : openTrade(host, {
+                    content,
+                    page,
+                    state: { store: story!.store, party: story!.party },
+                    onChange: traded,
+                    face,
+                    onClose: done,
+                  })
+          : undefined,
         sign: story ? signFor(content, story) : null,
         onDungeon: () => {
           townScreen = null;
@@ -370,7 +395,10 @@ async function boot(
     try {
       run = createRunSession(
         content,
-        realRunCore.createRun(content, runChoice(content, model)),
+        realRunCore.createRun(content, {
+          ...runChoice(content, model),
+          ...(story && { supplies: packedFor(content, story.store) }),
+        }),
         realRunCore,
       );
       session = run;

@@ -2,7 +2,7 @@
  * What the first of the party does with the town's things and people: the same that companions do (`company.ts`), but
  * only when the player asks for it, and until they walk on. Pure: no three.js, no page.
  */
-import type { Town } from "@dungeonsurge/content";
+import type { Opens, Town } from "@dungeonsurge/content";
 import type { Company, Offer } from "./company.ts";
 import type { Passer } from "./folk.ts";
 import { SPEED, type Place, type Spot, type Walker } from "./walk.ts";
@@ -29,14 +29,17 @@ const MISSES = 0.8;
 
 const far = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-export type Usable =
-  { kind: "offer"; offer: Offer; label: string } | { kind: "greet"; who: string; label: string };
+export type Usable = ({ kind: "offer"; offer: Offer } | { kind: "greet"; who: string }) & {
+  label: string;
+  /** The page that opens once they are there. */
+  opens?: Opens | undefined;
+};
 
 type State =
   /** On the way there. */
   | { is: "coming"; what: Usable }
   /** Up to the thing, once there is room. */
-  | { is: "close"; offer: Offer; waits: number }
+  | { is: "close"; offer: Offer; waits: number; opens: Opens | undefined }
   | { is: "busy"; offer: Offer; line: string | null }
   | { is: "greeting"; who: string; waves: boolean };
 
@@ -57,10 +60,18 @@ export class Hand {
   private state: State | null = null;
   /** Up against a thing one cannot walk: first back to here. */
   private out: Spot | null = null;
+  /** What is to be opened now that they are there. */
+  private page: Opens | null = null;
   /** How often each thing was looked at: it says something else the next time. */
   private readonly looked = new Map<string, number>();
 
-  constructor(town: Town, built: ReadonlySet<string>, company: Company) {
+  /** `opens`: whether there are pages to open here. Without, one looks at things and greets people, as companions do. */
+  constructor(
+    town: Town,
+    built: ReadonlySet<string>,
+    company: Company,
+    private readonly opens = false,
+  ) {
     [this.town, this.company] = [town, company];
     this.walls = new Set([...built].filter((id) => !town.stalls.some((s) => s.id === id)));
   }
@@ -76,6 +87,12 @@ export class Hand {
   }
   get idle(): boolean {
     return this.state === null;
+  }
+  /** The page to open now, once: whoever asks shows it. */
+  takePage(): Opens | null {
+    const { page } = this;
+    this.page = null;
+    return page;
   }
   /** From where a way on begins: up against a thing one cannot walk. */
   from(first: Spot): Spot {
@@ -124,8 +141,14 @@ export class Hand {
     return offer && this.does(offer);
   }
 
-  private does = (offer: Offer): Usable => ({ kind: "offer", offer, label: offer.label });
-  private greets = (who: string): Usable => ({ kind: "greet", who, label: "Say hello" });
+  private does(offer: Offer): Usable {
+    const opens = this.opens ? this.town.things[offer.thing.id]?.opens : undefined;
+    return { kind: "offer", offer, label: opens?.label ?? offer.label, opens };
+  }
+  private greets(who: string): Usable {
+    const opens = this.opens ? this.town.folk.find((f) => f.id === who)?.opens : undefined;
+    return { kind: "greet", who, label: opens?.label ?? "Say hello", opens };
+  }
   private costs({ approach, at, lines }: Offer, from: Spot): number {
     return (
       far(approach, from) + (lines.length ? 0 : BEHIND) + (this.company.busyAt(at) ? TAKEN : 0)
@@ -153,6 +176,7 @@ export class Hand {
     this.company.claim(null);
     if (this.state?.is === "greeting") this.company.partFrom(this.state.who);
     this.state = null;
+    this.page = null;
   }
 
   /** The first `seconds` later while they are led by this, or null: they walk as they are told. `there`: their way is at its end. */
@@ -172,9 +196,10 @@ export class Hand {
         const waves = who ? this.company.greet(who) : false;
         this.state =
           who && far(who.at, first.at) < HAIL ? { is: "greeting", who: who.id, waves } : null;
-        if (!this.state) this.company.partFrom(what.who);
+        if (this.state) this.page = what.opens ?? null;
+        else this.company.partFrom(what.who);
       } else if (far(first.at, what.offer.approach) < 0.4) {
-        this.state = { is: "close", offer: what.offer, waits: 0 };
+        this.state = { is: "close", offer: what.offer, waits: 0, opens: what.opens };
         this.out = what.offer.approach;
       }
       // Somebody or something is in the way.
@@ -198,6 +223,7 @@ export class Hand {
     }
     const next = nearer(first, offer.at, SPEED * LAST_BIT * seconds);
     if (far(next.at, offer.at) > 0.03) return next;
+    this.page = state.opens ?? null;
     this.state = { is: "busy", offer, line: this.reads(offer) };
     return { ...next, facing: offer.facing };
   }

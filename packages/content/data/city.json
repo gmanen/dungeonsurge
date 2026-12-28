@@ -1739,6 +1739,7 @@
     },
     {
       "id": "quartermaster",
+      "opens": { "panel": "shop", "guild": "blacksmiths", "label": "See what is for sale" },
       "at": [-52.91, -13.81],
       "turn": 10,
       "face": "heavy",
@@ -1875,6 +1876,7 @@
     },
     {
       "id": "jewel-keeper",
+      "opens": { "panel": "shop", "guild": "jewelers", "label": "See what is for sale" },
       "at": [44.36, -37.45],
       "turn": -10,
       "face": "matron",
@@ -2041,6 +2043,7 @@
     },
     {
       "id": "leather-keeper",
+      "opens": { "panel": "shop", "guild": "leatherworkers", "label": "See what is for sale" },
       "at": [-40.42, -40.94],
       "turn": 15,
       "face": "heavy",
@@ -2100,6 +2103,7 @@
     },
     {
       "id": "alchemy-keeper",
+      "opens": { "panel": "shop", "guild": "alchemists", "label": "See what is for sale" },
       "at": [54.81, -13.05],
       "turn": -10,
       "face": "elder",
@@ -2157,6 +2161,7 @@
     },
     {
       "id": "tailor-keeper",
+      "opens": { "panel": "shop", "guild": "tailors", "label": "See what is for sale" },
       "at": [33.71, -72.81],
       "turn": -30,
       "face": "matron",
@@ -2227,6 +2232,7 @@
     },
     {
       "id": "adventurers-keeper",
+      "opens": { "panel": "shop", "guild": "adventurers", "label": "See what is for sale" },
       "at": [-25.43, -69.85],
       "turn": 30,
       "face": "heavy",
@@ -2264,6 +2270,7 @@
     },
     {
       "id": "map-maker",
+      "opens": { "panel": "craft", "craft": "cartographer", "label": "Draw a map" },
       "at": [-8.51, -80.15],
       "turn": 40,
       "face": "elder",

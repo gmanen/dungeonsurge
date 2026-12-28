@@ -253,6 +253,8 @@ export type RunEvent =
   | { type: "escaped"; groups: string[]; lost: ItemInstance[] }
   /** Newcomers fell and wake in this room, nothing lost (`newcomers` in territories.json). */
   | { type: "rescued"; room: RoomId }
+  /** A map was laid out: these rooms are on the auto-map now. */
+  | { type: "charted"; rooms: RoomId[] }
   /** People met in the dungeon are members of the party from now on. */
   | { type: "joined"; members: number[] }
   /** The leader cannot go on without the people of this room (it stopped there). */

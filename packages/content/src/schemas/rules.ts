@@ -30,6 +30,8 @@ export const CombatRulesSchema = z.strictObject({
 
 /** M2, one run (D16, GDD 6.7). Drafts to tune by playtest. */
 export const RunRulesSchema = z.strictObject({
+  /** At most so many of each supply come along from the store in town. The others stay there, safe. */
+  carry: NonNegInt,
   /** The run clock (D3), in minutes of dungeon time. */
   minutes: z.strictObject({
     /** A rest (a ration, or a camp). */

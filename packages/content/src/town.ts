@@ -80,14 +80,17 @@ export const FOLK_FACES = ["elder", "granny", "heavy", "matron", "lad", "lass"] 
 /** What else than the usual build they may have. */
 export const FOLK_BUILDS = ["broad", "stooped"] as const;
 
+/** What the button says that opens it. */
+const Label = { label: z.string().min(1) };
+
 /** What opens over the city when the player uses a thing or speaks to somebody: the page of a guild, or of a craft. */
 export const OpensSchema = z.discriminatedUnion("panel", [
   /** What the guild's quartermaster has for sale. */
-  z.strictObject({ panel: z.literal("shop"), guild: z.string() }),
+  z.strictObject({ panel: z.literal("shop"), guild: z.string(), ...Label }),
   /** The guild's quests. */
-  z.strictObject({ panel: z.literal("quests"), guild: z.string() }),
+  z.strictObject({ panel: z.literal("quests"), guild: z.string(), ...Label }),
   /** Where the player makes what their own craft knows. */
-  z.strictObject({ panel: z.literal("craft"), craft: z.string() }),
+  z.strictObject({ panel: z.literal("craft"), craft: z.string(), ...Label }),
 ]);
 
 /** Somebody who lives here: one of the general bodies, dressed for the work. */
