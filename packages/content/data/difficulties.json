@@ -1,0 +1,30 @@
+[
+  {
+    "id": "easy",
+    "name": "Easy",
+    "description": "Fewer monsters, and weaker ones. They leave less behind.",
+    "levels": -2,
+    "monsters": 0.75,
+    "loot": 0.75,
+    "rarity": 0.6
+  },
+  {
+    "id": "normal",
+    "name": "Normal",
+    "description": "Made for your level.",
+    "levels": 0,
+    "monsters": 1,
+    "loot": 1,
+    "rarity": 1,
+    "usual": true
+  },
+  {
+    "id": "hard",
+    "name": "Hard",
+    "description": "More monsters, and stronger ones. They leave more behind, and finer things.",
+    "levels": 2,
+    "monsters": 1.3,
+    "loot": 1.5,
+    "rarity": 2
+  }
+]

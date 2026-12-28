@@ -35,6 +35,7 @@ import rooms from "../data/rooms.json" with { type: "json" };
 import finds from "../data/finds.json" with { type: "json" };
 import meetings from "../data/meetings.json" with { type: "json" };
 import territories from "../data/territories.json" with { type: "json" };
+import difficulties from "../data/difficulties.json" with { type: "json" };
 import type { Content } from "./schemas/index.ts";
 import { validateContent } from "./validate/index.ts";
 
@@ -88,6 +89,7 @@ export const rawContent = {
   finds,
   meetings,
   territories,
+  difficulties,
   combat,
   sounds,
   receptionists,

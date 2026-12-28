@@ -382,6 +382,7 @@ describe("dungeon run or single fight", () => {
       territory: territory?.id,
       party: partyOf(content, model),
       seed: 5,
+      difficulty: content.difficulties.find((d) => d.usual)?.id,
     });
   });
 
@@ -402,16 +403,20 @@ describe("dungeon run or single fight", () => {
     expect(setupProblems(content, { ...model, kind: "fight" })).toEqual(["Pick an encounter."]);
   });
 
-  it("warns when the party is far from the territory's level, as for a fight", () => {
-    if (!territory) throw new Error("the data has no territory");
+  it("warns when the party is far from the newcomers' level; every other run fits itself to it", () => {
+    const newcomers = content.territories.find((t) => t.newcomers);
+    if (!territory || !newcomers) throw new Error("the data lacks a territory");
     const preset = playerPreset();
-    const at = (level: number): SetupModel => ({
+    const at = (where: typeof territory, level: number): SetupModel => ({
       ...defaultModel(content),
+      territory: where.id,
       slots: [{ kind: "custom", build: { ...preset, level } }],
     });
-    expect(levelWarning(content, at(territory.level))).toBeNull();
-    expect(levelWarning(content, at(territory.level + LEVEL_GAP_WARNING))).toBe(
-      `The party is level ${territory.level + LEVEL_GAP_WARNING}; ${territory.name} is tuned for level ${territory.level}. Expect an easy run.`,
+    const far = newcomers.level + LEVEL_GAP_WARNING;
+    expect(levelWarning(content, at(newcomers, newcomers.level))).toBeNull();
+    expect(levelWarning(content, at(newcomers, far))).toBe(
+      `The party is level ${far}; ${newcomers.name} is tuned for level ${newcomers.level}. Expect an easy run.`,
     );
+    expect(levelWarning(content, at(territory, territory.level + LEVEL_GAP_WARNING))).toBeNull();
   });
 });

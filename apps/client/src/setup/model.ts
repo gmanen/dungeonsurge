@@ -11,7 +11,7 @@ import {
   type CharacterBuild,
   type Content,
 } from "@dungeonsurge/content";
-import { validateBuild } from "@dungeonsurge/core";
+import { usualDifficulty, validateBuild } from "@dungeonsurge/core";
 import type { LinkParams } from "../params.ts";
 import { count } from "../text.ts";
 
@@ -39,6 +39,8 @@ export interface SetupModel {
   kind: SetupKind;
   /** The territory a run goes to (territories.json). */
   territory: string;
+  /** How hard a run is (difficulties.json). */
+  difficulty: string;
 }
 
 /** What the workshop starts: a dungeon run, or one fight of the sandbox. */
@@ -144,6 +146,7 @@ export function defaultModel(content: Content): SetupModel {
     auto: false,
     kind: "run",
     territory: content.territories[0]?.id ?? "",
+    difficulty: usualDifficulty(content).id,
   };
 }
 
@@ -264,6 +267,7 @@ export function setupProblems(content: Content, model: SetupModel): string[] {
   // A run's fights come from its rooms: the sandbox's encounter does not matter then.
   const encounter = run ? undefined : index.encounters.get(model.encounter);
   if (run && !index.territories.has(model.territory)) problems.push("Pick a territory.");
+  if (run && !index.difficulties.has(model.difficulty)) problems.push("Pick a difficulty.");
   if (!run && !encounter) problems.push("Pick an encounter.");
 
   if (!slotBuild(content, model.slots[LEADER_SLOT] ?? EMPTY)) {
@@ -331,8 +335,13 @@ export function tunedFor(
   };
 }
 
-/** A sentence when the party is far from the level the encounter (or territory) is tuned for; null otherwise. */
+/**
+ * A sentence when the party is far from the level the encounter (or territory) is tuned for; null otherwise, and for
+ * a run that fits itself to the party.
+ */
 export function levelWarning(content: Content, model: SetupModel): string | null {
+  if (model.kind === "run" && !indexContent(content).territories.get(model.territory)?.newcomers)
+    return null;
   const target = tunedFor(content, model);
   const levels = partyLevel(partyOf(content, model));
   const tuned = target?.level;
@@ -369,8 +378,10 @@ export interface RunChoice {
   territory: string;
   party: CharacterBuild[];
   seed: number;
+  difficulty: string;
 }
 
 export function runChoice(content: Content, model: SetupModel): RunChoice {
-  return { territory: model.territory, party: partyOf(content, model), seed: model.seed };
+  const { territory, seed, difficulty } = model;
+  return { territory, party: partyOf(content, model), seed, difficulty };
 }

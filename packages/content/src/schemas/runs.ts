@@ -508,6 +508,25 @@ export const TerritorySchema = z.strictObject({
   }),
 });
 
+/** How hard the player wants a run to be, chosen at the dungeon's door (Guillaume, 28 Dec 2026). */
+export const DifficultySchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  /** What the player is told about it. */
+  description: z.string().min(1),
+  /** The run is played so many levels above (or below) the player's character. */
+  levels: z.number().int(),
+  /** How many of a group's monsters there are, as a share. */
+  monsters: z.number().positive(),
+  /** Things found, times this many. */
+  loot: z.number().positive(),
+  /** Gear better than common is this many times as likely. */
+  rarity: z.number().nonnegative(),
+  /** The one chosen until the player says otherwise. */
+  usual: z.boolean().optional(),
+});
+
+export type Difficulty = z.infer<typeof DifficultySchema>;
 export type Find = z.infer<typeof FindSchema>;
 export type Interest = z.infer<typeof InterestSchema>;
 export type Prop = z.infer<typeof PropSchema>;

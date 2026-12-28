@@ -18,7 +18,13 @@ import {
   type Content,
   type Receptionist,
 } from "@dungeonsurge/content";
-import { createRng, packedFor, pickReceptionist, type TownState } from "@dungeonsurge/core";
+import {
+  createRng,
+  packedFor,
+  pickReceptionist,
+  usualDifficulty,
+  type TownState,
+} from "@dungeonsurge/core";
 import { cityAhead, deskAhead, dungeonAhead } from "./ahead.ts";
 import { createMixer } from "./audio/mixer.ts";
 import { loadSoundSettings } from "./audio/settings.ts";
@@ -57,7 +63,17 @@ import { openEditor } from "./editor/screen.ts";
 import { DESK_FILES } from "./guild/desk.ts";
 import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
-import { loadStory, newStory, saveStory, signFor, storyAfter, type Story } from "./story.ts";
+import {
+  everybody,
+  loadStory,
+  newStory,
+  saveStory,
+  signFor,
+  storyAfter,
+  withCompanions,
+  type Story,
+} from "./story.ts";
+import { openDepart } from "./town/depart.ts";
 import { openTownScreen, type TownScreen } from "./town/screen.ts";
 import { openTrade } from "./town/trade.ts";
 import { openWardrobe, type WardrobeScreen } from "./wardrobe/screen.ts";
@@ -316,24 +332,72 @@ async function boot(
       kind: "run",
       territory: next.territory,
       seed: randomSeed(),
+      difficulty: next.difficulty ?? usualDifficulty(content).id,
     };
     await showCity("", from);
   }
 
-  /** Somebody in the party has learned something: it is theirs at once, here and behind the door. */
+  /** Somebody has learned something (`at` counts through `everybody`): it is theirs at once, here and behind the door. */
   function learned(build: CharacterBuild, at: number): void {
     if (!story) return;
-    story = { ...story, party: story.party.map((one, i) => (i === at ? build : one)) };
+    const goes = story.party.length;
+    const { others } = story;
+    story = {
+      ...story,
+      party: story.party.map((one, i) => (i === at ? build : one)),
+      ...(others && { others: others.map((one, i) => (goes + i === at ? build : one)) }),
+    };
     saveStory(browserStorage(), story);
     model = withParty(content, model, story.party);
   }
 
-  /** What the player owns in town, and what the party wears of it, is so at once. */
+  /** Through the dungeon's door. Whoever has been through the first run says before who comes along, and how hard it is to be. */
+  function atTheDoor(): void {
+    const enter = (): void => {
+      townScreen = null;
+      void startRun();
+    };
+    const there = content.territories.find((t) => t.id === model.territory);
+    if (!story || there?.newcomers) return enter();
+    const now = story;
+    const [me, ...companions] = everybody(now);
+    if (!me) return;
+    openDepart({
+      content,
+      host: townScreen?.element ?? root,
+      territory: now.territory,
+      me,
+      companions,
+      chosen: {
+        companions: now.party.slice(1).map((one) => one.id),
+        difficulty: model.difficulty,
+      },
+      onGo: (chosen) => {
+        // What was learned while it was open is in the story of now.
+        story = {
+          ...withCompanions(story ?? now, chosen.companions),
+          difficulty: chosen.difficulty,
+        };
+        saveStory(browserStorage(), story);
+        model = { ...withParty(content, model, story.party), difficulty: chosen.difficulty };
+        enter();
+      },
+    });
+  }
+
+  /** What the player owns in town, and what everybody wears of it, those who stay behind too, is so at once. */
   function traded({ store, party }: TownState): void {
     if (!story) return;
-    story = { ...story, store, party };
+    const goes = story.party.length;
+    const { others } = story;
+    story = {
+      ...story,
+      store,
+      party: party.slice(0, goes),
+      ...(others && { others: party.slice(goes) }),
+    };
     saveStory(browserStorage(), story);
-    model = withParty(content, model, party);
+    model = withParty(content, model, story.party);
     townScreen?.dress(party);
   }
 
@@ -352,7 +416,7 @@ async function boot(
         renderer,
         town,
         models,
-        party: partyOf(content, model),
+        party: story ? everybody(story) : partyOf(content, model),
         light,
         from,
         onBuild: story ? learned : undefined,
@@ -364,17 +428,14 @@ async function boot(
                 : openTrade(host, {
                     content,
                     page,
-                    state: { store: story!.store, party: story!.party },
+                    state: { store: story!.store, party: everybody(story!) },
                     onChange: traded,
                     face,
                     onClose: done,
                   })
           : undefined,
         sign: story ? signFor(content, story) : null,
-        onDungeon: () => {
-          townScreen = null;
-          void startRun();
-        },
+        onDungeon: atTheDoor,
         onBack: () => leave(),
       });
       screen = townScreen;

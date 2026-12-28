@@ -28,10 +28,32 @@ export interface Story {
   party: CharacterBuild[];
   /** The territory behind the door (territories.json). */
   territory: string;
+  /** Companions who stay in the city this time (`party` is who goes in). */
+  others?: CharacterBuild[];
+  /** What was last chosen at the door (difficulties.json). */
+  difficulty?: string;
   /** What the player owns in town. */
   store: TownStore;
   /** The party has been behind the door since it leads there. */
   entered?: true;
+}
+
+/** Everybody of the story, wherever they are: the player's character first, then who last went along, then the others. */
+export const everybody = (story: Story): CharacterBuild[] => [
+  ...story.party,
+  ...(story.others ?? []),
+];
+
+/** The same story with other people going in: `companions` are ids, and everybody else stays. */
+export function withCompanions(story: Story, companions: readonly string[]): Story {
+  const [me, ...all] = everybody(story);
+  const others = all.filter((one) => !companions.includes(one.id));
+  const { others: _, ...rest } = story;
+  return {
+    ...rest,
+    party: [...(me ? [me] : []), ...all.filter((one) => companions.includes(one.id))],
+    ...(others.length > 0 && { others }),
+  };
 }
 
 export const STORY_KEY = "dungeonsurge.story.v1";
@@ -85,12 +107,14 @@ export function storyAfter(
   const here = indexContent(content).territories.get(state.territory);
   const done = summary.complete && (summary.outcome === "extracted" || here?.newcomers === true);
   const party = keptBuilds(state, summary);
+  const { entered: _, ...kept } = before;
   // What they took along comes home with them, or is lost with the pack.
   const left = withoutPacked(content, before.store);
   const store =
     done || summary.outcome === "extracted" ? storeAfter(content, left, state, done) : left;
   if (!done && state.meeting && isTogether(state))
     return {
+      ...kept,
       party: party
         .slice(0, 1)
         .map((me) => withoutGift(content, me, state.meeting!.id, before.party[0])),
@@ -98,8 +122,8 @@ export function storyAfter(
       store,
       entered: true,
     };
-  if (done && here?.next) return { party, territory: here.next, store };
-  return { party, territory: state.territory, store, entered: true };
+  if (done && here?.next) return { ...kept, party, territory: here.next, store };
+  return { ...kept, party, territory: state.territory, store, entered: true };
 }
 
 /** The store with what the run brought. A gift of people who are yet to be met again is theirs until then. */
@@ -159,11 +183,15 @@ export function loadStory(content: Content, storage: StorageLike | null): Story 
     const party = CharacterBuildSchema.array().min(1).safeParse(raw?.party);
     if (!party.success) return null;
     const there = raw?.territory ?? "";
+    const others = CharacterBuildSchema.array().min(1).safeParse(raw?.others);
+    const difficulty = indexContent(content).difficulties.get(raw?.difficulty ?? "")?.id;
     return {
       party: party.data.map((build) => known(content, build)),
       territory: indexContent(content).territories.has(there)
         ? there
         : content.registration.territory,
+      ...(others.success && { others: others.data.map((build) => known(content, build)) }),
+      ...(difficulty !== undefined && { difficulty }),
       store: knownStore(content, raw?.store),
       ...(raw?.entered === true && { entered: true }),
     };
