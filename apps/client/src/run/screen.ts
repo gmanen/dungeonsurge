@@ -1356,10 +1356,11 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       panelsDirty = false;
       renderPanels(state);
     }
-    // One thing to read at a time: the name of the room waits for the banner.
+    // One thing to read at a time: the name of the room waits for the banner,
+    // and the quests wait for both.
     const free = !view && now > bannerUntil;
     roomTitle.classList.toggle("is-on", free && roomLeft > 0);
-    quests.step(seconds, !free || scene !== null || !logPanel.hidden);
+    quests.step(seconds, !free || roomLeft > 0 || scene !== null || !logPanel.hidden);
     if (free) roomLeft -= seconds;
     renderNotice();
     const said =
