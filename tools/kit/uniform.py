@@ -43,10 +43,10 @@ def shirt_off(a, t):
 
 def shirt(s):
     p = s.patch(1200, 520, CREAM)
-    weave(p, 3, 0.009)
+    weave(p, 3, 0.004)
     u = lambda a: (a + 180) / 360
     tone(p, [*(wedge(u(w[0][0]), w[0][1] + 0.06, u(w[-1][0]), 1.0, 0.026) for w, _, _ in PULLS), [(0, 0), (0, 0.055), (u(-60), 0.070), (u(-31), 0.215), (u(-20), 0.250), (u(-6), 0.10), (u(6), 0.10), (u(20), 0.250), (u(31), 0.215), (u(60), 0.070), (1, 0.055), (1, 0)]], CREAM_SHADE)
-    relief.creased(p, [[(u(c), v) for c, v in w] for w, _, _ in PULLS], 7, 0.8, 0.76)
+    relief.creased(p, [[(u(c), v) for c, v in w] for w, _, _ in PULLS], 9, 0.3, 0.76)  # any deeper, and the edge of a shadow that crosses one falls into scraps
     # The strip with the buttonholes, and a seam over each shoulder blade.
     relief.creased(p, [[(u(m * 5.5), 0.0), (u(m * 5.5), 0.5), (u(m * 5.5), 1.0)] for m in (-1, 1)], 5, 1.0, 0.74)
     stitches(p, [(u(4.2), 0.02), (u(4.2), 0.5), (u(4.2), 0.98)], CREAM_LOW, 0.0016, 34)

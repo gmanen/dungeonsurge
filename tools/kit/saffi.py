@@ -93,7 +93,12 @@ def hair():
         swell = off * np.interp(s, [0, 0.12, 0.5, 1], [0.3, 1.0, 1.4, 1.1])
         way = way + (side * math.sin(b) - back * math.cos(b)) * swell[:, None] + side * (0.010 * np.sin(9 * s + b) * smooth(0.2, 0.6, s))[:, None]
         h.skins = [h.painted(2.8, lines, light, 0.8)]
-        h.blade(way, wd, raw=True, up=spline(-back + [0, 0.05, 0], 28), weights=w, root=0.45, belly=0.42, tip=0.02, thick=0.6, cup=0.2, fine=1.6, n=28, straight=(0, 1), sides=9)
+        h.blade(way, wd, raw=True, up=spline(-back + [0, 0.05, 0], 28), weights=w, root=0.62, belly=0.42, tip=0.02, thick=0.6, cup=0.2, fine=1.6, n=28, straight=(0, 1), sides=9)
+    # As thick as a thumb where it leaves her head, or it would seem to hang on a thread.
+    k = np.linspace(0, 0.30, 8)
+    core = np.stack([np.interp(k, np.linspace(0, 1, 28), fine[:, j]) for j in range(3)], 1)
+    core[0] = knot - unit(core[1] - knot) * 0.014
+    h.part.tube(core, np.interp(k, [0, 0.10, 0.30], [0.022, 0.0165, 0.020]), h.picture(60, 60, base=186), w, sides=9)
     cord(h, knot + [0, 0.006, -0.006], unit(np.array([0, 0.5, -1.0])), 0.0175, 3, RIBBON)
     ribbon(h, knot)
 
@@ -120,7 +125,7 @@ def ribbon(h, knot):
     side = np.array([1.0, 0, 0])
     up = unit(np.cross(out, side))
     up = up * np.sign(up[1])
-    foot = knot + out * 0.026
+    foot = knot + out * 0.021
     blue, dark = (h.part.atlas.patch(60, 60).fill(c) for c in (RIBBON, RIBBON_DARK))
     h.part.blob(foot + out * 0.004, (0.011, 0.013, 0.010), blue, "head", axes=np.stack([side, up, out]), square=(0.7, 0.7), n=7)
     for m in (-1, 1):
