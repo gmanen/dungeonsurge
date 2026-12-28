@@ -3,60 +3,98 @@
     "id": "iron-scrap",
     "name": "Iron scrap",
     "description": "Bent nails, broken blades and rings of chain. A smith's daily bread.",
-    "rarity": "common"
+    "rarity": "common",
+    "crafts": ["blacksmith"]
   },
   {
     "id": "leather-scrap",
     "name": "Leather scrap",
     "description": "Cut straps and worn hide, good for patching and binding.",
-    "rarity": "common"
+    "rarity": "common",
+    "crafts": ["leatherworker"]
   },
   {
     "id": "cloth",
     "name": "Cloth",
     "description": "Rags of wool and linen, for robes and bandages.",
-    "rarity": "common"
+    "rarity": "common",
+    "crafts": ["tailor"]
   },
   {
     "id": "timber",
     "name": "Timber",
     "description": "Hafts, staves and splinters of seasoned wood.",
-    "rarity": "common"
+    "rarity": "common",
+    "crafts": ["blacksmith", "leatherworker"]
   },
   {
     "id": "bone",
     "name": "Bone",
     "description": "Picked clean by something. Carvers and priests both want it.",
-    "rarity": "common"
+    "rarity": "common",
+    "crafts": ["jeweler", "alchemist"]
   },
   {
     "id": "spider-silk",
     "name": "Spider silk",
     "description": "Strong, sticky thread from the cave spiders.",
-    "rarity": "common"
+    "rarity": "common",
+    "crafts": ["tailor", "jeweler"]
+  },
+  {
+    "id": "cave-herbs",
+    "name": "Cave herbs",
+    "description": "Pale leaves and caps that grow where no sun comes. They smell of rain.",
+    "rarity": "common",
+    "crafts": ["alchemist"]
+  },
+  {
+    "id": "rough-gem",
+    "name": "Rough gem",
+    "description": "A dull pebble, until somebody cuts it.",
+    "rarity": "common",
+    "crafts": ["jeweler"]
+  },
+  {
+    "id": "parchment",
+    "name": "Parchment",
+    "description": "A scraped and stretched skin, smooth enough for a fine pen.",
+    "rarity": "common",
+    "crafts": ["cartographer"]
+  },
+  {
+    "id": "ink",
+    "name": "Ink",
+    "description": "Black as a cellar, and it does not run when it gets wet.",
+    "rarity": "common",
+    "crafts": ["cartographer"]
   },
   {
     "id": "green-essence",
     "name": "Green essence",
     "description": "A faint glow left when uncommon gear is broken down. Needed to craft uncommon gear.",
-    "rarity": "uncommon"
+    "rarity": "uncommon",
+    "crafts": ["blacksmith", "leatherworker", "tailor", "jeweler"]
   },
   {
     "id": "blue-essence",
     "name": "Blue essence",
     "description": "A cold spark left by rare gear. Needed to craft rare gear.",
-    "rarity": "rare"
+    "rarity": "rare",
+    "crafts": ["blacksmith", "leatherworker", "tailor", "jeweler"]
   },
   {
     "id": "purple-essence",
     "name": "Purple essence",
     "description": "A humming shard left by epic gear. Needed to craft epic gear.",
-    "rarity": "epic"
+    "rarity": "epic",
+    "crafts": ["blacksmith", "leatherworker", "tailor", "jeweler"]
   },
   {
     "id": "orange-essence",
     "name": "Orange essence",
     "description": "A burning ember left by legendary gear. Needed to craft legendary gear.",
-    "rarity": "legendary"
+    "rarity": "legendary",
+    "crafts": ["blacksmith", "leatherworker", "tailor", "jeweler"]
   }
 ]

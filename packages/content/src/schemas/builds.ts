@@ -117,6 +117,8 @@ export const CharacterBuildSchema = z.strictObject({
   equipment: z.array(ItemInstanceSchema),
   /** Companions only. */
   personality: PersonalitySchema.optional(),
+  /** Companions only: their crafting profession (crafts.json). */
+  craft: Id.optional(),
   /** Companions only: the skill nobody else has, known at level 1 for no points. */
   special: Id.optional(),
 });

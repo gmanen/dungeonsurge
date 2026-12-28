@@ -19,6 +19,9 @@ import encounters from "../data/encounters.json" with { type: "json" };
 import presets from "../data/presets.json" with { type: "json" };
 import companions from "../data/companions.json" with { type: "json" };
 import parties from "../data/parties.json" with { type: "json" };
+import crafts from "../data/crafts.json" with { type: "json" };
+import recipes from "../data/recipes.json" with { type: "json" };
+import guilds from "../data/guilds.json" with { type: "json" };
 import materials from "../data/materials.json" with { type: "json" };
 import supplies from "../data/supplies.json" with { type: "json" };
 import loot from "../data/loot.json" with { type: "json" };
@@ -47,6 +50,7 @@ export * from "./shape.ts";
 export * from "./drafts.ts";
 export * from "./outline.ts";
 export * from "./town.ts";
+export * from "./money.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
 export const rawContent = {
@@ -66,8 +70,11 @@ export const rawContent = {
   presets,
   companions,
   parties,
+  crafts,
   materials,
   supplies,
+  recipes,
+  guilds,
   loot,
   interests,
   idles,

@@ -68,6 +68,8 @@ export const CompanionSchema = z.strictObject({
   name: z.string().min(1),
   /** Its companion job: the only one it ever has. */
   job: Id,
+  /** Its other trade: the crafting profession it has in town (crafts.json, D22). */
+  craft: Id,
   /** One line for the player choosing who comes along. */
   about: z.string().min(1),
   /** What only this companion has. */
