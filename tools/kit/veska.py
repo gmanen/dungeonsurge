@@ -163,7 +163,8 @@ def skirts(s):
         relief.scales(s.part, relief.Surface(g, (0, 0.9, 0)), 9, 6, s.bronze, s.low, seed=5 + m)
         # A strip of hide down the open edge behind, as thick as a finger. In front the sash lies over it, and it came through the folds.
         edge = g[:, -1 if m > 0 else 0]
-        s.part.tube(edge + unit(edge * [1, 0, 1]) * 0.010, 0.0085, s.plain(HIDE), s.low, sides=7)
+        stands = 0.010 * smooth(BELT - 0.020, BELT - 0.060, edge[:, 1:2])  # under the sash it lies close
+        s.part.tube(edge + unit(edge * [1, 0, 1]) * stands, 0.0085, s.plain(HIDE), s.low, sides=7)
 
 
 def jade(s, w, h, seed, folds):
@@ -187,8 +188,14 @@ def sash(s):
     a = np.linspace(-180, 180, 60)
     ways = [list(zip((a + 180) / 360, np.clip((n - 0.42 * np.sin(a * D + 0.9) - 0.16 * np.sin(3 * a * D)) / 3.2, 0.01, 0.99))) for n in (0, 1, 2, 3)]
     relief.creased(b, ways, 7, 0.9, 0.62)
-    off = lambda a, t: 0.031 + 0.010 * np.sin(np.pi * np.clip(t, 0.04, 0.96)) ** 0.6 + 0.0085 * np.abs(np.sin(np.pi * roll(a, t))) ** 0.7
-    s.wrap(BELT - 0.034, BELT + 0.058, off, b, rows=19, cols=65, thick=0.008, lining=s.plain(JADE_DARK))
+    off = lambda a, t: 0.031 + 0.010 * np.sin(np.pi * np.clip(t, 0.04, 0.96)) ** 0.6 + 0.0085 * np.abs(np.sin(np.pi * roll(a, t))) ** 0.7 + 0.009 * smooth(0.55, 0.85, t)
+
+    def near(v):  # its lowest roll goes along with the scales under it, or they come through it when she runs
+        k = smooth(BELT + 0.022, BELT - 0.012, v[:, 1])
+        low, high = s.low(v), trunk(v)
+        return {n: k * low.get(n, 0) + (1 - k) * high.get(n, 0) for n in {**low, **high}}
+
+    s.wrap(BELT - 0.034, BELT + 0.058, off, b, rows=19, cols=65, thick=0.008, weights=near, lining=s.plain(JADE_DARK))
     # The knot on her right hip, two ends below it.
     q = s.plain(JADE)
     hang(s, -47, -27, 0.300, 0.054, jade(s, 160, 420, 14, (0.30, 0.70)), folds=(-0.4, 0.4), deep=0.010, wide=0.20, flare=0.17, lining=JADE_DARK, slant=-0.10, cut=0.04)

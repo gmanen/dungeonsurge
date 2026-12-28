@@ -181,7 +181,7 @@ def girdle(s):
     s.gem(at, f, 0.0165, s.plain(SAPPHIRE, "gem"), silver, trunk)
     at, f = on_torso(-6 * D, BELT, 0.066)
     s.buckle(at, f, 0.021, 0.024, silver, trunk, 0.0046)
-    s.pouch(-102, BELT - 0.056, 0.082, (0.040, 0.046, 0.024), s.plain(BOOT), silver, tilt=0.06)
+    s.pouch(-140, BELT - 0.066, 0.066, (0.040, 0.046, 0.024), s.plain(BOOT), silver, tilt=0.06)
 
 
 def arms(s):
