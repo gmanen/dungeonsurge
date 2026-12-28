@@ -765,6 +765,16 @@ the client needs to know something about the rules, add a query to `core`.
     To change a part: edit `tools/kit/{body,faces,hair,outfits}.py`, run
     `python3 tools/kit/build.py <part>` and look at it in the character test
     (`wardrobe/`, a button in the workshop).
+  - **Bodies with settings** (`parts.body` in an appearance, `bodies.json`, `models/bodies.ts`): a base (female or male), a
+    height, and six settings that are 0 when usual. For new characters; the cast keeps its own bodies.
+    A setting stretches the space round the body, so whatever is in it goes along: any shared clothes, straps, hair
+    on the shoulders, joints, and the places where hands rest (`fitsOn`). Nothing has to be made again for a new body.
+    No two points may change places, or layers would come through each other: `test/bodies.test.ts` tries every
+    corner of the limits. The limits are data, and at the lower end everybody still has to read as an adult.
+    Whoever has a body wears shared clothes, also somebody with a head of their own (`who`). Clothes for it are made on the
+    usual body, with 5 mm between layers where cloth bends; one that comes in a single version is a name in `KIT_ALONE`.
+    Not good yet: plate stretches like cloth, and so do patterns. Reshaping costs time once, while a character loads.
+    To try them out: `npx vite -c vite.bodies.config.ts` in `apps/client`, then `/bodies.html`; `bodies/shots.mjs` takes pictures.
   - `models/worn.ts`: props shaped in Blender (crates, barrels, chest, table,
     books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in
     `docs/art/environment.md`), because what is put together from boxes in code
@@ -1113,5 +1123,8 @@ all with one form.
   that do not (`voices.ts`, from the files in `public/audio`). A build that
   breaks the rules of the game (too many points, a missing prerequisite) is
   explained too; the game runs, but nobody can pick that companion.
+- **Looks:** companions, presets and receptionists have a picture beside their form (`look.ts`), with sliders for a
+  body of their own and, for a head made of the player's parts, a choice of face, hair and eyes. A body in
+  `bodies` is shown as usual and with everything at either end of its limits.
 - An entry's id never changes in the editor, since other data and voice files
   refer to it: change its name instead.
