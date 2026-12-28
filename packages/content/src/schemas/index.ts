@@ -22,6 +22,7 @@ import { RegistrationSchema } from "./registration.ts";
 import { RulesSchema } from "./rules.ts";
 import {
   BiomeSchema,
+  FindSchema,
   IdleSchema,
   InterestSchema,
   LootTableSchema,
@@ -85,6 +86,7 @@ export const ContentSchema = z.strictObject({
   scenes: z.array(SceneSchema),
   biomes: z.array(BiomeSchema),
   rooms: z.array(RoomTemplateSchema),
+  finds: z.array(FindSchema),
   meetings: z.array(MeetingSchema),
   territories: z.array(TerritorySchema),
   combat: CombatSchema,
