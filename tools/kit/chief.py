@@ -487,7 +487,7 @@ def outfit():
 
 
 PARTS = [n for n in goblin.PARTS if not n.startswith("outfit")] + ["outfit:chief", "outfit:hask"]
-FORM["outfit:hask:skull"] = ((1.95, 1.95, 1.95), (0.006, 0.012, 0))
+FORM["outfit:hask:skull"] = ((1.80, 1.80, 1.80), (0.085, -0.055, 0.045))
 
 
 def make(name):

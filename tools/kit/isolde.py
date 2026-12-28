@@ -256,7 +256,7 @@ def straps(s):
     s.band(spline(np.array([top + [0, 0.014, 0] - o * 0.004, top + [0, 0.004, 0] + o * 0.0015, top - [0, 0.018, 0] + o * 0.003, top - [0, 0.050, 0] + o * 0.010]), 9), [o] * 9, 0.018, 0.0036, dark, "hips")
     s.knob(top - [0, 0.012, 0] + o * 0.0062, np.stack([np.cross([0, 1.0, 0], o), [0, 1.0, 0], o]), 0.0060, metal, "hips", deep=0.5)
     s.bones["belt"] = ("hips", tuple(map(float, top + o * 0.016 - [0, 0.172, 0.022])))
-    s.orb_ring(-84, WAIST - 0.006, metal, dark, off=0.074)
+    s.orb_ring(-84, WAIST - 0.006, metal, dark, off=0.074, closed=True)
 
 
 # --- the arms -----------------------------------------------------------------------------------------------------

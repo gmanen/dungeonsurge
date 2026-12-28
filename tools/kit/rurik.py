@@ -182,9 +182,12 @@ def strap(s):
     rows = np.linspace(-0.045, 0.045, 5)
     q = np.array([[c + along * d + across * e(math.cos(x)) * 0.086 + out * e(math.sin(x)) * 0.024 for x in b] for d in rows])
     s.part.sheet(q, 0.006, k, hold, away=c + along * rows[:, None], lining_patch=s.plain(HIDE_DARK), closed=True)
+    # They go with the belt where they are sewn to it, and with the sword where they carry it.
+    far = lambda v: smooth(-0.150, -0.225, v[:, 2])
+    tie = lambda v: {n: w * (1 - far(v)) + (n == "chest") * far(v) for n, w in {"chest": 0 * v[:, 0], **trunk(v)}.items()}
     for d in (-0.024, 0.024):
-        foot, g = on_torso(math.atan2(0.100, -0.110), c[1] - along[1] * -d + 0.012, 0.028)
-        s.part.tube([foot, c + along * d - out * 0.024 - across * 0.030], 0.013, s.plain(HIDE_DARK), hold, sides=6, up=along, flat=0.4)
+        foot, g = on_torso(math.atan2(0.100, -0.110), c[1] - along[1] * -d + 0.012, 0.018)
+        s.part.tube([foot, c + along * d - out * 0.024 - across * 0.030], 0.013, s.plain(HIDE_DARK), tie, sides=6, up=along, flat=0.4)
     at, f = on_torso(-12 * D, 1.226, 0.046)
     along = unit(on_torso(-2 * D, 1.190)[0] - on_torso(-22 * D, 1.262)[0])
     s.buckle(at, (unit(np.cross(along, f[2])), along, f[2]), 0.027, 0.021, s.plain(IRON, "metal"), trunk, 0.0042)

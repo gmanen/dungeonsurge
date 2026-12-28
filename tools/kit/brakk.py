@@ -141,7 +141,8 @@ def jerkin(s):
     for y in (1.296, 1.314):
         w = 7.5 + (y - 1.29) * 160
         a, b = (on_torso(m * w * D, y, 0.036)[0] for m in (-1, 1))
-        s.part.tube([a, (a + b) / 2 - [0, 0.010, -0.003], b], 0.0034, cord, "chest", sides=5)
+        c, d = (on_torso(m * (w + 3.5) * D, y + 0.002, 0.016)[0] for m in (-1, 1))  # both ends go in through the hide
+        s.part.tube([c, a, (a + b) / 2 - [0, 0.010, -0.003], b, d], 0.0034, cord, "chest", sides=5)
     near = s.low = s.hinges(BELT, 0.085, 0.10, -0.10, 54)
     for k, (lo, hi_, long, off) in enumerate(((6, 88, 0.285, 0.022), (-88, -2, 0.300, 0.026), (92, 176, 0.300, 0.020), (184, 268, 0.300, 0.020))):
         a, t = np.linspace(lo, hi_, 29), np.linspace(0, 1, 15)
