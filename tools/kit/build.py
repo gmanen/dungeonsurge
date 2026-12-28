@@ -25,7 +25,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "apps/client/public/characters/people.glb"
-ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn", "finch", "odo", "quill", "isolde", "elin", "orwen", "pim", "wren", "ilse", "rurik", "tomas", "aldric", "ysolt", "veska", "anselma", "shade", "mirelle")
+ALONE = ("thessaly", "corvin", "maren", "hale", "rhosyn", "brakk", "dorn", "finch", "odo", "quill", "isolde", "elin", "orwen", "pim", "wren", "ilse", "rurik", "tomas", "aldric", "ysolt", "veska", "anselma", "shade", "mirelle", "saffi")
 MOODY = ALONE  # whose faces show more than one mood
 POINTED = ("rhosyn", "pim")  # whose ears are
 CREATURES = {"goblins": "goblin", "goblin-shieldbearer": "shieldbearer", "goblin-chief": "chief", "giant-rat": "rat", "cave-spider": "spider", "skeletons": "bones"}  # files of monsters, and the module that makes each
@@ -192,9 +192,9 @@ def main(asked):
     if who:
         asked = asked[1:]
         one = importlib.import_module(who)
-        every = ["body" + ":drawn" * getattr(one, "NECK", False) + f":{who}" * (hasattr(one, "pate") or hasattr(one, "ROWS")), f"ears:{'pointed' if who in POINTED else 'round'}{f':{who}' if hasattr(one, 'EAR') else ':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", f"outfit:{who}"]
+        every = ["body" + ":drawn" * getattr(one, "NECK", False) + f":{who}" * (hasattr(one, "pate") or hasattr(one, "ROWS")), f"ears:{'pointed' if who in POINTED else 'round'}{f':{who}' if hasattr(one, 'EAR') else ':drawn' if hasattr(one, 'head') else ''}", f"face:{who}", f"face:{who}:shut", *([f"face:{who}:half"] if faces.deep(who) else []), *(f"face:{who}:{m}" for m in faces.MOODS if who in MOODY and (faces.deep(who) or m not in faces.RARE)), f"hair:{who}", *([f"outfit:{who}"] if hasattr(one, "outfit") else [])]
         if faces.beheld(who):
-            every[-2:-2] = [f"side:{who}", f"side:{who}:open"]
+            every[every.index(f"hair:{who}") : every.index(f"hair:{who}")] = [f"side:{who}", f"side:{who}:open"]
         if faces.deep(who):
             # A second file with the head for close-ups, which is fetched only where one is shown. Two moods are only in it.
             every = [n for n in every if n.rpartition(":")[2] not in faces.RARE]

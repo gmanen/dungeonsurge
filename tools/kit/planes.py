@@ -393,6 +393,16 @@ def tender():
     return Planes(out, front, back, mouth=7.0, nose=12.4, round=1.84, rise=1.3, cheek=(4.8, 11.4), nosed=nose, breadth=1.12, free=True)
 
 
+@lru_cache
+def daring():
+    """A woman of twenty-eight who has seen the joke already: high cheekbones, a little hollow under them, one quick line to a small round chin;
+    a short straight nose, somewhat broad at the tip, full lips."""
+    out = [(0, 0.8), (0.45, 1.85), (0.9, 2.55), (1.7, 3.6), (2.6, 4.6), (3.8, 5.9), (5.5, 7.7), (7.2, 9.3), (8.8, 10.7), (11, 12.3), (14, 13.6), (18, 13.8), (24, 14.1), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.9), (0.4, 12.2), (1.0, 12.9), (2.0, 13.3), (3.6, 13.6), (6, 14.4), (9, 14.7), (12, 14.4), (15, 13.7), (18, 13.3), (22, 13.8), (26, 13.8), (31, 12.9), (36, 10.5), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    nose = [(9.8, 0), (10.8, 0.50), (11.6, 1.55), (12.4, 2.45), (13.1, 2.60), (14.0, 2.15), (15.4, 1.45), (17.2, 0.85), (19.2, 0.35), (21.6, 0)]
+    return Planes(out, front, BACK, mouth=7.2, nose=12.8, round=1.80, rise=1.2, cheek=(7.5, 12.8), nosed=nose, breadth=1.22, free=True)
+
+
 def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light

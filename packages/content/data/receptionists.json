@@ -14,7 +14,11 @@
         "ears": "round",
         "who": "mirelle",
         "stance": "serving",
-        "body": { "base": "female", "height": 170, "bust": 0.6 }
+        "body": {
+          "base": "female",
+          "height": 170,
+          "bust": 0.6
+        }
       }
     },
     "colors": {
@@ -22,5 +26,95 @@
       "trim": "#e6bf5a"
     },
     "wears": "uniform"
+  },
+  {
+    "id": "saffi",
+    "name": "Saffi",
+    "manner": "Playful and sure of herself. She teases everybody, bets on the ones she likes, and dares them to try the harder run.",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#4a3029",
+      "skin": "#b87850",
+      "eyes": "#2fa595",
+      "parts": {
+        "hair": "flowing",
+        "face": "bright",
+        "ears": "round",
+        "who": "saffi",
+        "stance": "serving",
+        "body": {
+          "base": "female",
+          "height": 170,
+          "bust": 0.6
+        }
+      }
+    },
+    "colors": {
+      "main": "#35609e",
+      "trim": "#e6bf5a"
+    },
+    "wears": "uniform",
+    "lines": {
+      "welcome": {
+        "text": "A new face! Good, I was getting bored. Welcome to the Adventurers' Guild.",
+        "mood": "pleased"
+      },
+      "who": {
+        "text": "I'm {clerk}. I keep the register, and a little list of who I'd bet on."
+      },
+      "signing-up": {
+        "text": "So, are you signing up, or did you only come in to get warm?"
+      },
+      "good": {
+        "text": "Ha! Straight to it. I like you already. Let me tell you what you're in for.",
+        "mood": "pleased"
+      },
+      "the-guild": {
+        "text": "The dungeon has more rooms than anyone has counted, and everybody in this city wants something out of it. They tell us, we write it up as a quest, and up on the board it goes."
+      },
+      "pay": {
+        "text": "Take a quest, do it, come back here and turn it in. The guild pays you in coin, the same day. The bragging is free."
+      },
+      "rank": {
+        "text": "Everybody starts at rank {rank}. Yes, you too. The better your rank, the harder the quests you may take."
+      },
+      "moving-up": {
+        "text": "And the harder ones pay better. So the only question is how long you mean to stay at the bottom.",
+        "mood": "pleased"
+      },
+      "papers": {
+        "text": "Now the scary part: paperwork. Three questions. Stronger people than you have run away."
+      },
+      "your-name": {
+        "text": "Name first. Make it one I'll enjoy shouting across the hall."
+      },
+      "your-looks": {
+        "text": "Now, what do you look like? Be honest, the guards check the card. There's a mirror if you've forgotten."
+      },
+      "your-skill": {
+        "text": "And what can you do? Pick the one thing you'd bet on. The rest you'll learn down there."
+      },
+      "reading": {
+        "text": "{name}. Oh, I can work with that. {remark}",
+        "mood": "pleased"
+      },
+      "your-card": {
+        "text": "Stamp! There, your adventurer card. Who you are, what you can do, and I keep it up to date. So give me something good to write.",
+        "mood": "pleased"
+      },
+      "sword": {
+        "text": "Take one of the guild's swords, too. It's short, it's plain, and it's yours until you find a better one."
+      },
+      "farewell": {
+        "text": "The dungeon is under the cliff, straight across the square. Once you know your way around, try the harder run. I dare you. And {name}? Come back and gloat.",
+        "mood": "pleased"
+      }
+    },
+    "remarks": {
+      "first-aid": "And first aid? Good. With the dares I hand out, you'll need it.",
+      "shoulder-barge": "And a shoulder barge! Subtle. I love it.",
+      "stone-throw": "And you throw stones. I bet you could ring that bell from the door. Please don't.",
+      "sand-in-the-eyes": "And sand in the eyes. Oh, you play dirty. We'll get along."
+    }
   }
 ]
