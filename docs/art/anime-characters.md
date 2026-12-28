@@ -694,6 +694,11 @@ The earlier look is still in the data: take `"who": "hale"` out of `hale` in `co
   with it: a strap takes the same weights (`rides`), the stiff holder of a bow moves as one piece and takes the bow
   along (`gives` of `sling`). A strap bends sharply where the cloth begins to give way, so let that begin softly there.
   Cloth that reaches far below the elbow gives way less towards its hem (`hem`), or it stands out like a wing.
+- Long loose hair lies on a back, and a back is flat: laid round the body its sides run inside every cape and shoulder
+  plate. It starts on its way behind the shoulder beside the jaw, not on the shoulder. A set with a cape says
+  `under_hair(0.022)`: what the hair hangs on goes back by so much. Give a chain of hair four joints or more with a
+  list for `stiff`, softer from one to the next; with one stiffness for all it folds at the first joint in a run. Look at it exactly from
+  the side too: the locks on top stand off further down and end higher, or it runs out into one needle.
   Long capes on chains (Corvin's feathers) stand out like a tent with it: leave them.
 - Look at such a cape at six moments of the run, three of a blow, sitting on the floor and on a bench, from both sides.
 - **A cape on one shoulder** is a ring cut short: over the arm it follows the arm,

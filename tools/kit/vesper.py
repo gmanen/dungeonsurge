@@ -227,6 +227,7 @@ def shoulder_at(a, d, out=0.0):
 
 def flower(s):
     """The collar: two rows of petals from the neck over the shoulders."""
+    s.under_hair(0.022)
     share = s.cloth_over(90)
     other = share.replace("left", "right")
 

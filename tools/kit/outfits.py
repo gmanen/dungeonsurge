@@ -28,6 +28,9 @@ METALS.update((IRON, STEEL, GOLD, "#525c68", "#4a535e", "#8d99a3"))
 LEATHERS.update((LEATHER, LEATHER_DARK, LEATHER_PALE, "#553625", "#74492e", "#93613a", "#412a20"))
 D = math.pi / 180
 
+# What long hair hangs on behind the neck.
+NAPE = (0.0, 1.43, -0.10)
+
 
 class Suit:
     def __init__(self, name):
@@ -68,6 +71,10 @@ class Suit:
             if fold:  # below this height it hangs down from a raised arm
                 self.bones[f"{side}OverDrop{share}"] = (side + "Shoulder", (SHOULDER[0] * m, fold, SHOULDER[2]))
         return f"leftOverFollow{share}"
+
+    def under_hair(self, back):
+        """Long hair lies on this: it hangs `back` metres further from the body (`loose` in herohair.py)."""
+        self.bones["nape"] = ("chest", (NAPE[0], NAPE[1], NAPE[2] - back))
 
     def gives_way(self, hold, share=70, wide=(0.04, 0.13), high=(1.37, 1.20), round_=(88, 122), bow=None, takes=0.0, hem=None):
         """`hold`, the weights of cloth over the shoulders, so that behind the arms it gives way to an elbow that goes back

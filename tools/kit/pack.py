@@ -170,13 +170,15 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
     springs = []
     for e in entries:
         for s in e.springs:
+            stiff = s.get("stiff", 1.0)
+            stiff = stiff if isinstance(stiff, (list, tuple)) else [stiff] * len(s["joints"])
             springs.append(
                 {
                     "name": e.name,
                     "colliderGroups": [0],
                     "joints": [
-                        {"node": index[j], "hitRadius": s.get("radius", 0.02), "stiffness": s.get("stiff", 1.0), "gravityPower": s.get("gravity", 0.3), "gravityDir": [0, -1, 0], "dragForce": s.get("drag", 0.5)}
-                        for j in s["joints"]
+                        {"node": index[j], "hitRadius": s.get("radius", 0.02), "stiffness": stiff[i], "gravityPower": s.get("gravity", 0.3), "gravityDir": [0, -1, 0], "dragForce": s.get("drag", 0.5)}
+                        for i, j in enumerate(s["joints"])
                     ],
                 }
             )
