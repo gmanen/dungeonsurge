@@ -8,6 +8,7 @@ import items from "../data/items.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
 import combat from "../data/combat.json" with { type: "json" };
 import sounds from "../data/sounds.json" with { type: "json" };
+import receptionists from "../data/receptionists.json" with { type: "json" };
 import registration from "../data/registration.json" with { type: "json" };
 import rules from "../data/rules.json" with { type: "json" };
 import statuses from "../data/statuses.json" with { type: "json" };
@@ -89,6 +90,7 @@ export const rawContent = {
   territories,
   combat,
   sounds,
+  receptionists,
   registration,
   rules,
 };

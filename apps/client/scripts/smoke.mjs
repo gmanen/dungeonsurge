@@ -1450,6 +1450,9 @@ async function guild(page, origin) {
     await page.click(".talk-box");
   check(await page.isVisible(".guild-card"), "the card is not handed over");
   check((await page.textContent(".pass-name")) === "Tess", "the card has another name on it");
+  const signer = await page.evaluate(() => window.__ds.guild.receptionist.name);
+  const signed = await page.textContent(".pass-signed");
+  check(signed === signer, `${signer} was at the desk, but the card is signed by ${signed}`);
   await shot(page, "guild-card");
   await page.click('[data-guild="skip"]');
   await until(page, () => window.__ds.town !== null, null, "the city did not open", 2 * TIMEOUT);
@@ -1463,6 +1466,10 @@ async function guild(page, origin) {
   );
   await page.locator('[data-town="card"]').dispatchEvent("click");
   await page.waitForSelector(".card-view .guild-card", { timeout: TIMEOUT });
+  check(
+    (await page.textContent(".card-view .pass-signed")) === signer,
+    "the card in the city is signed by somebody else than at the desk",
+  );
   await page.keyboard.press("Escape");
   check((await page.locator(".card-view").count()) === 0, "the card is not put away");
   step("out of the guild, with the card in hand");

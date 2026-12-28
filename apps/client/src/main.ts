@@ -7,6 +7,7 @@
  */
 import {
   applyDrafts,
+  indexContent,
   loadContent,
   loadCity,
   rawContent,
@@ -15,8 +16,9 @@ import {
   voiceFile,
   type CharacterBuild,
   type Content,
+  type Receptionist,
 } from "@dungeonsurge/content";
-import { packedFor, type TownState } from "@dungeonsurge/core";
+import { createRng, packedFor, pickReceptionist, type TownState } from "@dungeonsurge/core";
 import { cityAhead, deskAhead, dungeonAhead } from "./ahead.ts";
 import { createMixer } from "./audio/mixer.ts";
 import { loadSoundSettings } from "./audio/settings.ts";
@@ -134,6 +136,10 @@ async function boot(
   /** The builds made in the editor. Falls back to memory where storage is not allowed. */
   const library = createLibrary(browserStorage());
 
+  /** Whoever is at the guild's desk, until somebody new has signed up: they are there before one goes in. */
+  const someone = (): Receptionist => pickReceptionist(content, createRng(randomSeed()));
+  let receptionist = someone();
+
   const mixer = createMixer(content, loadSoundSettings(browserStorage()));
 
   /** A companion introduces itself when it is picked, to know its voice again in a fight. */
@@ -188,7 +194,7 @@ async function boot(
     kind = "title";
     const earlier = loadStory(content, browserStorage());
     if (earlier) cityAhead();
-    else deskAhead(content);
+    else deskAhead(receptionist);
     screen = openTitleScreen({
       content,
       root,
@@ -271,7 +277,8 @@ async function boot(
   }
 
   /** The story's beginning: somebody new signs up at the adventurers' guild. */
-  async function showGuild(): Promise<void> {
+  async function showGuild(asked = ""): Promise<void> {
+    receptionist = indexContent(content).receptionists.get(asked) ?? receptionist;
     inNoHurry(false);
     try {
       const models = await loadTownModels(DESK_FILES);
@@ -280,9 +287,11 @@ async function boot(
         content,
         root,
         models,
+        receptionist,
         buildId: freshBuildId(content, library),
         onDone: (build) => {
           library.save(build);
+          receptionist = someone();
           void goOn(newStory(content, build), content.registration.hall);
         },
         onBack: () => showTitle(),
@@ -290,7 +299,7 @@ async function boot(
       screen = guildScreen;
       kind = "guild";
       whileIn(guildScreen, () => cityAhead());
-      setUrl({ guild: true });
+      setUrl({ guild: asked });
     } catch (error) {
       console.error(error);
       showTitle([`The guild could not be shown: ${message(error)}`]);
@@ -655,7 +664,7 @@ async function boot(
 
   const { city, guild, story: goesOn, ...choices } = parseParams(window.location.search);
   const kept = goesOn ? loadStory(content, browserStorage()) : null;
-  if (guild) await showGuild();
+  if (guild !== undefined) await showGuild(guild);
   else if (kept) await goOn(kept);
   else if (city !== undefined) await showCity(city);
   else if (link.start) await showFight();

@@ -11,14 +11,16 @@
 
 A new character begins at the desk of the adventurers' guild, seen through their own eyes (Guillaume, 26 December 2026).
 
-1. The receptionist explains the guild: it gives every adventurer a rank, F to start with, and pays for quests that are turned in.
-2. She hands over papers to fill in: a name; female or male, hair, eyes and face shape; a first adventurer skill.
-3. She takes the papers back and hands over the **adventurer card**. It is the character's information page in the game from then on.
+1. One of the guild's receptionists, picked at random, sits at the desk (Guillaume, 28 December 2026). The receptionist explains the guild: it gives every adventurer a rank, F to start with, and pays for quests that are turned in.
+2. They hand over papers to fill in: a name; female or male, hair, eyes and face shape; a first adventurer skill.
+3. They take the papers back, sign and hand over the **adventurer card**. It is the character's information page in the game from then on.
 4. The character walks out of the guild, and the player takes control. Behind the dungeon's door waits the [first run](06-07-runs.md#the-first-run).
 
 Loading an existing party skips all this: it arrives in the square.
 
-As built, to confirm: the receptionist is called Mirelle; the four skills to choose from are First Aid, Shoulder Barge, Stone Throw and Sand in the Eyes; everybody starts with a short sword and leather boots. Ranks and quests do nothing yet.
+Whoever registered a character stays on their card for good. Later, receptionists may have different personalities, guide players differently and offer other kinds of conversation. In data (`receptionists.json`) each already has a look, a note on their manner and, where wanted, words of their own; Mirelle is the first.
+
+As built, to confirm: the four skills to choose from are First Aid, Shoulder Barge, Stone Throw and Sand in the Eyes; everybody starts with a short sword and leather boots. Ranks and quests do nothing yet.
 
 [GAP] Is the rank the character's own, or shared by the party?
 

@@ -5,6 +5,7 @@
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import { attackFact, jobName, skillName } from "../describe.ts";
+import { signerOf } from "@dungeonsurge/core";
 import { h } from "../dom.ts";
 import { drawShapes, drawSymbol, skillSymbol } from "../fight/symbols.ts";
 import { buildResult } from "../setup/editor.ts";
@@ -63,14 +64,12 @@ export function cardFacts(
 export interface CardOptions {
   /** Their picture. */
   face?: Node | null;
-  /** Who signs for the guild. */
-  signed?: string;
 }
 
 export function adventurerCard(
   content: Content,
   build: CharacterBuild,
-  { face, signed = content.registration.clerk.name }: CardOptions = {},
+  { face }: CardOptions = {},
 ): HTMLElement {
   const { job, rank, stats, facts, skills } = cardFacts(content, build);
   const index = indexContent(content);
@@ -154,7 +153,7 @@ export function adventurerCard(
       "footer",
       { class: "pass-foot" },
       h("span", null, "Entered in the register by"),
-      h("span", { class: "pass-signed" }, signed),
+      h("span", { class: "pass-signed" }, signerOf(content, build).name),
       h("span", { class: "pass-stamp" }, guildStar()),
     ),
   );

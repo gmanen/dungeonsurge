@@ -1,9 +1,10 @@
 /**
  * Signing up at the adventurers' guild, from the new adventurer's own eyes:
  * the clerk explains the guild, hands over the papers, and gives the card for
- * them. What is said and what can be chosen is all in registration.json.
+ * them. What is said and what can be chosen is all in registration.json,
+ * who serves at the desk in receptionists.json.
  */
-import type { CharacterBuild, Content } from "@dungeonsurge/content";
+import type { CharacterBuild, Content, Receptionist } from "@dungeonsurge/content";
 import { blankForm, register, type RegistrationForm } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
 import { coverPage } from "../scene/cover.ts";
@@ -13,13 +14,14 @@ import { adventurerCard } from "./card.ts";
 import { openDesk, type Desk } from "./desk.ts";
 import { formSheet } from "./form.ts";
 import { createTalkBox } from "../talkBox.ts";
-import { nextLine, partBefore, said, skipFrom } from "./talk.ts";
+import { nextLine, partBefore, said, skipFrom, talkOf } from "./talk.ts";
 
 export interface GuildScreen {
   readonly desk: Desk;
   /** The id of the line being said. */
   readonly line: string;
   readonly form: RegistrationForm;
+  readonly receptionist: Receptionist;
   close(): void;
 }
 
@@ -27,6 +29,8 @@ export interface GuildScreenOptions {
   content: Content;
   root: HTMLElement;
   models: TownModels;
+  /** Whoever is at the desk. */
+  receptionist: Receptionist;
   /** The id the new character gets. */
   buildId: string;
   /** Signed up, and on the way out. */
@@ -43,9 +47,9 @@ const pause = (ms: number): Promise<void> => new Promise((done) => setTimeout(do
 const FACE = { width: 420, height: 520 };
 
 export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
-  const { content, root } = options;
+  const { content, root, receptionist } = options;
   const { registration } = content;
-  const { talk, clerk } = registration;
+  const talk = talkOf(content, receptionist);
   let form = blankForm(content);
   let at = 0;
   let build: CharacterBuild | null = null;
@@ -81,7 +85,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     h("div", { class: "guild-buttons" }, skip, back),
   );
   replace(root, element);
-  let desk = openDesk(registration, options.models, host);
+  let desk = openDesk(registration, receptionist, options.models, host);
   desk.onLost = () => void again();
 
   /** The graphics chip let go of the picture: the same desk once more, while what is said and written stays. */
@@ -95,7 +99,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
         await pause(document.hidden ? 300 : 500);
         if (document.hidden || closed) continue;
         try {
-          desk = openDesk(registration, options.models, host, old.mirror);
+          desk = openDesk(registration, receptionist, options.models, host, old.mirror);
           break;
         } catch (error) {
           console.warn("No picture yet:", error);
@@ -147,11 +151,11 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     if (line.does === "papers") desk.papers = true;
     if (line.does === "taken") {
       desk.papers = false;
-      build = register(content, form, options.buildId);
+      build = register(content, form, options.buildId, receptionist.id);
     }
     talking.say({
-      name: clerk.name,
-      text: said(content, line.text, form),
+      name: receptionist.name,
+      text: said(content, receptionist, line.text, form),
       replies: line.replies?.map((reply) => reply.text),
       waits: Boolean(line.replies ?? line.asks),
     });
@@ -249,6 +253,7 @@ export function openGuildScreen(options: GuildScreenOptions): GuildScreen {
     get form() {
       return form;
     },
+    receptionist,
     close() {
       if (closed) return;
       closed = true;

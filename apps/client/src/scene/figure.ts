@@ -132,8 +132,6 @@ export interface Figure {
   /** Plays a movement once. */
   /** `nth`: a strike's place in a chain of them, from 0. */
   play(gesture: Gesture, seconds?: number, nth?: number): void;
-  /** Walks on: it leaves the thing it was busy with. */
-  leave(): void;
   /** Shows that it was just struck. */
   struck(hit: Hit): void;
   /** Forgets what it was doing: next it stands for somebody else, or in another fight. */
@@ -1390,10 +1388,6 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       }
       if (last) Object.assign(begun, last);
       gesture = { kind, t: 0, seconds: seconds ?? GESTURE_SECONDS[kind], wound: winding };
-    },
-
-    leave() {
-      if (gesture && isPastime(gesture.kind)) gesture = null;
     },
 
     struck(hit) {
