@@ -899,127 +899,10 @@ def plate_common(s):
 
 
 def plate_rare(s):
-    """A champion's harness: polished steel edged with gold, layered shoulders, a cape."""
-    gold = s.plain(GOLD, "metal")
-    stone = s.plain((TRIM, 210), "gem")
-    deep = "#3c4250"
-    shirt(s, "#3a3b46", 0.004, lo=0.98)
-    mail = sleeves(s, "#4a4d5a", off=0.009, to=0.606, seed=61)
-    # Cloth under the plates, split in front.
-    k = s.patch(960, 380, (MAIN, 196))
-    weave(k, 62)
-    pleats_paint(k, 9, 320, 0.68)
-    k.rect(0, 0.9, 1, 1, GOLD).rect(0, 0, 0.018, 1, GOLD).rect(0.982, 0, 1, 1, GOLD)
-    k.rect(0.024, 0.865, 0.976, 0.878, (TRIM, 200))
-    s.skirt("skirt", 1.02, 0.46, k, s.plain((TRIM, 140)), span=(20, 340), off=0.014, flare=0.17, pleats=9, deep=0.012, rows=18, cols=71, back=0.22, open_out=0.03)
-    # The breastplate, with a crest in relief paint.
-    p = s.patch(860, 380, STEEL)
-    metal(p, 1.02)
-    p.rect(0, 0, 1, 0.05, GOLD).rect(0, 0.94, 1, 1, GOLD)
-    for m in (-1, 1):
-        x = lambda d: 0.5 + m * d
-        p.line([(x(0.012), 0.08), (x(0.07), 0.16), (x(0.12), 0.34), (x(0.09), 0.55), (x(0.02), 0.78)], 0.0045, GOLD)
-        p.line([(x(0.03), 0.3), (x(0.065), 0.36), (x(0.05), 0.5), (x(0.012), 0.6)], 0.0035, GOLD)
-        seam(p, [(x(0.15), 0.05), (x(0.17), 0.4), (x(0.12), 0.94)], 0.5, 0.004)
-        p.line([(x(0.175), 0.1), (x(0.19), 0.4), (x(0.14), 0.92)], 0.003, GOLD)
-    plate_front(s, p, 1.11, 0.02, 0.007, neck=0.06)
-    at, f = on_torso(0, 1.262, 0.046)
-    s.gem(at, f, 0.018, stone, gold, trunk)
-    # Hoops at the waist.
-    for i, (y0, y1, o) in enumerate(((1.125, 1.075, 0.022), (1.088, 1.04, 0.020), (1.052, 1.0, 0.023))):
-        g = s.patch(620, 70, STEEL)
-        metal(g, 0.96)
-        g.rect(0, 0.8, 1, 1, GOLD)
-        s.wrap(y1, y0, lambda a, t, o=o: o + 0.004 * t + 0.004 * np.exp(-((a / 6) ** 2)), g, rows=5, cols=57, thick=0.004)
-    belt = s.patch(500, 50, LEATHER_DARK).rect(0, 0, 1, 0.16, GOLD).rect(0, 0.84, 1, 1, GOLD)
-    s.belt(1.0, 0.034, 0.006, 0.03, belt)
-    at, f = on_torso(0, 1.0, 0.037)
-    s.gem(at, f, 0.015, stone, gold, trunk, 1.0)
+    """`laurel.py`."""
+    import laurel
 
-    def hip(k2):
-        g = s.patch(260, 110, STEEL)
-        metal(g, 1.0)
-        g.line([(0.5, 0.05), (0.5, 0.8)], 0.018, GOLD)
-        return g
-
-    tassets(s, hip, gold, ((22, 82), (-82, -22)), top=0.992, long=0.2, off=0.032)
-
-    def cap(i):
-        g = s.patch(520, 110, STEEL)
-        metal(g, 1.03)
-        if i == 0:
-            for b in np.linspace(0, 1, 9)[:-1]:
-                g.line([(b + 0.03, 0.3), (b + 0.0625, 0.78), (b + 0.095, 0.3)], 0.006, GOLD)
-        return g
-
-    pauldrons(s, cap, ((70, 116, 0.098), (52, 92, 0.103), (0, 66, 0.108)), gold, ridge=0.06)
-    # A standing guard on the inner edge of each shoulder.
-    neck = s.patch(420, 110, STEEL)
-    metal(neck, 1.0).rect(0, 0, 1, 0.14, GOLD)
-    s.collar(neck, 1.372, 1.445, 0.092, 0.074, gap=4, thick=0.005, flare=0.012, weights="chest", lining=s.plain((TRIM, 140)))
-    # Arms and hands.
-    def tube_plate(lo, hi, o0, o1, w, h=170, band=0.12):
-        g = s.patch(300, h, STEEL)
-        metal(g, 1.02)
-        g.rect(0, 0, 1, band, GOLD).rect(0, 1 - band, 1, 1, GOLD)
-        x = np.linspace(lo, hi, 6)
-        sleeve(s.part, np.concatenate([[lo], x, [hi]]), np.concatenate([[o0 - 0.01], np.linspace(o0, o1, 6), [o1 - 0.008]]), g, cap=False, weights=w)
-
-    m = s.part.mark()
-    tube_plate(0.272, 0.352, 0.016, 0.014, "leftUpperArm", 110)
-    tube_plate(0.432, 0.597, 0.030, 0.013, "leftLowerArm")
-    e = np.array(ELBOW)
-    both = lambda q: {"leftUpperArm": np.full(len(q), 0.5), "leftLowerArm": np.full(len(q), 0.5)}
-    el = s.patch(300, 100, STEEL)
-    metal(el, 1.05)
-    ee = s.dome((0.056, 0.056, 0.06), 78, el, 0.004, pole=(0, 0.75, -0.66), weights=both, ridge=0.06, frame=lambda q: np.asarray(q) + e)
-    s.rim(ee[-1] + e, 0.003, gold, both, up=(0, 0.75, -0.66))
-    back = s.patch(200, 160, STEEL)
-    metal(back, 1.0, 3)
-    b = np.linspace(-1.15, 1.15, 13)
-    x = np.linspace(WRIST[0] - 0.006, WRIST[0] + PALM + 0.004, 8)
-    bb, xx = np.meshgrid(b, x)
-    wide = np.interp(x, [WRIST[0], WRIST[0] + 0.05, WRIST[0] + PALM], [0.034, 0.046, 0.043])[:, None]
-    g = np.stack([xx, WRIST[1] + 0.024 * np.cos(bb) ** 0.7 + 0.002, WRIST[2] + wide * np.sin(bb)], -1)
-    s.part.sheet(g, 0.003, back, "leftHand", away=(WRIST[0] + 0.04, WRIST[1] - 0.03, WRIST[2]))
-    s.part.tube(g[-1], 0.0028, gold, "leftHand", sides=6, up=(1, 0, 0))
-    s.part.mirror(m)
-    gloves(s, "#33343d")
-    # Legs.
-    legs(s, "#3c3d48", puff=0.004)
-    m = s.part.mark()
-    cu = s.patch(260, 200, STEEL)
-    metal(cu, 1.0).rect(0, 0, 1, 0.08, GOLD).rect(0, 0.92, 1, 1, GOLD).line([(0.5, 0.08), (0.5, 0.92)], 0.016, GOLD)
-    a = np.linspace(-105, 125, 23)
-    y = np.linspace(0.76, 0.565, 9)
-    aa, yy = np.meshgrid(a, y)
-    s.part.sheet(leg_point(aa * D, yy, 0.015 + 0.005 * np.exp(-((aa / 9) ** 2))), 0.004, cu, "leftUpperLeg", away=np.stack([leg_x(y), y, y * 0], 1), lining_patch=s.plain("#3f454e"))
-    s.part.mirror(m)
-    b = boots(s, STEEL, top=0.3, off=0.009, sole=deep)
-    metal(b, 1.0)
-    for v in (0.62, 0.69, 0.76, 0.83):
-        b.line([(0.2, v), (0.5, v + 0.02), (0.8, v)], 0.008, GOLD)
-
-    def shin():
-        g = s.patch(260, 300, STEEL)
-        metal(g, 1.02)
-        g.line([(0.5, 0.0), (0.5, 1)], 0.02, GOLD)
-        for d in (0.12, 0.2):
-            g.line([(0.5 - d, 0.05), (0.5, 0.32 + d), (0.5 + d, 0.05)], 0.012, GOLD)
-        return g
-
-    greaves(s, shin, gold)
-    c = s.patch(620, 560, (MAIN, 196))
-    weave(c, 66, 0.035)
-    c.shade(lambda u, v: 1 - 0.26 * smooth(0.05, 0.5, v) * smooth(-0.2, -1, -np.cos((u * 2 - 1) * 3.5 * math.pi)))
-    c.rect(0, 0.95, 1, 1, GOLD).rect(0, 0, 0.025, 1, GOLD).rect(0.975, 0, 1, 1, GOLD)
-    c.rect(0.035, 0.925, 0.965, 0.935, (TRIM, 200))
-    key_pattern(c, 0.04, 0.96, 0.85, 0.91, GOLD, 18, 0.004)
-    c.poly([(0.5, 0.36), (0.58, 0.48), (0.5, 0.66), (0.42, 0.48)], GOLD).poly([(0.5, 0.40), (0.555, 0.485), (0.5, 0.615), (0.445, 0.485)], (MAIN, 196))
-    c.poly([(0.5, 0.44), (0.53, 0.49), (0.5, 0.565), (0.47, 0.49)], GOLD)
-    s.cape("cape", 1.06, c, s.patch(200, 200, (TRIM, 160)).shade(lambda u, v: 0.75 + 0.3 * v))
-    for m2 in (-1, 1):
-        s.gem((0.098 * m2, 1.352, 0.086), unit([[1, 0, -0.4 * m2], [0, 1, 0], [0.4 * m2, 0.1, 1]]), 0.012, stone, gold, "chest", 1.0)
+    laurel.outfit(s)
 
 
 OUTFITS = {
@@ -1033,7 +916,7 @@ OUTFITS = {
 }
 # What carries a shield, a bow or a long weapon on the back, over each of these: a part of its own, shown with such a thing only
 # (`STRAPPED` in scene/models/kit.ts).
-STRAPS = {"plain": "starter", "cloth:common": "gown", "cloth:rare": "vesper", "leather:common": "hide", "leather:rare": "hunt", "plate:common": "mail"}
+STRAPS = {"plain": "starter", "cloth:common": "gown", "cloth:rare": "vesper", "leather:common": "hide", "leather:rare": "hunt", "plate:common": "mail", "plate:rare": "laurel"}
 FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework", "town:tunic", "town:jerkin", "town:guard")  # folk.py, guild.py
 # In the file of the body: what a beginner and the town wear. Each set of armour is a file of its own, with its strap.
 NAMES = [f"outfit:{n}" for n in ("plain", *FOLK, "strap:plain")]

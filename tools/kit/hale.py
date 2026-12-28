@@ -434,8 +434,8 @@ def forearms(s, steel=STEEL, edge=STEEL_WORN, face=None):
     s.part.mirror(m)
 
 
-def shins(s, steel=STEEL, face=None):
-    """Plates from the ankle to the knee, and a cup over the knee that comes to a crease. `face`: what else to put on their patches than paint."""
+def shins(s, steel=STEEL, face=None, cups=True):
+    """Plates from the ankle to the knee, and a cup over the knee that comes to a crease. `face`: what else to put on their patches than paint. `cups`: with those over the knees."""
     m = s.part.mark()
     p = s.patch(420, 520, steel)
     if face:
@@ -459,6 +459,8 @@ def shins(s, steel=STEEL, face=None):
         w = boot_point(b, np.full(13, h), 0.012)
         out = unit((w - [leg_x(h), h, 0]) * [1, 0, 1])
         s.band(w + out * 0.004, out, 0.018, 0.004, strap, leg)
+    if not cups:
+        return s.part.mirror(m)
     k = s.patch(420, 380, steel)
     if face:
         face(k)
