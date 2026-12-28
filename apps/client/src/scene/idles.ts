@@ -194,7 +194,9 @@ export function idlePose(p: Pose, m: Motion): void {
     t[`foot${side}`] = [tilt - thigh[0] - shin[0], 0, 0];
   };
   /** Brings a hand to a point measured from the chest's joint, and turned with it. */
-  const hand = (side: Side, at: Point, pole: Point, tilt = 0) => {
+  const hand = (side: Side, to: Point, pole: Point, tilt = 0) => {
+    const [x, y, z] = m.manner?.fits?.([to[0], to[1] + f.chest, to[2]]) ?? [0, 0, 0];
+    const at: Point = m.manner?.fits ? [x, y - f.chest, z] : to;
     const [arm, fore] = limb(
       [SIDE[side] * f.wide, f.shoulder, 0],
       at,

@@ -75,6 +75,7 @@ import {
   halve,
   putDown,
 } from "./joined.ts";
+import { fitsOn } from "./bodies.ts";
 import { rebuild } from "./builds.ts";
 import { assembled, hang, heroFiles, heroUrl, wearing, type Piece } from "./heroes.ts";
 import { speech } from "./speech.ts";
@@ -640,8 +641,9 @@ async function loadOne(
   // The first came to nothing: this one has all of its own.
   const share = shared?.first || from ? shared : null;
   const { scene, vrm, springs, pictures: unpacked, lacking } = await load(source, from !== null);
-  if (typeof source !== "string" && "build" in source && source.build) {
-    rebuild(scene, source.build);
+  const build = typeof source !== "string" && !isCreature(source) && (source.shape ?? source.build);
+  if (build) {
+    rebuild(scene, build, springs);
     springs?.setInitState();
   }
   const model = vrm?.meta.metaVersion === "1" ? vrm.meta.name : "";
@@ -759,7 +761,8 @@ async function loadOne(
   humanoid
     .getRawBoneNode("head")
     ?.scale.setScalar(
-      creature ? 1 : typeof source !== "string" && (source.who || source.eyes) ? OWN_HEAD : HEAD,
+      (creature ? 1 : typeof source !== "string" && (source.who || source.eyes) ? OWN_HEAD : HEAD) *
+        (typeof source !== "string" && "head" in source ? (source.head ?? 1) : 1),
     );
   const hipsAt = joint("hips");
   const rest = hipsAt.y * scale;
@@ -779,7 +782,16 @@ async function loadOne(
   // Things stowed: on the back, at the belt, clear of a coat.
   // Somebody whose back is flat says with a bone how close they lie.
   const close = vrm.scene.getObjectByName("flatback")?.getWorldPosition(new Vector3()).z;
-  add("back", "chest", 0, 0.1, close ?? (vrm.scene.getObjectByName("cloaked") ? -0.25 : -0.2));
+  const fits =
+    typeof source !== "string" && !isCreature(source) && source.shape ? fitsOn(source.shape) : null;
+  const further = fits ? 0.2 + fits([0, 0.35, -0.2])[2] : 0;
+  add(
+    "back",
+    "chest",
+    0,
+    0.1,
+    close ?? further + (vrm.scene.getObjectByName("cloaked") ? -0.25 : -0.2),
+  );
   // A strap for a bow or a staff has loops for it: where its grip lies in them, and a place further down its line.
   const chestAt = places.get("chest");
   for (const name of ["bow", "bowfoot"]) {
@@ -791,7 +803,8 @@ async function loadOne(
   // Somebody stout says where, with a bone of that name.
   const side = vrm.scene.getObjectByName("belt")?.getWorldPosition(new Vector3());
   if (side) side.sub(hipsAt).multiplyScalar(scale);
-  add("belt", "hips", side?.x ?? 0.26, side?.y ?? -0.02, side?.z ?? 0.02);
+  const hangs = side ?? (fits ? new Vector3(...fits([0.26, -0.02, 0.02])) : null);
+  add("belt", "hips", hangs?.x ?? 0.26, hangs?.y ?? -0.02, hangs?.z ?? 0.02);
   // A ring on the belt for a crystal orb, where somebody has one.
   const ring = vrm.scene.getObjectByName("orb")?.getWorldPosition(new Vector3());
   if (ring) {

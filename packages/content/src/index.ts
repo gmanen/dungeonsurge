@@ -27,6 +27,7 @@ import loot from "../data/loot.json" with { type: "json" };
 import idles from "../data/idles.json" with { type: "json" };
 import interests from "../data/interests.json" with { type: "json" };
 import props from "../data/props.json" with { type: "json" };
+import bodies from "../data/bodies.json" with { type: "json" };
 import biomes from "../data/biomes.json" with { type: "json" };
 import scenes from "../data/scenes.json" with { type: "json" };
 import shapes from "../data/shapes.json" with { type: "json" };
@@ -63,6 +64,7 @@ export const rawContent = {
   statuses,
   terrains,
   looks,
+  bodies,
   affixes,
   items,
   monsters,

@@ -316,6 +316,8 @@ export interface Manner {
   temper: Temper;
   /** How far the clothes stand out in front, where hands lie on them, in metres. */
   round?: number | undefined;
+  /** Where a place on the usual body is on theirs (`fitsOn` in models/bodies.ts). */
+  fits?: ((at: Point) => Point) | undefined;
   /** How somebody runs. */
   gait?: Gait | undefined;
   /**
@@ -498,8 +500,9 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
   // --- the hands -----------------------------------------------------------------
   const chest = turned(t.chest);
   const open: { R?: number; L?: number } = {};
-  const lay = (side: Side, rest: Resting) => {
-    layHand(t, side, rest, chest, f);
+  const lay = (side: Side, rest: Resting, hilt = false) => {
+    const at = hilt || !m.manner.fits ? rest.at : m.manner.fits(rest.at);
+    layHand(t, side, { ...rest, at }, chest, f);
     open[side] = rest.open;
   };
   const placed = (side: Side, place: Place): Resting => {
@@ -541,7 +544,7 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
       open: broad ? 0.2 : 0.45,
     };
   };
-  lay("L", placed("L", s.L));
+  lay("L", placed("L", s.L), s.L === "hilt" && !!m.hilt);
   if (!m.torch) lay("R", m.offers ? PLACES.offer : placed("R", s.R));
 
   const k = m.calm;

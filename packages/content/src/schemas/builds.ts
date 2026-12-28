@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BodySchema } from "./bodies.ts";
 import { Color, Id, NonNegInt, PositiveInt } from "./common.ts";
 import { ItemInstanceSchema } from "./gear.ts";
 
@@ -57,6 +58,8 @@ export const AppearanceSchema = z.strictObject({
        * (`public/heroes`), and `face` and `hair` are names of those.
        */
       eyes: Id.optional(),
+      /** A body of its own (bodies.json), for characters who wear the shared clothes. Without it: the one the clothes are made for. */
+      body: BodySchema.optional(),
       /** The colours of trousers and boots; without them, some that suit are picked. */
       legs: Color.optional(),
       boots: Color.optional(),

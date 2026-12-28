@@ -8,6 +8,7 @@
  *
  * Objects are strict: an unknown key (usually a typo) is an error.
  */
+import { BodyBaseSchema } from "./bodies.ts";
 import { z } from "zod";
 import { RaritySchema, SlotSchema, StatSchema } from "./basics.ts";
 import { CharacterBuildSchema, PartySchema } from "./builds.ts";
@@ -38,6 +39,7 @@ import { CraftSchema, GuildSchema, RecipeSchema } from "./trade.ts";
 import { SoundsSchema } from "./sounds.ts";
 import { SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
 
+export * from "./bodies.ts";
 export * from "./common.ts";
 export * from "./basics.ts";
 export * from "./jobs.ts";
@@ -65,6 +67,7 @@ export const ContentSchema = z.strictObject({
   statuses: z.array(StatusSchema),
   terrains: z.array(TerrainSchema),
   looks: z.array(LookSchema).min(1),
+  bodies: z.array(BodyBaseSchema).min(1),
   affixes: z.array(AffixSchema),
   items: z.array(ItemSchema),
   monsters: z.array(MonsterSchema),

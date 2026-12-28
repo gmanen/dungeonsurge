@@ -1,0 +1,88 @@
+[
+  {
+    "id": "female",
+    "name": "Female",
+    "shape": {
+      "weight": 0,
+      "muscle": -0.45,
+      "shoulders": -0.47,
+      "waist": -0.71,
+      "hips": 0.24,
+      "bust": 0.35
+    },
+    "height": {
+      "usual": 168,
+      "min": 155,
+      "max": 200
+    },
+    "limits": {
+      "weight": {
+        "min": -1,
+        "max": 2
+      },
+      "muscle": {
+        "min": -0.6,
+        "max": 2
+      },
+      "shoulders": {
+        "min": -0.5,
+        "max": 2
+      },
+      "waist": {
+        "min": -1,
+        "max": 2
+      },
+      "hips": {
+        "min": -0.6,
+        "max": 2
+      },
+      "bust": {
+        "min": -0.2,
+        "max": 1
+      }
+    }
+  },
+  {
+    "id": "male",
+    "name": "Male",
+    "shape": {
+      "weight": 0,
+      "muscle": 0,
+      "shoulders": 0,
+      "waist": 0,
+      "hips": 0,
+      "bust": 0
+    },
+    "height": {
+      "usual": 178,
+      "min": 160,
+      "max": 215
+    },
+    "limits": {
+      "weight": {
+        "min": -1.2,
+        "max": 2
+      },
+      "muscle": {
+        "min": -0.8,
+        "max": 2
+      },
+      "shoulders": {
+        "min": -0.8,
+        "max": 2
+      },
+      "waist": {
+        "min": -1,
+        "max": 2
+      },
+      "hips": {
+        "min": -1,
+        "max": 2
+      },
+      "bust": {
+        "min": 0,
+        "max": 0.5
+      }
+    }
+  }
+]

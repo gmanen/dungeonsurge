@@ -9,6 +9,7 @@ import {
   type Content,
   type FigureColors,
 } from "@dungeonsurge/content";
+import { bodyOf, headOf } from "./models/bodies.ts";
 import type { CreatureLook, KitArmor, KitLook } from "./models/kit.ts";
 
 export interface FigureSpec {
@@ -110,11 +111,12 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
   const cut = made
     ? content.registration.sexes.find((s) => s.gazes.some((g) => g.part === parts.eyes))?.build
     : undefined;
+  const body = parts && "body" in parts && parts.body ? bodyOf(content.bodies, parts.body) : null;
   const colors = jobColors(content, build.jobs);
   const armor = build.equipment.find((worn) => KIT_ARMOR[items.get(worn.item)?.model ?? ""]);
   return {
     body: "human",
-    scale: 1,
+    scale: body?.scale ?? 1,
     skin: look?.skin ?? pick(SKINS, build.name, 1),
     colors,
     gear: build.equipment.flatMap((worn) => items.get(worn.item)?.model ?? []),
@@ -128,13 +130,19 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
       ? {
           parts: {
             who: parts.who,
-            stance: ("stance" in parts ? parts.stance : undefined) ?? (made ? "ready" : undefined),
+            stance:
+              ("stance" in parts ? parts.stance : undefined) ??
+              (made || body ? "ready" : undefined),
             gait: "gait" in parts ? parts.gait : undefined,
             hair: parts.hair,
             face: parts.face,
             eyes: "eyes" in parts ? parts.eyes : undefined,
             ears: parts.ears,
-            ...(cut ? { build: cut } : {}),
+            ...(body
+              ? { shape: body.shape, head: headOf(body.shape, body.scale) }
+              : cut
+                ? { build: cut }
+                : {}),
             armor: KIT_ARMOR[items.get(armor?.item ?? "")?.model ?? ""] ?? "plain",
             fine: rarities.get(armor?.rarity ?? "")?.fine ?? false,
             colors: {

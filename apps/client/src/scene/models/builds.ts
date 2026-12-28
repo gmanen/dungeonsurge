@@ -13,46 +13,24 @@ import {
   type Material,
   type Object3D,
 } from "three";
+import type { VRMSpringBoneManager } from "@pixiv/three-vrm";
+import { goingOf, type BodyShape } from "./bodies.ts";
+import { ARM, along, armOf, line } from "./space.ts";
 
 export const KIT_BUILDS = ["broad", "stooped"] as const;
 /** `slender`: the cut for the women a player makes. The clothes are laid out for a man's shoulders and arms. */
 export type KitBuild = (typeof KIT_BUILDS)[number] | "slender";
 
-/** Where the arms lie, stretched out, and where they begin. */
-const ARM = { y: 1.336, z: -0.008, from: 0.143, wrist: 0.61 };
 /** From here up the neck shows, and here the head begins: all in metres. */
 const COLLAR = 1.4;
 const CHIN = 1.47;
 
 const { smoothstep: smooth } = MathUtils;
 
-/** Steps to a metre, and how high somebody reaches with the arms out. */
-const FINE = 500;
-const TOP = 2;
-/** A line through points that rise, worked out once: it is asked for at every point of the clothes, several times. */
-function line(points: ReadonlyArray<readonly [at: number, value: number]>): Float32Array {
-  return Float32Array.from({ length: TOP * FINE + 1 }, (_, k) => {
-    const at = k / FINE;
-    const i = points.findIndex(([x]) => x > at);
-    if (i === 0) return points[0]![1];
-    if (i < 0) return points.at(-1)![1];
-    const [[a, from], [b, to]] = [points[i - 1]!, points[i]!];
-    return from + (to - from) * smooth(at, a, b);
-  });
-}
-function along(values: Float32Array, at: number): number {
-  const k = Math.min(TOP * FINE - 1, Math.max(0, at * FINE));
-  const i = Math.floor(k);
-  return values[i]! + (values[i + 1]! - values[i]!) * (k - i);
-}
-
 /** By height: how much wider, how much deeper, and how far the belly stands out. */
 const WIDER = line([[0.1, 0.05], [0.5, 0.12], [0.85, 0.2], [1.04, 0.3], [1.2, 0.2], [1.34, 0.17], [1.4, 0]]); // prettier-ignore
 const DEEPER = line([[0.1, 0], [0.5, 0.1], [0.85, 0.12], [1.04, 0.16], [1.25, 0.12], [1.36, 0.06], [1.4, 0]]); // prettier-ignore
 const BELLY = line([[0.2, 0], [0.6, 0.025], [0.86, 0.06], [1.03, 0.078], [1.17, 0.035], [1.3, 0]]); // prettier-ignore
-
-/** How much of a point is arm: 0 at the ribs, 1 from the shoulder on. */
-const armOf = (x: number, y: number): number => smooth(x, 0.1, 0.17) * smooth(y, 1.08, 1.24);
 
 /** `joint`: a bone, which the belly does not push. */
 function broad(p: Vector3, joint: boolean): void {
@@ -116,9 +94,14 @@ const JUTS: Readonly<Record<KitBuild, readonly [down: number, ahead: number]>> =
 const isHead = (name: string): boolean => !name.startsWith("outfit:");
 
 /** Gives somebody put together from the shared file another build: before anything is drawn or measured. */
-export function rebuild(scene: Object3D, build: KitBuild): void {
-  const go = GOES[build];
-  const [down, ahead] = JUTS[build];
+export function rebuild(
+  scene: Object3D,
+  build: KitBuild | BodyShape,
+  springs: VRMSpringBoneManager | null = null,
+): void {
+  const { go, juts } =
+    typeof build === "string" ? { go: GOES[build], juts: JUTS[build] } : goingOf(build);
+  const [down, ahead] = juts;
   const whole = new Vector3(0, COLLAR, 0);
   go(whole, true);
   whole.y += down - COLLAR;
@@ -134,6 +117,15 @@ export function rebuild(scene: Object3D, build: KitBuild): void {
     p.lerpVectors(under, p.add(whole), k);
   };
 
+  /** Hair on the head goes with it; what hangs lower lies on the breast and the shoulders, and goes as they do. */
+  const lying = new Vector3();
+  const hair = (p: Vector3): void => {
+    const k = typeof build === "string" ? 0 : 1 - smooth(p.y, COLLAR - 0.08, COLLAR + 0.02);
+    if (k > 0) go(lying.copy(p), false);
+    p.add(whole);
+    if (k > 0) p.lerp(lying, k);
+  };
+
   scene.updateMatrixWorld(true);
   const meshes: SkinnedMesh[] = [];
   const bones = new Map<Bone, Vector3>();
@@ -142,6 +134,12 @@ export function rebuild(scene: Object3D, build: KitBuild): void {
   });
   for (const { skeleton } of meshes)
     for (const bone of skeleton.bones) bones.set(bone, bone.getWorldPosition(new Vector3()));
+  // Places nothing is drawn on, such as the ring for a sheath, stay with their parent in the old builds; settings move them too.
+  if (typeof build !== "string")
+    scene.getObjectByName("hips")?.traverse((o) => {
+      if (o.name && (o as Bone).isBone && !bones.has(o as Bone))
+        bones.set(o as Bone, o.getWorldPosition(new Vector3()));
+    });
 
   // --- the joints: whatever hangs on the head goes as it does -------------------------
   const skull = [...bones.keys()].find((b) => b.name === "head");
@@ -150,7 +148,7 @@ export function rebuild(scene: Object3D, build: KitBuild): void {
     let up: Object3D | null = bone;
     while (up && up !== skull) up = up.parent;
     const to = at.clone();
-    if (up) to.add(whole);
+    if (up) hair(to);
     else if (bone.name === "neck") neck(to);
     else go(to, true);
     goal.set(bone, to);
@@ -173,6 +171,38 @@ export function rebuild(scene: Object3D, build: KitBuild): void {
   }
   scene.updateMatrixWorld(true);
 
+  // --- what hair and cloth swing against: as thick as the body is there now ------------
+  if (typeof build !== "string" && springs) {
+    const [front, back, breast] = [new Vector3(), new Vector3(), new Vector3()];
+    /** Moves the middle of a ball at `at` (from its bone) and gives its new radius. */
+    const ball = (at: Vector3, bone: Vector3, to: Vector3, radius: number): number => {
+      at.add(bone);
+      go(front.copy(at).setZ(at.z + radius), false);
+      go(
+        breast
+          .copy(at)
+          .setZ(at.z + radius)
+          .setX(at.x || 0.06),
+        false,
+      );
+      go(back.copy(at).setZ(at.z - radius), false);
+      const ahead = Math.max(front.z, breast.z);
+      go(at, true);
+      at.setZ((ahead + back.z) / 2).sub(to);
+      return (ahead - back.z) / 2;
+    };
+    for (const { shape, parent } of springs.colliders) {
+      const from = bones.get(parent as Bone);
+      const to = goal.get(parent as Bone);
+      if (!from || !to || (parent as Bone).name === "head") continue;
+      if (!("offset" in shape && "radius" in shape)) continue;
+      const own = shape as { offset: Vector3; tail?: Vector3; radius: number };
+      const { radius } = own;
+      own.radius = ball(own.offset, from, to, radius);
+      if (own.tail) own.radius = Math.max(own.radius, ball(own.tail, from, to, radius));
+    }
+  }
+
   // --- the surfaces -------------------------------------------------------------------
   const p = new Vector3();
   const [a, b, c, n, near] = [
@@ -189,7 +219,9 @@ export function rebuild(scene: Object3D, build: KitBuild): void {
     const of = isHead(name)
       ? name.startsWith("body")
         ? neck
-        : (p: Vector3) => p.add(whole)
+        : name.startsWith("hair")
+          ? hair
+          : (p: Vector3) => p.add(whole)
       : null;
     const {
       position,
