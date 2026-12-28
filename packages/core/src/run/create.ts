@@ -10,8 +10,12 @@ import { prepareMeeting } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { newMember } from "./party.ts";
 import { draft, type Ctx } from "./shared.ts";
+import { crowd, fitRun } from "./scale.ts";
 import { updateSight } from "./sight.ts";
-import type { DungeonMap, MonsterGroup, RunState } from "./types.ts";
+import type { DungeonMap, MonsterGroup, RunScale, RunState } from "./types.ts";
+
+/** Keeps the dice for how many monsters there are apart from those of the dungeon. */
+const CROWD_DICE = 7919;
 
 export function createRun(
   content: Content,
@@ -19,13 +23,20 @@ export function createRun(
     territory: string;
     party: readonly CharacterBuild[];
     seed: number;
+    /** Id in difficulties.json: the run is fitted to the party (scale.ts). Without: played as the territory was made. */
+    difficulty?: string | undefined;
     /** What the party brings from town, on top of what the territory gives. */
     supplies?: Readonly<Record<string, number>>;
   },
 ): RunState {
   const rng = createRng(options.seed);
   const { map, groups } = generateDungeon(content, options.territory, rng);
-  return startRun(content, { ...options, map, groups, rng });
+  const fit = fitRun(content, options);
+  // Its own dice: the same seed is the same dungeon at every difficulty.
+  const met = fit
+    ? crowd(content, map, groups, fit.monsters, createRng(options.seed + CROWD_DICE))
+    : groups;
+  return startRun(content, { ...options, map, groups: met, rng, scale: fit?.scale ?? null });
 }
 
 /**
@@ -43,6 +54,7 @@ export function startRun(
     map: DungeonMap;
     groups: MonsterGroup[];
     rng?: Rng;
+    scale?: RunScale | null;
     supplies?: Readonly<Record<string, number>>;
   },
 ): RunState {
@@ -58,6 +70,7 @@ export function startRun(
     version: 2,
     territory: territory.id,
     seed: options.seed,
+    scale: options.scale ?? null,
     rngState: 0,
     map: entrance
       ? {

@@ -399,6 +399,31 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
     }
   }
 
+  // Difficulties, and how a run fits its party.
+  const usual = c.difficulties.filter((d) => d.usual);
+  if (usual.length !== 1)
+    err(`difficulties: ${usual.length} are marked "usual"; exactly one is chosen to begin with`);
+  const { parties } = c.rules.run.scaling;
+  for (let n = 0; n < c.rules.party.size; n++) {
+    const found = parties.filter((p) => p.companions === n).length;
+    if (found !== 1)
+      err(`rules.run.scaling.parties: ${found} entries for ${n} companions; there must be one`);
+  }
+  for (const { companions } of parties) {
+    if (companions >= c.rules.party.size)
+      err(
+        `rules.run.scaling.parties: has an entry for ${companions} companions, but only ${c.rules.party.size - 1} can come along`,
+      );
+  }
+
+  const { count } = c.rules.run.craftFinds;
+  if (count.min > count.max)
+    err(`rules.run.craftFinds.count: min ${count.min} is above max ${count.max}`);
+  const drops = new Set(c.rarities.filter((r) => (r.dropWeight ?? 0) > 0).map((r) => r.id));
+  for (const craft of new Set(c.companions.map((p) => p.craft)))
+    if (!c.materials.some((m) => m.crafts.includes(craft) && drops.has(m.rarity)))
+      err(`crafts.${craft}: companions of this craft have no material they could ever find`);
+
   // Run rules.
   const { injuryRuns } = c.rules.run;
   if (injuryRuns.min > injuryRuns.max) {

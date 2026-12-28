@@ -160,7 +160,7 @@ export function injure(ctx: Ctx, index: number, cause: string): void {
 
 /** Rolls a loot table into the pack and the supplies. */
 export function giveLoot(ctx: Ctx, table: string, source: "fight" | "chest"): void {
-  const loot = rollLoot(ctx.content, table, ctx.rng);
+  const loot = rollLoot(ctx.content, table, ctx.rng, ctx.s.scale);
   ctx.s.pack = {
     ...ctx.s.pack,
     items: [...ctx.s.pack.items, ...loot.items],

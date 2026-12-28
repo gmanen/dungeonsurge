@@ -960,3 +960,116 @@
 .world-screen :is(.world-bottom, .world-right) {
   transition: opacity 0.4s;
 }
+
+/* --- before one goes into the dungeon --------------------------------------------- */
+
+.depart-page {
+  display: block;
+  width: min(calc(620 * var(--u)), 100%);
+}
+
+.depart-body {
+  padding: calc(12 * var(--u)) calc(22 * var(--u)) calc(20 * var(--u));
+  font-size: calc(17 * var(--u));
+  line-height: 1.35;
+}
+
+.depart-body p {
+  margin: 0;
+}
+
+.play .depart-body h3 {
+  margin: calc(16 * var(--u)) 0 calc(8 * var(--u));
+  color: var(--guild-deep);
+  font: 600 calc(23 * var(--u)) / 1.2 var(--display);
+}
+
+.depart-quests {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+.depart-people,
+.depart-levels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(9 * var(--u));
+}
+
+.play .depart-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: calc(2 * var(--u));
+  min-height: calc(44 * var(--u));
+  padding: calc(8 * var(--u)) calc(11 * var(--u)) calc(10 * var(--u));
+  border: calc(1.5 * var(--u)) solid var(--guild-faint);
+  border-image: none;
+  border-radius: calc(4 * var(--u));
+  background: #fff6;
+  color: var(--guild-ink);
+  font-size: calc(15 * var(--u));
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
+}
+
+.play .depart-choice:hover:not(:disabled) {
+  background: #fffb;
+}
+
+.play .depart-choice:disabled {
+  opacity: 0.55;
+}
+
+.depart-choice b {
+  font: 600 calc(20 * var(--u)) / 1.1 var(--display);
+}
+
+.depart-choice small {
+  color: var(--guild-deep);
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.play .depart-choice[aria-checked="true"],
+.play .depart-choice[aria-checked="true"]:hover:not(:disabled) {
+  border-color: var(--guild-deep);
+  background: var(--guild-blue);
+  color: #fbf3e2;
+}
+
+.depart-choice[aria-checked="true"] small {
+  color: #f0d694;
+}
+
+.depart-body .depart-note {
+  margin-top: calc(8 * var(--u));
+}
+
+/* A narrow screen: one under the other, in lines. */
+@media (max-width: 600px) {
+  .depart-people,
+  .depart-levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .play .depart-choice {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: calc(10 * var(--u));
+    align-items: baseline;
+    width: 100%;
+  }
+
+  .depart-people small,
+  .depart-choice span {
+    grid-column: 1 / -1;
+  }
+
+  .depart-people .depart-choice span {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+}

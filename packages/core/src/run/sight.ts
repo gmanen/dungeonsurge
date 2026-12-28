@@ -2,6 +2,7 @@
 import { indexContent, type Content } from "@dungeonsurge/content";
 import { worldToHex } from "../space.ts";
 import { hexKey } from "../hex.ts";
+import { searchForCraft } from "./craft.ts";
 import { visibleHexes } from "./geometry.ts";
 import { addExplored, find, patchRoom, roomAt, seeRooms, type Ctx } from "./shared.ts";
 import type { HexKey } from "../grid.ts";
@@ -47,5 +48,7 @@ export function updateSight(ctx: Ctx): void {
     patchRoom(ctx, room.id, { visited: true, seen: true });
     ctx.events.push({ type: "roomEntered", room: room.id });
     find(ctx, indexContent(ctx.content).rooms.get(room.template)?.find, room.centre);
+    const guarded = ctx.s.groups.some((g) => g.room === room.id && g.state !== "dead");
+    if (!guarded && !ctx.s.fight) searchForCraft(ctx);
   }
 }
