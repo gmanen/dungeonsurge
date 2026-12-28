@@ -34,6 +34,8 @@ export const checkBasics: Checker = ({ c, err }) => {
     rooms: c.rooms,
     receptionists: c.receptionists,
     finds: c.finds,
+    traps: c.traps,
+    events: c.events,
     territories: c.territories,
   };
   for (const [name, list] of Object.entries(lists)) {

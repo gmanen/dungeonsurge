@@ -214,6 +214,8 @@ export function openDepart(options: DepartOptions): { close(): void } {
 
   /** Before the city hears of it: nobody walks about below. */
   function onKey(e: KeyboardEvent): void {
+    // The dungeon took the city's place, and this went with it: the keys are the dungeon's now.
+    if (!element.isConnected) return window.removeEventListener("keydown", onKey, true);
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopImmediatePropagation();

@@ -62,6 +62,8 @@ export interface PlaceLook {
   landmarks?: ReadonlySet<HexKey>;
   /** Floor that lies under a collapse: the walls beside it came down with it. */
   fallen?: ReadonlySet<HexKey>;
+  /** Ways into a room that are shut at first: the hex of the door, and all the floor that lies behind it. */
+  shut?: ReadonlyArray<{ door: HexKey; behind: readonly HexKey[] }>;
   /** Where something stands that one walks round. */
   stands?: ReadonlySet<HexKey>;
   /** Where water has come up through the floor. */
@@ -157,7 +159,7 @@ export interface Openings {
 /** How far into the wall the middle of a jamb stands: hardly in the way of who walks by. */
 const INTO_WALL = 0.3;
 
-/** The openings of all rooms. Recesses are neither room nor corridor. */
+/** The openings of all rooms. Recesses are neither room nor corridor, and a shut way brings its own frame. */
 export function openings(
   floor: ReadonlySet<HexKey>,
   rooms: PlaceLook["rooms"],
@@ -257,15 +259,14 @@ export interface Ground {
   trodden(x: number, z: number, lines?: readonly Line[]): number;
 }
 
-export function groundOf(
-  floor: ReadonlySet<HexKey>,
+/** How high the walls stand, each hex of rock. `whole`: walls that something hangs on: their tops have not come down. */
+function heights(
   rock: ReadonlySet<HexKey>,
   look: PlaceLook,
-  /** Walls that something hangs on: their tops have not come down. */
   whole: ReadonlySet<HexKey>,
-): Ground {
-  const isFloor = (h: Hex) => floor.has(hexKey(h));
-  const roomOf = roomsByHex(look.rooms);
+  isFloor: Ground["isFloor"],
+  roomOf: Ground["roomOf"],
+): Map<HexKey, number> {
   // Higher, it would hide what lies further behind it.
   const tall = (h: Hex) =>
     hexNeighbors(h).some((n) => roomOf.get(hexKey(n))?.tall) && !isLowWall(h, isFloor, 7.4);
@@ -298,8 +299,21 @@ export function groundOf(
             Math.round(fallen / 0.3) * 0.3,
     );
   }
+  return low;
+}
 
-  const open = openings(floor, look.rooms, look.recesses);
+export function groundOf(
+  floor: ReadonlySet<HexKey>,
+  rock: ReadonlySet<HexKey>,
+  look: PlaceLook,
+  /** Walls that something hangs on: their tops have not come down. */
+  whole: ReadonlySet<HexKey>,
+): Ground {
+  const isFloor = (h: Hex) => floor.has(hexKey(h));
+  const roomOf = roomsByHex(look.rooms);
+  const low = heights(rock, look, whole, isFloor, roomOf);
+  const doors = (look.shut ?? []).map(({ door }) => door);
+  const open = openings(floor, look.rooms, new Set([...(look.recesses ?? []), ...doors]));
   const walked = (look.rooms ?? []).flatMap((room) => tracks(room.hexes, open.gates, look.stands));
   /** How worn the floor is by feet, 0 to 1. */
   const trodden = (x: number, z: number, lines: readonly Line[] = walked): number => {
@@ -320,6 +334,129 @@ export interface LaidStone {
   points: Float32Array<ArrayBuffer>;
   /** What it all lies in: x, y, z, radius. */
   ball: readonly [number, number, number, number];
+}
+
+/** The colour of a stone at a point of this place: `c` under the damp and the moss. */
+function wear(look: PlaceLook): (c: Color, x: number, z: number, damp?: number) => Color {
+  const mossTone = new Color(look.biome.look.wall.moss);
+  return (c, x, z, damp = 1) => {
+    c.multiplyScalar(1 - 0.34 * damp * Math.max(0, blotch(x * 0.45, z * 0.45, 7) * 2 - 0.9));
+    const green = Math.max(0, blotch(x * 0.3, z * 0.3, 8) * 2.4 - 1.5) * damp;
+    return c.lerp(mossTone, Math.min(0.45, green * 0.6));
+  };
+}
+
+/** The sides and the top of one hex of rock. */
+function layWallHex(
+  look: PlaceLook,
+  { isFloor, low }: Pick<Ground, "isFloor" | "low">,
+  key: HexKey,
+  wall: Soup,
+  top: Soup,
+): void {
+  const { look: style, wallColor } = look.biome;
+  const tone = new Color();
+  const dark = new Color();
+  const wallTone = new Color(wallColor);
+  const tints = style.wall.tints.map((c) => new Color(c));
+  const worn = wear(look);
+  const height = low.get(key)!;
+  const hexagon = (soup: Soup, h: Hex, y: number, c: Color, uv: number) => {
+    const p = hexToPixel(h, 1);
+    for (let i = 0; i < 6; i++) {
+      const [ax, az] = bent(h, i, isFloor);
+      const [bx, bz] = bent(h, i + 1, isFloor);
+      for (const [x, z] of [
+        [p.x, p.y],
+        [bx, bz],
+        [ax, az],
+      ] as const)
+        soup.vertex(x, y, z, UP, x * uv, -z * uv, c);
+    }
+  };
+
+  const h = hexFromKey(key);
+  tone.copy(wallTone).multiplyScalar(0.92 + scatter(h.q, h.r, 2) * 0.14);
+  for (let i = 0; i < 6; i++) {
+    const d = ACROSS[i] as Hex;
+    const next = { q: h.q + d.q, r: h.r + d.r };
+    const beside = low.get(hexKey(next)) ?? (isFloor(next) ? 0 : height);
+    if (beside >= height - 0.01) continue;
+    const grounded = isFloor(next);
+    const facing = (wall: Hex, k: number): [number, number] => {
+      const { out } = faceOf(wall, k, isFloor);
+      return [Math.cos(out), Math.sin(out)];
+    };
+    /** What is round the corner at one end: another side of this block, or the wall next to it. */
+    const end = (k: number, way: 1 | -1): FaceEnd => {
+      const [x, z] = bent(h, k, isFloor);
+      const third = ACROSS[(i + way + 6) % 6] as Hex;
+      const t = { q: h.q + third.q, r: h.r + third.r };
+      const there = low.get(hexKey(t)) ?? 0;
+      if (isFloor(t) || !grounded)
+        return { x, z, next: facing(h, i + way), wraps: isFloor(t) ? height - 0.17 : 0 };
+      return { x, z, next: facing(t, i - way), wraps: Math.min(there, height) - 0.17 };
+    };
+    const normal = facing(h, i);
+    const { x, z } = faceOf(h, i, isFloor);
+    // Damp and soot gather at the foot, and it is dark there.
+    const stain = worn(dark.copy(tone), x, z, 1.6).clone();
+    const dry = tone.clone();
+    // A step on top of the rock is nearly as dark as the rock, or it would seem to hang there.
+    const lit = grounded ? 1 : 0.3;
+    layWall(wall, {
+      a: end(i, -1),
+      b: end(i + 1, 1),
+      normal,
+      from: beside,
+      to: height,
+      grounded,
+      tone: (y, into) => {
+        const up = Math.min(1, (y - beside) / 0.9);
+        return into
+          .copy(stain)
+          .lerp(dry, up)
+          .multiplyScalar((0.4 + 0.6 * Math.min(1, up * 2.4)) * lit);
+      },
+      course: style.wall.course,
+      tints,
+      salt: [h.q + i * 0.13, h.r],
+    });
+  }
+  // Nothing to see up there: nearly black, so that the eye stays in the room.
+  tone.multiplyScalar(height > 1 ? 0.16 : 0.34);
+  hexagon(top, h, height - 0.05, tone, 0.3);
+}
+
+/**
+ * The wall as it stands while a way through it is shut and nobody has noticed: laid as if there were nothing but rock
+ * behind it. Its stones are those of the wall on either side, so that nothing gives it away.
+ */
+export function layShut(
+  floor: ReadonlySet<HexKey>,
+  look: PlaceLook,
+  whole: ReadonlySet<HexKey>,
+  { door, behind }: NonNullable<PlaceLook["shut"]>[number],
+): Array<{ kind: "wall" | "top"; shape: Shape }> {
+  const without = new Set(floor);
+  for (const key of [door, ...behind]) without.delete(key);
+  const isFloor = (h: Hex) => without.has(hexKey(h));
+  const at = hexFromKey(door);
+  const round = (keys: readonly Hex[]) => new Set(keys.map(hexKey));
+  const near = round([at, ...hexNeighbors(at)]);
+  // The corners of a wall depend on those next to it. Rock that no floor lies beside is nowhere drawn.
+  const rock = new Set(
+    [...round([...near].flatMap((key) => hexNeighbors(hexFromKey(key))))].filter(
+      (key) => !without.has(key) && hexNeighbors(hexFromKey(key)).some(isFloor),
+    ),
+  );
+  const low = heights(rock, look, whole, isFloor, roomsByHex(look.rooms));
+  const [wall, top] = [new Soup(), new Soup()];
+  for (const key of near) if (rock.has(key)) layWallHex(look, { isFloor, low }, key, wall, top);
+  return [
+    { kind: "wall", shape: wall.shape() },
+    { kind: "top", shape: top.shape() },
+  ];
 }
 
 /** Lays all the floors and walls of a place. */
@@ -351,33 +488,10 @@ export function layStone(floor: ReadonlySet<HexKey>, look: PlaceLook, ground: Gr
     return s;
   };
   const floorTone = new Color(look.biome.floorColor);
-  const wallTone = new Color(look.biome.wallColor);
   const tone = new Color();
   const dark = new Color();
-  const mossTone = new Color(style.wall.moss);
   const dustTone = new Color(style.dust);
-  const tints = style.wall.tints.map((c) => new Color(c));
-  /** The colour of a stone at a point: `c` under the damp and the moss of the place. */
-  const worn = (c: Color, x: number, z: number, damp = 1): Color => {
-    c.multiplyScalar(1 - 0.34 * damp * Math.max(0, blotch(x * 0.45, z * 0.45, 7) * 2 - 0.9));
-    const green = Math.max(0, blotch(x * 0.3, z * 0.3, 8) * 2.4 - 1.5) * damp;
-    return c.lerp(mossTone, Math.min(0.45, green * 0.6));
-  };
-
-  const hexagon = (soup: Soup, h: Hex, y: number, c: Color, uv: number) => {
-    const p = hexToPixel(h, 1);
-    for (let i = 0; i < 6; i++) {
-      const [ax, az] = bent(h, i, isFloor);
-      const [bx, bz] = bent(h, i + 1, isFloor);
-      for (const [x, z] of [
-        [p.x, p.y],
-        [bx, bz],
-        [ax, az],
-      ] as const)
-        soup.vertex(x, y, z, UP, x * uv, -z * uv, c);
-    }
-  };
-
+  const worn = wear(look);
   for (const key of floor) {
     const h = hexFromKey(key);
     const p = hexToPixel(h, 1);
@@ -446,60 +560,9 @@ export function layStone(floor: ReadonlySet<HexKey>, look: PlaceLook, ground: Gr
     }
   }
 
-  for (const [key, height] of low) {
-    const h = hexFromKey(key);
-    const p = hexToPixel(h, 1);
-    tone.copy(wallTone).multiplyScalar(0.92 + scatter(h.q, h.r, 2) * 0.14);
-    const { wall, top } = soupOf(h);
-    for (let i = 0; i < 6; i++) {
-      const d = ACROSS[i] as Hex;
-      const next = { q: h.q + d.q, r: h.r + d.r };
-      const beside = low.get(hexKey(next)) ?? (isFloor(next) ? 0 : height);
-      if (beside >= height - 0.01) continue;
-      const grounded = isFloor(next);
-      const facing = (wall: Hex, k: number): [number, number] => {
-        const { out } = faceOf(wall, k, isFloor);
-        return [Math.cos(out), Math.sin(out)];
-      };
-      /** What is round the corner at one end: another side of this block, or the wall next to it. */
-      const end = (k: number, way: 1 | -1): FaceEnd => {
-        const [x, z] = bent(h, k, isFloor);
-        const third = ACROSS[(i + way + 6) % 6] as Hex;
-        const t = { q: h.q + third.q, r: h.r + third.r };
-        const there = low.get(hexKey(t)) ?? 0;
-        if (isFloor(t) || !grounded)
-          return { x, z, next: facing(h, i + way), wraps: isFloor(t) ? height - 0.17 : 0 };
-        return { x, z, next: facing(t, i - way), wraps: Math.min(there, height) - 0.17 };
-      };
-      const normal = facing(h, i);
-      const { x, z } = faceOf(h, i, isFloor);
-      // Damp and soot gather at the foot, and it is dark there.
-      const stain = worn(dark.copy(tone), x, z, 1.6).clone();
-      const dry = tone.clone();
-      // A step on top of the rock is nearly as dark as the rock, or it would seem to hang there.
-      const lit = grounded ? 1 : 0.3;
-      layWall(wall, {
-        a: end(i, -1),
-        b: end(i + 1, 1),
-        normal,
-        from: beside,
-        to: height,
-        grounded,
-        tone: (y, into) => {
-          const up = Math.min(1, (y - beside) / 0.9);
-          return into
-            .copy(stain)
-            .lerp(dry, up)
-            .multiplyScalar((0.4 + 0.6 * Math.min(1, up * 2.4)) * lit);
-        },
-        course: style.wall.course,
-        tints,
-        salt: [h.q + i * 0.13, h.r],
-      });
-    }
-    // Nothing to see up there: nearly black, so that the eye stays in the room.
-    tone.multiplyScalar(height > 1 ? 0.16 : 0.34);
-    hexagon(top, h, height - 0.05, tone, 0.3);
+  for (const key of low.keys()) {
+    const { wall, top } = soupOf(hexFromKey(key));
+    layWallHex(look, ground, key, wall, top);
   }
 
   const laid: LaidStone[] = [];

@@ -191,6 +191,15 @@ export interface PropModel {
   downhill?: PropModel;
   /** How many variants it has (1 when they are all alike). */
   variants?: number;
+  /**
+   * It stands in a way through a wall, in the line of that wall and facing out of it: all of it, with its frame, as high
+   * as the wall (`high`).
+   */
+  doorway?(b: SceneryBuilder, high: number): void;
+  /** The wall beside it goes on over it, as if there were no way (`layShut`); what it builds comes on top. */
+  walled?: boolean;
+  /** Lies in the floor, or level with it: no shade gathers under it. */
+  flat?: boolean;
   /** What it looks like once used (an open chest, dead ashes); the same when absent. */
   used?(b: SceneryBuilder): void;
 }

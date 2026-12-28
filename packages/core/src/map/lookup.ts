@@ -37,6 +37,8 @@ export interface PropIndex {
   blocksMove: Set<Cell>;
   blocksSight: Set<Cell>;
   propAt: Map<Cell, PlacedProp>;
+  /** Floor that looks like rock: ways nobody has noticed yet. */
+  disguised: Set<Cell>;
   /** Hexes (floor or wall) the props light, cells and keys. */
   lit: Set<Cell>;
 }
@@ -93,6 +95,7 @@ export function propIndex(content: Content, map: DungeonMap): PropIndex {
   const blocksMove = new Set<Cell>();
   const blocksSight = new Set<Cell>();
   const propAt = new Map<Cell, PlacedProp>();
+  const disguised = new Set<Cell>();
   for (const placed of map.props) {
     const def = defs.get(placed.prop);
     const c = cellOfHex(placed.hex);
@@ -100,6 +103,7 @@ export function propIndex(content: Content, map: DungeonMap): PropIndex {
     if (!def) continue;
     if (def.blocksMove) blocksMove.add(c);
     if (def.blocksSight) blocksSight.add(c);
+    if (def.hidden && def.blocksSight) disguised.add(c);
   }
   const index: PropIndex = {
     props: map.props,
@@ -107,6 +111,7 @@ export function propIndex(content: Content, map: DungeonMap): PropIndex {
     blocksMove,
     blocksSight,
     propAt,
+    disguised,
     lit: new Set(),
   };
   // Light that props give does not change during a run: compute it once.

@@ -48,6 +48,11 @@ export interface Room {
   seen: boolean;
   visited: boolean;
   surveyed: boolean;
+  /**
+   * It lies behind a way that is shut, which nobody has to go: the prop that shuts it, and the room that way starts
+   * from. It has no `links` until the way is open.
+   */
+  behind?: { door: string; from: RoomId };
 }
 
 /** One prop standing on the map (props.json). */
@@ -59,6 +64,8 @@ export interface PlacedProp {
   faces?: number;
   /** A chest that was opened, a camp that was rested at. */
   used?: boolean;
+  /** A trap somebody has stepped on: the run time at which it goes off. */
+  goesOffAt?: number;
 }
 
 /** A monster of a group, at home or not, alive or not. */
@@ -80,8 +87,13 @@ export interface MonsterGroup {
   room: RoomId;
   encounter: string;
   monsters: GroupMonster[];
-  /** asleep: waiting at home, not in any fight. fighting: in `fight`. dead: every monster down. */
-  state: "asleep" | "fighting" | "dead";
+  /**
+   * asleep: waiting at home, not in any fight. fighting: in `fight`. dead: every monster down. hidden: nobody sees them,
+   * and they see nobody, until a choice at `event` calls them.
+   */
+  state: "asleep" | "fighting" | "dead" | "hidden";
+  /** The prop of the odd encounter they belong to (events.json). */
+  event?: string;
   /** Run time until which an asleep group does not notice the party: it has just gone home after the party escaped it. */
   calmUntil?: number;
 }
@@ -249,8 +261,10 @@ export interface RunInput {
 }
 
 export type RunCommand =
-  /** Open a chest, or rest at a camp, standing next to its prop (out of combat). */
+  /** Open a chest or a door, take a trap apart, or rest at a camp, standing next to its prop (out of combat). */
   | { type: "useProp"; prop: string }
+  /** Choose what to do at an odd encounter, standing next to its prop (events.json; `choice` counted from 0). */
+  | { type: "answer"; prop: string; choice: number }
   /** `member`: who drinks a heal (party index). Survey kits survey the room the leader stands in. */
   | { type: "useSupply"; supply: string; member?: number }
   | { type: "equip"; item: number; member: number }
@@ -266,6 +280,22 @@ export type RunEvent =
   | { type: "roomEntered"; room: RoomId }
   /** The party found something worth telling (finds.json), for the first time. */
   | ({ type: "found" } & Found)
+  /** Somebody noticed what a prop really is. `prop`: its id on the map. */
+  | { type: "noticed"; member: number; prop: string }
+  /** The leader stepped on a trap: it goes off at that prop in so many seconds, and hurts whoever is within `radius` hexes. */
+  | { type: "trapStepped"; prop: string; trap: string; seconds: number; radius: number }
+  | { type: "trapSprung"; prop: string; trap: string }
+  | { type: "trapDisarmed"; prop: string; trap: string; member: number; line: string }
+  /** Hurt, but not in a fight. */
+  | { type: "hurt"; member: number; amount: number; hp: number }
+  /** A way that was shut is open: `rooms` are the two it joins. */
+  | { type: "opened"; prop: string; member: number; line: string; rooms: RoomId[] }
+  /** A choice at an odd encounter, and what came of it. */
+  | { type: "answered"; prop: string; event: string; choice: number; member: number; text: string }
+  /** Every trap and hidden way still unknown is known now; these props. */
+  | { type: "revealed"; props: string[] }
+  /** No trap works any more. */
+  | { type: "trapsDead" }
   /** Monsters saw the party: a fight begins here. `spottedBy`: the group that saw it first. */
   | { type: "fightStarted"; groups: string[]; spottedBy: string }
   /** Another group saw the party during a fight, and comes in. */
@@ -301,7 +331,7 @@ export type RunEvent =
     }
   | {
       type: "lootFound";
-      source: "fight" | "chest" | "gift";
+      source: "fight" | "chest" | "gift" | "trap" | "event";
       items: ItemInstance[];
       materials: Record<string, number>;
       supplies: Record<string, number>;

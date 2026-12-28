@@ -5,6 +5,22 @@
 - One dungeon, procedurally generated at the start of the game, with several depths and biomes (caves, crypts, forests, lava pits), each with its own resources and challenges.
 - Made of rooms and corridors with traps, monsters, chests and hidden passages. Generation is procedural, but can include "forced" authored rooms that the generator must place (boss rooms, onboarding set pieces, story moments). How much is authored is settled after playtesting.
 
+### Traps, secrets and events (D40)
+
+Guillaume, 28 Dec 2026: traps, secret passages, hidden treasure rooms, random events, and areas that only a companion with the right craft can open.
+
+*As built, to confirm:*
+
+- **Nothing of it is needed.** A run can always be finished without finding or opening any of it. The first run has none.
+- **Hidden rooms** lie behind a wall that looks like any other. Whoever comes close may notice the cracks; some crafts have a better eye. Then anybody can push the stones in. Behind it is a treasure room.
+- **Craft doors** can be seen by everybody, and each is opened by one craft: an iron-bound door (blacksmith), a crusted one (alchemist), a knotted curtain (tailor), a gem lock (jeweler), a hide-bound door (leatherworker). Behind it are materials for that craft. Most of them suit somebody in the party.
+- **Traps**: needle darts, floor spikes, a fire grate, falling stones. Only the player's character sets them off, noticed or not, and has about a second to get out of the red circle. They wear the party down but never fell anybody. A companion of the right craft takes a noticed one apart and keeps the parts.
+- **Events**: a thing in a room, a few words and a choice, once each (a knocking sarcophagus, a well with coins, a small shrine, an unfinished map, a trapmaker's bench, a goblin stash). Some choices need a craft or a supply, some end in a fight. Time stands still while the player chooses, and they can always walk on.
+- A survey finds everything hidden in its room.
+- How many a run holds: `secrets` in `territories.json`. Upper warrens: 1 to 2 hidden rooms, 1 to 2 craft doors, 3 to 5 traps, 1 to 2 events.
+
+## The two levels
+
 Direction (Guillaume, not final) [Q7]: a two-level dungeon.
 
 - **Global map (persistent, shared in async):** a loose map of biome territories, with the gates and stairs that connect one biome to the next. This is the layer that evolves, and that surges reshape (moving borders and gates, changing a territory).

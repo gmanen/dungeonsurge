@@ -1,0 +1,367 @@
+[
+  {
+    "id": "knocking-tomb",
+    "name": "Knocking sarcophagus",
+    "prop": "knocking-tomb",
+    "find": "event",
+    "text": "Something knocks on the inside of the lid. Three times, then it waits.",
+    "choices": [
+      {
+        "label": "Push the lid aside",
+        "outcomes": [
+          {
+            "weight": 3,
+            "text": "The lid slides off. What sits up has been waiting for company.",
+            "effects": [
+              {
+                "kind": "ambush"
+              }
+            ]
+          },
+          {
+            "weight": 2,
+            "text": "The lid slides off. A loose hinge was knocking in the draught, and nobody has robbed this grave yet.",
+            "effects": [
+              {
+                "kind": "loot",
+                "loot": "grave-goods"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Knock back",
+        "outcomes": [
+          {
+            "weight": 2,
+            "text": "{name} knocks three times. There is a pause. Then something small is pushed out through the gap.",
+            "effects": [
+              {
+                "kind": "loot",
+                "loot": "grave-token"
+              }
+            ]
+          },
+          {
+            "weight": 1,
+            "text": "{name} knocks three times. The lid flies open.",
+            "effects": [
+              {
+                "kind": "ambush"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "coin-well",
+    "name": "Well with coins in it",
+    "prop": "coin-well",
+    "find": "event",
+    "text": "The water is dark and very still. Coins shine at the bottom, more than anybody would throw in for luck.",
+    "choices": [
+      {
+        "label": "Drink from the well",
+        "outcomes": [
+          {
+            "weight": 3,
+            "text": "The water is cold and clear. Everybody feels better for it.",
+            "effects": [
+              {
+                "kind": "heal",
+                "share": 0.3
+              }
+            ]
+          },
+          {
+            "weight": 1,
+            "text": "It tastes of old coins. {name} regrets it at once.",
+            "effects": [
+              {
+                "kind": "harm",
+                "share": 0.15
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Let the bucket down",
+        "outcomes": [
+          {
+            "weight": 2,
+            "text": "The bucket comes up heavy.",
+            "effects": [
+              {
+                "kind": "loot",
+                "loot": "well-bucket"
+              }
+            ]
+          },
+          {
+            "weight": 1,
+            "text": "The bucket comes up empty, and very clean.",
+            "effects": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "candle-shrine",
+    "name": "Small shrine",
+    "prop": "candle-shrine",
+    "find": "event",
+    "text": "A small saint, worn smooth by hands. Somebody has left a coin, a button and half a biscuit in the bowl.",
+    "choices": [
+      {
+        "label": "Leave a healing draught",
+        "needs": {
+          "supply": "healing-draught"
+        },
+        "outcomes": [
+          {
+            "weight": 1,
+            "text": "The candles burn higher. For a moment the halls lie as open as a drawing, with everything in them.",
+            "effects": [
+              {
+                "kind": "heal",
+                "share": 0.4
+              },
+              {
+                "kind": "reveal"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Rest here for a moment",
+        "outcomes": [
+          {
+            "weight": 2,
+            "text": "It is quiet here. That alone does some good.",
+            "effects": [
+              {
+                "kind": "heal",
+                "share": 0.15
+              }
+            ]
+          },
+          {
+            "weight": 1,
+            "text": "It is quiet here. Nothing happens, and that is fine too.",
+            "effects": []
+          }
+        ]
+      },
+      {
+        "label": "Empty the bowl",
+        "outcomes": [
+          {
+            "weight": 2,
+            "text": "There is more under the biscuit than one would think.",
+            "effects": [
+              {
+                "kind": "loot",
+                "loot": "shrine-bowl"
+              }
+            ]
+          },
+          {
+            "weight": 2,
+            "text": "A candle tips over, and hot wax runs down the sleeve of {name}.",
+            "effects": [
+              {
+                "kind": "harm",
+                "share": 0.1
+              },
+              {
+                "kind": "loot",
+                "loot": "shrine-bowl"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unfinished-map",
+    "name": "Unfinished map",
+    "prop": "unfinished-map",
+    "find": "event",
+    "text": "Somebody was drawing these halls and never got to the end. Walls are marked where no door is, and slabs that nobody should step on.",
+    "choices": [
+      {
+        "label": "Finish it with a survey kit",
+        "needs": {
+          "supply": "survey-kit"
+        },
+        "outcomes": [
+          {
+            "weight": 1,
+            "text": "With the missing halls drawn in, it all makes sense: every hidden way, every trap.",
+            "effects": [
+              {
+                "kind": "reveal"
+              },
+              {
+                "kind": "loot",
+                "loot": "map-scraps"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Take the paper",
+        "outcomes": [
+          {
+            "weight": 1,
+            "text": "Half a map is still good parchment.",
+            "effects": [
+              {
+                "kind": "loot",
+                "loot": "map-scraps"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trapmakers-bench",
+    "name": "Trapmaker's bench",
+    "prop": "trapmakers-bench",
+    "find": "event",
+    "text": "Wires run from this bench into holes in the wall. Each has a small label, in a very neat hand.",
+    "choices": [
+      {
+        "label": "Let the blacksmith take it apart",
+        "needs": {
+          "craft": "blacksmith"
+        },
+        "outcomes": [
+          {
+            "weight": 1,
+            "text": "{name} loosens one wire after the other. Far off in the halls, springs go slack.",
+            "effects": [
+              {
+                "kind": "disarm"
+              },
+              {
+                "kind": "loot",
+                "loot": "bench-parts"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Cut all the wires",
+        "outcomes": [
+          {
+            "weight": 2,
+            "text": "The wires snap one by one. Far off in the halls, springs go slack.",
+            "effects": [
+              {
+                "kind": "disarm"
+              }
+            ]
+          },
+          {
+            "weight": 1,
+            "text": "The last wire was not like the others. {name} pulls a needle out of a glove. The rest of the traps are done for.",
+            "effects": [
+              {
+                "kind": "harm",
+                "share": 0.2
+              },
+              {
+                "kind": "disarm"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Copy the drawing",
+        "outcomes": [
+          {
+            "weight": 1,
+            "text": "Small red crosses, and dotted lines where the walls are thin. {name} copies them all.",
+            "effects": [
+              {
+                "kind": "reveal"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "goblin-stash",
+    "name": "Goblin stash",
+    "prop": "goblin-stash",
+    "find": "event",
+    "text": "Nobody is watching this heap. A string runs from it into the dark, and somewhere a small bell hangs very still.",
+    "choices": [
+      {
+        "label": "Grab what you can",
+        "outcomes": [
+          {
+            "weight": 2,
+            "text": "The bell rings. They were not far.",
+            "effects": [
+              {
+                "kind": "loot",
+                "loot": "stash"
+              },
+              {
+                "kind": "ambush"
+              }
+            ]
+          },
+          {
+            "weight": 2,
+            "text": "The bell rings. Nobody comes. Perhaps it rings too often.",
+            "effects": [
+              {
+                "kind": "loot",
+                "loot": "stash"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Let the tailor hold the string",
+        "needs": {
+          "craft": "tailor"
+        },
+        "outcomes": [
+          {
+            "weight": 1,
+            "text": "{name} keeps the string taut with two fingers while the others help themselves. The bell never moves.",
+            "effects": [
+              {
+                "kind": "loot",
+                "loot": "stash"
+              },
+              {
+                "kind": "loot",
+                "loot": "stash"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

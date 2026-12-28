@@ -6,4 +6,5 @@ export * from "./combat/index.ts";
 export * from "./character/index.ts";
 export * from "./encounter/index.ts";
 export * from "./run/index.ts";
+export * from "./quests/index.ts";
 export * from "./town/index.ts";

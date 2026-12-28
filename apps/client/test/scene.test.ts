@@ -395,6 +395,35 @@ describe("openings of rooms", () => {
     }
     expect(gates).toBeGreaterThan(12 * 6);
   });
+
+  it("no pier and no sill gives a shut way away: they stand as if there were none", () => {
+    const content = loadContent();
+    let ways = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { map } = generateDungeon(content, "upper-warrens", createRng(seed));
+      const rooms = Object.values(map.rooms);
+      const doors = rooms.flatMap(
+        ({ behind }) => map.props.find((p) => p.id === behind?.door)?.hex ?? [],
+      );
+      const shut = new Set(doors.map(hexKey));
+      const beside = (door: Hex, { jambs, sills }: ReturnType<typeof openings>) => {
+        const at = hexToPixel(door, 1);
+        return [...jambs, ...sills]
+          .filter((s) => Math.hypot(s.x - at.x, s.z - at.y) < 1.8)
+          .map((s) => `${s.x.toFixed(2)},${s.z.toFixed(2)}`)
+          .sort();
+      };
+      const floor = new Set(map.floor);
+      const open = openings(floor, rooms);
+      const kept = openings(floor, rooms, shut);
+      const none = openings(new Set(map.floor.filter((key) => !shut.has(key))), rooms);
+      for (const door of doors) {
+        if (beside(door, open).length > beside(door, none).length) ways++;
+        expect(beside(door, kept)).toEqual(beside(door, none));
+      }
+    }
+    expect(ways).toBeGreaterThan(12);
+  });
 });
 
 describe("recesses in corridors", () => {

@@ -5,11 +5,14 @@
  */
 import {
   CharacterBuildSchema,
+  QuestLogSchema,
   indexContent,
   TownStoreSchema,
   type CharacterBuild,
   type Content,
   type ItemInstance,
+  type Quest,
+  type QuestLog,
   type TownStore,
 } from "@dungeonsurge/content";
 import {
@@ -17,12 +20,19 @@ import {
   emptyStore,
   gain,
   isTogether,
+  newQuests,
+  pinBoards,
+  questsAfter,
+  questsFor,
+  questWords,
   type RunState,
   type RunSummary,
   withoutPacked,
 } from "@dungeonsurge/core";
+import { questLine } from "./quests/lines.ts";
 import { keptBuilds } from "./run/keep.ts";
 import type { StorageLike } from "./setup/library.ts";
+import type { TownSign } from "./town/screen.ts";
 
 export interface Story {
   party: CharacterBuild[];
@@ -34,6 +44,8 @@ export interface Story {
   difficulty?: string;
   /** What the player owns in town. */
   store: TownStore;
+  /** What hangs on the guilds' boards, and what is taken. */
+  quests: QuestLog;
   /** The party has been behind the door since it leads there. */
   entered?: true;
 }
@@ -58,21 +70,34 @@ export function withCompanions(story: Story, companions: readonly string[]): Sto
 
 export const STORY_KEY = "dungeonsurge.story.v1";
 
-/** Somebody new, alone, on the day they sign up. */
-export const newStory = (content: Content, build: CharacterBuild): Story => ({
+/** Somebody new, alone, on the day they sign up. The notices on the boards are drawn from `seed`. */
+export const newStory = (content: Content, build: CharacterBuild, seed: number): Story => ({
   party: [build],
   territory: content.registration.territory,
   store: emptyStore(content),
+  quests: newQuests(content, seed, {
+    territory: content.registration.territory,
+    level: build.level,
+  }),
 });
 
 /**
- * What the sign in the city says that leads to the dungeon's door; null when nobody needs it: only
- * newcomers do, until their first run is done, and whoever has yet to see where the door leads now.
+ * Where the sign in the city leads: a newcomer to the first quest, then through the dungeon's door until
+ * the first run is done; whoever has done what a guild asked for, back to its board; and once to the door
+ * when it leads somewhere new. Null when nobody needs it.
  */
-export function signFor(content: Content, story: Story): string | null {
+export function signFor(content: Content, story: Story): TownSign | null {
+  const { boards, taken, begun } = story.quests;
+  const guildOf = (quest: Quest) => questWords(content, quest)?.guild;
+  const done = taken.find((q) => questLine(content, q, { store: story.store })?.done);
+  const handsIn = done && guildOf(done);
+  if (handsIn) return { text: "Hand in your quest", board: handsIn };
+  const first = begun ? undefined : Object.values(boards).flat()[0];
+  const asks = first && guildOf(first);
+  if (asks && !story.entered) return { text: "Quest board", board: asks };
   const there = indexContent(content).territories.get(story.territory);
-  if (there?.newcomers) return "The dungeon";
-  return story.entered ? null : (there?.name ?? null);
+  if (there?.newcomers) return { text: "The dungeon" };
+  return story.entered || !there ? null : { text: there.name };
 }
 
 /** What the people met gave is theirs again; what `before` had in its place is back in hand. */
@@ -112,18 +137,30 @@ export function storyAfter(
   const left = withoutPacked(content, before.store);
   const store =
     done || summary.outcome === "extracted" ? storeAfter(content, left, state, done) : left;
+  const territory = done && here?.next ? here.next : state.territory;
+  const quests = pinBoards(content, questsAfter(content, before.quests, state), {
+    territory,
+    level: party[0]?.level ?? 1,
+  });
   if (!done && state.meeting && isTogether(state))
     return {
       ...kept,
       party: party
         .slice(0, 1)
         .map((me) => withoutGift(content, me, state.meeting!.id, before.party[0])),
-      territory: state.territory,
+      territory,
       store,
+      quests,
       entered: true,
     };
-  if (done && here?.next) return { ...kept, party, territory: here.next, store };
-  return { ...kept, party, territory: state.territory, store, entered: true };
+  return {
+    ...kept,
+    party,
+    territory,
+    store,
+    quests,
+    ...(territory === state.territory && { entered: true }),
+  };
 }
 
 /** The store with what the run brought. A gift of people who are yet to be met again is theirs until then. */
@@ -172,6 +209,21 @@ function knownStore(content: Content, raw: unknown): TownStore {
   };
 }
 
+/** The quests of an earlier visit, without those the game no longer knows. */
+function knownQuests(content: Content, raw: unknown, territory: string, level: number): QuestLog {
+  const parsed = QuestLogSchema.safeParse(raw);
+  if (!parsed.success) return questsFor(content, FIRST_BOARDS, { territory, level });
+  const known = (all: readonly Quest[]) => all.filter((q) => questWords(content, q) !== null);
+  const { boards, taken, ...rest } = parsed.data;
+  return {
+    ...rest,
+    taken: known(taken),
+    boards: Object.fromEntries(Object.entries(boards).map(([guild, all]) => [guild, known(all)])),
+  };
+}
+/** What the boards are drawn from for a story that is older than they are. */
+const FIRST_BOARDS = 1;
+
 /**
  * The story of an earlier visit; null without one, or when it cannot be read. One from an older
  * version opens too: what the game no longer knows is left out, and a door that is gone leads to
@@ -183,16 +235,18 @@ export function loadStory(content: Content, storage: StorageLike | null): Story 
     const party = CharacterBuildSchema.array().min(1).safeParse(raw?.party);
     if (!party.success) return null;
     const there = raw?.territory ?? "";
+    const territory = indexContent(content).territories.has(there)
+      ? there
+      : content.registration.territory;
     const others = CharacterBuildSchema.array().min(1).safeParse(raw?.others);
     const difficulty = indexContent(content).difficulties.get(raw?.difficulty ?? "")?.id;
     return {
       party: party.data.map((build) => known(content, build)),
-      territory: indexContent(content).territories.has(there)
-        ? there
-        : content.registration.territory,
+      territory,
       ...(others.success && { others: others.data.map((build) => known(content, build)) }),
       ...(difficulty !== undefined && { difficulty }),
       store: knownStore(content, raw?.store),
+      quests: knownQuests(content, raw?.quests, territory, party.data[0]!.level),
       ...(raw?.entered === true && { entered: true }),
     };
   } catch {

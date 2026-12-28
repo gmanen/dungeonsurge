@@ -1345,5 +1345,178 @@
       { "monster": "goblin-doorkeeper", "position": { "q": 1, "r": 0 } },
       { "monster": "goblin-lookout", "position": { "q": 4, "r": -2 } }
     ]
+  },
+  {
+    "id": "woken-dead",
+    "name": "Woken dead",
+    "who": "the woken dead",
+    "description": "Two swords and a bow, up again before their time.",
+    "recommendedLevel": 12,
+    "arena": "crypt",
+    "arenaRadius": 5,
+    "blocked": [
+      {
+        "q": 0,
+        "r": -2
+      },
+      {
+        "q": 1,
+        "r": 2
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -4,
+        "r": 1
+      },
+      {
+        "q": -4,
+        "r": 2
+      },
+      {
+        "q": -3,
+        "r": 3
+      },
+      {
+        "q": -5,
+        "r": 3
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 1,
+          "r": -1
+        }
+      },
+      {
+        "monster": "skeleton-warrior",
+        "position": {
+          "q": 1,
+          "r": 0
+        }
+      },
+      {
+        "monster": "skeleton-archer",
+        "position": {
+          "q": 3,
+          "r": -1
+        }
+      }
+    ]
+  },
+  {
+    "id": "stash-owners",
+    "name": "Owners of the stash",
+    "who": "the owners of the stash",
+    "description": "Goblins who heard the bell, and want their things back.",
+    "recommendedLevel": 12,
+    "arena": "camp",
+    "arenaRadius": 5,
+    "blocked": [
+      {
+        "q": 0,
+        "r": -2
+      },
+      {
+        "q": 1,
+        "r": 2
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -4,
+        "r": 1
+      },
+      {
+        "q": -4,
+        "r": 2
+      },
+      {
+        "q": -3,
+        "r": 3
+      },
+      {
+        "q": -5,
+        "r": 3
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "goblin-shieldbearer",
+        "position": {
+          "q": 1,
+          "r": 0
+        }
+      },
+      {
+        "monster": "goblin-scout",
+        "position": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "monster": "goblin-scout",
+        "position": {
+          "q": 3,
+          "r": 0
+        }
+      }
+    ]
+  },
+  {
+    "id": "two-lookouts",
+    "name": "Goblin watch",
+    "who": "a goblin watch",
+    "description": "One with half a door, one with a bow, and both were asleep a moment ago.",
+    "recommendedLevel": 2,
+    "arena": "camp",
+    "arenaRadius": 5,
+    "blocked": [
+      {
+        "q": 0,
+        "r": -2
+      },
+      {
+        "q": 1,
+        "r": 2
+      }
+    ],
+    "playerStarts": [
+      {
+        "q": -4,
+        "r": 1
+      },
+      {
+        "q": -4,
+        "r": 2
+      },
+      {
+        "q": -3,
+        "r": 3
+      },
+      {
+        "q": -5,
+        "r": 3
+      }
+    ],
+    "monsters": [
+      {
+        "monster": "goblin-doorkeeper",
+        "position": {
+          "q": 1,
+          "r": 0
+        }
+      },
+      {
+        "monster": "goblin-lookout",
+        "position": {
+          "q": 3,
+          "r": -1
+        }
+      }
+    ]
   }
 ]

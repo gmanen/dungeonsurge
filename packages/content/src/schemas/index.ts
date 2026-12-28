@@ -19,6 +19,7 @@ import { JobSchema } from "./jobs.ts";
 import { LookSchema } from "./moves.ts";
 import { MeetingSchema } from "./meetings.ts";
 import { ArenaSchema, EncounterSchema, MonsterSchema } from "./monsters.ts";
+import { QuestsSchema } from "./quests.ts";
 import { ReceptionistSchema, RegistrationSchema } from "./registration.ts";
 import { RulesSchema } from "./rules.ts";
 import {
@@ -37,6 +38,7 @@ import {
   TerritorySchema,
 } from "./runs.ts";
 import { CraftSchema, GuildSchema, RecipeSchema } from "./trade.ts";
+import { EventSchema, TrapSchema } from "./secrets.ts";
 import { SoundsSchema } from "./sounds.ts";
 import { SkillSchema, StatusSchema, TerrainSchema } from "./skills.ts";
 
@@ -50,6 +52,7 @@ export * from "./gear.ts";
 export * from "./builds.ts";
 export * from "./monsters.ts";
 export * from "./rules.ts";
+export * from "./secrets.ts";
 export * from "./runs.ts";
 export * from "./trade.ts";
 export * from "./combat.ts";
@@ -57,6 +60,7 @@ export * from "./companions.ts";
 export * from "./sounds.ts";
 export * from "./registration.ts";
 export * from "./meetings.ts";
+export * from "./quests.ts";
 
 /** One key per file in `data/`. */
 export const ContentSchema = z.strictObject({
@@ -91,6 +95,8 @@ export const ContentSchema = z.strictObject({
   biomes: z.array(BiomeSchema),
   rooms: z.array(RoomTemplateSchema),
   finds: z.array(FindSchema),
+  traps: z.array(TrapSchema),
+  events: z.array(EventSchema),
   meetings: z.array(MeetingSchema),
   territories: z.array(TerritorySchema),
   difficulties: z.array(DifficultySchema).min(1),
@@ -98,6 +104,7 @@ export const ContentSchema = z.strictObject({
   sounds: SoundsSchema,
   receptionists: z.array(ReceptionistSchema).min(1),
   registration: RegistrationSchema,
+  quests: QuestsSchema,
   rules: RulesSchema,
 });
 

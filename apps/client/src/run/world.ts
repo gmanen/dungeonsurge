@@ -17,6 +17,7 @@ import {
   type UnitId,
   type Vec,
 } from "@dungeonsurge/core";
+import { DANGER } from "../fight/overlay.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
 import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
@@ -88,6 +89,8 @@ export interface WorldView {
   interact(member: number, action: string, seconds: number): void;
   /** Drinks a healing draught, and shows that it helps. */
   drink(member: number): void;
+  /** Flinches: something in the dungeon has hurt them. */
+  hurt(member: number): void;
   /** Everybody who stands throws up their arms, one a little after the other. */
   cheer(state: RunState): void;
   close(): void;
@@ -183,6 +186,18 @@ export function planPlace(content: Content, map: RunState["map"]) {
     for (const n of hexNeighbors(hex).map(hexKey))
       if (!floor.has(n) && !known.has(n)) seenWith.set(n, front);
   }
+  // Every way that is shut at first, with the passage and the room behind it.
+  const shut = Object.values(map.rooms).flatMap(({ hexes, behind }) => {
+    const at = map.props.find((p) => p.id === behind?.door)?.hex;
+    if (!behind || !at) return [];
+    const host = new Set(map.rooms[behind.from]?.hexes);
+    const within = new Set([hexKey(at), ...hexes]);
+    for (const key of within)
+      for (const n of hexNeighbors(hexFromKey(key)).map(hexKey))
+        if (drawn.has(n) && !host.has(n)) within.add(n);
+    within.delete(hexKey(at));
+    return [{ door: hexKey(at), behind: [...within] }];
+  });
   const beyond = foreground(drawn, rock);
   const all = [
     ...[...drawn, ...rock].map((key) => ({ key, hex: hexFromKey(key), left: 1 })),
@@ -214,7 +229,11 @@ export function planPlace(content: Content, map: RunState["map"]) {
       fallen: new Set(
         map.props.filter((p) => p.prop === biome.layout.collapse.prop).map((p) => hexKey(p.hex)),
       ),
-      stands: new Set(map.props.map((p) => hexKey(p.hex))),
+      shut,
+      // Nobody has walked round a trap: that would give it away.
+      stands: new Set(
+        map.props.filter((p) => !index.props.get(p.prop)?.hidden).map((p) => hexKey(p.hex)),
+      ),
       pools,
     },
     new Set(hung),
@@ -241,6 +260,7 @@ export function createWorldView(
   );
   const place = stage.buildPlace(...site);
   // Rats live where no monster does.
+  // Those who wait at an odd encounter give nothing away, not even by a room without rats.
   const homes = new Set(start.groups.flatMap((g) => g.monsters.map((m) => hexKey(m.home))));
   const rats = createRats(
     ratRuns(
@@ -327,6 +347,7 @@ export function createWorldView(
       if (last) fell.set(key, { x: last.x, y: last.y, angle: last.angle });
     }
     for (const group of state.groups) {
+      if (group.state === "hidden") continue;
       const turns = groupTurns(state, group);
       group.monsters.forEach((monster, i) => {
         const key = monsterKey(group.id, i);
@@ -365,6 +386,29 @@ export function createWorldView(
           ),
         );
       });
+    }
+  }
+
+  /**
+   * Traps that are known: a thin line around each, so that nobody walks into one by mistake. One that is about to go
+   * off warns like a monster's blow: whoever stands inside is hurt when the two lines meet.
+   */
+  function drawTraps({ state, visible }: WorldFrame): void {
+    if (state.fight) return;
+    for (const { prop, hex, goesOffAt } of state.map.props) {
+      const trap = index.traps.get(index.props.get(prop)?.trap ?? "");
+      if (!trap || !visible.has(hexKey(hex))) continue;
+      const at = hexToPixel(hex, WORLD_HEX);
+      if (goesOffAt === undefined) {
+        rings.ring(at, WORLD_HEX * 0.86, 2, { color: THEME.trap, alpha: 0.75 });
+        continue;
+      }
+      // As far as the hexes it hurts reach.
+      const reach = WORLD_HEX * Math.sqrt(3) * (trap.radius + 0.5);
+      const t = Math.max(0, Math.min(1, 1 - (goesOffAt - state.time) / trap.delay));
+      rings.disc(at, reach, { color: DANGER, alpha: 0.12 + 0.14 * t });
+      rings.ring(at, reach, 5, { color: DANGER, alpha: 0.95 });
+      rings.ring(at, reach * t, 3, { color: DANGER, alpha: 0.8 });
     }
   }
 
@@ -427,8 +471,10 @@ export function createWorldView(
       ),
       danger:
         state.fight !== null ||
-        state.groups.some((g) =>
-          g.monsters.some((m) => !m.down && m.wave === undefined && visible.has(hexKey(m.home))),
+        state.groups.some(
+          (g) =>
+            g.state !== "hidden" &&
+            g.monsters.some((m) => !m.down && m.wave === undefined && visible.has(hexKey(m.home))),
         ),
     });
   }
@@ -511,6 +557,7 @@ export function createWorldView(
       syncProps(frame.state, frame.taken);
       updateFog(frame);
       rings.clear();
+      drawTraps(frame);
       drawMonsters(frame);
       drawMet(frame);
       drawParty(frame);
@@ -550,6 +597,12 @@ export function createWorldView(
         DOWN_IT_GOES,
       );
     },
+    hurt: (member) =>
+      stage.find(memberKey(member))?.struck({
+        color: THEME.damage.physical!,
+        heavy: false,
+        own: member === 0,
+      }),
     cheer: (state) =>
       state.party.forEach((member, i) => {
         if (!member.downed) stage.find(memberKey(i))?.play("shout", CHEER + i * 0.18);

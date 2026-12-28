@@ -597,5 +597,399 @@
       { "prop": "spilled-coins", "at": { "q": 2, "r": -3 } },
       { "prop": "spilled-coins", "at": { "q": 3, "r": -3 } }
     ]
+  },
+  {
+    "id": "hidden-cache",
+    "name": "Hidden cache",
+    "find": "treasure-room",
+    "description": "Four walls that nobody was meant to find, and a chest.",
+    "floor": "cobbles",
+    "radius": {
+      "min": 3,
+      "max": 3
+    },
+    "chest": {
+      "prop": "hidden-chest",
+      "chance": 1,
+      "at": {
+        "q": 3,
+        "r": -3
+      }
+    },
+    "furniture": [
+      {
+        "prop": "candles",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "sack",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "prop": "spilled-coins",
+        "at": {
+          "q": 2,
+          "r": -2
+        }
+      },
+      {
+        "prop": "urns",
+        "at": {
+          "q": 1,
+          "r": -3
+        }
+      },
+      {
+        "prop": "left-packs",
+        "at": {
+          "q": 3,
+          "r": -1
+        }
+      }
+    ],
+    "shapes": ["small-chamber", "small-kite", "small-alcove"]
+  },
+  {
+    "id": "old-vault",
+    "name": "Old vault",
+    "find": "treasure-room",
+    "description": "The air in here is as old as the stones. Nobody has been in since the wall went up.",
+    "floor": "slabs",
+    "radius": {
+      "min": 3,
+      "max": 3
+    },
+    "chest": {
+      "prop": "vault-chest",
+      "chance": 1,
+      "at": {
+        "q": 3,
+        "r": -3
+      }
+    },
+    "furniture": [
+      {
+        "prop": "many-candles",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "statue",
+        "at": {
+          "q": 0,
+          "r": -3
+        }
+      },
+      {
+        "prop": "statue",
+        "at": {
+          "q": 3,
+          "r": 0
+        }
+      },
+      {
+        "prop": "spilled-coins",
+        "at": {
+          "q": 2,
+          "r": -2
+        }
+      },
+      {
+        "prop": "urns",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      }
+    ],
+    "shapes": ["small-chamber", "small-kite", "small-alcove"]
+  },
+  {
+    "id": "old-forge",
+    "name": "Old forge",
+    "description": "A cold forge behind an iron door. The tools hang where they were left.",
+    "floor": "cobbles",
+    "radius": {
+      "min": 3,
+      "max": 3
+    },
+    "chest": {
+      "prop": "smiths-chest",
+      "chance": 1,
+      "at": {
+        "q": 3,
+        "r": -3
+      }
+    },
+    "furniture": [
+      {
+        "prop": "weapon-rack",
+        "at": {
+          "q": 1,
+          "r": -3
+        }
+      },
+      {
+        "prop": "great-brazier",
+        "at": {
+          "q": 2,
+          "r": -1
+        }
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "prop": "crate",
+        "at": {
+          "q": 3,
+          "r": -1
+        }
+      },
+      {
+        "prop": "wood-pile",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      }
+    ],
+    "shapes": ["small-chamber", "small-kite", "small-alcove"]
+  },
+  {
+    "id": "still-room",
+    "name": "Still room",
+    "description": "Glass, copper and dust. Something in the corner is still growing.",
+    "floor": "slabs",
+    "radius": {
+      "min": 3,
+      "max": 3
+    },
+    "chest": {
+      "prop": "stillers-chest",
+      "chance": 1,
+      "at": {
+        "q": 3,
+        "r": -3
+      }
+    },
+    "furniture": [
+      {
+        "prop": "mushrooms",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "glowcaps",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "prop": "writing-desk",
+        "at": {
+          "q": 1,
+          "r": -2
+        }
+      },
+      {
+        "prop": "urns",
+        "at": {
+          "q": 3,
+          "r": -1
+        }
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 1,
+          "r": -3
+        }
+      }
+    ],
+    "shapes": ["small-chamber", "small-kite", "small-alcove"]
+  },
+  {
+    "id": "linen-store",
+    "name": "Linen store",
+    "description": "Bolts of cloth up to the ceiling, dry as the day they came.",
+    "floor": "slabs",
+    "radius": {
+      "min": 3,
+      "max": 3
+    },
+    "chest": {
+      "prop": "linen-chest",
+      "chance": 1,
+      "at": {
+        "q": 3,
+        "r": -3
+      }
+    },
+    "furniture": [
+      {
+        "prop": "drying-line",
+        "at": {
+          "q": 1,
+          "r": -3
+        }
+      },
+      {
+        "prop": "sack",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "crate-stack",
+        "at": {
+          "q": 2,
+          "r": -1
+        }
+      },
+      {
+        "prop": "crate",
+        "at": {
+          "q": 3,
+          "r": -1
+        }
+      }
+    ],
+    "shapes": ["small-chamber", "small-kite", "small-alcove"]
+  },
+  {
+    "id": "cutters-cabinet",
+    "name": "Cutter's cabinet",
+    "description": "A bench, a lamp and a hundred little drawers.",
+    "floor": "slabs",
+    "radius": {
+      "min": 3,
+      "max": 3
+    },
+    "chest": {
+      "prop": "cutters-chest",
+      "chance": 1,
+      "at": {
+        "q": 3,
+        "r": -3
+      }
+    },
+    "furniture": [
+      {
+        "prop": "writing-desk",
+        "at": {
+          "q": 1,
+          "r": -2
+        }
+      },
+      {
+        "prop": "stool",
+        "at": {
+          "q": 1,
+          "r": -1
+        }
+      },
+      {
+        "prop": "bookcase",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "prop": "urns",
+        "at": {
+          "q": 3,
+          "r": -1
+        }
+      }
+    ],
+    "shapes": ["small-chamber", "small-kite", "small-alcove"]
+  },
+  {
+    "id": "tannery-store",
+    "name": "Tanner's store",
+    "description": "Hides on hooks, straps in bundles. The smell has nearly gone.",
+    "floor": "cobbles",
+    "radius": {
+      "min": 3,
+      "max": 3
+    },
+    "chest": {
+      "prop": "tanners-chest",
+      "chance": 1,
+      "at": {
+        "q": 3,
+        "r": -3
+      }
+    },
+    "furniture": [
+      {
+        "prop": "drying-line",
+        "at": {
+          "q": 1,
+          "r": -3
+        }
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 3,
+          "r": -2
+        }
+      },
+      {
+        "prop": "barrel",
+        "at": {
+          "q": 3,
+          "r": -1
+        }
+      },
+      {
+        "prop": "candles",
+        "at": {
+          "q": 2,
+          "r": -3
+        }
+      },
+      {
+        "prop": "pallet",
+        "at": {
+          "q": 1,
+          "r": -1
+        }
+      }
+    ],
+    "shapes": ["small-chamber", "small-kite", "small-alcove"]
   }
 ]

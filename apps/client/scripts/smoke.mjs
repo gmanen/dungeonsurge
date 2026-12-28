@@ -1473,6 +1473,27 @@ async function guild(page, origin) {
   await page.keyboard.press("Escape");
   check((await page.locator(".card-view").count()) === 0, "the card is not put away");
   step("out of the guild, with the card in hand");
+  // The sign leads to the board with the first quest, and opens it.
+  await until(
+    page,
+    () => !document.querySelector('[data-town="sign"]').hidden,
+    null,
+    "no sign leads a newcomer to the first quest",
+  );
+  await page.locator('[data-town="sign"]').dispatchEvent("click");
+  await until(
+    page,
+    () => document.querySelector(".quest-board") !== null,
+    null,
+    "the quest board does not open",
+    4 * TIMEOUT,
+  );
+  await shot(page, "quest-board");
+  await page.click('[data-board="take"]');
+  check((await page.locator(".board-notice.is-taken").count()) === 1, "the quest is not taken");
+  await page.keyboard.press("Escape");
+  check((await page.locator(".quest-board").count()) === 0, "the quest board is not put away");
+  step("the first quest is taken from its board");
   // The story is there again on the next visit, and the door leads a newcomer in alone.
   await page.goto(`${origin}/?quality=3`);
   await expectTitle(page);
@@ -1501,7 +1522,45 @@ async function guild(page, origin) {
     () => JSON.parse(localStorage.getItem("dungeonsurge.story.v1")).party.length,
   );
   check(party === 1, "somebody joined the story without having been met");
+  const quests = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("dungeonsurge.story.v1")).quests.taken.length,
+  );
+  check(quests === 1, "the quest is gone after a reload");
   step("a reload leads back into the story");
+  // Past the first run the door asks who comes along. The keys that were its own are the dungeon's afterwards.
+  await page.evaluate(() => {
+    const at = "dungeonsurge.story.v1";
+    const story = JSON.parse(localStorage.getItem(at));
+    const { next } = window.__ds.content.territories.find((t) => t.id === story.territory);
+    localStorage.setItem(at, JSON.stringify({ ...story, territory: next }));
+  });
+  await page.reload();
+  await until(page, () => window.__ds?.town, null, "the story does not go on", 2 * TIMEOUT);
+  await page.locator('[data-town="dungeon"]').dispatchEvent("click");
+  await page.locator('[data-depart="go"]').dispatchEvent("click");
+  await until(page, () => window.__ds.run !== null, null, "nobody set out", 2 * TIMEOUT);
+  await uncovered(page);
+  const start = await page.evaluate(() => ({ ...window.__ds.run.state.party[0].pos }));
+  const walks = until(
+    page,
+    ({ x, y }) => {
+      const { pos } = window.__ds.run.state.party[0];
+      return Math.hypot(pos.x - x, pos.y - y) > 0.2;
+    },
+    start,
+    "the keys do not walk in a run that began at the door",
+    2 * TIMEOUT,
+  );
+  // One way or the other is free.
+  const keys = async () => {
+    for (const code of ["KeyD", "KeyA", "KeyW", "KeyS"]) {
+      await page.keyboard.down(code);
+      await page.waitForTimeout(1500);
+      await page.keyboard.up(code);
+    }
+  };
+  await Promise.all([walks, keys()]);
+  step("the door asks who comes along, and the keys walk in the dungeon behind it");
 }
 
 /** Pass 11: with fingers, on a small screen: the folded party, and the stick in the city. */

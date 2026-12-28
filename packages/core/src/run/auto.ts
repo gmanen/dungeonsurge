@@ -6,7 +6,7 @@
  * survey a room with doors it has not seen through, and leave once the boss
  * is down, nothing is left, or the time is up. Deterministic.
  */
-import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import { indexContent, type CharacterBuild, type Content, type Prop } from "@dungeonsurge/content";
 import type { Hands } from "../combat/auto.ts";
 import { worldToHex } from "../space.ts";
 import { fieldTo, isOpen, nearestOpen, type WalkGrid } from "../grid.ts";
@@ -16,9 +16,10 @@ import { createRun } from "./create.ts";
 import { isWithThem } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { memberMaxHp } from "./party.ts";
+import { canChoose, crafterOf } from "./secrets.ts";
 import { roomAt } from "./shared.ts";
 import { stepRun } from "./step.ts";
-import type { RunCommand, RunEvent, RunInput, RunMember, RunState } from "./types.ts";
+import type { PlacedProp, RunCommand, RunEvent, RunInput, RunMember, RunState } from "./types.ts";
 
 export interface PlayRunOptions {
   territory: string;
@@ -154,6 +155,24 @@ const hpShare = (content: Content, m: RunMember): number =>
 const averageHp = (content: Content, state: RunState): number =>
   state.party.reduce((sum, m) => sum + hpShare(content, m), 0) / state.party.length;
 
+/** What the party can do with a door, a trap or an odd encounter: it opens it, takes it apart, or does the first thing it can. */
+function meddling(
+  content: Content,
+  state: RunState,
+  placed: PlacedProp,
+  prop: Prop,
+): RunCommand | null {
+  const index = indexContent(content);
+  const craft = prop.door ? prop.door.craft : index.traps.get(prop.trap ?? "")?.craft;
+  if (prop.door || prop.trap) {
+    const can = craft === undefined || crafterOf(state, craft) >= 0;
+    return can && placed.goesOffAt === undefined ? { type: "useProp", prop: placed.id } : null;
+  }
+  const choices = index.events.get(prop.event ?? "")?.choices ?? [];
+  const choice = choices.findIndex((c) => canChoose(state, c));
+  return choice < 0 ? null : { type: "answer", prop: placed.id, choice };
+}
+
 /** The command the party needs now, if any: a draught, a ration, a chest or camp at hand, a survey. */
 function care(content: Content, state: RunState): RunCommand | null {
   const index = indexContent(content);
@@ -180,6 +199,8 @@ function care(content: Content, state: RunState): RunCommand | null {
     const prop = index.props.get(placed.prop);
     if (placed.used || hexDistance(placed.hex, leaderHex) > 1) continue;
     if (prop?.chest) return { type: "useProp", prop: placed.id };
+    const meddle = prop && meddling(content, state, placed, prop);
+    if (meddle) return meddle;
     if (prop?.camp && averageHp(content, state) < CAMP_BELOW) {
       return { type: "useProp", prop: placed.id };
     }
@@ -203,7 +224,7 @@ function care(content: Content, state: RunState): RunCommand | null {
 // Where to go next
 
 /**
- * The nearest of, in order: a chest seen and not opened; a camp seen and not
+ * The nearest of, in order: a chest, a door, a trap or an odd encounter it can do something with; a camp seen and not
  * used when the party is worn; a room seen and not entered; the edge of the
  * auto-map; the end of the main path while the boss stands.
  */
@@ -235,7 +256,10 @@ function pick(
   };
 
   const props = state.map.props.filter((p) => !p.used && explored.has(hexKey(p.hex)));
-  const chests = props.filter((p) => index.props.get(p.prop)?.chest);
+  const chests = props.filter((p) => {
+    const prop = index.props.get(p.prop);
+    return prop && (prop.chest || meddling(content, state, p, prop));
+  });
   const chest = nearest(chests.flatMap((p) => besides(grid, p.hex, `prop:${p.id}`)));
   if (chest) return chest;
   if (averageHp(content, state) < CAMP_BELOW) {

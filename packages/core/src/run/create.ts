@@ -30,7 +30,12 @@ export function createRun(
   },
 ): RunState {
   const rng = createRng(options.seed);
-  const { map, groups } = generateDungeon(content, options.territory, rng);
+  const { map, groups } = generateDungeon(
+    content,
+    options.territory,
+    rng,
+    options.party.flatMap((build) => build.craft ?? []),
+  );
   const fit = fitRun(content, options);
   // Its own dice: the same seed is the same dungeon at every difficulty.
   const met = fit

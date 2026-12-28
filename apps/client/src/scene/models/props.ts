@@ -36,11 +36,13 @@ import {
   turnedStone,
 } from "./craft.ts";
 import { CELLARS } from "./cellars.ts";
+import { DOORS } from "./doors.ts";
 import { FALLEN } from "./fallen.ts";
 import { RELICS } from "./relics.ts";
 import { REMAINS } from "./remains.ts";
 import { STAIRS_UP } from "./stairs.ts";
 import { STORIES } from "./stories.ts";
+import { TRAPS } from "./traps.ts";
 import {
   CLOTH,
   DARK_OAK,
@@ -172,6 +174,8 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   ...RELICS,
   ...FALLEN,
   ...CELLARS,
+  ...DOORS,
+  ...TRAPS,
   debris: {
     variants: 3,
     build(b, variant) {

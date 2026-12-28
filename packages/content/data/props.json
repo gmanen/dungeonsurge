@@ -967,5 +967,534 @@
     "interests": ["stones"],
     "glyph": "∩",
     "color": "#a07250"
+  },
+  {
+    "id": "sound-wall",
+    "name": "wall",
+    "description": "Old stone, like all the rest of it.",
+    "model": "sound-wall",
+    "blocksMove": true,
+    "blocksSight": true,
+    "hidden": {
+      "becomes": "cracked-wall",
+      "eye": "leatherworker"
+    },
+    "glyph": "#",
+    "color": "#a0958e"
+  },
+  {
+    "id": "cracked-wall",
+    "name": "cracked wall",
+    "description": "Cold air comes through the cracks. Nothing is holding these stones but habit.",
+    "model": "cracked-wall",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "secret-passage",
+    "door": {
+      "opens": "broken-through",
+      "label": "Push the stones in",
+      "line": "{name} leans on the cracked wall, and it falls in. There is a passage behind it."
+    },
+    "glyph": "%",
+    "color": "#b5a99e"
+  },
+  {
+    "id": "broken-through",
+    "name": "fallen stones",
+    "description": "What is left of a wall. The passage behind it is open.",
+    "model": "broken-through",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": ",",
+    "color": "#8a7f75"
+  },
+  {
+    "id": "iron-bound-door",
+    "name": "iron-bound door",
+    "description": "Plates as thick as a thumb, and every bolt rusted solid.",
+    "model": "iron-bound-door",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "craft-door",
+    "door": {
+      "opens": "iron-bound-door-open",
+      "craft": "blacksmith",
+      "label": "Let the blacksmith at the bolts",
+      "line": "{name} knocks the rusted bolts out one by one. The door gives."
+    },
+    "glyph": "+",
+    "color": "#7a7674"
+  },
+  {
+    "id": "iron-bound-door-open",
+    "name": "open iron-bound door",
+    "description": "It stands open.",
+    "model": "iron-bound-door-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "'",
+    "color": "#7a7674"
+  },
+  {
+    "id": "crusted-door",
+    "name": "crusted door",
+    "description": "A grey crust has grown over it, and it eats at whatever touches it.",
+    "model": "crusted-door",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "craft-door",
+    "door": {
+      "opens": "crusted-door-open",
+      "craft": "alchemist",
+      "label": "Let the alchemist dissolve the crust",
+      "line": "{name} pours something on the crust. It hisses, turns to foam and slides off the door."
+    },
+    "glyph": "+",
+    "color": "#8fa37a"
+  },
+  {
+    "id": "crusted-door-open",
+    "name": "open door",
+    "description": "It stands open.",
+    "model": "crusted-door-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "'",
+    "color": "#8fa37a"
+  },
+  {
+    "id": "knotted-curtain",
+    "name": "knotted curtain",
+    "description": "A curtain as heavy as a door, held by a hundred knots. Pull one, and the others tighten.",
+    "model": "knotted-curtain",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "craft-door",
+    "door": {
+      "opens": "knotted-curtain-open",
+      "craft": "tailor",
+      "label": "Let the tailor undo the knots",
+      "line": "{name} looks at the knots for a while, then pulls a single thread. The curtain falls open."
+    },
+    "glyph": "+",
+    "color": "#7a3b45"
+  },
+  {
+    "id": "knotted-curtain-open",
+    "name": "open curtain",
+    "description": "It stands open.",
+    "model": "knotted-curtain-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "'",
+    "color": "#7a3b45"
+  },
+  {
+    "id": "gem-lock-door",
+    "name": "door with a stone lock",
+    "description": "A ring of small stones sits where the keyhole should be. Each can be turned.",
+    "model": "gem-lock-door",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "craft-door",
+    "door": {
+      "opens": "gem-lock-door-open",
+      "craft": "jeweler",
+      "label": "Let the jeweler turn the stones",
+      "line": "{name} turns the stones until the light runs through all of them. Something clicks."
+    },
+    "glyph": "+",
+    "color": "#6d86a8"
+  },
+  {
+    "id": "gem-lock-door-open",
+    "name": "open door with a stone lock",
+    "description": "It stands open.",
+    "model": "gem-lock-door-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "'",
+    "color": "#6d86a8"
+  },
+  {
+    "id": "hide-bound-door",
+    "name": "hide-bound door",
+    "description": "Wet hide was stretched over it and left to dry. It holds like iron.",
+    "model": "hide-bound-door",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "craft-door",
+    "door": {
+      "opens": "hide-bound-door-open",
+      "craft": "leatherworker",
+      "label": "Let the leatherworker cut the hide",
+      "line": "{name} finds the seam under the hide and opens it in one long cut."
+    },
+    "glyph": "+",
+    "color": "#8a5a35"
+  },
+  {
+    "id": "hide-bound-door-open",
+    "name": "open hide-bound door",
+    "description": "It stands open.",
+    "model": "hide-bound-door-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "'",
+    "color": "#8a5a35"
+  },
+  {
+    "id": "loose-slab",
+    "name": "floor slab",
+    "description": "The seam around this slab is a little too clean.",
+    "model": "loose-slab",
+    "blocksMove": false,
+    "blocksSight": false,
+    "hidden": {
+      "becomes": "dart-plate",
+      "eye": "jeweler"
+    },
+    "glyph": ".",
+    "color": "#7d746b"
+  },
+  {
+    "id": "dart-plate",
+    "name": "dart plate",
+    "description": "A slab that gives under the foot, and a row of small holes all around it.",
+    "model": "dart-plate",
+    "blocksMove": false,
+    "blocksSight": false,
+    "find": "trap",
+    "trap": "needle-darts",
+    "glyph": "^",
+    "color": "#b8a06a"
+  },
+  {
+    "id": "spent-darts",
+    "name": "spent dart plate",
+    "description": "Needles lie all over the floor. The holes are empty.",
+    "model": "spent-darts",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "dead-dart-plate",
+    "name": "dart plate without a spring",
+    "description": "Somebody has taken its spring out. It is only a slab now.",
+    "model": "dead-dart-plate",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "worn-slab",
+    "name": "floor slab",
+    "description": "Rust has run out from under this slab.",
+    "model": "worn-slab",
+    "blocksMove": false,
+    "blocksSight": false,
+    "hidden": {
+      "becomes": "spike-plate",
+      "eye": "blacksmith"
+    },
+    "glyph": ".",
+    "color": "#7d746b"
+  },
+  {
+    "id": "spike-plate",
+    "name": "spike plate",
+    "description": "A slab full of holes, and points just below them.",
+    "model": "spike-plate",
+    "blocksMove": false,
+    "blocksSight": false,
+    "find": "trap",
+    "trap": "floor-spikes",
+    "glyph": "^",
+    "color": "#8a8d92"
+  },
+  {
+    "id": "raised-spikes",
+    "name": "raised spikes",
+    "description": "The spikes have come up and stuck there.",
+    "model": "raised-spikes",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "dead-spike-plate",
+    "name": "jammed spike plate",
+    "description": "A wedge sits between the points. They stay where they are.",
+    "model": "dead-spike-plate",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "sooty-slab",
+    "name": "floor slab",
+    "description": "There is soot in the joints of this slab.",
+    "model": "sooty-slab",
+    "blocksMove": false,
+    "blocksSight": false,
+    "hidden": {
+      "becomes": "fire-grate",
+      "eye": "alchemist"
+    },
+    "glyph": ".",
+    "color": "#7d746b"
+  },
+  {
+    "id": "fire-grate",
+    "name": "fire grate",
+    "description": "A grate in the floor that smells of oil.",
+    "model": "fire-grate",
+    "blocksMove": false,
+    "blocksSight": false,
+    "find": "trap",
+    "trap": "fire-grate",
+    "glyph": "^",
+    "color": "#c4703a"
+  },
+  {
+    "id": "burnt-grate",
+    "name": "burnt-out grate",
+    "description": "The stone around it is black and still warm.",
+    "model": "burnt-grate",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "drained-grate",
+    "name": "drained grate",
+    "description": "The oil is gone, and so is the danger.",
+    "model": "drained-grate",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "fine-thread",
+    "name": "floor slab",
+    "description": "Something catches the light down here, thin as a hair.",
+    "model": "fine-thread",
+    "blocksMove": false,
+    "blocksSight": false,
+    "hidden": {
+      "becomes": "trip-thread",
+      "eye": "tailor"
+    },
+    "glyph": ".",
+    "color": "#7d746b"
+  },
+  {
+    "id": "trip-thread",
+    "name": "trip thread",
+    "description": "A thread at ankle height. It runs up the wall to a net full of stones.",
+    "model": "trip-thread",
+    "blocksMove": false,
+    "blocksSight": false,
+    "find": "trap",
+    "trap": "falling-stones",
+    "glyph": "^",
+    "color": "#d8d0c0"
+  },
+  {
+    "id": "fallen-stones",
+    "name": "fallen stones",
+    "description": "Most of the net came down here.",
+    "model": "fallen-stones",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "cut-thread",
+    "name": "cut thread",
+    "description": "The thread lies slack. The stones stay where they are.",
+    "model": "cut-thread",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "hidden-chest",
+    "name": "hidden chest",
+    "description": "Whoever hid it here meant to come back.",
+    "model": "chest",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "hidden-cache"
+    },
+    "interests": ["shiny"],
+    "glyph": "▣",
+    "color": "#d4a017"
+  },
+  {
+    "id": "vault-chest",
+    "name": "waxed chest",
+    "description": "The wax on the lid has never been broken.",
+    "model": "chest",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "old-vault"
+    },
+    "interests": ["shiny"],
+    "glyph": "▣",
+    "color": "#d4a017"
+  },
+  {
+    "id": "smiths-chest",
+    "name": "smith's chest",
+    "description": "Heavy, and it rattles.",
+    "model": "chest",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "old-forge"
+    },
+    "interests": ["shiny"],
+    "glyph": "▣",
+    "color": "#8a8d92"
+  },
+  {
+    "id": "stillers-chest",
+    "name": "alchemist's chest",
+    "description": "It smells of rain and vinegar.",
+    "model": "chest",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "still-room"
+    },
+    "interests": ["shiny"],
+    "glyph": "▣",
+    "color": "#8fa37a"
+  },
+  {
+    "id": "linen-chest",
+    "name": "linen chest",
+    "description": "Cedar, against the moths. It has worked.",
+    "model": "chest",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "linen-store"
+    },
+    "interests": ["shiny"],
+    "glyph": "▣",
+    "color": "#b86a72"
+  },
+  {
+    "id": "cutters-chest",
+    "name": "gem cutter's chest",
+    "description": "Dozens of small drawers behind one lid.",
+    "model": "chest",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "cutters-cabinet"
+    },
+    "interests": ["shiny"],
+    "glyph": "▣",
+    "color": "#6d86a8"
+  },
+  {
+    "id": "tanners-chest",
+    "name": "tanner's chest",
+    "description": "Bound in good leather, of course.",
+    "model": "chest",
+    "blocksMove": true,
+    "blocksSight": false,
+    "chest": {
+      "loot": "tannery-store"
+    },
+    "interests": ["shiny"],
+    "glyph": "▣",
+    "color": "#8a5a35"
+  },
+  {
+    "id": "knocking-tomb",
+    "name": "knocking sarcophagus",
+    "description": "Something knocks under the lid.",
+    "model": "sarcophagus",
+    "blocksMove": true,
+    "blocksSight": false,
+    "event": "knocking-tomb",
+    "glyph": "▭",
+    "color": "#c4b8b4"
+  },
+  {
+    "id": "coin-well",
+    "name": "well with coins in it",
+    "description": "Coins shine at the bottom, a long way down.",
+    "model": "well",
+    "blocksMove": true,
+    "blocksSight": false,
+    "event": "coin-well",
+    "glyph": "◯",
+    "color": "#4a7090"
+  },
+  {
+    "id": "candle-shrine",
+    "name": "small shrine",
+    "description": "A saint without a name, and a bowl for whatever people can spare.",
+    "model": "many-candles",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 2
+    },
+    "event": "candle-shrine",
+    "glyph": "†",
+    "color": "#ffd27a"
+  },
+  {
+    "id": "unfinished-map",
+    "name": "desk with a map",
+    "description": "A map of these halls, half drawn. The ink is dry.",
+    "model": "writing-desk",
+    "blocksMove": true,
+    "blocksSight": false,
+    "light": {
+      "radius": 2
+    },
+    "event": "unfinished-map",
+    "glyph": "▬",
+    "color": "#a8693c"
+  },
+  {
+    "id": "trapmakers-bench",
+    "name": "trapmaker's bench",
+    "description": "Springs, wire, and a drawing of these halls with small red crosses.",
+    "model": "table",
+    "blocksMove": true,
+    "blocksSight": false,
+    "event": "trapmakers-bench",
+    "glyph": "▬",
+    "color": "#a8693c"
+  },
+  {
+    "id": "goblin-stash",
+    "name": "goblin stash",
+    "description": "A heap of stolen things, with a string that runs off into the dark.",
+    "model": "stolen-goods",
+    "blocksMove": true,
+    "blocksSight": false,
+    "event": "goblin-stash",
+    "glyph": "¤",
+    "color": "#c4933a"
   }
 ]
