@@ -148,6 +148,7 @@ function newBody(
     walking: { x: 0, y: 0 },
     push: null,
     move: null,
+    next: null,
     staggerUntil: 0,
     dodge: null,
     dodgeReadyAt: 0,

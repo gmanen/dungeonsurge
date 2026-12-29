@@ -2,7 +2,7 @@ import type { MoveData, Status } from "../schemas/index.ts";
 import type { CheckContext, Checker } from "./context.ts";
 
 /** Everything a move names exists, and its parts fit together. Used for skills and plain attacks. */
-export function checkMove({ err, ids }: CheckContext, where: string, move: MoveData): void {
+export function checkMove({ c, err, ids }: CheckContext, where: string, move: MoveData): void {
   const status = (what: string, id: string) => {
     if (!ids.statuses.has(id)) err(`${where}: ${what} names unknown status "${id}"`);
   };
@@ -22,6 +22,12 @@ export function checkMove({ err, ids }: CheckContext, where: string, move: MoveD
     err(`${where}: leaves unknown ground "${move.leaves.ground}"`);
   if (move.look !== undefined && !ids.looks.has(move.look))
     err(`${where}: unknown look "${move.look}" (looks.json)`);
+  for (const id of move.then ?? []) {
+    const next = c.combat.moves.find((m) => m.id === id);
+    if (!next) err(`${where}: then names unknown move "${id}" (combat.json moves)`);
+    else if (next.then) err(`${where}: "${id}" follows it, so it can't have a \`then\` of its own`);
+    else if (next.side !== move.side) err(`${where}: "${id}" follows it, but is for another side`);
+  }
   if (move.long && move.shape.type !== "spot")
     err(`${where}: a long spell falls on a spot, so its shape must be "spot"`);
   if (move.side === "allies" && !["single", "circle"].includes(move.shape.type))
@@ -44,7 +50,9 @@ export const checkCombat: Checker = (ctx) => {
   for (const m of combat.moves) {
     if (ids.skills.has(m.id)) err(`combat.moves.${m.id}: a skill has the same id`);
     checkMove(ctx, `combat.moves.${m.id}`, m);
+    for (const id of m.then ?? []) used.add(id);
   }
+  for (const s of c.skills) for (const id of s.move?.then ?? []) used.add(id);
 
   if (combat.minds.takeOn > combat.minds.leash)
     err("combat.minds: takeOn is farther than the leash, so companions would turn back at once");
@@ -55,6 +63,8 @@ export const checkCombat: Checker = (ctx) => {
       err(`combat.attackers.${who}: more blows on one character (onOne) than in all (total)`);
   if (alone.onOne > party.onOne || alone.apart < party.apart)
     err("combat.attackers: somebody alone would face more at once than a party");
+
+  checkChained(ctx);
 
   for (const w of c.weapons) for (const id of [...w.basic, w.strike]) attack(`weapons.${w.id}`, id);
   const allowed = new Set([c.rules.combat.unarmed.type, ...c.jobs.flatMap((j) => j.weapons)]);
@@ -75,6 +85,40 @@ export const checkCombat: Checker = (ctx) => {
   );
   for (const s of c.statuses) checkCallouts(ctx, s, wanted.has(s.id));
 };
+
+/** Each blow of a monster can be dodged, those that follow one another by themselves too. */
+function checkChained({ c, err }: CheckContext): void {
+  const { attackers, dashSpeed, moves, player } = c.combat;
+  const dodge = player.dodge.seconds + player.dodge.cooldown;
+  if (attackers.chained < dodge)
+    err(`combat.attackers: chained is shorter than the ${dodge} s a dodge takes to be ready again`);
+  const theirs = new Set([
+    ...c.monsters.flatMap((m) => [m.attack.move, ...m.skills]),
+    ...c.elites.flatMap((e) => e.extraSkills),
+    ...c.encounters.flatMap((e) =>
+      [e, ...(e.waves ?? [])].flatMap((w) => w.monsters.flatMap((m) => m.elite?.extraSkills ?? [])),
+    ),
+  ]);
+  const all: Array<{ id: string; move: MoveData | undefined }> = [
+    ...moves.map((m) => ({ id: m.id, move: m })),
+    ...c.skills.map((s) => ({ id: s.id, move: s.move })),
+  ];
+  for (const { id, move } of all) {
+    if (!theirs.has(id)) continue;
+    let before = move;
+    for (const next of move?.then ?? []) {
+      const after = moves.find((m) => m.id === next);
+      if (!before || !after) break;
+      const rush = before.shape.type === "dash" ? before.shape.length / dashSpeed : 0;
+      const gap = rush + before.recover + after.windup;
+      if (gap < dodge - 1e-9)
+        err(
+          `combat.moves.${next}: falls ${gap.toFixed(2)} s after the blow before it in "${id}", but a dodge takes ${dodge} s to be ready again`,
+        );
+      before = after;
+    }
+  }
+}
 
 /** Every status somebody pays off on has lines, and lines only use the target's name. */
 function checkCallouts({ err }: CheckContext, status: Status, wanted: boolean): void {

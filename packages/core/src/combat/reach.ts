@@ -38,11 +38,20 @@ export function reaches(
     case "single":
       return away <= shape.range + half;
     case "line":
-    case "dash": {
-      const end = add(from.pos, scale(fromAngle(from.angle), shape.length));
-      return offSegment(p, from.pos, end) <= shape.width / 2 + half;
-    }
+    case "dash":
+      return shotAngles(move, from.angle).some((angle) => {
+        const end = add(from.pos, scale(fromAngle(angle), shape.length));
+        return offSegment(p, from.pos, end) <= shape.width / 2 + half;
+      });
   }
+}
+
+/** Which ways a move goes from somebody who looks along `angle`: one, but for several shots at once. */
+export function shotAngles({ shape }: Pick<Move, "shape">, angle: number): number[] {
+  if (shape.type !== "line" || !shape.fan) return [angle];
+  const { shots, degrees } = shape.fan;
+  const wide = (degrees * Math.PI) / 180;
+  return Array.from({ length: shots }, (_, i) => angle + wide * (i / (shots - 1) - 0.5));
 }
 
 /** How far a move reaches from the one who does it. */

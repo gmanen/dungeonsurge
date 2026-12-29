@@ -23,7 +23,8 @@
     "sameSkill": 6,
     "angerSeconds": 4,
     "noticeCasting": 1.4,
-    "aimLock": 0.45
+    "follow": 0.3,
+    "chained": 1.1
   },
   "answers": {
     "every": 7,
@@ -610,6 +611,7 @@
         "width": 0.4
       },
       "power": 0.9,
+      "follow": 0.6,
       "windup": 1.15,
       "recover": 0.6,
       "shot": "arrow",
@@ -709,6 +711,7 @@
         "width": 0.4
       },
       "power": 0.9,
+      "follow": 0.6,
       "windup": 1.2,
       "recover": 0.6,
       "shot": "arrow",
@@ -724,6 +727,7 @@
         "width": 0.45
       },
       "power": 0.9,
+      "follow": 0.6,
       "windup": 1.2,
       "recover": 0.6,
       "shot": "magic",

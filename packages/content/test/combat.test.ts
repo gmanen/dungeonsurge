@@ -22,6 +22,17 @@ describe("how fights play, in the data", () => {
     fires((c) => (c.attackers.alone.apart = 0), "somebody alone would face more");
   });
 
+  it("a row of blows that leaves no time to dodge is refused, and one that leads nowhere", () => {
+    const cleave = (c: any) => c.moves.find((m: any) => m.id === "chief-cleave");
+    fires((c) => (cleave(c).then = ["moonwalk"]), 'then names unknown move "moonwalk"');
+    fires((c) => (cleave(c).then = ["blade-1"]), "but a dodge takes");
+    fires((c) => {
+      cleave(c).then = ["heavy-club"];
+      c.moves.find((m: any) => m.id === "heavy-club").then = ["goblin-club"];
+    }, "can't have a `then` of its own");
+    fires((c) => (c.attackers.chained = 0.5), "chained is shorter");
+  });
+
   it("every move of the game says what kind of magic or blow it is drawn as, and only known ones", () => {
     const { skills, combat } = loadContent();
     const without = [

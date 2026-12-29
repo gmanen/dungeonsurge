@@ -26,6 +26,10 @@ export const MoveShapeSchema = z.discriminatedUnion("type", [
     length: Distance,
     width: Distance,
     through: z.boolean().optional(),
+    /** Several at once, side by side: so many, `degrees` between the outermost two. */
+    fan: z
+      .strictObject({ shots: PositiveInt.min(2), degrees: z.number().positive().max(180) })
+      .optional(),
   }),
   /** One target, wherever it goes. `range` 0: the one who does it. */
   z.strictObject({ type: z.literal("single"), range: Distance }),
@@ -94,6 +98,17 @@ export const MoveSchema = z.strictObject({
   windup: Seconds,
   recover: Seconds,
   cooldown: ScaledSchema.optional(),
+  /**
+   * Plain moves (combat.json) that follow by themselves, one after the other, once this one is over:
+   * a second cut, another rush. Whoever plays by themselves aims each anew; the player's go the same way.
+   * Whatever stops one of them (a stun, a dodge, a heavy blow) ends them all.
+   */
+  then: z.array(Id).min(1).optional(),
+  /**
+   * How long a companion's or a monster's blow turns with its target, as a share of `windup`. Absent: all of it
+   * for companions, `attackers.follow` in combat.json for monsters.
+   */
+  follow: z.number().min(0).max(1).optional(),
   /** Share of the walking speed kept during the move (0: rooted). */
   walk: z.number().min(0).max(1).optional(),
   /** A small step into the blow. */

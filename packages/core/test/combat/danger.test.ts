@@ -12,6 +12,7 @@ const SHAPES: Array<Move["shape"]> = [
   { type: "arc", reach: 2.2, degrees: 120 },
   { type: "arc", reach: 1.85, degrees: 300 },
   { type: "line", length: 8, width: 0.5 },
+  { type: "line", length: 6.5, width: 0.5, fan: { shots: 3, degrees: 50 } },
   { type: "spot", range: 7, radius: 1.7 },
 ];
 
