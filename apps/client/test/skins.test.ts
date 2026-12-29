@@ -70,3 +70,15 @@ test("a heavy, strong body has broader hands, and feet about as wide as any", ()
   expect(more(palm)).toBeLessThan(1.4);
   expect(Math.abs(more(foot) - 1)).toBeLessThan(0.08);
 });
+
+test("the head sits lower on the shoulders of a measured body, which is still as tall as was said", () => {
+  for (const body of [
+    { base: "female", height: 170 },
+    { base: "male", height: 200 },
+  ]) {
+    const { shape, scale } = bodyOf(bodies, body, true)!;
+    const [down] = goingOf(shape).juts;
+    expect(down).toBeLessThan(-0.01);
+    expect(scale * (1.75 + down) * 100).toBeCloseTo(body.height, 5);
+  }
+});

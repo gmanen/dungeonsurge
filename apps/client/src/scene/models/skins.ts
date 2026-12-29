@@ -181,6 +181,12 @@ function blended(base: string, s: Settings): Outline {
 const onto = (r: number, from: number, to: number): number =>
   r < from ? (r * to) / from : to + r - from;
 
+/**
+ * On the shared body the shoulders lie lower under the chin than on a real one, which makes the neck look long: the head comes
+ * down to them, a little forward, and the slope of the shoulders rises. In metres.
+ */
+export const NECK = { down: 0.016, ahead: 0.003, slope: { female: 0.007, male: 0.009 } };
+
 export function skinGoing(base: string, settings: Settings): Going {
   const from = (ours ??= outlineOf(madeBody()));
   const to = blended(base, settings);
@@ -196,6 +202,8 @@ export function skinGoing(base: string, settings: Settings): Going {
   const hands = lerp(1, round(to.arm, 0.61) / round(from.arm, 0.61), 0.7);
   const feet = lerp(1, round(to.leg, 0.13) / round(from.leg, 0.13), 0.5);
   const shoulder = to.of[AT.shoulder]! - from.of[AT.shoulder]!;
+  const slope =
+    NECK.slope[base === "male" ? "male" : "female"] + 0.005 * clamp(settings.muscle, 0, 1);
 
   return {
     go(p, joint) {
@@ -276,9 +284,11 @@ export function skinGoing(base: string, settings: Settings): Going {
         py = lerp(py, ARM.y + ay, arm);
         pz = lerp(pz, ARM.z + az + spine, arm);
       }
+      // The muscle from the neck to the shoulder, which the shared body hardly has: cloth over it rises too.
+      if (!joint) py += slope * (1 - smooth(x, 0.045, 0.14)) * (1 - smooth(z, -0.005, 0.04)) * smooth(y, 1.3, 1.385) * (1 - smooth(y, 1.4, 1.46)); // prettier-ignore
       p.set(side * px, py, pz);
     },
-    juts: [0, 0],
+    juts: [-NECK.down, NECK.ahead],
     neck: neckOf(base, settings),
     throat: base === "male" ? 1.12 : 1,
   };

@@ -6,7 +6,7 @@
  */
 import { BODY_SETTINGS, type Body, type BodyBase, type BodySetting } from "@dungeonsurge/content";
 import { MathUtils, Vector3 } from "three";
-import { skinGoing } from "./skins.ts";
+import { NECK, skinGoing } from "./skins.ts";
 import { breastsOf } from "./breasts.ts";
 import { ARM, along, armOf, line, type Going } from "./space.ts";
 
@@ -33,7 +33,8 @@ export function bodyOf(
   const height = body.height ?? base.height.usual;
   return {
     shape: measured ? { ...shape, skin: { base: base.id, own } } : shape,
-    scale: height / USUAL,
+    // With the head lower on the shoulders the whole body is as much larger, to be as tall as was said.
+    scale: height / (USUAL - (measured ? 100 * NECK.down : 0)),
   };
 }
 
