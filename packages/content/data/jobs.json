@@ -11,7 +11,7 @@
     "requirements": {
       "level": 1
     },
-    "maxPoints": 5,
+    "maxPoints": 15,
     "weapons": ["sword", "bow", "fire-staff"],
     "signature": "None: a generalist starting job.",
     "statBonuses": []
@@ -26,12 +26,24 @@
     "tier": 1,
     "parents": ["adventurer"],
     "requirements": {
-      "level": 5,
-      "quest": "job-change-warrior"
+      "level": 10,
+      "quest": "first-job"
     },
     "maxPoints": 15,
     "weapons": ["spear"],
     "signature": "In the thick of it: heavy blows that throw enemies back, and Charge to open them.",
+    "suits": [
+      {
+        "habit": "close",
+        "worth": 1,
+        "because": "Most of your blows land at arm's length, where others would rather not stand."
+      },
+      {
+        "skill": "shoulder-barge",
+        "worth": 0.8,
+        "because": "You go through whatever stands in your way."
+      }
+    ],
     "statBonuses": [
       {
         "points": 1,
@@ -63,12 +75,24 @@
     "tier": 1,
     "parents": ["adventurer"],
     "requirements": {
-      "level": 5,
-      "quest": "job-change-acolyte"
+      "level": 10,
+      "quest": "first-job"
     },
     "maxPoints": 15,
     "weapons": ["mace"],
     "signature": "Light: heals and blessings for the party, holy strikes that slow and weaken.",
+    "suits": [
+      {
+        "habit": "help",
+        "worth": 20,
+        "because": "You mend wounds in the middle of a fight, when others only think of the next blow."
+      },
+      {
+        "skill": "first-aid",
+        "worth": 1.6,
+        "because": "You have learned to look after wounds better than most."
+      }
+    ],
     "statBonuses": [
       {
         "points": 1,
@@ -101,12 +125,19 @@
     "tier": 1,
     "parents": ["adventurer"],
     "requirements": {
-      "level": 5,
-      "quest": "job-change-mage"
+      "level": 10,
+      "quest": "first-job"
     },
     "maxPoints": 15,
     "weapons": ["ice-staff"],
     "signature": "Elemental ground: spells leave burning, frozen or charged ground.",
+    "suits": [
+      {
+        "habit": "spell",
+        "worth": 1,
+        "because": "You reach for magic before you reach for steel."
+      }
+    ],
     "statBonuses": [
       {
         "points": 1,
@@ -138,12 +169,39 @@
     "tier": 1,
     "parents": ["adventurer"],
     "requirements": {
-      "level": 5,
-      "quest": "job-change-thief"
+      "level": 10,
+      "quest": "first-job"
     },
     "maxPoints": 15,
     "weapons": ["dagger"],
     "signature": "Flanking: blows on the flank and the back deal more.",
+    "suits": [
+      {
+        "habit": "shot",
+        "worth": 0.8,
+        "because": "You strike from where nobody can strike back."
+      },
+      {
+        "habit": "behind",
+        "worth": 1,
+        "because": "Your blows come from the side they aren't looking at."
+      },
+      {
+        "habit": "dodge",
+        "worth": 4,
+        "because": "You are gone by the time a blow falls."
+      },
+      {
+        "skill": "sand-in-the-eyes",
+        "worth": 1.2,
+        "because": "You don't mind a trick when a trick will do."
+      },
+      {
+        "skill": "stone-throw",
+        "worth": 0.6,
+        "because": "You would rather hit them before they reach you."
+      }
+    ],
     "statBonuses": [
       {
         "points": 1,

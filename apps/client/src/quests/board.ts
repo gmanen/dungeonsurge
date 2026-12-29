@@ -1,6 +1,8 @@
 /** A guild's quest board, seen from near: its notices, what one has taken from it, and handing it in. */
 import {
   moneyText,
+  isJobQuest,
+  type CharacterBuild,
   type Content,
   type Quest,
   type QuestLog,
@@ -9,11 +11,14 @@ import {
 import { questWords } from "@dungeonsurge/core";
 import { h, replace, type Child } from "../dom.ts";
 import { count } from "../text.ts";
+import { jobChoice } from "./jobs.ts";
 import { howFar, questLine, type QuestLine } from "./lines.ts";
 
 export interface BoardState {
   log: QuestLog;
   store: TownStore;
+  /** The player's character. */
+  me: CharacterBuild;
 }
 
 export interface BoardOptions {
@@ -23,7 +28,8 @@ export interface BoardOptions {
   /** Each says what came of it, or why not. */
   onTake(quest: string): Said;
   onDrop(quest: string): Said;
-  onHandIn(quest: string): Said;
+  /** `job`: what they chose to become, for a quest that leads to a job. */
+  onHandIn(quest: string, job?: string): Said;
 }
 export interface Said {
   ok: boolean;
@@ -88,6 +94,25 @@ export function questBoard(options: BoardOptions): HTMLElement {
     );
   }
 
+  /** The jobs to choose from, in place of the notices. */
+  function choose(quest: Quest): void {
+    replace(said);
+    const choice = jobChoice(
+      content,
+      options.state().me,
+      quest.template,
+      (job) => act((id) => options.onHandIn(id, job), quest.id),
+      () => {
+        draw();
+        sheets.querySelector<HTMLElement>('[data-board="choose"]')?.focus();
+      },
+    );
+    replace(sheets, choice);
+    replace(others);
+    choice.querySelector<HTMLElement>("button.primary")?.focus({ preventScroll: true });
+    choice.scrollIntoView({ block: "nearest" });
+  }
+
   function draw(): void {
     const { log, store } = options.state();
     const line = (quest: Quest) => questLine(content, quest, { store });
@@ -118,9 +143,11 @@ export function questBoard(options: BoardOptions): HTMLElement {
                     sheets.querySelector<HTMLElement>('[data-board="keep"]')?.focus();
                   }),
                 line?.done &&
-                  button("hand-in", quest.id, "Hand it in", true, () =>
-                    act(options.onHandIn, quest.id),
-                  ),
+                  (isJobQuest(content, quest.template)
+                    ? button("choose", quest.id, "Choose your job", true, () => choose(quest))
+                    : button("hand-in", quest.id, "Hand it in", true, () =>
+                        act(options.onHandIn, quest.id),
+                      )),
               ],
         ),
       );

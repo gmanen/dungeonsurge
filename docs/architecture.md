@@ -616,6 +616,11 @@ on each guild's board, what is taken, and the state of the dice).
 - **`questWords`** fills in the words. A saved quest keeps ids and numbers, never sentences: edited words change at once,
   and a quest whose template is gone is dropped when the story is loaded.
 
+- **Quests that lead to a job** are those a job names in `requirements.quest`. They are never drawn: `withJobQuests` pins
+  one up as soon as `jobsFor` finds a job this character can take, and `handIn` wants the `job` that was chosen. A second
+  job needs only its quest in `quests.json`. What the guild suggests (`suggestJob`) is read from `CharacterBuild.habits`,
+  which `countHabits` (`combat/habits.ts`) counts during a run's fights and `keptBuilds` adds up after it.
+
 A new kind of goal needs an option in `QuestGoalSchema`, and a case in `targetsIn`, `countIn` and `questWords` (and
 `askedThere` in the checks). In the client, `quests/board.ts` is the board, `quests/desk.ts` what is done at it, and
 `quests/watch.ts` the lines that show during a run whenever a quest gets further. In the city a thing whose `opens`
