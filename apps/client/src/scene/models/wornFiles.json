@@ -93,5 +93,21 @@
     "tumbled-0",
     "tumbled-1",
     "well"
+  ],
+  "worn-secrets": [
+    "beast-door",
+    "beast-hound",
+    "beast-hound-awake",
+    "beast-raven",
+    "beast-raven-awake",
+    "beast-snake",
+    "beast-snake-awake",
+    "beast-tortoise",
+    "beast-tortoise-awake",
+    "boarded-way",
+    "boarded-way-broken",
+    "fire-bowl-chain",
+    "fire-bowl-chain-lit",
+    "turning-wall"
   ]
 }

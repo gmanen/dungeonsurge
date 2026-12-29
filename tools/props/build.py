@@ -1996,8 +1996,9 @@ def main():
     import cellars
     import fallen
     import remade
+    import hidden
 
-    props = {**PROPS, **fallen.PROPS, **cellars.PROPS, **remade.PROPS}
+    props = {**PROPS, **fallen.PROPS, **cellars.PROPS, **remade.PROPS, **hidden.PROPS}
     for name in asked or props:
         began = time.time()
         pieces = props[name]()
