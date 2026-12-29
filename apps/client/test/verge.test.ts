@@ -77,7 +77,24 @@ describe("the line along the floor's edge", () => {
     const side = sidesOf(open, new Set([thing])).find((s) => s.thing)!;
     const visible = new Set([side.floor]);
     expect(plainness(side, { explored: visible, visible })).toBe(0);
-    expect(plainness(side, { explored: new Set([thing]), visible })).toBe(LOOK.visible);
+    expect(plainness(side, { explored: new Set([thing]), visible })).toBe(LOOK.thing);
+  });
+
+  it("is fainter round what stands in a room than along its walls", () => {
+    const thing = hexKey({ q: 0, r: 0 });
+    const open = disc(2);
+    open.delete(thing);
+    const all = new Set([...open, thing]);
+    const at = (is: boolean) =>
+      plainness(
+        sidesOf(open, new Set([thing])).find((s) => s.thing === is)!,
+        {
+          explored: all,
+          visible: all,
+        },
+      );
+    expect(at(true)).toBeGreaterThan(0);
+    expect(at(true)).toBeLessThan(at(false));
   });
 
   it("comes up on the screen where it is known, and nowhere else", () => {
@@ -93,7 +110,7 @@ describe("the line along the floor's edge", () => {
     const one = new Set([hexKey({ q: 1, r: 0 })]);
     verge.setKnown({ explored: one, visible: one });
     verge.update(5);
-    expect(Math.max(...alphas())).toBeGreaterThan(0.5);
+    expect(Math.max(...alphas())).toBeGreaterThan(0.2);
     expect(alphas().filter((a) => a > 0).length).toBeLessThan(alphas().length / 2);
     // Something in the dungeon changes, a chest or a door: the line stays as it was.
     verge.update(5); // At rest.

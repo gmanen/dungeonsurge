@@ -80,20 +80,24 @@ export interface Known {
   visible: ReadonlySet<HexKey>;
 }
 
-/** How plain a side is drawn, from 0 to 1. */
-export const LOOK = { visible: 1, remembered: 0.4 };
+/**
+ * How plain a side is drawn, from 0 to 1; round a thing that much less, which anybody sees standing there, and which
+ * must not look like the ring under somebody in a fight.
+ */
+export const LOOK = { visible: 1, remembered: 0.5, thing: 0.55 };
 
 export function plainness(side: Side, { explored, visible }: Known): number {
   const { floor, beyond, thing } = side;
   if (thing && !explored.has(beyond) && !visible.has(beyond)) return 0;
-  return visible.has(floor) ? LOOK.visible : explored.has(floor) ? LOOK.remembered : 0;
+  const plain = visible.has(floor) ? LOOK.visible : explored.has(floor) ? LOOK.remembered : 0;
+  return thing ? plain * LOOK.thing : plain;
 }
 
 /** Across the line, from the wall into the room (scene units): the line itself, and light that fades into the floor. */
 const ACROSS_IT = [
-  { at: 0.05, alpha: 0.62 },
-  { at: 0.095, alpha: 0.62 },
-  { at: 0.1, alpha: 0.17 },
+  { at: 0.05, alpha: 0.34 },
+  { at: 0.095, alpha: 0.34 },
+  { at: 0.1, alpha: 0.08 },
   { at: 0.42, alpha: 0 },
 ];
 /**
