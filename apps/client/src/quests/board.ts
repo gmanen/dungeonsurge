@@ -50,6 +50,7 @@ export function questBoard(options: BoardOptions): HTMLElement {
   const sheets = h("div", { class: "board-sheets" });
   const others = h("div", { class: "board-others" });
   const purse = h("span", { class: "board-purse" });
+  const top = h("header", null, h("h2", null, guild?.name ?? "Quest board"), purse);
   /** The quest that is asked about once more before it is given up. */
   let sure: string | null = null;
 
@@ -72,6 +73,8 @@ export function questBoard(options: BoardOptions): HTMLElement {
     draw();
     // The button is gone with its notice: the keyboard goes on from the next one.
     sheets.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    // What came of it stands at the top, out of sight if they had scrolled down.
+    top.scrollIntoView({ block: "nearest" });
   }
 
   function notice(quest: Quest, line: QuestLine | null, ...foot: Child[]): HTMLElement | null {
@@ -201,7 +204,7 @@ export function questBoard(options: BoardOptions): HTMLElement {
   return h(
     "section",
     { class: "quest-board", attrs: { "data-guild": options.guild, "aria-label": "Quest board" } },
-    h("header", null, h("h2", null, guild?.name ?? "Quest board"), purse),
+    top,
     said,
     sheets,
     others,
