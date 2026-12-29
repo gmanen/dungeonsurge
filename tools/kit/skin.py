@@ -142,6 +142,10 @@ def ringed(tables, name, rows, at, angle):
     return (q(i0, a0) * (1 - g) + q(i0, a0 + 1) * g) * (1 - f) + (q(i0 + 1, a0) * (1 - g) + q(i0 + 1, a0 + 1) * g) * f
 
 
+# From where to where each toe is, from the big one outwards, and how long its nail is.
+TOES = ((0.0755, 0.0985, 0.0150), (0.1010, 0.1150, 0.0110), (0.1170, 0.1290, 0.0100), (0.1300, 0.1420, 0.0090), (0.1430, 0.1560, 0.0085))
+
+
 def raised(p, w, faces):
     """In front the net ends below the chin: from there the neck goes on up, into the head, or one would see into it."""
     from collections import Counter
@@ -251,6 +255,11 @@ def main():
         tip = K.WRIST[0] + K.PALM + long
         on = w[:, names.index(f"left{name}Distal")] > 0.6
         nail = np.maximum(nail, on * smooth(tip - 0.0125, tip - 0.0105, q[:, 0]) * smooth(0.55, 0.75, n[:, 1]))
+    for lo, hi, long in TOES:
+        on = (q[:, 0] > lo) & (q[:, 0] < hi) & (q[:, 1] < 0.05) & (q[:, 2] > 0.09)
+        tip = q[on, 2].max()
+        side = smooth(0.0, 0.0018, np.minimum(q[:, 0] - lo, hi - q[:, 0]))
+        nail = np.maximum(nail, on * side * smooth(tip - long, tip - long + 0.002, q[:, 2]) * smooth(0.45, 0.65, n[:, 1]))
     np.savez_compressed(OUT, points=q.astype("f4"), faces=faces.astype("u2"), weights=np.round(w * 255).astype("u1"), names=names, nail=nail.astype("f4"))
     print(len(q), "points", len(faces), "triangles, of the left half;", names)
     for lo, hi in ((0.6, 1),):
