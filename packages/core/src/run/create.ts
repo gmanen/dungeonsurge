@@ -11,8 +11,9 @@ import { walkGrid } from "./paths.ts";
 import { newMember } from "./party.ts";
 import { draft, type Ctx } from "./shared.ts";
 import { crowd, fitRun } from "./scale.ts";
+import { hiddenIn } from "./secrets.ts";
 import { updateSight } from "./sight.ts";
-import type { DungeonMap, MonsterGroup, RunScale, RunState } from "./types.ts";
+import type { DungeonMap, MonsterGroup, RunPuzzle, RunScale, RunState } from "./types.ts";
 
 /** Keeps the dice for how many monsters there are apart from those of the dungeon. */
 const CROWD_DICE = 7919;
@@ -30,7 +31,7 @@ export function createRun(
   },
 ): RunState {
   const rng = createRng(options.seed);
-  const { map, groups } = generateDungeon(
+  const { map, groups, puzzles } = generateDungeon(
     content,
     options.territory,
     rng,
@@ -41,7 +42,14 @@ export function createRun(
   const met = fit
     ? crowd(content, map, groups, fit.monsters, createRng(options.seed + CROWD_DICE))
     : groups;
-  return startRun(content, { ...options, map, groups: met, rng, scale: fit?.scale ?? null });
+  return startRun(content, {
+    ...options,
+    map,
+    groups: met,
+    puzzles,
+    rng,
+    scale: fit?.scale ?? null,
+  });
 }
 
 /**
@@ -58,6 +66,7 @@ export function startRun(
     seed: number;
     map: DungeonMap;
     groups: MonsterGroup[];
+    puzzles?: RunPuzzle[];
     rng?: Rng;
     scale?: RunScale | null;
     supplies?: Readonly<Record<string, number>>;
@@ -111,6 +120,10 @@ export function startRun(
     ),
     touched: {},
     finds: [],
+    puzzles: options.puzzles ?? [],
+    clouds: [],
+    searchUntil: null,
+    hidden: hiddenIn(content, map),
     complete: false,
     outcome: null,
   };

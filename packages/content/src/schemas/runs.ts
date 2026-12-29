@@ -173,6 +173,8 @@ export const PropSchema = z.strictObject({
   door: DoorSchema.optional(),
   /** The trap it is, for all to see (traps.json). */
   trap: Id.optional(),
+  /** The puzzle it is a part of, as its door, a piece or a clue (puzzles.json). */
+  puzzle: Id.optional(),
   /** The odd encounter it is about (events.json). */
   event: Id.optional(),
   /** What whoever sees it for the first time has found (finds.json). */
@@ -191,9 +193,14 @@ export const PropSchema = z.strictObject({
  * the dungeon. Anything else is there to be seen, and only companions toy with it (`interests`, `warm`). What a prop
  * does is what marks it: whoever gives props something new to do adds the field to the schema and its name here.
  */
-export const GAMEPLAY = ["chest", "camp", "door", "trap", "event"] as const satisfies ReadonlyArray<
-  keyof z.infer<typeof PropSchema>
->;
+export const GAMEPLAY = [
+  "chest",
+  "camp",
+  "door",
+  "trap",
+  "event",
+  "puzzle",
+] as const satisfies ReadonlyArray<keyof z.infer<typeof PropSchema>>;
 
 /** Whether the player may use such a prop in the dungeon. */
 export const isGameplay = (prop: Partial<z.infer<typeof PropSchema>>): boolean =>

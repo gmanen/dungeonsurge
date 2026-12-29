@@ -122,15 +122,8 @@ export const RunRulesSchema = z.strictObject({
     interactSeconds: z.number().positive(),
     /** Another companion this close (hexes) makes a companion at a prop say something aloud. */
     chatRange: PositiveInt,
-    /**
-     * Noticing what is hidden (props.json `hidden`): each member with it in sight this close has this chance a second.
-     * `eye`: the same for a companion of the craft that has an eye for it.
-     */
-    notice: z.strictObject({
-      radius: PositiveInt,
-      chance: z.number().min(0).max(1),
-      eye: z.strictObject({ radius: PositiveInt, chance: z.number().min(0).max(1) }),
-    }),
+    /** The player searches the spot: standing still so many seconds finds everything hidden this close, in hexes. */
+    search: z.strictObject({ seconds: z.number().positive(), radius: PositiveInt }),
     /** Dungeon minutes per second of exploring (the run clock, D3). */
     minutesPerSecond: z.number().nonnegative(),
   }),

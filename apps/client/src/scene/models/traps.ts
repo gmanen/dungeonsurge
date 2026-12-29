@@ -2,7 +2,7 @@
  * Traps, all of them in the floor: as nobody sees them, noticed, gone off, and taken apart. Before they are noticed
  * only a small thing is out of place, for those who look closely.
  */
-import { ball, box, cone, put, scatter, tube, type Triple } from "../shapes.ts";
+import { ball, box, cone, put, ring, scatter, tube, type Triple } from "../shapes.ts";
 import { rope } from "./craft.ts";
 import { GRATE_MODEL, LIT_GRATE_MODEL } from "./grate.ts";
 import {
@@ -88,6 +88,31 @@ const soot = (b: SceneryBuilder, size: number): void => {
   stain(b, [0, 0.005, 0], [size, 0, 0], [0, 0, size * 0.85], "#1c1614");
   stain(b, [0.1, 0.007, -0.05], [size * 0.6, 0, 0.1], [-0.1, 0, size * 0.6], "#120e0d");
 };
+
+/** The slit a blade comes out of, in an iron frame. */
+function slit(b: SceneryBuilder): void {
+  b.add("plain", box(0.07, 0.006, 1.6), HOLE, { at: [0, 0.022, 0] });
+  for (const x of [-0.085, 0.085])
+    b.add("iron", box(0.075, 0.03, 1.66), IRON, { at: [x, 0.015, 0] });
+  for (const x of [-0.085, 0.085])
+    for (const z of [-0.7, -0.25, 0.25, 0.7])
+      b.add("iron", ball(0.02, 7), LIGHT_IRON, { at: [x, 0.032, z] });
+}
+
+/** The pipes under the edge of a slab. */
+const pipes = [-0.42, -0.14, 0.14, 0.42].flatMap((k) => [
+  [k, SLAB + 0.05] as const,
+  [k, -SLAB - 0.05] as const,
+]);
+function vent(b: SceneryBuilder, color: string): void {
+  seam(b, 0.05, HOLE);
+  slab(b, color, [0, 0.045, 0]);
+  for (const [x, z] of pipes) {
+    b.add("iron", tube(0.055, 0.06, 0.1, 12), "#6f7f56", { at: [x, 0.05, z] });
+    hole(b, x, z, 0.038, 0.102);
+  }
+  stain(b, [0.1, 0.086, 0.2], [0.34, 0, 0], [0, 0, 0.2], "#6b7a48");
+}
 
 export const TRAPS: Readonly<Record<string, PropModel>> = {
   // --- needles, for a jeweler's eye ---
@@ -181,6 +206,46 @@ export const TRAPS: Readonly<Record<string, PropModel>> = {
       at: [0.72, 0.1, 0.34],
     });
     b.add("wood", tube(0.03, 0.035, 0.08, 8), DARK_OAK, { at: [0.72, 0.22, 0.34] });
+  }),
+  // --- a blade in a slit, for a blacksmith's; it lies along z, the way it runs ---
+  "scored-slab": flat((b) => {
+    b.add("plain", box(0.012, 0.004, 1.5), "#2f2623", { at: [0, 0.012, 0] });
+  }),
+  "blade-slit": flat((b) => slit(b)),
+  "stuck-blade": flat((b) => {
+    slit(b);
+    b.add("iron", put(tube(0.42, 0.42, 0.03, 26), { turn: [0, 0, Math.PI / 2] }), "#b9bcc4", {
+      at: [0, 0.12, -0.42],
+    });
+    b.add("iron", put(ring(0.42, 0.018, 26), { turn: [0, Math.PI / 2, 0] }), "#e4e6ea", {
+      at: [0, 0.12, -0.42],
+    });
+  }),
+  "dead-blade-slit": flat((b) => {
+    slit(b);
+    b.add("wood", box(0.3, 0.08, 0.14), "#b5834f", { at: [0.02, 0.05, 0.4], turn: [0, 0.3, 0] });
+  }),
+  // --- gas, for an alchemist's ---
+  "stained-slab": flat((b) => {
+    seam(b, 0.01);
+    stain(b, [0.44, 0.008, -0.42], [0.2, 0, 0.04], [-0.03, 0, 0.13], "#5f6b45");
+  }),
+  "gas-vent": flat((b) => vent(b, STONE)),
+  "spent-gas-vent": flat((b) => {
+    vent(b, DARK_STONE);
+    stain(b, [0, 0.062, 0], [1.1, 0, 0], [0, 0, 0.95], "#6b7a48");
+  }),
+  "dead-gas-vent": flat((b) => {
+    vent(b, DARK_STONE);
+    for (const [i, [x, z]] of pipes.entries())
+      b.add(
+        i % 2 ? "plain" : "cloth",
+        put(ball(0.075, 9), { scale: [1, 0.7, 1] }),
+        i % 2 ? "#d8cca6" : "#9a7a5c",
+        {
+          at: [x, 0.13, z],
+        },
+      );
   }),
   // --- a thread and falling stones, for a tailor's ---
   "fine-thread": flat((b) => {

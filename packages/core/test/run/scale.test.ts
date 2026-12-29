@@ -73,7 +73,8 @@ describe("a run fits whoever goes in", () => {
   it("the same seed is the same dungeon at every difficulty", () => {
     const [a, b] = [run(3, easiest, 7), run(0, hardest, 7)];
     expect(a.map.floor).toEqual(b.map.floor);
-    expect(a.map.props).toEqual(b.map.props);
+    // Who comes along only changes which doors for a craft there are.
+    expect(a.map.props).toEqual(run(3, hardest, 7).map.props);
     expect(run(3, hardest, 7)).toEqual(run(3, hardest, 7));
   });
 

@@ -20,7 +20,8 @@ import { addCounts, salvageOf } from "./loot.ts";
 import { isWithThem, welcome } from "./meeting.ts";
 import { memberMaxHp, shareOf } from "./party.ts";
 import { inReach } from "./reach.ts";
-import { answer as answerEvent, disarm, open, searchRoom } from "./secrets.ts";
+import { touch, turnDial } from "./puzzles.ts";
+import { answer as answerEvent, beginSearch, disarm, open, searchRoom } from "./secrets.ts";
 import {
   addExplored,
   addMinutes,
@@ -65,6 +66,10 @@ function dispatch(ctx: Ctx, command: RunCommand): string | null {
       return useProp(ctx, command);
     case "answer":
       return answer(ctx, command);
+    case "turnDial":
+      return turn(ctx, command);
+    case "search":
+      return inFight(ctx, "search") ?? beginSearch(ctx);
     case "useSupply":
       return useSupply(ctx, command);
     case "equip":
@@ -117,6 +122,7 @@ const useProp: Handler<"useProp"> = (ctx, command) => {
     giveLoot(ctx, prop.chest.loot, "chest");
     return null;
   }
+  if (prop.puzzle) return touch(ctx, placed, prop);
   if (prop.door) return open(ctx, placed, prop.door);
   const trap = indexContent(ctx.content).traps.get(prop.trap ?? "");
   if (trap) return disarm(ctx, placed, trap);
@@ -132,6 +138,15 @@ const useProp: Handler<"useProp"> = (ctx, command) => {
   ctx.events.push({ type: "propUsed", prop: placed.id });
   rest(ctx, share);
   return null;
+};
+
+const turn: Handler<"turnDial"> = (ctx, command) => {
+  const refused = inFight(ctx, "do that");
+  if (refused) return refused;
+  const placed = ctx.s.map.props.find((p) => p.id === command.prop);
+  if (!placed) return "There is no such thing here.";
+  if (!inReach(ctx.s, placed)) return `Walk up to ${propName(ctx.content, placed)} first.`;
+  return turnDial(ctx, placed, command.dial);
 };
 
 const answer: Handler<"answer"> = (ctx, command) => {

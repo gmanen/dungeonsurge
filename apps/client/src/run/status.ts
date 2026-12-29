@@ -7,9 +7,13 @@
 import { indexContent, isGameplay, type Content } from "@dungeonsurge/content";
 import {
   crafterOf,
+  dialsOf,
   hexDistance,
   hexKey,
+  isSpent,
   memberMaxHp,
+  puzzleOf,
+  riddle,
   worldToHex,
   type Hex,
   type HexKey,
@@ -19,6 +23,7 @@ import {
   type RunState,
   type UnitId,
 } from "@dungeonsurge/core";
+import type { Page } from "./choice.ts";
 import { roomAt, roomName } from "./log.ts";
 
 /** "18 / 30 HP", "Down · 0 / 30 HP". */
@@ -51,7 +56,7 @@ export function packLocked(state: RunState): string | null {
   return null;
 }
 
-/** What a prop is used with: a command for the rules, or first a look at the choices of an odd encounter. */
+/** What a prop is used with: a command for the rules, or first a look at what there is to read and choose. */
 export type PropUse = RunCommand | { type: "consider"; prop: string };
 
 /** A prop next to the leader that can be used: a chest to open, a camp to rest at. */
@@ -73,7 +78,8 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
   const leader = state.party[0];
   if (!leader || state.fight !== null || state.outcome !== null) return [];
   const at = worldToHex(leader.pos);
-  const props = indexContent(content).props;
+  const known = indexContent(content);
+  const { props } = known;
   const hurt = state.party.some((m) => !m.downed && m.hp < memberMaxHp(content, m.build));
   return state.map.props
     .filter((placed) => !placed.used && hexDistance(placed.hex, at) <= 1)
@@ -102,7 +108,19 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
           },
         ];
       }
+      const considerIt = {
+        prop: placed.id,
+        command: { type: "consider", prop: placed.id },
+      } as const;
       const useIt = { prop: placed.id, command: { type: "useProp", prop: placed.id } } as const;
+      const puzzle = known.puzzles.get(prop.puzzle ?? "");
+      if (puzzle && prop.door)
+        return [{ ...considerIt, label: prop.door.label, title: prop.description }];
+      if (puzzle) {
+        if (isSpent(content, state, placed.id)) return [];
+        const label = puzzle.rule.label.replaceAll("{piece}", prop.name);
+        return [{ ...useIt, label, title: prop.description }];
+      }
       if (prop.door) {
         const { craft, label } = prop.door;
         const opens = craft === undefined || crafterOf(state, craft) >= 0;
@@ -114,14 +132,7 @@ export function propOffers(content: Content, state: RunState): PropOffer[] {
       if (prop.trap && placed.goesOffAt === undefined && canDisarm(content, state, prop.trap))
         return [{ ...useIt, label: `Take the ${prop.name} apart`, title: prop.description }];
       if (prop.event)
-        return [
-          {
-            prop: placed.id,
-            label: `Look at the ${prop.name}`,
-            title: prop.description,
-            command: { type: "consider", prop: placed.id },
-          },
-        ];
+        return [{ ...considerIt, label: `Look at the ${prop.name}`, title: prop.description }];
       return [];
     });
 }
@@ -140,7 +151,9 @@ export function tapped(
   // Without somebody for it, a trap is only ground to keep off.
   if (prop.trap && (placed.goesOffAt !== undefined || !canDisarm(content, state, prop.trap)))
     return null;
-  if (prop.event) return { command: { type: "consider", prop: placed.id } };
+  if (prop.puzzle && !prop.door && isSpent(content, state, placed.id)) return null;
+  if (prop.event || (prop.puzzle && prop.door))
+    return { command: { type: "consider", prop: placed.id } };
   return { command: prop.camp ? null : { type: "useProp", prop: placed.id } };
 }
 
@@ -174,4 +187,21 @@ export function hiddenUnits(
       return visible.has(key) || (down && explored.has(key)) ? [] : [id];
     }),
   );
+}
+
+/** The door of a puzzle as the player reads it: what is to be done, and its dials, if it has any. */
+export function puzzlePage(content: Content, state: RunState, door: string): Page | null {
+  const run = puzzleOf(state, door);
+  const puzzle = indexContent(content).puzzles.get(run?.puzzle ?? "");
+  if (!run || !puzzle || run.solved) return null;
+  const dials = dialsOf(content, state, run);
+  if (dials.length === 0) return { name: puzzle.name, text: riddle(content, state, run) };
+  return {
+    name: puzzle.name,
+    text: riddle(content, state, run),
+    answers: dials.map(
+      ({ which, sign, carved }) =>
+        `Turn the ${which} dial: ${sign}${carved === null ? "" : ` (carved: ${carved})`}`,
+    ),
+  };
 }

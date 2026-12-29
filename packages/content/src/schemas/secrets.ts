@@ -7,12 +7,34 @@
 import { z } from "zod";
 import { Id, NonNegInt, PositiveInt } from "./common.ts";
 
+/** Somebody with it in sight this close, in hexes, has this chance every second. */
+const NoticeSchema = z.strictObject({
+  radius: PositiveInt,
+  chance: z.number().positive().max(1),
+});
+
+/** How well something is hidden. Searching beside it (rules.json `explore.search`), and a survey, always find it. */
+export const HidingSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  /** Anybody may notice it by themselves. Without: nobody does. */
+  notice: NoticeSchema.optional(),
+  /** A companion of the craft with an eye for it may. */
+  eye: NoticeSchema.optional(),
+  /** Somebody may feel, once, that something is odd here (`hunch` of the prop), but not where: time to search. */
+  hunch: NoticeSchema.optional(),
+});
+
 /** Something nobody takes for what it is until a member of the party notices it. */
 export const HiddenSchema = z.strictObject({
   /** The prop it turns out to be (props.json). */
   becomes: Id,
-  /** The craft with an eye for it (crafts.json): such a companion notices it from farther off, and sooner. */
+  /** How well it is hidden (hiding.json). */
+  level: Id,
+  /** The craft with an eye for it (crafts.json). */
   eye: Id.optional(),
+  /** The clue: what {name} feels near it. It must not say where it is. */
+  hunch: z.string().min(1).optional(),
 });
 
 /** A way that is shut until somebody opens it, standing next to it. */
@@ -37,6 +59,21 @@ export const TrapSchema = z.strictObject({
   delay: z.number().positive(),
   /** Whoever is this close by then is hurt, in hexes. */
   radius: PositiveInt,
+  /**
+   * It strikes along a straight row of hexes instead, this far both ways or up to the next wall: one gets away
+   * sideways. `radius` counts for nothing then.
+   */
+  line: PositiveInt.optional(),
+  /** What it leaves in the air: a cloud that hurts whoever is in it, again and again. */
+  cloud: z
+    .strictObject({
+      radius: PositiveInt,
+      seconds: z.number().positive(),
+      /** Seconds between two times it hurts, and the share of full health it costs each time. */
+      every: z.number().positive(),
+      harm: z.number().positive().max(1),
+    })
+    .optional(),
   /** The share of their full health it costs. A trap wears people down, but never fells anybody. */
   harm: z.number().positive().max(1),
   /** The craft that can take it apart (crafts.json). */
@@ -96,6 +133,55 @@ export const EventSchema = z.strictObject({
 });
 
 const Count = z.strictObject({ min: NonNegInt, max: NonNegInt });
+
+/** A piece of a puzzle: the prop as it stands there, and as it is once touched (props.json, both with `puzzle`). */
+const PieceSchema = z.strictObject({ prop: Id, lit: Id });
+
+/** What there is to do. Which pieces a run holds, and the answer, are drawn for every run. */
+const RuleSchema = z.discriminatedUnion("kind", [
+  /** Things in the same room that have to be touched in the right order. {order} in the puzzle's `text`: their hints, in that order. */
+  z.strictObject({
+    kind: z.literal("order"),
+    pieces: z.array(PieceSchema.extend({ hint: z.string().min(1) })).min(2),
+    /** How many of them stand there. */
+    count: Count,
+    /** What the player is offered at a piece; {piece} is its name. */
+    label: z.string().min(1),
+    /** What the player reads after a right one, and after a wrong one, when all begins anew. */
+    lines: z.strictObject({ right: z.string().min(1), wrong: z.string().min(1) }),
+  }),
+  /** Fires in a row in the same room: touching one turns it, and those next to it in the row. All must burn. */
+  z.strictObject({
+    kind: z.literal("lights"),
+    piece: PieceSchema,
+    count: Count,
+    label: z.string().min(1),
+    lines: z.strictObject({ touched: z.string().min(1) }),
+  }),
+  /** Dials in the door itself, each set to one of the signs. The right ones are carved in rooms near by. */
+  z.strictObject({
+    kind: z.literal("dials"),
+    signs: z.array(z.string().min(1)).min(2),
+    dials: z.number().int().min(1).max(4),
+    /** The prop that gives one of them away (props.json, with `puzzle`). */
+    clue: Id,
+    label: z.string().min(1),
+    /** What the player reads there: {which} is "first", {sign} the sign. */
+    lines: z.strictObject({ clue: z.string().min(1) }),
+  }),
+]);
+
+/** A door that opens once a puzzle is solved. */
+export const PuzzleSchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  /** The door it opens (props.json, with `door` and `puzzle`). */
+  door: Id,
+  /** What the player reads at the door: what there is to do, fairly said. */
+  text: z.string().min(1),
+  rule: RuleSchema,
+});
+
 const Weight = z.number().positive();
 
 /** What a run in a territory may hold besides its rooms. How many of each, and which, by weight. */
@@ -103,8 +189,8 @@ export const SecretsSchema = z.strictObject({
   /** Rooms behind a way that has to be noticed first. */
   hidden: z.strictObject({
     count: Count,
-    /** The prop in the wall (props.json, with `hidden`). */
-    door: Id,
+    /** The props in the wall (props.json, with `hidden`), some easier to find than others. */
+    doors: z.array(z.strictObject({ door: Id, weight: Weight })).min(1),
     rooms: z.array(z.strictObject({ room: Id, weight: Weight })).min(1),
   }),
   /** Rooms behind a door for one craft. */
@@ -113,6 +199,12 @@ export const SecretsSchema = z.strictObject({
     /** How often such a room is one that somebody of the party can open. */
     fitting: z.number().min(0).max(1),
     rooms: z.array(z.strictObject({ room: Id, door: Id, weight: Weight })).min(1),
+  }),
+  /** Rooms behind a door with a puzzle to it. */
+  puzzles: z.strictObject({
+    count: Count,
+    kinds: z.array(z.strictObject({ puzzle: Id, weight: Weight })).min(1),
+    rooms: z.array(z.strictObject({ room: Id, weight: Weight })).min(1),
   }),
   traps: z.strictObject({
     count: Count,
@@ -133,6 +225,9 @@ export const SecretsSchema = z.strictObject({
   }),
 });
 
+export type Hiding = z.infer<typeof HidingSchema>;
+export type Puzzle = z.infer<typeof PuzzleSchema>;
+export type PuzzleRule = Puzzle["rule"];
 export type Trap = z.infer<typeof TrapSchema>;
 export type DungeonEvent = z.infer<typeof EventSchema>;
 export type EventEffect = z.infer<typeof EffectSchema>;

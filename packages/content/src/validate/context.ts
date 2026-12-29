@@ -37,6 +37,8 @@ export interface CheckContext {
     readonly rooms: ReadonlySet<string>;
     readonly finds: ReadonlySet<string>;
     readonly traps: ReadonlySet<string>;
+    readonly hiding: ReadonlySet<string>;
+    readonly puzzles: ReadonlySet<string>;
     readonly events: ReadonlySet<string>;
     readonly territories: ReadonlySet<string>;
   };
@@ -81,6 +83,8 @@ export function createContext(c: Content, err: (message: string) => void): Check
     rooms: set(c.rooms),
     finds: set(c.finds),
     traps: set(c.traps),
+    hiding: set(c.hiding),
+    puzzles: set(c.puzzles),
     events: set(c.events),
     territories: set(c.territories),
   };

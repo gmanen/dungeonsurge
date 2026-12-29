@@ -61,7 +61,9 @@ The data files, each under the same key in `Content`:
 | `biomes.json`       | The look of a kind of place: floor and wall colours, weighted props, props per room, light props, the `camp` (an arena) the party waits at on the start screen, share of lit rooms, corridor lights, corridor width; `layout`: corridor length, worn walls, scenes per room, collapses.                                                                                                                                                                                                           |
 | `rooms.json`        | Room templates: `radius` range, encounter pool, fight loot, `chest` (a prop and a chance, and `at` for its own place), `camp` (a prop), `furniture` set out by hand (offsets from the middle; one hex outside hangs in the wall), `floor` (`slabs`, `cobbles` or `broken`; slabs unless named), `tall` (higher walls), `again` (the room a run gets instead every second time), the `shapes` it can have and the `scenes` that fill the rest of it, boss flag.                                    |
 | `finds.json`        | The kinds of things a party can find (a treasure room, a trap): a room names its kind in `find`, a run keeps `finds`, and quests count them. `findsIn(content, territory)`: the kinds every run there holds.                                                                                                                                                                                                                                                                                      |
-| `traps.json`        | Traps (`schemas/secrets.ts`): the prop nobody takes for one (`hidden` in props.json says what it turns out to be), `delay`, `radius`, `harm`, the `craft` that takes it apart and what that gives (`salvage`), what it `leaves`, its `lines`.                                                                                                                                                                                                                                                     |
+| `hiding.json`       | How well things are hidden (`schemas/secrets.ts`): who notices them by themselves (`notice`), who with an `eye` for them, and who has a `hunch`: each a `radius` and a `chance` per second.                                                                                                                                                                                                                                                                                                       |
+| `traps.json`        | Traps (`schemas/secrets.ts`): the prop nobody takes for one (`hidden` in props.json says what it turns out to be), `delay`, `radius`, `harm`, the `craft` that takes it apart and what that gives (`salvage`), what it `leaves`, its `lines`. `line`: it strikes along a row of hexes instead of all round. `cloud`: what it leaves in the air.                                                                                                                                                   |
+| `puzzles.json`      | Doors that open once a puzzle is solved (`schemas/secrets.ts`): the `door`, the `text` read at it, and a `rule`: an `order` to touch things in, `lights` that stir their neighbours, or `dials` whose signs are carved in rooms near by.                                                                                                                                                                                                                                                          |
 | `events.json`       | Odd encounters: a prop, a text, and choices. A choice may need a supply or a craft; one of its `outcomes` happens, by weight, with `effects` (loot, heal, harm, reveal, disarm, ambush).                                                                                                                                                                                                                                                                                                          |
 | `shapes.json`       | Room outlines: blocks of floor less blocks of rock, counted from the back corner. Mirrored ones are used too.                                                                                                                                                                                                                                                                                                                                                                                     |
 | `scenes.json`       | Small groups of props that belong together: where they stand (`wall`, `corner`, `open`), the `turns` allowed, `pieces` with their offsets and the way they face.                                                                                                                                                                                                                                                                                                                                  |
@@ -317,6 +319,7 @@ contract is `types.ts` and `api.ts`; the same principles as combat:
 | `shared.ts`   | The working copy and the changes steps and commands share (healing, injuries, loot, rooms, props).              |
 | `meeting.ts`  | People found in the dungeon: where they wait, who may pass them, how they join.                                 |
 | `secrets.ts`  | Hidden things, traps, craft doors and odd encounters: noticing, springing, taking apart, opening, answering.    |
+| `puzzles.ts`  | Doors that a puzzle opens: their pieces, clues and dials.                                                       |
 | `summary.ts`  | `runSummary`.                                                                                                   |
 | `loot.ts`     | `rollLoot` (a loot table), `rollItem` (rarity and affixes), `salvageOf` (disassembly).                          |
 | `party.ts`    | `memberMaxHp`, XP per monster (`monsterXp`), levels (`xpToNext`, `levelWith`).                                  |
@@ -468,20 +471,41 @@ Every command after the end is refused ("The run is over.").
 
 What nobody has noticed is a prop with `hidden`; the client draws what it
 looks like, and offers and says nothing about it (`disguised` in
-`map/lookup.ts`). While exploring, every standing member rolls once a second
-within `rules.run.explore.notice.radius` hexes, by `chance`; one whose craft is
-the prop's `eye` has the better `eye` numbers. Noticing swaps the prop
-(`noticed`). A survey finds everything hidden in its room.
+`map/lookup.ts`). How well it is hidden is its `level` (hiding.json). While
+exploring, every standing member with it in sight rolls once a second: to
+notice it (`noticed`, the prop is swapped), with better numbers for a companion
+whose craft is its `eye`, or else to have a `hunch` about it, once for each
+thing. A hunch is the clue in words; the event carries no place, so that
+nothing gives it away. A level without `notice` and `hunch` is refused by the
+validation.
+
+- **`search`**: the leader stands still for `rules.run.explore.search.seconds`
+  (`searchUntil`; walking off or a fight ends it), and everything hidden
+  within its `radius` and in sight is found (`searched`). A survey finds
+  everything hidden in its room.
+
+`state.hidden` is how much was hidden at the start; the summary's `secrets` say
+how much of it was found.
+
+**Puzzles** (`run/puzzles.ts`): `state.puzzles` holds each door, its pieces, the
+answer and how it stands. `useProp` on a piece touches it, or reads the clue
+(`puzzleTouched`); `turnDial` `{ prop, dial }` sets a dial of a door. Solving one
+opens the door (`opened`). A stone that was read is `used`, and `dialsOf` tells
+its sign at the door from then on, so that nobody has to write it down.
+Autoplay solves none.
 
 Only the leader sets traps off, by stepping on them, noticed or not
 (`trapStepped`, `goesOffAt`); companions walk round. After `delay` seconds
 whoever is within `radius` loses `harm` of their full health, but never the
-last of it (`trapSprung`, `hurt`). A fight that begins first settles it
+last of it (`trapSprung`, `hurt`). A trap with a `line` hits the hexes of its
+row (`trapReach`; `faces` is the way it lies) and nobody beside it. One with a
+`cloud` leaves it in `state.clouds`, which hurts whoever stands in it every few
+moments until it is gone. A fight that begins first settles it
 without harm.
 
 `finds` count a treasure room when the leader enters it, a trap once it is
-noticed or sprung, a secret passage once it is noticed, a craft door once it
-is seen, an event once it is answered.
+noticed or sprung, a secret passage once it is noticed, a craft door or a
+riddle door once it is seen, an event once it is answered.
 
 ### Newcomers and people met
 

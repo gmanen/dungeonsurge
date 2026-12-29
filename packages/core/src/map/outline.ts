@@ -81,10 +81,17 @@ export function sturdy(floor: ReadonlySet<Cell>): boolean {
   };
   if (reached(undefined) !== floor.size) return false;
   for (const c of floor) {
-    const ring = cellNeighbors(c).map((n) => floor.has(n));
-    if (ring.filter(Boolean).length < 2) return false;
     let arcs = 0;
-    for (let k = 0; k < 6; k++) if (ring[k] && !ring[(k + 5) % 6]) arcs++;
+    let beside = 0;
+    const ring = cellNeighbors(c);
+    let last = floor.has(ring[5]!);
+    for (const n of ring) {
+      const here = floor.has(n);
+      if (here) beside++;
+      if (here && !last) arcs++;
+      last = here;
+    }
+    if (beside < 2) return false;
     if (arcs > 1 && reached(c) !== floor.size - 1) return false;
   }
   return true;
@@ -102,8 +109,8 @@ export function crumble(
   for (let left = bites, t = 0; left > 0 && t < BITE_TRIES; t++) {
     const edge = [...floor].filter(
       (c) =>
-        cellNeighbors(c).some((n) => !floor.has(n)) &&
-        clear.every((f) => cellDistance(c, f) > KEPT_CLEAR),
+        clear.every((f) => cellDistance(c, f) > KEPT_CLEAR) &&
+        cellNeighbors(c).some((n) => !floor.has(n)),
     );
     if (edge.length === 0) break;
     const at = rng.pick(edge);

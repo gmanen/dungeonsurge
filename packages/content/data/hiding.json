@@ -1,0 +1,38 @@
+[
+  {
+    "id": "plain",
+    "name": "In plain sight, for those who look",
+    "notice": {
+      "radius": 3,
+      "chance": 0.1
+    },
+    "eye": {
+      "radius": 5,
+      "chance": 0.4
+    },
+    "hunch": {
+      "radius": 3,
+      "chance": 0.1
+    }
+  },
+  {
+    "id": "faint",
+    "name": "Only somebody of the trade sees it",
+    "eye": {
+      "radius": 4,
+      "chance": 0.15
+    },
+    "hunch": {
+      "radius": 4,
+      "chance": 0.25
+    }
+  },
+  {
+    "id": "deep",
+    "name": "Nobody sees it without searching",
+    "hunch": {
+      "radius": 3,
+      "chance": 0.12
+    }
+  }
+]

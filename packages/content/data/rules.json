@@ -88,7 +88,7 @@
       },
       "interactSeconds": 3,
       "chatRange": 2,
-      "notice": { "radius": 3, "chance": 0.2, "eye": { "radius": 5, "chance": 0.5 } }
+      "search": { "seconds": 1.5, "radius": 2 }
     }
   },
   "money": {

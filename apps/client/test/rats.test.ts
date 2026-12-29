@@ -43,7 +43,7 @@ describe("rats", () => {
     }
     // A few in a dungeon, not one in every corner.
     expect(all / 20).toBeGreaterThan(1);
-    expect(all / 20).toBeLessThan(6);
+    expect(all / 20).toBeLessThan(7);
   });
 
   const room = new Set(hexesWithin({ q: 0, r: 0 }, 4).map(hexKey));

@@ -40,6 +40,8 @@ export interface Passage {
   /** The prop that closes it, which stands on the first of its hexes. */
   door: string;
   cells: Cell[];
+  /** The puzzle that opens it (puzzles.json). */
+  puzzle?: string;
 }
 
 /** The rooms and corridors laid out so far. Cheap to copy (a side path is tried on a copy). */
@@ -133,14 +135,30 @@ function blob(rng: Rng, radius: number, whole: boolean): Cell[] {
     .filter((cell) => whole || cellDistance(cell, c) < radius || rng.chance(OUTER_RING_KEPT));
 }
 
+/** Every hex a new room may not have: floor, and the `ROOM_GAP` hexes of rock round it. For trying many places at once. */
+export function crowded(layout: Layout): ReadonlySet<Cell> {
+  const near = new Set(layout.owner.keys());
+  let edge = [...near];
+  for (let ring = 0; ring < ROOM_GAP; ring++)
+    edge = edge.flatMap(cellNeighbors).filter((n) => !near.has(n) && near.add(n));
+  return near;
+}
+
 /** A room fits where at least `ROOM_GAP` hexes of rock are left around it. */
 export function roomFits(layout: Layout, cells: readonly Cell[]): boolean {
+  if (cells.some((c) => layout.owner.has(c))) return false;
   const near = new Set(cells);
   let edge: readonly Cell[] = cells;
-  for (let ring = 0; ; ring++) {
-    if (edge.some((c) => layout.owner.has(c))) return false;
-    if (ring === ROOM_GAP) break;
-    edge = edge.flatMap(cellNeighbors).filter((n) => !near.has(n) && near.add(n));
+  for (let ring = 0; ring < ROOM_GAP; ring++) {
+    const next: Cell[] = [];
+    for (const c of edge)
+      for (const n of cellNeighbors(c)) {
+        if (near.has(n)) continue;
+        if (layout.owner.has(n)) return false;
+        near.add(n);
+        next.push(n);
+      }
+    edge = next;
   }
   return true;
 }

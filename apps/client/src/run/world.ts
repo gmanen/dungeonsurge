@@ -11,6 +11,7 @@ import {
   hexKey,
   hexNeighbors,
   idleOf,
+  trapReach,
   worldToHex,
   type HexKey,
   type RunState,
@@ -241,6 +242,9 @@ export function planPlace(content: Content, map: RunState["map"]) {
   return { site, floor, landmarks, found, seenWith, drawn, rock, all, pools };
 }
 
+/** The colour of gas from a trap. */
+const GAS = 0x9fbf5a;
+
 export function createWorldView(
   content: Content,
   renderer: FightRenderer,
@@ -395,12 +399,23 @@ export function createWorldView(
    */
   function drawTraps({ state, visible }: WorldFrame): void {
     if (state.fight) return;
-    for (const { prop, hex, goesOffAt } of state.map.props) {
+    for (const placed of state.map.props) {
+      const { prop, hex, goesOffAt } = placed;
       const trap = index.traps.get(index.props.get(prop)?.trap ?? "");
       if (!trap || !visible.has(hexKey(hex))) continue;
       const at = hexToPixel(hex, WORLD_HEX);
       if (goesOffAt === undefined) {
         rings.ring(at, WORLD_HEX * 0.86, 2, { color: THEME.trap, alpha: 0.75 });
+        continue;
+      }
+      if (trap.line !== undefined) {
+        // One that strikes in a line: every hex of its row.
+        const t = Math.max(0, Math.min(1, 1 - (goesOffAt - state.time) / trap.delay));
+        for (const h of trapReach(content, state.map, placed)) {
+          const spot = hexToPixel(h, WORLD_HEX);
+          rings.disc(spot, WORLD_HEX * 0.86, { color: DANGER, alpha: 0.14 + 0.16 * t });
+          rings.ring(spot, WORLD_HEX * 0.86, 4, { color: DANGER, alpha: 0.95 });
+        }
         continue;
       }
       // As far as the hexes it hurts reach.
@@ -409,6 +424,43 @@ export function createWorldView(
       rings.disc(at, reach, { color: DANGER, alpha: 0.12 + 0.14 * t });
       rings.ring(at, reach, 5, { color: DANGER, alpha: 0.95 });
       rings.ring(at, reach * t, 3, { color: DANGER, alpha: 0.8 });
+    }
+  }
+
+  /** The spot that is being searched: a line that runs out as far as the search goes. */
+  function drawSearch({ state }: WorldFrame): void {
+    if (state.searchUntil === null) return;
+    const { seconds, radius } = content.rules.run.explore.search;
+    const t = Math.max(0, Math.min(1, 1 - (state.searchUntil - state.time) / seconds));
+    const at = toPixels(state.party[0]!.pos);
+    const reach = WORLD_HEX * Math.sqrt(3) * (radius + 0.5);
+    rings.ring(at, reach, 2, { color: THEME.move, alpha: 0.35 });
+    rings.ring(at, reach * t, 3, { color: THEME.move, alpha: 0.8 });
+  }
+
+  /** Gas in the air: drifting puffs, and the line up to which it hurts. */
+  function drawClouds({ state, now }: WorldFrame): void {
+    for (const { trap, at, until } of state.clouds) {
+      const cloud = index.traps.get(trap)?.cloud;
+      if (!cloud) continue;
+      const left = Math.max(0, Math.min(1, (until - state.time) / 1.2));
+      const reach = WORLD_HEX * Math.sqrt(3) * (cloud.radius + 0.5);
+      const middle = hexToPixel(at, WORLD_HEX);
+      rings.disc(middle, reach, { color: GAS, alpha: 0.2 * left });
+      // Thicker in places, which go round slowly. They keep apart, or their edges would cut each other.
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + now / 2600;
+        const puff = {
+          x: middle.x + Math.cos(a) * reach * 0.62,
+          y: middle.y + Math.sin(a) * reach * 0.62,
+        };
+        rings.disc(puff, reach * (0.24 + 0.05 * Math.sin(now / 500 + i * 2)), {
+          color: GAS,
+          alpha: 0.2 * left,
+        });
+      }
+      rings.disc(middle, reach * 0.26, { color: GAS, alpha: 0.24 * left });
+      rings.ring(middle, reach, 4, { color: DANGER, alpha: 0.9 * left });
     }
   }
 
@@ -558,6 +610,8 @@ export function createWorldView(
       updateFog(frame);
       rings.clear();
       drawTraps(frame);
+      drawClouds(frame);
+      drawSearch(frame);
       drawMonsters(frame);
       drawMet(frame);
       drawParty(frame);

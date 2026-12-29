@@ -102,6 +102,16 @@ export function describeRunEvent(
       return `${index.finds.get(event.kind)?.name ?? event.kind} found.`;
     case "noticed":
       return `${who(event.member)} notices ${a(propName(content, after, event.prop))}.`;
+    case "hunch":
+      return event.line;
+    case "searching":
+      return "The party searches the walls and the floor.";
+    case "searched":
+      return event.props.length === 0
+        ? "There is nothing here."
+        : `Hidden until now: ${andList(event.props.map((id) => a(propName(content, after, id))))}.`;
+    case "puzzleTouched":
+      return event.line;
     case "trapStepped":
       return `Something gives way under ${who(0)}'s foot. Get away from there!`;
     case "trapSprung":
