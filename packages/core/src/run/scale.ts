@@ -95,6 +95,11 @@ export function scaledSpec(spec: UnitSpec, scale: RunScale | null): UnitSpec {
     // A blow is weapon and stat together, so both grow.
     attack: { ...spec.attack, damage: spec.attack.damage * damage },
     stats: Object.fromEntries(Object.entries(spec.stats).map(([id, n]) => [id, n * damage])),
+    ...(spec.brood && {
+      brood: Object.fromEntries(
+        Object.entries(spec.brood).map(([id, called]) => [id, scaledSpec(called, scale)]),
+      ),
+    }),
   };
 }
 

@@ -33,6 +33,33 @@ describe("how fights play, in the data", () => {
     fires((c) => (c.attackers.chained = 0.5), "chained is shorter");
   });
 
+  it("a weapon's heavy and special attacks exist, and the special one takes a while to come back", () => {
+    const move = (c: any, id: string) => c.moves.find((m: any) => m.id === id);
+    fires((_, d) => (d.weapons[0].heavy = "moonwalk"), 'unknown move "moonwalk"');
+    fires((_, d) => (d.weapons[0].special = "moonwalk"), 'unknown move "moonwalk"');
+    fires((_, d) => (d.weapons[0].special = "blade-1"), "needs a cooldown");
+    fires((c) => (move(c, "parry").power = 1), "a parry strikes nobody");
+    fires((c) => (move(c, "parry").parry.leaves.status = "dizzy"), 'unknown status "dizzy"');
+    fires((c) => (move(c, "bow-heavy").bursts = { radius: 1 }), "only a shot that stops");
+    fires((c) => (move(c, "fire-wall").repeats = { times: 2, every: 1 }), "only what falls on a");
+  });
+
+  it("a call for monsters there are not, one without end, and a climb that lands on nobody are refused", () => {
+    const refused = (change: (skill: (id: string) => any) => void, words: string) =>
+      expect(
+        issuesFor((c: any) => change((id) => c.skills.find((s: any) => s.id === id))).join("\n"),
+      ).toContain(words);
+    refused(
+      (s) => (s("to-the-roof").move.calls.monster = "dragon"),
+      'calls unknown monster "dragon"',
+    );
+    refused((s) => (s("to-the-roof").move.calls.monster = "weaver"), "there would be no end");
+    refused((s) => (s("to-the-roof").move.climbs.lands = "moonwalk"), 'unknown move "moonwalk"');
+    refused((s) => (s("to-the-roof").move.climbs.lands = "rat-bite"), "must strike all round");
+    refused((s) => (s("to-the-roof").job = "warrior"), "only monsters call others or climb");
+    fires((c) => (c.moves[0].calls = { monster: "hatchling", count: 1, most: 1 }), "only a skill");
+  });
+
   it("every move of the game says what kind of magic or blow it is drawn as, and only known ones", () => {
     const { skills, combat } = loadContent();
     const without = [

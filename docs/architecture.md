@@ -104,7 +104,7 @@ The rules of play are in `docs/design/06-08-combat.md`; the contract is
   (a second group of monsters in a run). None of them modifies its input; the
   same state and inputs give the same fight.
 - **`CombatInput`** is what the player's hands do: `move`, `aim`, `attack`
-  (held), `skill` and `dodge` (pressed). There is nothing to pause: a client
+  (the button, down or not), `skill`, `special` and `dodge` (pressed). There is nothing to pause: a client
   that stops stepping has paused.
 
 Positions are points on a plane (`Vec`, `space.ts`) and bodies are circles.
@@ -115,6 +115,7 @@ one unit of distance from middle to middle.
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `types.ts`                 | State, bodies, setup, input, events.                                                                                              |
 | `engine.ts`                | Starting a fight, one tick, walking and pushing, waves, the end.                                                                  |
+| `arrivals.ts`              | Units coming in: at the start, with a wave, or called by a monster (`calls`).                                                     |
 | `leader.ts`                | The player's character: the chain of blows, skills, presses kept a moment (`buffer`), the dodge.                                  |
 | `turns.ts`                 | Which monsters may close in, and when the next blow may start.                                                                    |
 | `minds.ts`                 | Companions: a few times a second each scores everything it could do and does what scores best.                                    |
@@ -140,12 +141,25 @@ ground, a shield. There are three places for them, all in one schema
 
 - `weapons.json`: the types of weapon and their attacks, by the ids of moves in
   `combat.json`. `basic` blows, one after the other, for the player's character,
-  one `strike` for companions. An item names its type in `attack.type`, a job the
+  one `strike` for companions. `heavy` and `special` (which needs a cooldown)
+  are optional while not every type has its own. An item names its type in `attack.type`, a job the
   types it allows in `weapons` (`wieldProblem` in `core/src/character` says who
   may fight with what).
 - `skills.json` `move`: what an active skill does. Numbers may be plain (`5`)
   or grow with the skill's level (`{ "base": 5, "perLevel": 1 }`).
 - `combat.json` `moves`: the weapons' blows and the monsters' own.
+
+The attack button (`leader.ts`): let go within `player.hold` seconds it is a
+basic blow, and the time the tap took counts as windup, so nothing lands later
+for it; held longer it is the heavy one, again and again. With a type that has
+no `heavy`, holding strings the basic blows together.
+
+What a move can do besides striking, for weapons and skills alike: `parry`
+(blows do nothing for a moment and whoever struck from close by gets a status;
+what falls on the ground or bursts all round, `canParry`, goes through),
+`bursts` (a shot goes off where it stops), `repeats` (a `spot` keeps falling on
+its place, `CombatState.falling`, event `fell`), the shape `wall` (a stretch of
+ground across the way), and `then` and `fan` (below).
 
 A companion's skill also says **when it is used** (`use.when`): `answer` (the
 player just laid one of these statuses), `open` (lays a status for the
@@ -200,6 +214,26 @@ them, blows of one row at least `attackers.chained` apart. The data check
 refuses a row that leaves no time for a dodge between two of its blows. The
 player's row goes on the same way without waiting. A stun, a dodge or a heavy
 blow ends it (`stopMove`).
+
+### What only monsters do
+
+- **`calls`** (on a skill's move) brings `count` monsters of a kind to the
+  caller's side, never more than `most` of them at once. `UnitSpec.brood` holds
+  them ready, scaled like their caller. They belong to no group of the
+  dungeon's: they give no XP and no loot, and count for no quest.
+- **`climbs`** takes a monster out of reach for up to `seconds`, or until
+  those it called are down. `Body.aloft` says so; `pos` is then its shadow, which
+  goes after its target. `monsters` and `foesOf` leave it out, `standing` has it,
+  so the fight goes on. It comes down with the move `lands`, a circle in
+  `combat.json`, which waits for its turn like any other blow. The events are
+  `climbed` and `cameDown`.
+- **`scatter`** (on a spot) lets a spell fall on `places` more spots, up to
+  `within` hexes from the first. `MoveState.around` has them from the start, so
+  each has its warning; `placesOf` lists those no wall cuts off.
+- **`use.wounded`**: a monster keeps the skill until it has less than this
+  share of its health.
+- A monster `steady` in `monsters.json` can't be stopped in a `heavy` move, so
+  what a boss must get done (a call, the way to the roof) is heavy.
 
 ### Queries
 
@@ -461,10 +495,11 @@ Leather Cap is Common, so it carries no affix, not 1.").
   rock around them), marks the room surveyed and the others seen, adds one
   to `pack.surveys` and runs `minutes.survey`. Refused when it would do
   nothing.
-- **`equip`** an item of the pack on a member, through `withItem`; any
-  problem `validateBuild` finds that the build did not have before refuses
-  it, in the build rules' own words. What it replaces goes to the pack.
-  **`unequip`** through `withoutItem`. HP is clamped when max HP drops.
+- **Gear is not changed in a run** (D48): there is no command for it. The one
+  exception is the gift of people met (`welcome`), which the leader wears at once.
+  `wearing` and `takingOff` say what a build becomes with other gear; town commands
+  use them. Any problem `validateBuild` finds that the build did not have before
+  refuses it, in the build rules' own words.
 - **`disassemble`** an item of the pack: its base's `salvage` plus its
   rarity's.
 - **`extract`**: the run ends `extracted`; `runSummary` banks the pack.
@@ -1012,9 +1047,12 @@ the client needs to know something about the rules, add a query to `core`.
   until the player has done it; what they did by themselves is never taught. Between fights one line at the
   bottom (`exploreHint` in `run/text.ts`). Only in a territory for `newcomers`.
 - **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and
-  `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack"). In a story's
-  city it can be turned over to spend skill points, the companions' too (`guild/spend.ts`, pure, and
-  `guild/points.ts`);
+  `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack"), with its pages as
+  tabs. "Skills", in a story's city: to spend skill points, the companions' too (`guild/spend.ts`, pure, and
+  `guild/points.ts`). "Equipment" (`guild/gear.ts`, pure, and `guild/equipment.ts`): every slot of the data
+  with what the player's character wears there, and the gear on hand, all of it or what fits the slot tapped,
+  each with what it would change or why it can't be worn. In the city that is the store and it can be changed
+  (`CardGear.change`, town commands); in a run it is the pack, to look at only.
   `main.ts` keeps every change in the story at once.
 - **Pages over the city** (`town/sheet.ts`: the empty frame, `openSheet`). In a story's city, using what
   has `opens` calls the town screen's `onOpen`; nobody walks until the page is closed. `town/trade.ts` draws
@@ -1049,11 +1087,11 @@ the client needs to know something about the rules, add a query to `core`.
     instant when a heavy blow lands (hit stop). "Auto" lets the core play the
     leader.
   - `input.ts` (pure): the keys, by physical place (`KeyboardEvent.code`), so
-    Z Q S D on AZERTY walk; hold the left button to attack, 1 to 5 for
-    skills, Space dodges, Esc or P pauses.
+    Z Q S D on AZERTY walk; click to attack, hold for a heavy attack, right click for the
+    weapon's special one, 1 to 5 for skills, Space dodges, Esc or P pauses.
     With fingers (`byTouch`) one walks with a stick (`stick.ts`), in a run also outside fights and in
     the city; each finger is followed by itself. The largest button is Strike, with the weapon in the
-    player's hand on it: held, it keeps striking. It and the skills go to `foeToStrike`, the nearest
+    player's hand on it: a tap is a basic blow, held a heavy one; the special one is right above it. It and the skills go to `foeToStrike`, the nearest
     enemy, who stays the one aimed at until another is much nearer or the player walks towards them;
     a place touched a moment before comes first.
   - `view.ts`: what each event looks and sounds like, the skills. Each has a

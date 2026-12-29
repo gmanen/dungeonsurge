@@ -38,7 +38,7 @@ describe("blows in a row", () => {
       { content: twice, awake: true },
     );
     unit(sc, "brakk").hp = unit(sc, "brakk").maxHp = 999;
-    body(sc, "m1").ready = { "ground-slam": 1e6, "war-cry": 1e6 };
+    body(sc, "m1").ready = Object.fromEntries(unit(sc, "m1").loadout.map((id) => [id, 1e6]));
     return sc;
   };
 

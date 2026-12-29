@@ -16,14 +16,20 @@
         {
           "scale": 1.08,
           "skin": "#7d6258",
-          "colors": { "main": "#484a46", "trim": "#4f5a36" },
+          "colors": {
+            "main": "#484a46",
+            "trim": "#4f5a36"
+          },
           "gear": [],
           "model": "giant-rat:mossback"
         },
         {
           "scale": 0.92,
           "skin": "#a07a70",
-          "colors": { "main": "#94826e", "trim": "#4a3c34" },
+          "colors": {
+            "main": "#94826e",
+            "trim": "#4a3c34"
+          },
           "gear": [],
           "model": "giant-rat:jarred"
         }
@@ -47,7 +53,7 @@
     "every": 3.2,
     "distance": 1.0,
     "toughness": 1.1,
-    "skills": [],
+    "skills": ["scurry"],
     "tags": ["beast"]
   },
   {
@@ -67,14 +73,20 @@
         {
           "scale": 0.86,
           "skin": "#7a7d4a",
-          "colors": { "main": "#4b5148", "trim": "#665a3e" },
+          "colors": {
+            "main": "#4b5148",
+            "trim": "#665a3e"
+          },
           "gear": ["branch-bow", "light-leather"],
           "model": "goblins:lookout"
         },
         {
           "scale": 0.78,
           "skin": "#62704e",
-          "colors": { "main": "#5e4c34", "trim": "#a89c84" },
+          "colors": {
+            "main": "#5e4c34",
+            "trim": "#a89c84"
+          },
           "gear": ["ox-bow", "light-leather"],
           "model": "goblins:poacher"
         }
@@ -99,7 +111,7 @@
     "every": 5,
     "distance": 5.5,
     "toughness": 1.3,
-    "skills": [],
+    "skills": ["three-arrows"],
     "tags": ["goblin"]
   },
   {
@@ -119,14 +131,20 @@
         {
           "scale": 0.95,
           "skin": "#606a3e",
-          "colors": { "main": "#74543a", "trim": "#75603a" },
+          "colors": {
+            "main": "#74543a",
+            "trim": "#75603a"
+          },
           "gear": ["iron-pan", "cartwheel", "chain", "cap"],
           "model": "goblin-shieldbearer:cooper"
         },
         {
           "scale": 0.88,
           "skin": "#4f5c44",
-          "colors": { "main": "#4a5560", "trim": "#b3a688" },
+          "colors": {
+            "main": "#4a5560",
+            "trim": "#b3a688"
+          },
           "gear": ["cleaver", "tabletop", "chain", "cap"],
           "model": "goblin-shieldbearer:sleeper"
         }
@@ -151,7 +169,7 @@
     "every": 3.8,
     "distance": 1.2,
     "toughness": 1.35,
-    "skills": ["shield-block"],
+    "skills": ["shield-block", "shield-rush"],
     "tags": ["goblin"]
   },
   {
@@ -187,10 +205,12 @@
     "speed": 2.0,
     "every": 3.4,
     "distance": 1.5,
-    "toughness": 5.5,
+    "toughness": 4.6,
     "steady": true,
-    "boss": { "entrance": "war-cry" },
-    "skills": ["war-cry", "ground-slam"],
+    "boss": {
+      "entrance": "war-cry"
+    },
+    "skills": ["war-cry", "ground-slam", "bull-rush", "three-cleaves"],
     "tags": ["goblin"]
   },
   {
@@ -210,14 +230,20 @@
         {
           "scale": 1.05,
           "skin": "#5e4030",
-          "colors": { "main": "#5a4430", "trim": "#86704c" },
+          "colors": {
+            "main": "#5a4430",
+            "trim": "#86704c"
+          },
           "gear": [],
           "model": "cave-spider:brood"
         },
         {
           "scale": 0.95,
           "skin": "#5a3030",
-          "colors": { "main": "#2f3236", "trim": "#94702f" },
+          "colors": {
+            "main": "#2f3236",
+            "trim": "#94702f"
+          },
           "gear": [],
           "model": "cave-spider:thorned"
         }
@@ -241,7 +267,42 @@
     "every": 3.2,
     "distance": 1.0,
     "toughness": 1.1,
-    "skills": ["web-spit"],
+    "skills": ["spring"],
+    "tags": ["beast"]
+  },
+  {
+    "id": "web-spinner",
+    "name": "Web Spinner",
+    "figure": {
+      "body": "spider",
+      "scale": 1.05,
+      "skin": "#5e4030",
+      "colors": {
+        "main": "#5a4430",
+        "trim": "#86704c"
+      },
+      "gear": [],
+      "model": "cave-spider:brood"
+    },
+    "level": 8,
+    "stats": {
+      "str": 4,
+      "dex": 10,
+      "agi": 10,
+      "con": 14,
+      "int": 0,
+      "spi": 2
+    },
+    "attack": {
+      "move": "web-dart",
+      "damage": 4,
+      "stat": "dex"
+    },
+    "speed": 2.3,
+    "every": 4.6,
+    "distance": 5,
+    "toughness": 1.1,
+    "skills": ["web-throw", "web-spit"],
     "tags": ["beast"]
   },
   {
@@ -299,7 +360,7 @@
     "every": 3.6,
     "distance": 1.2,
     "toughness": 1.3,
-    "skills": [],
+    "skills": ["double-cut"],
     "tags": ["undead"]
   },
   {
@@ -319,14 +380,20 @@
         {
           "scale": 1.0,
           "skin": "#aea07e",
-          "colors": { "main": "#7d6440", "trim": "#4d4a3a" },
+          "colors": {
+            "main": "#7d6440",
+            "trim": "#4d4a3a"
+          },
           "gear": ["rib-bow"],
           "model": "skeletons:hunter"
         },
         {
           "scale": 0.93,
           "skin": "#b5ad98",
-          "colors": { "main": "#94702e", "trim": "#4a4640" },
+          "colors": {
+            "main": "#94702e",
+            "trim": "#4a4640"
+          },
           "gear": ["bog-bow"],
           "model": "skeletons:pincushion"
         }
@@ -351,7 +418,7 @@
     "every": 4.6,
     "distance": 5.5,
     "toughness": 1.3,
-    "skills": ["bone-volley"],
+    "skills": ["bone-volley", "piercing-bone"],
     "tags": ["undead"]
   },
   {
@@ -371,14 +438,20 @@
         {
           "scale": 1.04,
           "skin": "#b8a988",
-          "colors": { "main": "#8a8068", "trim": "#4c3056" },
+          "colors": {
+            "main": "#8a8068",
+            "trim": "#4c3056"
+          },
           "gear": ["grave-staff", "robe"],
           "model": "skeletons:rayed"
         },
         {
           "scale": 1.0,
           "skin": "#a9a596",
-          "colors": { "main": "#243c4a", "trim": "#a8863c" },
+          "colors": {
+            "main": "#243c4a",
+            "trim": "#a8863c"
+          },
           "gear": ["grave-staff", "robe"],
           "model": "skeletons:hatted"
         }
@@ -402,7 +475,7 @@
     "every": 4.5,
     "distance": 5,
     "toughness": 1.3,
-    "skills": ["mend-bones"],
+    "skills": ["mend-bones", "grave-grasp"],
     "tags": ["undead"]
   },
   {
@@ -412,29 +485,49 @@
       "body": "rat",
       "scale": 1,
       "skin": "#8f6660",
-      "colors": { "main": "#594e45", "trim": "#2f2823" },
+      "colors": {
+        "main": "#594e45",
+        "trim": "#2f2823"
+      },
       "gear": [],
       "model": "giant-rat:plain",
       "variants": [
         {
           "scale": 1.08,
           "skin": "#7d6258",
-          "colors": { "main": "#484a46", "trim": "#4f5a36" },
+          "colors": {
+            "main": "#484a46",
+            "trim": "#4f5a36"
+          },
           "gear": [],
           "model": "giant-rat:mossback"
         },
         {
           "scale": 0.92,
           "skin": "#a07a70",
-          "colors": { "main": "#94826e", "trim": "#4a3c34" },
+          "colors": {
+            "main": "#94826e",
+            "trim": "#4a3c34"
+          },
           "gear": [],
           "model": "giant-rat:jarred"
         }
       ]
     },
     "level": 4,
-    "stats": { "str": 2, "dex": 4, "agi": 6, "con": 5, "int": 0, "spi": 1 },
-    "attack": { "move": "rat-bite", "damage": 3, "stat": "dex" },
+    "stats": {
+      "str": 2,
+      "dex": 4,
+      "agi": 6,
+      "con": 5,
+      "int": 0,
+      "spi": 1
+    },
+    "attack": {
+      "move": "rat-bite",
+      "damage": 3,
+      "stat": "dex"
+    },
     "speed": 2.4,
     "every": 2.6,
     "distance": 1.0,
@@ -444,36 +537,92 @@
     "tags": ["beast"]
   },
   {
+    "id": "lean-rat",
+    "name": "Lean Rat",
+    "figure": {
+      "body": "rat",
+      "scale": 0.92,
+      "skin": "#a07a70",
+      "colors": {
+        "main": "#94826e",
+        "trim": "#4a3c34"
+      },
+      "gear": [],
+      "model": "giant-rat:jarred"
+    },
+    "level": 4,
+    "stats": {
+      "str": 2,
+      "dex": 4,
+      "agi": 6,
+      "con": 5,
+      "int": 0,
+      "spi": 1
+    },
+    "attack": {
+      "move": "rat-bite",
+      "damage": 3,
+      "stat": "dex"
+    },
+    "speed": 2.7,
+    "every": 2.6,
+    "distance": 1.0,
+    "toughness": 1.6,
+    "steady": true,
+    "skills": ["scurry"],
+    "tags": ["beast"]
+  },
+  {
     "id": "goblin-lookout",
     "name": "Goblin Lookout",
     "figure": {
       "body": "goblin",
       "scale": 0.82,
       "skin": "#707a4e",
-      "colors": { "main": "#54402e", "trim": "#714536" },
+      "colors": {
+        "main": "#54402e",
+        "trim": "#714536"
+      },
       "gear": ["shortbow", "light-leather"],
       "model": "goblins:scout",
       "variants": [
         {
           "scale": 0.86,
           "skin": "#7a7d4a",
-          "colors": { "main": "#4b5148", "trim": "#665a3e" },
+          "colors": {
+            "main": "#4b5148",
+            "trim": "#665a3e"
+          },
           "gear": ["branch-bow", "light-leather"],
           "model": "goblins:lookout"
         },
         {
           "scale": 0.78,
           "skin": "#62704e",
-          "colors": { "main": "#5e4c34", "trim": "#a89c84" },
+          "colors": {
+            "main": "#5e4c34",
+            "trim": "#a89c84"
+          },
           "gear": ["ox-bow", "light-leather"],
           "model": "goblins:poacher"
         }
       ]
     },
     "level": 8,
-    "stats": { "str": 3, "dex": 5, "agi": 6, "con": 7, "int": 1, "spi": 1 },
+    "stats": {
+      "str": 3,
+      "dex": 5,
+      "agi": 6,
+      "con": 7,
+      "int": 1,
+      "spi": 1
+    },
     "armor": 0,
-    "attack": { "move": "goblin-arrow", "damage": 5, "stat": "dex" },
+    "attack": {
+      "move": "goblin-arrow",
+      "damage": 5,
+      "stat": "dex"
+    },
     "speed": 1.9,
     "every": 2.8,
     "distance": 5.5,
@@ -483,36 +632,93 @@
     "tags": ["goblin"]
   },
   {
+    "id": "goblin-poacher",
+    "name": "Goblin Poacher",
+    "figure": {
+      "body": "goblin",
+      "scale": 0.78,
+      "skin": "#62704e",
+      "colors": {
+        "main": "#5e4c34",
+        "trim": "#a89c84"
+      },
+      "gear": ["ox-bow", "light-leather"],
+      "model": "goblins:poacher"
+    },
+    "level": 8,
+    "stats": {
+      "str": 3,
+      "dex": 5,
+      "agi": 6,
+      "con": 7,
+      "int": 1,
+      "spi": 1
+    },
+    "armor": 0,
+    "attack": {
+      "move": "goblin-arrow",
+      "damage": 5,
+      "stat": "dex"
+    },
+    "speed": 1.9,
+    "every": 2.8,
+    "distance": 5.5,
+    "toughness": 1.6,
+    "steady": true,
+    "skills": ["three-arrows"],
+    "tags": ["goblin"]
+  },
+  {
     "id": "goblin-doorkeeper",
     "name": "Goblin Doorkeeper",
     "figure": {
       "body": "goblin",
       "scale": 0.92,
       "skin": "#565e40",
-      "colors": { "main": "#4c463f", "trim": "#7d6536" },
+      "colors": {
+        "main": "#4c463f",
+        "trim": "#7d6536"
+      },
       "gear": ["nailed-club", "cellar-door", "chain", "cap"],
       "model": "goblin-shieldbearer:shieldbearer",
       "variants": [
         {
           "scale": 0.95,
           "skin": "#606a3e",
-          "colors": { "main": "#74543a", "trim": "#75603a" },
+          "colors": {
+            "main": "#74543a",
+            "trim": "#75603a"
+          },
           "gear": ["iron-pan", "cartwheel", "chain", "cap"],
           "model": "goblin-shieldbearer:cooper"
         },
         {
           "scale": 0.88,
           "skin": "#4f5c44",
-          "colors": { "main": "#4a5560", "trim": "#b3a688" },
+          "colors": {
+            "main": "#4a5560",
+            "trim": "#b3a688"
+          },
           "gear": ["cleaver", "tabletop", "chain", "cap"],
           "model": "goblin-shieldbearer:sleeper"
         }
       ]
     },
     "level": 8,
-    "stats": { "str": 5, "dex": 4, "agi": 3, "con": 12, "int": 1, "spi": 1 },
+    "stats": {
+      "str": 5,
+      "dex": 4,
+      "agi": 3,
+      "con": 12,
+      "int": 1,
+      "spi": 1
+    },
     "armor": 3,
-    "attack": { "move": "heavy-club", "damage": 4, "stat": "str" },
+    "attack": {
+      "move": "heavy-club",
+      "damage": 4,
+      "stat": "str"
+    },
     "speed": 1.8,
     "every": 2.8,
     "distance": 1.2,
@@ -522,27 +728,81 @@
     "tags": ["goblin"]
   },
   {
+    "id": "goblin-bruiser",
+    "name": "Goblin Bruiser",
+    "figure": {
+      "body": "goblin",
+      "scale": 0.95,
+      "skin": "#606a3e",
+      "colors": {
+        "main": "#74543a",
+        "trim": "#75603a"
+      },
+      "gear": ["iron-pan", "cartwheel", "chain", "cap"],
+      "model": "goblin-shieldbearer:cooper"
+    },
+    "level": 8,
+    "stats": {
+      "str": 5,
+      "dex": 4,
+      "agi": 3,
+      "con": 12,
+      "int": 1,
+      "spi": 1
+    },
+    "armor": 3,
+    "attack": {
+      "move": "heavy-club",
+      "damage": 4,
+      "stat": "str"
+    },
+    "speed": 1.8,
+    "every": 2.8,
+    "distance": 1.2,
+    "toughness": 1.5,
+    "steady": true,
+    "skills": ["shield-block", "shield-rush", "wild-swings"],
+    "tags": ["goblin"]
+  },
+  {
     "id": "hask",
     "name": "Hask",
     "figure": {
       "body": "goblin",
       "scale": 1.3,
       "skin": "#7d7f6d",
-      "colors": { "main": "#34302e", "trim": "#b5a88c", "cape": "#262322" },
+      "colors": {
+        "main": "#34302e",
+        "trim": "#b5a88c",
+        "cape": "#262322"
+      },
       "gear": ["floor-maul"],
       "model": "goblin-chief:hask"
     },
     "level": 15,
-    "stats": { "str": 8, "dex": 6, "agi": 4, "con": 18, "int": 2, "spi": 3 },
+    "stats": {
+      "str": 8,
+      "dex": 6,
+      "agi": 4,
+      "con": 18,
+      "int": 2,
+      "spi": 3
+    },
     "armor": 2,
-    "attack": { "move": "hammer-swing", "damage": 3, "stat": "str" },
+    "attack": {
+      "move": "hammer-swing",
+      "damage": 3,
+      "stat": "str"
+    },
     "speed": 1.9,
     "every": 3.8,
     "distance": 1.5,
     "toughness": 5,
     "steady": true,
-    "boss": { "entrance": "hammer-fall" },
-    "skills": ["hammer-fall"],
+    "boss": {
+      "entrance": "hammer-fall"
+    },
+    "skills": ["hammer-fall", "floor-cracks", "hammer-twice"],
     "tags": ["goblin"]
   },
   {
@@ -552,34 +812,124 @@
       "body": "spider",
       "scale": 0.8,
       "skin": "#6b3a3c",
-      "colors": { "main": "#3e3745", "trim": "#6a5674" },
+      "colors": {
+        "main": "#3e3745",
+        "trim": "#6a5674"
+      },
       "gear": [],
       "model": "cave-spider:plain",
       "variants": [
         {
           "scale": 0.84,
           "skin": "#5e4030",
-          "colors": { "main": "#5a4430", "trim": "#86704c" },
+          "colors": {
+            "main": "#5a4430",
+            "trim": "#86704c"
+          },
           "gear": [],
           "model": "cave-spider:brood"
         },
         {
           "scale": 0.76,
           "skin": "#5a3030",
-          "colors": { "main": "#2f3236", "trim": "#94702f" },
+          "colors": {
+            "main": "#2f3236",
+            "trim": "#94702f"
+          },
           "gear": [],
           "model": "cave-spider:thorned"
         }
       ]
     },
     "level": 5,
-    "stats": { "str": 2, "dex": 5, "agi": 7, "con": 6, "int": 0, "spi": 1 },
-    "attack": { "move": "spider-bite", "damage": 3, "stat": "dex" },
+    "stats": {
+      "str": 2,
+      "dex": 5,
+      "agi": 7,
+      "con": 6,
+      "int": 0,
+      "spi": 1
+    },
+    "attack": {
+      "move": "spider-bite",
+      "damage": 3,
+      "stat": "dex"
+    },
     "speed": 2.9,
     "every": 3.2,
     "distance": 1.0,
     "toughness": 1.4,
-    "skills": ["web-spit"],
+    "skills": ["spring"],
+    "tags": ["beast"]
+  },
+  {
+    "id": "hatchling",
+    "name": "Hatchling",
+    "figure": {
+      "body": "spider",
+      "scale": 0.52,
+      "skin": "#5a3030",
+      "colors": {
+        "main": "#2f3236",
+        "trim": "#94702f"
+      },
+      "gear": [],
+      "model": "cave-spider:thorned"
+    },
+    "level": 2,
+    "stats": {
+      "str": 2,
+      "dex": 5,
+      "agi": 7,
+      "con": 6,
+      "int": 0,
+      "spi": 1
+    },
+    "attack": {
+      "move": "spider-bite",
+      "damage": 2,
+      "stat": "dex"
+    },
+    "speed": 2.9,
+    "every": 3.2,
+    "distance": 0.9,
+    "toughness": 0.5,
+    "skills": [],
+    "tags": ["beast"]
+  },
+  {
+    "id": "cellar-spinner",
+    "name": "Cellar Spinner",
+    "figure": {
+      "body": "spider",
+      "scale": 0.84,
+      "skin": "#5e4030",
+      "colors": {
+        "main": "#5a4430",
+        "trim": "#86704c"
+      },
+      "gear": [],
+      "model": "cave-spider:brood"
+    },
+    "level": 5,
+    "stats": {
+      "str": 2,
+      "dex": 5,
+      "agi": 7,
+      "con": 6,
+      "int": 0,
+      "spi": 1
+    },
+    "attack": {
+      "move": "web-dart",
+      "damage": 3,
+      "stat": "dex"
+    },
+    "speed": 2.3,
+    "every": 4.6,
+    "distance": 5,
+    "toughness": 1.4,
+    "skills": ["web-throw"],
     "tags": ["beast"]
   },
   {
@@ -589,35 +939,55 @@
       "body": "skeleton",
       "scale": 1,
       "skin": "#b3a98f",
-      "colors": { "main": "#4a3d33", "trim": "#6b7078" },
+      "colors": {
+        "main": "#4a3d33",
+        "trim": "#6b7078"
+      },
       "gear": ["chipped-sword", "broken-shield", "helm"],
       "model": "skeletons:warrior",
       "variants": [
         {
           "scale": 1.04,
           "skin": "#a89a7c",
-          "colors": { "main": "#3d444d", "trim": "#3f4c5c" },
+          "colors": {
+            "main": "#3d444d",
+            "trim": "#3f4c5c"
+          },
           "gear": ["notched-falchion", "hewn-shield", "helm"],
           "model": "skeletons:footman"
         },
         {
           "scale": 0.95,
           "skin": "#bdb8a6",
-          "colors": { "main": "#57392e", "trim": "#5d5245" },
+          "colors": {
+            "main": "#57392e",
+            "trim": "#5d5245"
+          },
           "gear": ["bent-sabre", "dented-buckler"],
           "model": "skeletons:straggler"
         }
       ]
     },
     "level": 6,
-    "stats": { "str": 5, "dex": 4, "agi": 3, "con": 9, "int": 0, "spi": 0 },
+    "stats": {
+      "str": 5,
+      "dex": 4,
+      "agi": 3,
+      "con": 9,
+      "int": 0,
+      "spi": 0
+    },
     "armor": 2,
-    "attack": { "move": "bone-sword", "damage": 4, "stat": "str" },
+    "attack": {
+      "move": "bone-sword",
+      "damage": 4,
+      "stat": "str"
+    },
     "speed": 1.8,
     "every": 3.6,
     "distance": 1.2,
     "toughness": 1.4,
-    "skills": [],
+    "skills": ["double-cut"],
     "tags": ["undead"]
   },
   {
@@ -627,35 +997,55 @@
       "body": "skeleton",
       "scale": 0.97,
       "skin": "#a89f86",
-      "colors": { "main": "#38413a", "trim": "#6d5638" },
+      "colors": {
+        "main": "#38413a",
+        "trim": "#6d5638"
+      },
       "gear": ["longbow"],
       "model": "skeletons:archer",
       "variants": [
         {
           "scale": 1.0,
           "skin": "#aea07e",
-          "colors": { "main": "#7d6440", "trim": "#4d4a3a" },
+          "colors": {
+            "main": "#7d6440",
+            "trim": "#4d4a3a"
+          },
           "gear": ["rib-bow"],
           "model": "skeletons:hunter"
         },
         {
           "scale": 0.93,
           "skin": "#b5ad98",
-          "colors": { "main": "#94702e", "trim": "#4a4640" },
+          "colors": {
+            "main": "#94702e",
+            "trim": "#4a4640"
+          },
           "gear": ["bog-bow"],
           "model": "skeletons:pincushion"
         }
       ]
     },
     "level": 6,
-    "stats": { "str": 2, "dex": 5, "agi": 4, "con": 6, "int": 0, "spi": 0 },
+    "stats": {
+      "str": 2,
+      "dex": 5,
+      "agi": 4,
+      "con": 6,
+      "int": 0,
+      "spi": 0
+    },
     "armor": 0,
-    "attack": { "move": "bone-arrow", "damage": 4, "stat": "dex" },
+    "attack": {
+      "move": "bone-arrow",
+      "damage": 4,
+      "stat": "dex"
+    },
     "speed": 1.9,
     "every": 4.6,
     "distance": 5.5,
     "toughness": 1.4,
-    "skills": [],
+    "skills": ["piercing-bone"],
     "tags": ["undead"]
   },
   {
@@ -665,21 +1055,37 @@
       "body": "spider",
       "scale": 2,
       "skin": "#6a4a44",
-      "colors": { "main": "#4d4a52", "trim": "#b9ab8c" },
+      "colors": {
+        "main": "#4d4a52",
+        "trim": "#b9ab8c"
+      },
       "gear": [],
       "model": "cave-spider:plain"
     },
     "level": 14,
-    "stats": { "str": 4, "dex": 8, "agi": 6, "con": 18, "int": 0, "spi": 3 },
-    "attack": { "move": "spider-bite", "damage": 4, "stat": "dex" },
+    "stats": {
+      "str": 4,
+      "dex": 6,
+      "agi": 6,
+      "con": 18,
+      "int": 0,
+      "spi": 3
+    },
+    "attack": {
+      "move": "spider-bite",
+      "damage": 3,
+      "stat": "dex"
+    },
     "speed": 2.4,
     "every": 3.2,
     "distance": 1.6,
-    "toughness": 3.8,
-    "skills": ["pounce", "web-spit"],
+    "toughness": 2.7,
+    "skills": ["to-the-roof", "pounce", "web-rain", "venom-spray"],
     "tags": ["beast"],
     "armor": 1,
     "steady": true,
-    "boss": { "entrance": "pounce" }
+    "boss": {
+      "entrance": "pounce"
+    }
   }
 ]

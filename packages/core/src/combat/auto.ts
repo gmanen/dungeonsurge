@@ -18,6 +18,7 @@ import {
   moveOf,
 } from "./context.ts";
 import { wayOut } from "./minds.ts";
+import { canParry } from "./moves.ts";
 import { reaches, reachOf } from "./reach.ts";
 import type { CombatInput, CombatState, Unit } from "./types.ts";
 
@@ -26,6 +27,10 @@ const REACTION = 0.3;
 const NOTICES = 0.7;
 /** Chance a tick to use a skill whose moment it is. */
 const USES = 0.06;
+
+/** Share of the time it holds the attack button for heavy blows rather than tapping it, and of the blows it notices that it parries when it can. */
+const HOLDS = 0.35;
+const PARRIES = 0.5;
 
 /** Whose hands it plays with. */
 export interface Hands {
@@ -64,7 +69,6 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
   if (!player || player.downed) return {};
   const body = bodyOf(s, player.id);
   const foes = foesOf(s, player);
-  if (foes.length === 0) return {};
   const go = (to: Vec) => heading(s.arena, body.pos, to, content.combat.bodyRadius);
 
   const [danger] = dangers(content, s, "players");
@@ -72,6 +76,7 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
     const out = wayOut({ s, content }, body.pos, danger);
     if (out) return { move: go(out), dodge: notices > 0 && danger.left < 0.8 };
   }
+  if (foes.length === 0) return {};
   for (const foe of foes) {
     const other = bodyOf(s, foe.id);
     if (!other.move || other.move.struck) continue;
@@ -80,7 +85,11 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
     // Notices a blow once, as it is about to land.
     if (left > 0.25 || left <= 0.25 - content.combat.tickSeconds) continue;
     if (move.windup > REACTION && reaches(content, move, other, body.pos, other.move.at))
-      if (rng.chance(notices)) return { move: sub(body.pos, other.pos), dodge: true };
+      if (rng.chance(notices)) {
+        const ready = parries(content, s, player) && canParry(move);
+        if (ready && rng.chance(PARRIES)) return { aim: other.pos, special: true };
+        return { move: sub(body.pos, other.pos), dodge: true };
+      }
   }
 
   // Goes to an ally in a long spell who has enemies on them, else fights whoever is near.
@@ -97,7 +106,11 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
   if (!clear || away > reach * 0.8) input.move = go(at);
   else if (shoots && away < 2)
     input.move = go(add(body.pos, scale(fromAngle(angleTo(at, body.pos)), 2)));
-  if (clear && away < reach + 0.05) input.attack = true;
+  if (clear && away < reach + 0.05) {
+    // Taps, or keeps the button down for a while: then its weapon strikes its heavy blow.
+    const holds = player.heavy !== undefined && luck(s.time, 3) < HOLDS;
+    input.attack = holds || player.heavy === undefined || !body.press;
+  }
   if (body.move || body.buffer) return input;
 
   const opened = s.opening && s.units[s.opening.on];
@@ -107,14 +120,23 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
     if (distance(pos, body.pos) < reachOf(moveOf(content, player, skill)))
       return { ...input, aim: pos, skill };
   }
-  for (const skill of player.loadout) {
-    if (!isReady(s, body, skill)) continue;
-    const move = moveOf(content, player, skill);
+  for (const id of [...player.loadout, ...(player.special ? [player.special] : [])]) {
+    if (!isReady(s, body, id)) continue;
+    const move = moveOf(content, player, id);
+    if (move.parry) continue;
     const good =
       move.side === "allies" ? helps(s, player, move) : clear && isWorth(s, player, target, move);
-    if (good && rng.chance(USES)) return { ...input, skill };
+    if (good && rng.chance(USES))
+      return { ...input, ...(id === player.special ? { special: true } : { skill: id }) };
   }
   return input;
+}
+
+/** Whether the player's weapon can parry now. */
+function parries(content: Content, s: CombatState, player: Unit): boolean {
+  const { special } = player;
+  if (!special || !isReady(s, bodyOf(s, player.id), special)) return false;
+  return moveOf(content, player, special).parry !== undefined;
 }
 
 /** Whether something that helps allies is worth it now. */
@@ -141,8 +163,10 @@ function isWorth(s: CombatState, player: Unit, target: Unit, move: Move): boolea
     return true;
   if (move.power === 0) return hunters(s, player.id).length <= 1;
   if (move.shape.type === "line") return true;
-  const around = move.shape.type === "spot" ? at : pos;
-  const wide = move.shape.type === "spot" ? move.shape.radius : reachOf(move);
+  const { shape } = move;
+  const around = shape.type === "spot" || shape.type === "wall" ? at : pos;
+  const wide =
+    shape.type === "spot" ? shape.radius : shape.type === "wall" ? shape.length / 2 : reachOf(move);
   const near = foesOf(s, player).filter((f) => distance(bodyOf(s, f.id).pos, around) <= wide);
   return near.length >= 2 || foesOf(s, player).length === 1;
 }

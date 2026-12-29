@@ -75,18 +75,26 @@ const eliteOf = (content: Content, unit: Unit): boolean | Look =>
   unit.tags.includes("elite") &&
   (eliteLook(content, unit.sourceId, Object.keys(unit.skills)) ?? true);
 
-/** The monsters among these units. */
+const called = (units: readonly Pick<Unit, "brood">[]): string[] => [
+  ...new Set(units.flatMap((u) => Object.keys(u.brood ?? {}))),
+];
+
+/** The monsters among these units, and those they can call. */
 export function monsterLooks(content: Content, units: readonly Unit[]): MonsterLook[] {
   const monsters = units.filter((u) => u.kind === "monster");
   const turns = packTurns(
     monsters.map((u) => u.sourceId),
     "",
   );
-  return monsters.map((u, i) => ({
-    id: u.sourceId,
-    elite: eliteOf(content, u),
-    turn: turns[i]!,
-  }));
+  return [
+    ...monsters.map((u, i) => ({
+      id: u.sourceId,
+      elite: eliteOf(content, u),
+      turn: turns[i]!,
+    })),
+    // Those they can call must be ready too.
+    ...called(monsters).map((id) => ({ id, elite: false, turn: 0 })),
+  ];
 }
 
 /** Which look of its kind a monster of a fight outside a run has: they come in the order they were named. */
@@ -114,6 +122,10 @@ export interface Windup {
 }
 
 /** What somebody was struck with. */
+/** How many arrows come down at once, and from how high (hexes). */
+const RAIN = 9;
+const RAIN_HEIGHT = 5;
+
 export interface StruckWith {
   heavy: boolean;
   /** The kind of magic, if it was magic. */
@@ -198,7 +210,17 @@ export interface FightRenderer {
   /** Somebody is healed, blessed or, with `closes`, guarded. */
   aid(on: UnitId, look: string | undefined, quiet: boolean, closes: boolean): void;
   /** The ground bursts within `radius` of a point; whoever did it stands at `from`. */
-  blast(at: Point, from: Point, radius: number, look: string | undefined, quiet: boolean): void;
+  /** `wait`: seconds until what was shot arrives there. */
+  blast(
+    at: Point,
+    from: Point,
+    radius: number,
+    look: string | undefined,
+    quiet: boolean,
+    wait?: number,
+  ): void;
+  /** Arrows, or bolts, come down all over a place. */
+  rain(at: Point, radius: number, look: string | undefined, arrow: boolean): void;
   /** The next cut of somebody's weapon leaves a streak behind it. */
   streak(by: UnitId, degrees: number, style: BlowStyle): void;
   /** A blade of magic sweeps round `at`, `reach` (world pixels) far. */
@@ -236,6 +258,10 @@ interface Token {
 }
 
 const HIDDEN_FADE = 0.42;
+/** Up to the roof and down from it: how long it takes to be out of sight, in seconds, and how high that is (hexes). */
+const CLIMBS = 0.45;
+const FALLS = 0.28;
+const ROOF = 7;
 const size = WORLD_HEX;
 /** HUD levels: bars, then what the screens add, then numbers on top. */
 const LEVEL = { bars: 1, floaters: 6 } as const;
@@ -359,6 +385,31 @@ export async function createFightRenderer(content: Content): Promise<FightRender
         );
   }
 
+  /** How far up it is, for one that climbed out of reach: 1 is out of sight. Null for everybody else. */
+  function heightOf({ combat }: FightModel, unit: Unit): number | null {
+    const body = combat.bodies[unit.id];
+    if (!body?.aloft) return null;
+    const rises = (combat.time - body.aloft.since) / CLIMBS;
+    if (rises < 1) return Math.max(0, rises) ** 2;
+    if (body.move?.id !== body.aloft.lands) return 1;
+    return Math.min(1, Math.max(0, (body.move.hitsAt - combat.time) / FALLS));
+  }
+
+  /** All that is seen of one up there: its shadow, darker the sooner it comes down, with a rim that shows on a dark floor. */
+  function drawShadow(m: FightModel, unit: Unit, token: Token, at: Point, up: number): void {
+    const body = m.combat.bodies[unit.id]!;
+    const { since, until, lands } = body.aloft!;
+    const near = body.move?.id === lands ? 1 : (m.combat.time - since) / (until - since);
+    const soon = Math.max(0, Math.min(1, near));
+    const r = size * token.spec.scale * (0.75 + 0.25 * soon) * (0.6 + 0.4 * up);
+    // It sways a little, as something that crawls.
+    const sway = Math.sin(m.combat.time * 7) * size * 0.05 * up;
+    const middle = { x: at.x + sway, y: at.y };
+    for (const share of [1, 0.82, 0.6])
+      rings.disc(middle, r * share, { color: 0x050308, alpha: 0.24 + 0.2 * soon });
+    rings.ring(middle, r * 1.04, 3, { color: 0xffd9cf, alpha: 0.45 + 0.45 * soon });
+  }
+
   /** Puts a unit's figure in the scene for this frame, and its rings under it. */
   function drawUnit(m: FightModel, unit: Unit): void {
     const placed = positions.get(unit.id);
@@ -372,6 +423,14 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       return;
     }
     const down = unit.downed && !arriving.has(unit.id);
+    const up = down ? null : heightOf(m, unit);
+    if (up !== null) {
+      drawShadow(m, unit, token, placed, up);
+      if (up >= 1) {
+        token.figure = null;
+        return;
+      }
+    }
     token.figure = stage.figure(m.figures?.get(unit.id) ?? `unit:${unit.id}`, token.spec, {
       ...placed,
       windup: windups.get(unit.id) ?? null,
@@ -379,8 +438,9 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       down,
       stunned: hasStatusFlag(unit, "stun"),
       fade: hasStatusFlag(unit, "hidden") && !unit.downed ? HIDDEN_FADE : 1,
+      ...(up !== null && { high: up * ROOF * size }),
     });
-    if (down) return;
+    if (down || up !== null) return;
     const long = windups.get(unit.id)?.long;
     const palm = long && token.figure.magic(hand);
     if (long && palm) {
@@ -690,6 +750,24 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     }
   }
 
+  /** What bursts on the floor at a place. */
+  function blastAt(
+    at: Point,
+    from: Point,
+    radius: number,
+    look: string | undefined,
+    quiet: boolean,
+  ): void {
+    const content_ = model?.content ?? content;
+    const spot = (p: Point): [number, number] => [p.x / size, p.y / size];
+    const kind = { shape: lookOf(content_, look).shape, tones: tonesOf(content_, look) };
+    const floored = openIn(model);
+    const seen = model && reached.from(content_, model.combat.arena, at, radius);
+    const open = (p: readonly [number, number]) =>
+      floored(p) && (!seen || seen({ x: p[0] * size, y: p[1] * size }));
+    stage.spells.burst(spot(at), spot(from), radius / size, kind, quiet, open);
+  }
+
   // --- frame ----------------------------------------------------------------
 
   stage.lastly((deltaMs) => {
@@ -885,15 +963,39 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       if (at) stage.spells.star(at, { tones, ...style });
     },
 
-    blast(at, from, radius, look, quiet) {
+    blast(at, from, radius, look, quiet, wait = 0) {
+      if (wait <= 0) blastAt(at, from, radius, look, quiet);
+      else
+        addAnim(wait * 1000, (t) => {
+          if (t >= 1) blastAt(at, from, radius, look, quiet);
+        });
+    },
+
+    rain(at, radius, look, arrow) {
       const content_ = model?.content ?? content;
-      const spot = (p: Point): [number, number] => [p.x / size, p.y / size];
-      const kind = { shape: lookOf(content_, look).shape, tones: tonesOf(content_, look) };
       const floored = openIn(model);
-      const seen = model && reached.from(content_, model.combat.arena, at, radius);
-      const open = (p: readonly [number, number]) =>
-        floored(p) && (!seen || seen({ x: p[0] * size, y: p[1] * size }));
-      stage.spells.burst(spot(at), spot(from), radius / size, kind, quiet, open);
+      const tones = tonesOf(content_, look);
+      const { shape } = lookOf(content_, look);
+      for (let i = 0; i < RAIN; i++) {
+        // Spread evenly, whatever chance says: a turn of the golden angle for each.
+        const a = i * 2.4 + Math.random();
+        const far = (radius / size) * Math.sqrt((i + 0.5) / RAIN) * 0.95;
+        const x = at.x / size + Math.cos(a) * far;
+        const z = at.y / size + Math.sin(a) * far;
+        if (!floored([x, z])) continue;
+        addAnim(1 + Math.random() * 130, (t) => {
+          if (t < 1) return;
+          stage.spells.shoot({
+            from: [x - 1.1, RAIN_HEIGHT, z - 0.5],
+            to: [x, 0.08, z],
+            life: 0.16,
+            tones,
+            shape: arrow ? "arrow" : shape,
+            size: 0.8,
+            hits: false,
+          });
+        });
+      }
     },
 
     say,

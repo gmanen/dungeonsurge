@@ -30,8 +30,31 @@ export function checkMove({ c, err, ids }: CheckContext, where: string, move: Mo
   }
   if (move.long && move.shape.type !== "spot")
     err(`${where}: a long spell falls on a spot, so its shape must be "spot"`);
+  if (move.parry) {
+    status("parry", move.parry.leaves.status);
+    if (move.power !== 0) err(`${where}: a parry strikes nobody, so its power is 0`);
+  }
+  if (move.bursts && (move.shape.type !== "line" || move.shape.through))
+    err(`${where}: only a shot that stops at somebody ("line", not through) bursts`);
+  if (move.repeats && move.shape.type !== "spot")
+    err(`${where}: only what falls on a spot repeats`);
   if (move.side === "allies" && !["single", "circle"].includes(move.shape.type))
     err(`${where}: what helps allies is aimed at one of them ("single") or all near ("circle")`);
+  const { calls, climbs } = move;
+  if (calls) {
+    const called = c.monsters.find((m) => m.id === calls.monster);
+    if (!called) err(`${where}: calls unknown monster "${calls.monster}"`);
+    else if (called.skills.some((id) => c.skills.find((s) => s.id === id)?.move?.calls))
+      err(
+        `${where}: calls "${calls.monster}", which calls others itself: there would be no end to them`,
+      );
+  }
+  if (climbs) {
+    const lands = c.combat.moves.find((m) => m.id === climbs.lands);
+    if (!lands) err(`${where}: comes down with unknown move "${climbs.lands}" (combat.json moves)`);
+    else if (lands.shape.type !== "circle")
+      err(`${where}: comes down with "${climbs.lands}", which must strike all round ("circle")`);
+  }
   if (move.heals !== undefined && move.side !== "allies")
     err(`${where}: heals, so it needs \`"side": "allies"\``);
 }
@@ -50,9 +73,15 @@ export const checkCombat: Checker = (ctx) => {
   for (const m of combat.moves) {
     if (ids.skills.has(m.id)) err(`combat.moves.${m.id}: a skill has the same id`);
     checkMove(ctx, `combat.moves.${m.id}`, m);
+    if (m.climbs || m.calls) err(`combat.moves.${m.id}: only a skill calls others or climbs`);
     for (const id of m.then ?? []) used.add(id);
   }
-  for (const s of c.skills) for (const id of s.move?.then ?? []) used.add(id);
+  for (const { id, job, move } of c.skills) {
+    for (const next of move?.then ?? []) used.add(next);
+    if (move?.climbs) used.add(move.climbs.lands);
+    if (job !== undefined && (move?.climbs || move?.calls))
+      err(`skills.${id}: only monsters call others or climb`);
+  }
 
   if (combat.minds.takeOn > combat.minds.leash)
     err("combat.minds: takeOn is farther than the leash, so companions would turn back at once");
@@ -64,14 +93,21 @@ export const checkCombat: Checker = (ctx) => {
   if (alone.onOne > party.onOne || alone.apart < party.apart)
     err("combat.attackers: somebody alone would face more at once than a party");
 
-  checkChained(ctx);
-
-  for (const w of c.weapons) for (const id of [...w.basic, w.strike]) attack(`weapons.${w.id}`, id);
+  for (const w of c.weapons) {
+    const where = `weapons.${w.id}`;
+    for (const id of [...w.basic, w.strike]) attack(where, id);
+    if (w.heavy !== undefined) attack(where, w.heavy);
+    if (w.special === undefined) continue;
+    attack(where, w.special);
+    if (combat.moves.some((m) => m.id === w.special && m.cooldown === undefined))
+      err(`${where}: its special attack "${w.special}" needs a cooldown`);
+  }
   const allowed = new Set([c.rules.combat.unarmed.type, ...c.jobs.flatMap((j) => j.weapons)]);
   for (const id of ids.weapons)
     if (!allowed.has(id)) err(`weapons.${id}: no job lets anybody fight with it (jobs.json)`);
   if (!ids.weapons.has(c.rules.combat.unarmed.type))
     err(`rules.combat.unarmed: unknown type of weapon "${c.rules.combat.unarmed.type}"`);
+  checkChained(ctx);
   if (!ids.stats.has(c.rules.combat.unarmed.stat))
     err(`rules.combat.unarmed: unknown stat "${c.rules.combat.unarmed.stat}"`);
   for (const m of c.monsters) attack(`monsters.${m.id}.attack`, m.attack.move);

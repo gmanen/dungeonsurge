@@ -211,9 +211,12 @@ describe("what a run counts for a quest", () => {
     const down = (s: RunState) => {
       for (const g of s.groups) for (const m of g.monsters) m.down = true;
     };
+    const asked = content.quests.templates
+      .flatMap(({ goal }) => (goal.kind === "defeat" ? (goal.prey ?? []) : []))
+      .find((p) => p.id === "spiders")!.monsters;
     const there = run()
       .groups.flatMap((g) => g.monsters)
-      .filter((m) => m.monster === "cellar-spider").length;
+      .filter((m) => asked.includes(m.monster)).length;
     expect(there).toBeGreaterThan(0);
     expect(counted(spiders, down)).toBe(there);
   });

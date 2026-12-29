@@ -4,7 +4,14 @@
  * companion made, and who says what.
  */
 import type { Content } from "@dungeonsurge/content";
-import { moveOf, type CombatState, type UnitId } from "@dungeonsurge/core";
+import {
+  harms,
+  moveOf,
+  placesOf,
+  type CombatState,
+  type Unit,
+  type UnitId,
+} from "@dungeonsurge/core";
 import type { Point } from "../layout.ts";
 import { toPixels, UNIT } from "../scene/iso.ts";
 import { THEME } from "../theme.ts";
@@ -19,6 +26,9 @@ const HELP = 0xffb3a6;
 const BRIGHT = 0xff8a7c;
 const FRIENDLY = 0x7fb8ff;
 const SPELL = 0xffa040;
+
+/** The player's drawn blow swings this long before it lands, so that weapon and wound meet (seconds). */
+export const SWINGS = 0.11;
 
 export interface Speech {
   unit: UnitId;
@@ -37,6 +47,8 @@ export interface Frame {
   aim: Point | null;
   /** What is said stays below this (CSS pixels): a boss's bar lies there. */
   top: number;
+  /** The player's moves that are seen drawn back before they land, as everybody else's are. */
+  drawn: ReadonlySet<string>;
 }
 
 /** A pie slice as triangles' corners, a few degrees each so that it stays convex. */
@@ -49,6 +61,12 @@ function slices(at: Point, angle: number, degrees: number, inner: number, outer:
     const p = (t: number, r: number) => [at.x + Math.cos(t) * r, at.y + Math.sin(t) * r];
     return [...p(a, inner), ...p(a, outer), ...p(b, outer), ...p(b, inner)];
   });
+}
+
+/** How far the heavy blow is drawn back while the button has been held for `seconds` and nothing is sure yet. */
+function held(content: Content, unit: Unit, seconds: number): number {
+  const { windup } = moveOf(content, unit, unit.heavy ?? "");
+  return Math.min(1, seconds / (content.combat.player.hold + windup));
 }
 
 export function createFightOverlay(renderer: FightRenderer) {
@@ -67,8 +85,11 @@ export function createFightOverlay(renderer: FightRenderer) {
       const { time } = f.state;
 
       for (const unit of Object.values(f.state.units)) {
-        const move = f.state.bodies[unit.id]?.move;
+        const body = f.state.bodies[unit.id];
+        const move = body?.move;
         const at = f.positions.get(unit.id);
+        if (!move && body?.press && !body.press.used && unit.heavy && !unit.downed)
+          windups.set(unit.id, { spell: null, t: held(f.content, unit, time - body.press.at) });
         if (!move || !at || unit.downed) continue;
         const rules = moveOf(f.content, unit, move.id);
         if (rules.brace) {
@@ -95,10 +116,16 @@ export function createFightOverlay(renderer: FightRenderer) {
           continue;
         }
         if (move.struck) continue;
-        const whole = move.hitsAt - move.startedAt;
-        const t = whole <= 0 ? 1 : Math.max(0, Math.min(1, (time - move.startedAt) / whole));
+        const own = unit.role === "leader";
+        // Holding the button is a part of the drawing back.
+        const before = own && move.id === unit.heavy ? f.content.combat.player.hold : 0;
+        const whole = move.hitsAt - move.startedAt + before;
+        const t =
+          whole <= 0 ? 1 : Math.max(0, Math.min(1, (time - move.startedAt + before) / whole));
         const bearing = bearingOf(f.content, move.id, rules);
-        if (unit.role !== "leader")
+        // Its weapon is on the way already: see `SWINGS`.
+        const swings = own && rules.shape.type === "arc" && move.hitsAt - time <= SWINGS;
+        if (!own || (f.drawn.has(move.id) && !swings))
           windups.set(unit.id, {
             spell: bearing === "strike" ? null : bearing,
             t,
@@ -118,25 +145,29 @@ export function createFightOverlay(renderer: FightRenderer) {
         const target = f.positions.get(move.target ?? "");
         const spot = move.at ? toPixels(move.at) : (target ?? null);
         const hostile = unit.team === "monsters";
-        // Meant for its own side (a war cry, mending): nobody need step out of it.
-        const help = hostile && rules.side === "allies";
+        // Meant for its own side (a war cry, mending, a call): nobody need step out of it.
+        const help = hostile && !harms(rules);
         const color = help ? HELP : hostile ? DANGER : SPELL;
         const big = rules.power >= f.content.combat.minds.bigBlow;
         if (hostile || rules.long)
-          warnings.draw(unit.id, {
-            content: f.content,
-            arena: f.state.arena,
-            move: rules,
-            at,
-            spot,
-            t,
-            left: move.hitsAt - time,
-            whole,
-            color,
-            hostile,
-            help,
-            big,
-          });
+          // One that falls on several places warns of each.
+          (move.at && move.around ? placesOf(f.state.arena, move.at, move.around) : [null]).forEach(
+            (place, i) =>
+              warnings.draw(`${unit.id}#${i}`, {
+                content: f.content,
+                arena: f.state.arena,
+                move: rules,
+                at,
+                spot: place ? toPixels(place) : spot,
+                t,
+                left: move.hitsAt - time,
+                whole,
+                color,
+                hostile,
+                help,
+                big,
+              }),
+          );
 
         // Something long or big has its name and a bar over whoever does it.
         if (!rules.long && !help && !(hostile && big)) continue;
@@ -160,6 +191,15 @@ export function createFightOverlay(renderer: FightRenderer) {
         });
       }
       warnings.sweep();
+      // Where something keeps falling.
+      for (const { by, move, at } of f.state.falling) {
+        const unit = f.state.units[by];
+        const shape = unit && moveOf(f.content, unit, move).shape;
+        if (shape?.type !== "spot") continue;
+        const color = unit?.team === "monsters" ? DANGER : FRIENDLY;
+        under.disc(toPixels(at), shape.radius * UNIT, { color, alpha: 0.14 });
+        under.ring(toPixels(at), shape.radius * UNIT, 2, { color, alpha: 0.65 });
+      }
       renderer.setWindups(windups);
 
       // The opening: a bright ring on the enemy, closing as it runs out.

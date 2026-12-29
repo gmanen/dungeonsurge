@@ -32,6 +32,8 @@ export const SkillUseSchema = z.discriminatedUnion("when", [
     below: z.number().positive().max(1).optional(),
     /** It is after an ally and stands close to them. */
     crowding: z.boolean().optional(),
+    /** Monsters: only once it has itself less than this share of its health. */
+    wounded: z.number().positive().max(1).optional(),
   }),
 ]);
 

@@ -238,7 +238,7 @@ describe("walls", () => {
           { brakk: [0, 0], monsters: [["goblin-chief", [5, 0]]] },
           { leader: "mage-fire", blocked },
         ),
-        0.5,
+        1.2,
         { attack: true, aim: east },
       );
     expect(shoot([])).toBeGreaterThan(0);
@@ -296,10 +296,11 @@ describe("monsters' skills", () => {
   });
 
   it("a spider webs somebody from afar", () => {
-    const sc = scene({ brakk: [0, 0], monsters: [["cave-spider", [4, 0]]] }, { awake: true });
+    const sc = scene({ brakk: [0, 0], monsters: [["web-spinner", [5, 0]]] }, { awake: true });
     body(sc, "m1").ready = {};
     const events = play(sc, 1.6);
-    expect(of(events, "moveStarted").map((e) => e.move)).toContain("web-spit");
-    expect(of(events, "statusApplied").map((e) => e.status)).toContain("root");
+    expect(of(events, "moveStarted").map((e) => e.move)).toContain("web-throw");
+    expect(of(events, "statusApplied").map((e) => e.status)).toContain("slow");
+    expect(of(events, "groundLaid").map((e) => e.ground)).toEqual(["webbed-ground"]);
   });
 });

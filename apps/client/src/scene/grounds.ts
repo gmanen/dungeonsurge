@@ -40,13 +40,16 @@ export interface Lasting {
 }
 
 /** The kinds that have a drawing of their own, as the shader numbers them; the others are embers in their colours. */
-const DRAWN: Readonly<Record<string, number>> = { tongues: 0, splinters: 1, fork: 2 };
+const DRAWN: Readonly<Record<string, number>> = { tongues: 0, splinters: 1, fork: 2, threads: 4 };
 const PLAIN = 3;
 /** It spreads from the middle, and falls to pieces at the end, in this long. */
 const SPREADS = 0.18;
 const FADES = 0.6;
 /** It is drawn anew when its end has moved by more than this (a pause). */
 const DRIFT = 0.12;
+
+/** Marks an edge that lies on more ground of its kind. */
+const COVERED = 2;
 
 const fract = (v: number): number => v - Math.floor(v);
 const chance = (seed: number): number => fract(Math.sin(seed * 127.1 + 11.7) * 43758.5453);
@@ -171,7 +174,7 @@ export function standing(g: Lasting, age: number): Cutout[] {
 
 const FLOATS = {
   position: 3,
-  /** From the middle; how far it is to the edge along this ray; whether a wall ends it here. */
+  /** From the middle; how far it is to the edge along this ray; whether a wall ends it here (1), or it goes on (`COVERED`). */
   local: 4,
   /** Its shape, its seed, when it was laid and when it is gone. */
   what: 4,
@@ -244,7 +247,8 @@ export function createGrounds(time: IUniform<number>): Grounds {
         px = max(fwidth(vLocal.x) + fwidth(vLocal.y), 1e-4) * 0.7;
         float t = floor(uTime * ${TWOS.toFixed(1)}) / ${TWOS.toFixed(1)};
         vec2 p = vLocal.xy;
-        float in_ = vLocal.z, open = 1.0 - vLocal.w, seed = vWhat.y;
+        float goes = step(1.5, vLocal.w);
+        float in_ = vLocal.z + 9.0 * goes, open = 1.0 - min(1.0, vLocal.w), seed = vWhat.y;
         float r = length(p), along = atan(p.y, p.x) * (r + in_);
         vec2 q = p + seed * 40.0;
         vec4 on = vec4(0.0);
@@ -298,6 +302,26 @@ export function createGrounds(time: IUniform<number>): Grounds {
           LAY(vTone, step(0.45, live) * ink(crack - 0.062 * wild));
           LAY(vCore, step(0.45, live) * ink(crack - 0.026 * wild));
           spikes = 0.4 * points(along, 0.5, beat) * step(0.5, chance(vec2(floor(along / 0.5), beat + 3.0)));
+        } else if (vWhat.x > 3.5) {
+          // A web: threads from the middle outwards, and rounds that sag between them.
+          float turn = atan(p.y, p.x) / 6.28318 + seed;
+          float n = floor(turn * 13.0), f = fract(turn * 13.0);
+          float from = 0.5 * (chance(vec2(mod(n, 13.0), 1.0)) - 0.5);
+          float to = 1.0 + 0.5 * (chance(vec2(mod(n + 1.0, 13.0), 1.0)) - 0.5);
+          if (f < from) { to = from; from -= 1.0; n -= 1.0; }
+          else if (f > to) { from = to; to += 1.0; n += 1.0; }
+          float k = (f - from) / (to - from);
+          float thread = min(f - from, to - f) * 6.28318 / 13.0 * r;
+          float sag = r / (1.0 - 0.2 * 4.0 * k * (1.0 - k)) + 0.06 * chance(vec2(mod(n, 13.0), 5.0));
+          float round_ = abs(fract(sag / 0.3) - 0.5) * 0.3;
+          // Some rounds are torn.
+          round_ += step(chance(vec2(mod(n, 13.0), floor(sag / 0.3))), 0.16);
+          LAY(vEdge * 0.5, 0.34);
+          LAY(vTone, 0.16 * soft(q * 2.6));
+          LAY(vEdge * 0.3, 0.7 * ink(min(thread, round_) - 0.036));
+          LAY(vTone, ink(round_ - 0.016));
+          LAY(vCore, ink(thread - 0.02));
+          spikes = 0.26 * points(along, 0.42, 1.0);
         } else {
           float crack = plates(q * 1.1, middle, which) / 1.1;
           float lit = soft(q * 0.9 + floor(t * 4.0) * 0.1);
@@ -350,10 +374,20 @@ export function createGrounds(time: IUniform<number>): Grounds {
         data.edge.set(inks[2]!, i * 3);
         i++;
       };
+      // Where grounds of a kind lie over each other, only the edge round them all is drawn.
+      const others = grounds.filter((o) => o !== g && o.shape === g.shape);
+      const covered = (x: number, z: number): boolean =>
+        others.some((o) => {
+          const [dx, dz] = [g.at[0] + x - o.at[0], g.at[1] + z - o.at[1]];
+          return Math.hypot(dx, dz) < edgeAt(o, Math.atan2(dz, dx));
+        });
       g.rays.forEach((a, k) => {
         const b = g.rays[(k + 1) % g.rays.length]!;
         const [ea, eb] = [Math.min(a.edge, g.radius), Math.min(b.edge, g.radius)];
-        const walled = Math.min(ea, eb) < g.radius - 0.02 ? 1 : 0;
+        const middle = (a.angle + b.angle + (b.angle < a.angle ? Math.PI * 2 : 0)) / 2;
+        const far = Math.min(ea, eb);
+        const over = covered(Math.cos(middle) * far, Math.sin(middle) * far);
+        const walled = over ? COVERED : far < g.radius - 0.02 ? 1 : 0;
         vertex(0, 0, Math.max(ea, eb), walled);
         vertex(Math.cos(a.angle) * ea, Math.sin(a.angle) * ea, 0, walled);
         vertex(Math.cos(b.angle) * eb, Math.sin(b.angle) * eb, 0, walled);

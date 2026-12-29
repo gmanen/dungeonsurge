@@ -9,6 +9,7 @@ import {
   register,
   questsFor,
   runSummary,
+  validateBuild,
   withFirst,
   type RunState,
 } from "@dungeonsurge/core";
@@ -294,6 +295,41 @@ describe("the story from the guild's desk on", () => {
     });
   });
 
+  describe("a weapon that no job of theirs allows, from an earlier visit,", () => {
+    const thing = (item: string) => ({ item, rarity: "common", affixes: [] });
+    const opened = (worn: string[], stored: string[]) => {
+      const storage = box();
+      const me = { ...mina, equipment: worn.map(thing) };
+      const store = { ...begun.store, items: stored.map(thing) };
+      saveStory(storage, { ...begun, party: [me], store });
+      const { party, store: now } = loadStory(content, storage)!;
+      // They can go into the dungeon again.
+      expect(validateBuild(content, party[0]!)).toEqual([]);
+      return { worn: party[0]!.equipment.map((i) => i.item), stored: now.items.map((i) => i.item) };
+    };
+
+    it("waits in the store, and they take one from there that they can fight with", () => {
+      expect(opened(["greatsword", "leather-boots"], ["dagger", "shortbow"])).toEqual({
+        worn: ["leather-boots", "shortbow"],
+        stored: ["dagger", "greatsword"],
+      });
+    });
+
+    it("gives way to the one they began with when the store has none for them", () => {
+      expect(opened(["mace", "wooden-shield"], ["shortbow"])).toEqual({
+        worn: ["wooden-shield", "short-sword"],
+        stored: ["shortbow", "mace"],
+      });
+    });
+
+    it("is the only thing that changes hands", () => {
+      expect(opened(["short-sword", "leather-boots"], ["spear"])).toEqual({
+        worn: ["short-sword", "leather-boots"],
+        stored: ["spear"],
+      });
+    });
+  });
+
   it("damaged, it counts as none", () => {
     const storage = box();
     for (const raw of ["{", '{"party":[]}', '{"party":[{"name":"Mina"}]}']) {
@@ -320,8 +356,14 @@ describe("a talk that parts and comes together again", () => {
 });
 
 describe("what newcomers are told", () => {
-  const hero = { unit: "mina", chain: ["cut", "back-cut", "follow-through"] };
-  const struck = (move: string, unit = hero.unit) => ({
+  const hero = {
+    id: "mina",
+    chain: ["cut", "back-cut", "follow-through"],
+    heavy: "cross",
+    special: "parry",
+    loadout: ["first-aid"],
+  };
+  const struck = (move: string, unit = hero.id) => ({
     type: "moveStruck" as const,
     unit,
     move,
@@ -353,7 +395,7 @@ describe("what newcomers are told", () => {
   it("what was not done comes again, and what they found out by themselves never does", () => {
     const lessons = createLessons();
     lessons.begin();
-    lessons.watch([{ type: "dodged", unit: hero.unit }], hero);
+    lessons.watch([{ type: "dodged", unit: hero.id }], hero);
     lessons.end();
     expect(lessons.now).toBeNull();
     lessons.begin();
@@ -366,7 +408,22 @@ describe("what newcomers are told", () => {
     expect(lessons.now).toBeNull();
   });
 
-  it("to drink when hurt, and to wear what was found", () => {
+  it("the heavy attack and the trick of their weapon, if it has them", () => {
+    const lessons = createLessons();
+    lessons.watch([struck("follow-through"), { type: "dodged", unit: hero.id }], hero);
+    lessons.begin(hero);
+    expect(lessons.now).toBe("heavy");
+    lessons.watch([struck("cross"), struck("first-aid")], hero);
+    lessons.begin(hero);
+    expect(lessons.now).toBe("special");
+    const parry = { name: "", heals: false, special: { name: "Parry", parries: true } };
+    expect(lessonText("special", false, parry)).toMatch(/^Right click for Parry just before/);
+    lessons.watch([struck("parry")], hero);
+    lessons.begin(hero);
+    expect(lessons.now).toBeNull();
+  });
+
+  it("to drink when hurt", () => {
     const { state } = playRun(content, {
       territory: content.registration.territory,
       party: [mina],
@@ -377,13 +434,6 @@ describe("what newcomers are told", () => {
     expect(exploreHint(content, on)).toBe("");
     const hurt = { ...on, party: [{ ...on.party[0]!, hp: 1 }] };
     expect(exploreHint(content, hurt)).toContain("draught");
-    const holding = (item: string) =>
-      exploreHint(content, {
-        ...on,
-        pack: { ...on.pack, items: [{ item, rarity: "common", affixes: [] }] },
-      });
-    expect(holding("leather-cap"), "there is room for a cap").toContain("worn");
-    expect(holding("short-sword"), "the hand has a sword already").toBe("");
   });
 });
 

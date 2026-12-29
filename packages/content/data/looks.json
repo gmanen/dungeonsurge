@@ -106,5 +106,14 @@
     "core": "#f6e8c0",
     "color": "#d9bf87",
     "edge": "#6b5433"
+  },
+  {
+    "id": "web",
+    "name": "Webs",
+    "about": "Pale threads from the middle outwards, with rounds between them.",
+    "shape": "threads",
+    "core": "#fbf8ee",
+    "color": "#cfc9ba",
+    "edge": "#57504a"
   }
 ]

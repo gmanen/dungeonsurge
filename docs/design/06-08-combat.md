@@ -18,22 +18,33 @@ The criterion has not changed (Guillaume): the combat must make two things **imp
 
 Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `terrains.json`, `monsters.json`, `rules.json`). The values are Claude's proposal, for playtesting.
 
-**The player acts at once.** Free movement, no hexes. Holding the attack button strings blows together (a hit lands about 0.1 s after the press). Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
+**The player acts at once.** Free movement, no hexes. Each click is a blow, and blows in a row make a combo (a hit lands about 0.1 s after the press). Holding the button is a heavy attack, the right button the weapon's special one. Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
 
 **The weapon decides the blows** (D45). Each type of weapon (`weapons.json`) has its own: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
 
-**Who fights with what** (`weapons` in `jobs.json`). Guillaume chose the Adventurer's three types and asked for one or two more per job; the split over the other jobs is Claude's proposal. Whoever takes a job keeps the types of the jobs before it.
+| Type | Click | Hold | Right click |
+| --- | --- | --- | --- |
+| Sword and shield | A cut, a back cut, a lunge | Two crossing cuts that leave a bleeding wound | Parry: a blow or shot in the next 0.35 s does nothing; whoever struck from close by is stunned for 1 s, an elite or a boss for 0.5 s |
+| Bow | An arrow | A drawn arrow, larger, through everybody in its way | Arrows rain on the place pointed at, five times |
+| Fire staff | A bolt of fire | A fireball that goes off on the first body in its way | A wall of fire across the way that keeps burning |
+| Ice staff | An icicle that slows | Five shards side by side, through everybody | Ice bursts out all round and the ground stays frozen |
+
+The attacks are Guillaume's; the numbers, and what can be parried, are Claude's proposal: blows, rushes, arrows and bolts can, what falls on a place or bursts all round cannot. The other types have only their combo so far, and holding the button strings it together. On a phone Strike is tapped or held, and the special attack has a button right above it.
+
+**Who fights with what** (`weapons` in `jobs.json`). Guillaume chose the types of the Adventurer and of the first jobs (29 Dec 2026); the split over the second jobs is Claude's proposal, but for the flail, which Guillaume wants on one of them. Whoever takes a job keeps the types of the jobs before it.
 
 | Job | Types it adds | Still to come |
 | --- | --- | --- |
 | Adventurer | One-handed sword (with or without a shield), bow, fire staff | |
-| Warrior | Two-handed sword, spear | |
+| Warrior | Spear (with or without a shield) | |
 | Acolyte | One-handed mace | Holy staff |
-| Mage | Wand and arcane staff | Ice staff |
+| Mage | Ice staff | |
 | Thief | Daggers | Throwing knives |
 | Knight | Two-handed hammer | |
+| Master at Arms | Two-handed sword | |
+| Wizard | Wand and arcane staff, for more complex attacks than fire and ice | |
 
-Later jobs share the rest of Guillaume's list: halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
+Later jobs share the rest of Guillaume's list: flails, halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
 
 **How hard a skill hits.** Damage is consistent for what a skill does (Guillaume, 29 Dec 2026): one that strikes a single enemy hits harder than one that strikes several. The numbers are Claude's proposal. At level 1, as a multiple of a weapon hit:
 
@@ -54,6 +65,25 @@ A test holds the Adventurer's skills to within 10% of it. The first jobs' skills
 - begin a long spell when it would catch enough enemies and nobody is on the caster;
 - when a big blow is coming: get out of its reach, get behind a shield if that is nearer, or hold the shield if others would have trouble getting out;
 - drop everything and come back when the player's character is far away.
+
+**Each kind of monster has moves of its own** (Guillaume, 29 Dec 2026: more kinds of attack, not every spider needs to crowd in; elites and bosses above all should do more). Which ones, and every number, are Claude's proposal:
+
+| Who | What they do |
+| --- | --- |
+| Rats | Dart past somebody and back again. |
+| Spiders | Some bite and spring at somebody. Spinners keep away and throw webs at a place: little damage, but whoever stands or walks there is slow. Fire burns webs away. |
+| Goblins | Archers loose three arrows with room between them; shield bearers and bruisers rush; bruisers swing twice. |
+| Skeletons | Warriors cut twice; archers draw a long bone that goes through everybody; priests call hands out of the floor in three places. |
+| Elites | A firebrand sends fire over the floor three ways, a captain charges twice, a cold one throws three spears of ice, a leaper leaps three times, a broodmother covers the floor with webs. |
+
+**Bosses change as they are hurt.**
+
+- **The Weaver** leaps three times in a row, throws webs all round somebody and spits venom five ways. Once hurt she climbs to the roof while her young come down. Nothing strikes her there and only her shadow is seen; it follows somebody, stops, and she drops on it, sooner if her young are beaten.
+- **The goblin chief** swings three times in a row and, at half his health, runs through everybody twice. **Grukk** whistles for a rat.
+- **The Gatekeeper** sweeps all round and lunges, makes bones rain in many places and, at half his health, wakes two skeletons.
+- **Hask** stays slow, for new players: two swings, and at half his health a blow that cracks the floor three ways.
+
+All of it keeps to the turns above, shows where it lands, and leaves time to dodge between two blows of a row.
 
 **Companions stay with the player** (Guillaume, 26 Dec 2026). Monsters that strike from afar still back away from whoever comes close, but no companion pursues them for long. Distances are walking steps from the player's character, round the walls. A companion takes on an enemy it can strike from within 6 steps (`takeOn`), lets it go once that would take it more than 8 away (`leash`, both in `combat.json`), and then waits near the player, striking whatever comes in reach. It takes that enemy on again when the enemy comes back or the player moves up. Rushes keep to the same limit; only getting out of a big blow's way may lead a few steps past it.
 

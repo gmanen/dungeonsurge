@@ -1071,7 +1071,8 @@
           "potency": 1
         }
       ],
-      "look": "poison"
+      "look": "web",
+      "follow": 0.5
     },
     "use": {
       "when": "attack"
@@ -2364,21 +2365,22 @@
     "kind": "active",
     "maxLevel": 1,
     "prerequisites": [],
-    "description": "Draws in its legs, then leaps through everybody in a line.",
+    "description": "Draws in its legs, then leaps through everybody in a line, three times over.",
     "move": {
       "shape": {
         "type": "dash",
-        "length": 5,
+        "length": 5.5,
         "width": 1
       },
-      "power": 1.2,
+      "power": 0.8,
       "windup": 1.3,
-      "recover": 1.5,
-      "cooldown": 10,
+      "recover": 0.35,
+      "cooldown": 15,
       "stagger": 0.4,
       "push": 0.8,
       "heavy": true,
-      "look": "fangs"
+      "look": "fangs",
+      "then": ["pounce-on", "last-pounce"]
     },
     "use": {
       "when": "attack"
@@ -2500,18 +2502,750 @@
         "length": 6,
         "width": 1.1
       },
-      "power": 1.7,
+      "power": 1.5,
       "windup": 0.95,
-      "recover": 0.9,
-      "cooldown": 4.5,
+      "recover": 0.35,
+      "cooldown": 9,
       "stagger": 0.4,
       "push": 0.8,
       "heavy": true,
-      "look": "fangs"
+      "look": "fangs",
+      "then": ["leap-on", "last-leap"]
     },
     "use": {
       "when": "attack"
     },
     "after": 1.5
+  },
+  {
+    "id": "scurry",
+    "name": "Scurry",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Darts past whoever it is after, then back again.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 3.2,
+        "width": 0.8
+      },
+      "power": 0.8,
+      "windup": 0.8,
+      "recover": 0.4,
+      "cooldown": 9,
+      "stagger": 0.1,
+      "then": ["scurry-back"],
+      "look": "fangs"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
+  },
+  {
+    "id": "spring",
+    "name": "Venomous Spring",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Draws in its legs and springs at somebody. Its bite is poisonous.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 3.4,
+        "width": 0.8
+      },
+      "power": 0.9,
+      "windup": 0.95,
+      "recover": 1,
+      "cooldown": 9,
+      "stagger": 0.1,
+      "applies": [
+        {
+          "status": "poison",
+          "seconds": 4,
+          "potency": 1
+        }
+      ],
+      "look": "fangs"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
+  },
+  {
+    "id": "web-throw",
+    "name": "Thrown Web",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Throws a web at a place from afar. Whoever is under it is slow, and so is whoever walks there.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 7,
+        "radius": 1.6
+      },
+      "power": 0.3,
+      "windup": 1.3,
+      "recover": 0.7,
+      "cooldown": 8,
+      "magic": true,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 2,
+          "potency": 1
+        }
+      ],
+      "leaves": {
+        "ground": "webbed-ground",
+        "radius": 1.6,
+        "seconds": 6,
+        "potency": 1
+      },
+      "look": "web"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 2
+  },
+  {
+    "id": "three-arrows",
+    "name": "Three Arrows",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Looses three arrows at once, side by side: there is room between them.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 8,
+        "width": 0.4,
+        "fan": {
+          "shots": 3,
+          "degrees": 44
+        }
+      },
+      "power": 0.6,
+      "windup": 1.3,
+      "recover": 0.8,
+      "cooldown": 13,
+      "follow": 0.5,
+      "shot": "arrow",
+      "stagger": 0.1,
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
+  },
+  {
+    "id": "shield-rush",
+    "name": "Shield Rush",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Runs at somebody behind its shield and knocks them over.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 4.5,
+        "width": 1.1
+      },
+      "power": 0.7,
+      "windup": 1.15,
+      "recover": 1.3,
+      "cooldown": 14,
+      "stagger": 0.35,
+      "push": 1.2,
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
+  },
+  {
+    "id": "wild-swings",
+    "name": "Wild Swings",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Swings its club, then swings it back.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 100
+      },
+      "power": 0.9,
+      "windup": 1,
+      "recover": 0.4,
+      "cooldown": 8,
+      "stagger": 0.15,
+      "push": 0.2,
+      "then": ["back-swing"],
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
+  },
+  {
+    "id": "double-cut",
+    "name": "Double Cut",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Cuts one way, then steps in and cuts the other.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 1.7,
+        "degrees": 110
+      },
+      "power": 0.75,
+      "windup": 0.9,
+      "recover": 0.4,
+      "cooldown": 8,
+      "stagger": 0.15,
+      "push": 0.2,
+      "then": ["bone-back-cut"],
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
+  },
+  {
+    "id": "piercing-bone",
+    "name": "Long Bone",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Draws a bone as long as a spear. It goes through everybody in its way.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 9,
+        "width": 0.6,
+        "through": true
+      },
+      "power": 1.3,
+      "windup": 1.7,
+      "recover": 0.9,
+      "cooldown": 10,
+      "follow": 0.45,
+      "shot": "arrow",
+      "stagger": 0.3,
+      "push": 0.4,
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 5
+  },
+  {
+    "id": "grave-grasp",
+    "name": "Grasping Graves",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Cold hands reach out of the floor in three places and drag at whoever stands there.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 7,
+        "radius": 1.2,
+        "scatter": {
+          "places": 2,
+          "within": 2.6
+        }
+      },
+      "power": 0.7,
+      "windup": 1.5,
+      "recover": 0.7,
+      "cooldown": 10,
+      "magic": true,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 2.5,
+          "potency": 1
+        }
+      ],
+      "look": "undead"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
+  },
+  {
+    "id": "burning-trails",
+    "name": "Burning Trails",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Sweeps a torch round: fire runs over the floor three ways.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 6,
+        "width": 0.7,
+        "through": true,
+        "fan": {
+          "shots": 3,
+          "degrees": 70
+        }
+      },
+      "power": 0.8,
+      "windup": 1.5,
+      "recover": 0.8,
+      "cooldown": 11,
+      "stagger": 0.2,
+      "magic": true,
+      "leaves": {
+        "ground": "burning-ground",
+        "radius": 0.6,
+        "seconds": 5,
+        "potency": 1
+      },
+      "heavy": true,
+      "look": "fire"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 5
+  },
+  {
+    "id": "captains-charge",
+    "name": "Captain's Charge",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Charges, wheels about and charges again.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 5,
+        "width": 1.1
+      },
+      "power": 1.1,
+      "windup": 1.15,
+      "recover": 0.4,
+      "cooldown": 11,
+      "stagger": 0.3,
+      "push": 0.7,
+      "then": ["charge-on"],
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 4
+  },
+  {
+    "id": "ice-spears",
+    "name": "Ice Spears",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Three spears of ice run through everybody in their way.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.6,
+        "through": true,
+        "fan": {
+          "shots": 3,
+          "degrees": 50
+        }
+      },
+      "power": 1.1,
+      "windup": 1.4,
+      "recover": 0.8,
+      "cooldown": 9,
+      "follow": 0.4,
+      "magic": true,
+      "stagger": 0.2,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 2,
+          "potency": 1
+        }
+      ],
+      "heavy": true,
+      "look": "frost"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 4
+  },
+  {
+    "id": "three-cleaves",
+    "name": "Three Cleaves",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Swings one way, swings back, then brings the blade down with all its weight.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 2,
+        "degrees": 130
+      },
+      "power": 0.9,
+      "windup": 1.05,
+      "recover": 0.35,
+      "cooldown": 16,
+      "stagger": 0.25,
+      "push": 0.3,
+      "then": ["chiefs-backhand", "chiefs-chop"],
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
+  },
+  {
+    "id": "bull-rush",
+    "name": "Bull Rush",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Lowers its head and runs through everybody, twice.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 6,
+        "width": 1.2
+      },
+      "power": 0.9,
+      "windup": 1.2,
+      "recover": 0.4,
+      "cooldown": 16,
+      "stagger": 0.4,
+      "push": 0.8,
+      "then": ["rush-on"],
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack",
+      "wounded": 0.5
+    },
+    "after": 3
+  },
+  {
+    "id": "loud-whistle",
+    "name": "Loud Whistle",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Whistles, and rats come running.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 9
+      },
+      "power": 0,
+      "windup": 1.2,
+      "recover": 0.6,
+      "cooldown": 30,
+      "calls": {
+        "monster": "giant-rat",
+        "count": 1,
+        "most": 1
+      },
+      "look": "steel",
+      "heavy": true
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 8
+  },
+  {
+    "id": "gate-sweep",
+    "name": "Gate Sweep",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Sweeps all round with its sword, then lunges at somebody.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 2.3,
+        "degrees": 300
+      },
+      "power": 1.2,
+      "windup": 1.35,
+      "recover": 0.35,
+      "cooldown": 12,
+      "stagger": 0.3,
+      "push": 0.5,
+      "then": ["grave-lunge"],
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 4
+  },
+  {
+    "id": "bone-rain",
+    "name": "Bone Rain",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Bones come down in many places at once.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 7,
+        "radius": 1.2,
+        "scatter": {
+          "places": 5,
+          "within": 3.4
+        }
+      },
+      "power": 1.2,
+      "windup": 1.8,
+      "recover": 0.8,
+      "cooldown": 14,
+      "stagger": 0.3,
+      "heavy": true,
+      "look": "undead"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 7
+  },
+  {
+    "id": "wake-the-dead",
+    "name": "Wake the Dead",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Beats on its shield, and the bones on the floor get up.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 9
+      },
+      "power": 0,
+      "windup": 1.6,
+      "recover": 0.6,
+      "cooldown": 30,
+      "calls": {
+        "monster": "loose-bones",
+        "count": 2,
+        "most": 2
+      },
+      "look": "undead",
+      "heavy": true
+    },
+    "use": {
+      "when": "attack",
+      "wounded": 0.5
+    },
+    "after": 3
+  },
+  {
+    "id": "to-the-roof",
+    "name": "Up to the Roof",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Climbs up into the dark while its young swarm down, then drops on whoever its shadow has caught.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 9
+      },
+      "power": 0,
+      "windup": 1,
+      "recover": 0.5,
+      "cooldown": 36,
+      "calls": {
+        "monster": "hatchling",
+        "count": 2,
+        "most": 2
+      },
+      "climbs": {
+        "seconds": 8,
+        "lands": "ceiling-drop"
+      },
+      "look": "fangs",
+      "heavy": true
+    },
+    "use": {
+      "when": "attack",
+      "wounded": 0.85
+    },
+    "after": 4
+  },
+  {
+    "id": "web-rain",
+    "name": "Web Rain",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Throws webs all round somebody: there is a way out between them.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 8,
+        "radius": 1.4,
+        "scatter": {
+          "places": 4,
+          "within": 3.4
+        }
+      },
+      "power": 0.4,
+      "windup": 1.6,
+      "recover": 0.8,
+      "cooldown": 15,
+      "magic": true,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 2,
+          "potency": 1
+        }
+      ],
+      "leaves": {
+        "ground": "webbed-ground",
+        "radius": 1.4,
+        "seconds": 7,
+        "potency": 1
+      },
+      "look": "web",
+      "heavy": true
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 5
+  },
+  {
+    "id": "venom-spray",
+    "name": "Venom Spray",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Spits venom five ways at once.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.5,
+        "fan": {
+          "shots": 5,
+          "degrees": 110
+        }
+      },
+      "power": 0.9,
+      "windup": 1.4,
+      "recover": 0.9,
+      "cooldown": 10,
+      "follow": 0.4,
+      "shot": "magic",
+      "stagger": 0.1,
+      "applies": [
+        {
+          "status": "poison",
+          "seconds": 4,
+          "potency": 1
+        }
+      ],
+      "look": "poison",
+      "heavy": true
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 9
+  },
+  {
+    "id": "hammer-twice",
+    "name": "Hammer Twice",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Swings his hammer one way, then back.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 2.1,
+        "degrees": 130
+      },
+      "power": 1,
+      "windup": 1.25,
+      "recover": 0.5,
+      "cooldown": 12,
+      "stagger": 0.25,
+      "push": 0.4,
+      "then": ["hammer-back"],
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 5
+  },
+  {
+    "id": "floor-cracks",
+    "name": "Cracked Floor",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Strikes the floor, and it breaks open three ways.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.8,
+        "through": true,
+        "fan": {
+          "shots": 3,
+          "degrees": 70
+        }
+      },
+      "power": 1.3,
+      "windup": 1.9,
+      "recover": 1.3,
+      "cooldown": 14,
+      "stagger": 0.3,
+      "push": 0.4,
+      "heavy": true,
+      "look": "stone"
+    },
+    "use": {
+      "when": "attack",
+      "wounded": 0.5
+    },
+    "after": 6
   }
 ]

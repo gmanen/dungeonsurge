@@ -38,6 +38,9 @@ export interface UnitSpec {
   attack: { damage: number; stat: string; reach: number };
   /** The player's character: its blows, one after the other. Moves in combat.json. */
   chain: string[];
+  /** The player's character: what its weapon does when the button is held, and its own trick. Moves in combat.json. */
+  heavy?: string;
+  special?: string;
   /** Everybody else's single blow. */
   strike: string;
   /** Level of every learned or granted skill, keyed by skill id. Includes the base of an evolved skill. */
@@ -48,6 +51,8 @@ export interface UnitSpec {
   passives: Passive[];
   /** On-hit effects from gear affixes, applied by weapon hits. */
   onHit: OnHitEffect[];
+  /** Monsters it can call to its side in a fight (`calls`), ready to come, by monster id. */
+  brood?: Record<string, UnitSpec>;
   /**
    * Characters only (D21). "leader": the player's own character; the fight is
    * lost when it goes down (D25). "companion": plays by itself.
@@ -99,6 +104,15 @@ export interface Ground {
   source: UnitId;
 }
 
+/** What keeps falling on a place after the one who called it is free again (`repeats`). */
+export interface Falling {
+  by: UnitId;
+  move: string;
+  at: Vec;
+  left: number;
+  nextAt: number;
+}
+
 /** A move in progress. */
 export interface MoveState {
   /** Id of a skill, or of a plain attack in combat.json. See `moveOf`. */
@@ -112,6 +126,8 @@ export interface MoveState {
   target?: UnitId;
   /** Where a spell falls, or where a rush ends. */
   at?: Vec;
+  /** A spell that falls on several places: where the others are, from `at`. */
+  around?: Vec[];
   /** Whom a rush has struck so far. */
   hit?: UnitId[];
   /** Blows taken during a long spell. */
@@ -164,6 +180,8 @@ export interface Body {
   move: MoveState | null;
   /** The moves that follow the one that is over, as soon as it is their turn, and until when they may. */
   next: { moves: string[]; target: UnitId; until: number } | null;
+  /** Up out of reach since then: nothing strikes it, and `pos` is its shadow. It comes down with the move `lands`. */
+  aloft: { since: number; until: number; lands: string; called: UnitId[] } | null;
   staggerUntil: number;
   dodge: { x: number; y: number; until: number } | null;
   dodgeReadyAt: number;
@@ -179,6 +197,9 @@ export interface Body {
   /** Player's character: how far into the chain of blows it is, and the skill it pressed early. */
   chain: number;
   chainUntil: number;
+  /** Player's character: the attack button, while it is down (`used`: something came of it already), and a press let go that waits for its turn. */
+  press: { at: number; used: boolean } | null;
+  pressed: { lasted: number; until: number } | null;
   buffer: { skill: string; aim: Vec; until: number } | null;
   /** Companions. */
   plan: Plan | null;
@@ -228,6 +249,7 @@ export interface CombatState {
   units: Record<UnitId, Unit>;
   bodies: Record<UnitId, Body>;
   grounds: Ground[];
+  falling: Falling[];
   /** Waves still to come, first first. */
   reserve: Wave[];
   opening: Opening | null;
@@ -268,8 +290,10 @@ export interface WavePlacement {
 export interface CombatInput {
   move?: Vec;
   aim?: Vec;
-  /** The attack button is held. */
+  /** The attack button is down: let go soon it is a basic attack, held (`player.hold`) a heavy one. */
   attack?: boolean;
+  /** The weapon's special attack, pressed. */
+  special?: boolean;
   skill?: string;
   dodge?: boolean;
 }
@@ -294,10 +318,26 @@ export type CombatEvent =
   | { type: "groundLaid"; ground: string; at: Vec; radius: number }
   | { type: "downed"; unit: UnitId }
   | { type: "combatEnded"; winner: TeamId }
-  | { type: "waveArrived"; units: UnitId[] }
+  /** `by`: who called them. */
+  | { type: "waveArrived"; units: UnitId[]; by?: UnitId }
   | { type: "moveStarted"; unit: UnitId; move: string; seconds: number; target?: UnitId; at?: Vec }
   /** The move landed (or fell short, with nobody in `hit`). */
-  | { type: "moveStruck"; unit: UnitId; move: string; hit: UnitId[]; at?: Vec }
+  /** What a move called down falls again on the same place (`repeats`). */
+  | { type: "fell"; unit: UnitId; move: string; hit: UnitId[]; at: Vec }
+  /** A blow or a shot of `source` came to nothing: `unit` was ready for it. */
+  | { type: "parried"; unit: UnitId; source: UnitId }
+  | {
+      type: "moveStruck";
+      unit: UnitId;
+      move: string;
+      hit: UnitId[];
+      at?: Vec;
+      /** Where else it fell, for one that falls on several places. */
+      also?: Vec[];
+    }
+  /** Up out of reach, and down again. */
+  | { type: "climbed"; unit: UnitId }
+  | { type: "cameDown"; unit: UnitId }
   /** The move was given up or knocked away before it landed. */
   | { type: "moveStopped"; unit: UnitId; move: string }
   /** A long spell was set back by a blow. */

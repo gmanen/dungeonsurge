@@ -83,6 +83,7 @@ import { clickRefusal, exploreInput, wallTapped } from "./explore.ts";
 import { capital, roomName, spottedText, the } from "./log.ts";
 import { createFinds } from "./finds.ts";
 import { createMinimap } from "./minimap.ts";
+import { GEAR_WAITS } from "../things.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { createRunPanels } from "./panels.ts";
 import { openChoice, type Choice, type Page } from "./choice.ts";
@@ -795,9 +796,17 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function showCard(): void {
     const build = session.state.party[0]?.build;
     if (!build || card) return;
-    const face =
-      renderer.stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING) ?? cards[0]?.copy() ?? null;
-    card = viewCard(things, content, build, { face, onClose: () => (card = null) });
+    card = viewCard(things, content, build, {
+      face: () =>
+        renderer.stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING) ?? cards[0]?.copy() ?? null,
+      gear: {
+        items: () => session.state.pack.items,
+        place: "in the pack",
+        empty: "There is no gear in the pack.",
+        closed: GEAR_WAITS,
+      },
+      onClose: () => (card = null),
+    });
   }
 
   /** `under`: a second line, for what deserves more than a word. */
@@ -861,7 +870,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     click = undefined;
     wanted = null;
     panelsDirty = true;
-    if (learning) lessons.begin();
+    if (learning) lessons.begin(hero());
     renderHint();
   }
 
@@ -937,7 +946,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** What the player did in a fight need not be taught any more. */
   function learnFrom(events: readonly CombatEvent[]): void {
     const me = hero();
-    if (me) lessons.watch(events, { unit: me.id, chain: me.chain });
+    if (me) lessons.watch(events, me);
   }
 
   function onEvents(batch: readonly RunEvent[]): void {
@@ -1067,7 +1076,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function renderLesson(): void {
     const [me] = session.state.party;
     const first = indexContent(content).skills.get(me?.build.loadout[0] ?? "");
-    const skill = { name: first?.name ?? "", heals: first?.move?.heals !== undefined };
+    const trick = content.combat.moves.find((m) => m.id === hero()?.special);
+    const skill = {
+      name: first?.name ?? "",
+      heals: first?.move?.heals !== undefined,
+      ...(trick ? { special: { name: trick.name, parries: trick.parry !== undefined } } : {}),
+    };
     let lesson = view && !view.coming() && !paused && !fall ? lessons.now : null;
     // Nobody learns to heal while they are well, nor a skill they don't have.
     if (lesson === "skill" && (!first || (skill.heals && !isHurt()))) lesson = null;
