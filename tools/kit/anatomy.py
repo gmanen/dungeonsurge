@@ -170,7 +170,40 @@ def fill(r):
 MARK = {"ankle": 0.088, "knee": 0.505, "crotch": 0.835, "hip": 0.915, "shoulder": 1.336, "neck": 1.405}
 
 
-def fit(sex, **kw):
+# How far round the arm is, in cm, on a body as tall as ours: shoulder, upper arm, elbow, forearm, wrist. The measured net is
+# coarse and stands with the arms lifted: its elbows and wrists come out too thick, and nothing narrows above them.
+ARM_AT = [0.165, 0.225, 0.28, 0.345, 0.385, 0.44, 0.50, 0.56, 0.62]
+ARMS = {
+    ("male", "base"): [34.5, 31.5, 30.5, 27.5, 26, 26.5, 23, 18.5, 17],
+    ("male", "strong"): [44, 40, 41.5, 34, 30, 32.5, 27, 20.5, 18.5],
+    ("male", "heavy"): [43, 41, 38.5, 33, 30.5, 31, 27.5, 21.5, 19],
+    ("male", "both"): [49, 46.5, 47, 39, 34, 36.5, 30.5, 23, 20.5],
+    ("female", "base"): [27.5, 26, 25, 23, 22, 22.5, 19.5, 16.3, 15.5],
+    ("female", "strong"): [35, 32.5, 32.5, 27.5, 25, 26.5, 22.5, 17.3, 16],
+    ("female", "heavy"): [38, 36.5, 33, 28.5, 26.5, 27, 24, 18.8, 17],
+    ("female", "both"): [41.5, 39.5, 39, 32.5, 29, 30, 25.5, 19, 17],
+}
+
+
+def muscled(q, sex, name, strong):
+    """An arm of the right thickness, with a shoulder, a biceps in front and a triceps behind."""
+    bump = lambda at, wide: np.exp(-(((AX - at) / wide) ** 2))[:, None]
+    up, fore = np.cos(TA), np.sin(TA)
+    lobe = lambda c: np.clip(c, 0, 1) ** 2
+    m = 0.35 + 0.65 * strong
+    q = q * (
+        1
+        + m * (0.13 * bump(0.29, 0.045) * lobe(fore) + 0.10 * bump(0.245, 0.05) * lobe(-fore))
+        + m * (0.10 * bump(0.175, 0.035) - 0.05 * bump(0.24, 0.03)) * lobe(up)
+        + m * 0.08 * bump(0.435, 0.04) * lobe(up)
+    )
+    p = np.stack([q * fore, q * up], 2)
+    around = np.hypot(*np.moveaxis(np.roll(p, -1, 1) - p, 2, 0)).sum(1) * 100
+    goal = np.interp(AX, ARM_AT, ARMS[sex, name])
+    return q * (goal / around)[:, None]
+
+
+def fit(sex, name="base", **kw):
     v = body(sex, **kw)
     lo = v[idx("body")][:, 1].min()
     v = v - [0, lo, 0]
@@ -280,17 +313,21 @@ def fit(sex, **kw):
     z0 = np.interp(LY, [0.088, 0.505, 0.915], [K.ANKLE[2], K.KNEE[2], 0])
     h = np.clip((LY - 0.3) / 0.6, 0, 1)
     res["leg_c"] = np.stack([np.interp(LY, [0.088, 0.505, 0.915], [0.098, 0.098, res["joint"]["hip"][0]]), z0 * (1 - h) + (res["leg_c"][:, 1] + dz) * h], 1)
-    if sex == "female":
+    if (sex, name) in ARMS:
+        res["arm"] = muscled(res["arm"], sex, name, 1.0 if name in ("strong", "both") else 0.0)
+    elif sex == "female":
         res["arm"] = res["arm"] * 0.93
-    return smoothed(res)
+    return smoothed(res, sex)
 
 
-def smoothed(r):
+def smoothed(r, sex):
     # The outline ends in a slanted collar: from there up it is our own neck, a little thicker where that of the measured body is.
     m = made()
     g = np.argmin(np.abs(TY - 1.38))
     r["trunk_z"][TY > 1.38] = r["trunk_z"][g]
-    more = 1 + 0.6 * (np.clip(np.mean(r["trunk"][g] / m["trunk"][g]), 1, 1.45) - 1)
+    more = np.clip(np.mean(r["trunk"][g] / m["trunk"][g]), 1, 1.45) - 1
+    more = 1 + 0.6 * more if sex == "female" else min(1.06 + 0.95 * more, 1.27)
+    more = 1 + (more - 1) * (1 - 0.45 * np.clip(-np.cos(TA), 0, 1))  # the nape stays flat
     u = np.clip((TY - 1.36) / 0.04, 0, 1)[:, None]
     r["trunk"] = r["trunk"] * (1 - u) + m["trunk"] * more * u
     low = TY < 0.86
@@ -300,6 +337,7 @@ def smoothed(r):
     # The net it is measured from is coarse: its edges are no folds of the skin.
     # Someone standing straight has no step at the side where the thigh begins: hips run into it in one line.
     side = np.sin(TA) ** 2 * (np.sin(TA) > 0)
+    behind = np.clip(-np.cos(TA) * 1.4, 0, 1)
 
     def ease(q, ys, w):
         g = np.exp(-(((ys[:, None] - ys[None]) / 0.055) ** 2) / 2)
@@ -308,6 +346,10 @@ def smoothed(r):
 
     sd = np.sin(TA) ** 2
     r["trunk"] = r["trunk"] + (ease(r["trunk"], TY, 1 - np.clip((TY - 1.0) / 0.1, 0, 1)) - r["trunk"]) * sd
+    # Cloth hangs from the seat and lies over the shoulder blades: no creases below the one, no hole between the others.
+    for _ in range(2):
+        r["leg"] = r["leg"] + (ease(r["leg"], LY, np.clip((LY - 0.66) / 0.06, 0, 1)) - r["leg"]) * behind
+        r["trunk"] = r["trunk"] + (ease(r["trunk"], TY, np.clip((TY - 1.06) / 0.08, 0, 1) * np.clip((1.36 - TY) / 0.04, 0, 1)) - r["trunk"]) * behind
     full = r["leg"] + r["leg_c"][:, :1] * np.sin(TA)
     r["leg"] = r["leg"] + (ease(full, LY, np.clip((LY - 0.6) / 0.1, 0, 1)) - full) * side
     half = np.array([np.interp(y, TY, r["trunk"][:, 24]) for y in LY])
@@ -401,11 +443,17 @@ def pack(r):
 b64 = lambda q: base64.b64encode(np.clip(np.round(q / STEP), -32000, 32000).astype("<i2").tobytes()).decode()
 
 if __name__ == "__main__":
-    A = {s: {n: fit(s, **k) for n, k in anchors(s).items()} for s in ("female", "male")}
+    A = {s: {n: fit(s, n, **k) for n, k in anchors(s).items()} for s in ("female", "male")}
+    for s in A:
+        # What is left of a slim or a soft arm, of the right one.
+        plain = fit(s, "", **anchors(s)["base"])["arm"]
+        for n in A[s]:
+            if (s, n) not in ARMS:
+                A[s][n]["arm"] = A[s]["base"]["arm"] * A[s][n]["arm"] / plain
     for s in A:
         # The strongest and heaviest is no lean giant.
-        for n in ("trunk", "leg", "arm", "trunk_z", "leg_c"):
-            A[s]["both"][n] = A[s]["both"][n] + (0.25 if n == "arm" else 0.45) * (A[s]["heavy"][n] - A[s]["base"][n])
+        for n in ("trunk", "leg", "trunk_z", "leg_c"):
+            A[s]["both"][n] = A[s]["both"][n] + 0.45 * (A[s]["heavy"][n] - A[s]["base"][n])
     M = pack(made())
     out = dict(
         step=STEP,

@@ -45,7 +45,9 @@ test("a heavy body is wider, a strong one has thicker arms and calves, and broad
     return p;
   };
   expect(at({ weight: 1 }, 0.13, 1.07).x).toBeGreaterThan(at({}, 0.13, 1.07).x + 0.03);
-  expect(at({ muscle: 1 }, 0.27, 1.38).y).toBeGreaterThan(at({}, 0.27, 1.38).y + 0.008);
+  expect(at({ muscle: 1 }, 0.28, 1.336, 0.045).z).toBeGreaterThan(
+    at({}, 0.28, 1.336, 0.045).z + 0.012,
+  );
   expect(at({ muscle: 1 }, 0.094, 0.38, -0.08).z).toBeLessThan(
     at({}, 0.094, 0.38, -0.08).z - 0.003,
   );
