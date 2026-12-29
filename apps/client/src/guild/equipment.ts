@@ -7,7 +7,9 @@ import { indexContent } from "@dungeonsurge/content";
 import { itemFacts } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
 import { itemLabel } from "../run/text.ts";
-import { possessive } from "../text.ts";
+import { buildResult } from "../setup/editor.ts";
+import { weaponMoveText } from "../skillText.ts";
+import { andList, count, possessive } from "../text.ts";
 import { itemFace } from "../things.ts";
 import { cardFacts, guildStar } from "./card.ts";
 import { gearPlaces, handRows, makesRoom } from "./gear.ts";
@@ -69,6 +71,32 @@ export function equipmentPage(
       label,
     );
 
+  /** The attacks of a weapon, folded until somebody wants to read them; null for what is no weapon. */
+  function attacks(item: ItemInstance): Child {
+    const type = index.weapons.get(index.items.get(item.item)?.attack?.type ?? "");
+    if (!type) return null;
+    const user = { skills: buildResult(content, build).spec?.skills ?? build.skills };
+    const told = (id: string) => weaponMoveText(content, user, id);
+    const line = (kind: string, name: string, facts: readonly string[]): HTMLElement =>
+      h("p", null, h("strong", null, `${kind}: ${name}. `), facts.join(" "));
+    const combo = type.basic.map((id) => told(id)[0]!);
+    const one = (kind: string, id: string | undefined): Child => {
+      if (!id) return null;
+      const [name = "", ...facts] = told(id);
+      return line(kind, name, facts);
+    };
+    return h(
+      "details",
+      { class: "gear-attacks" },
+      h("summary", null, "Its attacks"),
+      line("Basic", andList(combo), [
+        `${count(combo.length, "blow")} in a row, then from the start.`,
+      ]),
+      one("Heavy", type.heavy),
+      one("Special", type.special),
+    );
+  }
+
   /** The name in the colour of its rarity, as far as that can be read on paper, and what it does. */
   function about(item: ItemInstance, many = 1): Child {
     const label = itemLabel(content, item);
@@ -85,6 +113,7 @@ export function equipmentPage(
       type && h("p", null, `${type.name}. ${type.about}`),
       base && h("p", null, itemFacts(content, base).join(" · ")),
       label.details.map((detail) => h("p", null, detail)),
+      attacks(item),
     ];
   }
 
