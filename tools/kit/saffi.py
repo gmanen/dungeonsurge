@@ -19,7 +19,7 @@ RIBBON, RIBBON_DARK, GOLD = "#35609e", "#27477a", "#d9ab4a"
 
 ROWS = heroes.ROWS
 EAR = np.array([0.0785, CHIN + 0.0870, -0.0090])
-JAW = planes.under_chin(planes.daring, 0.0010, ends=(46, 14))
+JAW = planes.under_chin(planes.daring, 0.0010, ends=(70, 20), climb=0.40)
 build = heroes.fitted(planes.daring, 0.0)  # onto the neck that the shared clothes are made for
 bare = heroes.bare
 

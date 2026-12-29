@@ -273,6 +273,7 @@ def outfit():
     m = s.part.mark()
     uniform.shirt(s)
     unseen(s.part.chunks[m])
+    s.part.chunks[m + 1 :] = [c for c in s.part.chunks[m + 1 :] if c[0][:, 1].min() > float(neck(0.0)) - 0.010]  # the buttons under it
     uniform.sleeves(s)
     waistcoat(s)
     pin(s)

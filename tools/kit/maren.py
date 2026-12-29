@@ -49,7 +49,7 @@ hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.174, 0.174, 0.16
 
 
 EAR = np.array([0.0835, CHIN + 0.0835, -0.0060])
-JAW = planes.under_chin(planes.homely)
+JAW = planes.under_chin(planes.homely, runs_out=42, ends=(84, 40))
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
 surface, _build, bare = planes.wearer(planes.homely, _wide, LEG, -DOWN, hairline, breast=1.36)
 

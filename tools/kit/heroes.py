@@ -144,4 +144,4 @@ def widest():
 
 def jaw(name):
     """What paints the underside of this head's chin, for `head_part`."""
-    return planes.under_chin(HEADS[name], 0.0010, ends=(46, 14))
+    return planes.under_chin(HEADS[name], 0.0010, ends=(46, 14), runs_out=42)

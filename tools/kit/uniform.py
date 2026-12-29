@@ -78,8 +78,8 @@ def collar(s):
     s.part.sheet(q, 0.0032, c, near, away=np.stack([q[..., 0].mean(1) * 0, q[..., 1].mean(1), q[..., 0].mean(1) * 0 - 0.012], 1), lining_patch=s.plain(CREAM_LOW))
 
 
-def sleeves(s, colour=CREAM, thread=CREAM_LOW, shade=CREAM_SHADE):
-    """Full, gathered over the elbow into a cuff; the forearms are bare, for there is ink about."""
+def sleeves(s, colour=CREAM, thread=CREAM_LOW, shade=CREAM_SHADE, cuffs=True):
+    """Full, gathered over the elbow into a cuff; the forearms are bare, for there is ink about. `cuffs`: not where leather holds them."""
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.08 * v)
     hand(s.part, skin, start=0.455, nails=s.patch(24, 24, (2, 212)))
@@ -97,6 +97,9 @@ def sleeves(s, colour=CREAM, thread=CREAM_LOW, shade=CREAM_SHADE):
         tone(p, [wedge(0.29, 0.08, 0.30, 0.56, 0.05), wedge(0.68, 0.06, 0.70, 0.52, 0.05), [(0.20, 0.58), (0.40, 0.65), (0.58, 0.59), (0.42, 0.72)], *(wedge(c, 0.80, c, 1.0, 0.03) for c in (0.13, 0.37, 0.61, 0.89))], shade)
         relief.creased(p, [w for w, _ in way], 7, 0.8, 0.76)
         sleeve(s.part, x, off, p, push=push, drop=0.017 * smooth(0.22, 0.44, x) * smooth(0.503, 0.475, x), cols=37)
+        if not cuffs:
+            legwear.only(s, m, right)
+            continue
         c = s.patch(320, 120, colour)
         weave(c, 40 + right, 0.010)
         tone(c, [[(0, 0.70), (1, 0.64), (1, 1), (0, 1)]], shade)

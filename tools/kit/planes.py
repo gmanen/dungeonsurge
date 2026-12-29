@@ -401,10 +401,10 @@ def tender():
 def daring():
     """A woman of twenty-eight who has seen the joke already: high cheekbones, a little hollow under them, one quick line to a small round chin;
     a short straight nose, somewhat broad at the tip, full lips."""
-    out = [(0, 0.8), (0.45, 1.85), (0.9, 2.55), (1.7, 3.6), (2.6, 4.6), (3.8, 5.9), (5.5, 7.7), (7.2, 9.3), (8.8, 10.7), (11, 12.3), (14, 13.6), (18, 13.8), (24, 14.1), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
-    front = [(0, 10.9), (0.4, 12.2), (1.0, 12.9), (2.0, 13.3), (3.6, 13.6), (6, 14.4), (9, 14.7), (12, 14.4), (15, 13.7), (18, 13.3), (22, 13.8), (26, 13.8), (31, 12.9), (36, 10.5), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    out = [(0, 0.82), (0.45, 1.96), (0.9, 2.74), (1.7, 4.05), (2.6, 5.17), (3.8, 6.51), (5.5, 8.26), (7.2, 9.77), (8.8, 11.08), (11, 12.35), (14, 13.6), (18, 13.8), (24, 14.1), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.7), (0.4, 11.9), (1.0, 12.55), (2.0, 13.05), (3.6, 13.8), (6, 14.4), (9, 14.7), (12, 14.4), (15, 13.7), (18, 13.3), (22, 13.8), (26, 13.8), (31, 12.9), (36, 10.5), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
     nose = [(9.8, 0), (10.8, 0.50), (11.6, 1.55), (12.4, 2.45), (13.1, 2.60), (14.0, 2.15), (15.4, 1.45), (17.2, 0.85), (19.2, 0.35), (21.6, 0)]
-    return Planes(out, front, BACK, mouth=7.2, nose=12.8, round=1.80, rise=1.2, cheek=(7.5, 12.8), nosed=nose, breadth=1.22, free=True)
+    return Planes(out, front, BACK, mouth=7.2, nose=12.8, round=1.92, rise=3.0, cheek=(7.5, 12.8), nosed=nose, breadth=1.22, free=True)
 
 
 @lru_cache
@@ -419,10 +419,10 @@ def merry():
 def exact():
     """A woman of thirty-two who misses nothing: a slim even oval, cheekbones that hardly show, a clean line down to a small firm chin;
     a straight narrow nose, set low."""
-    out = [(0, 0.9), (0.45, 2.0), (0.9, 2.7), (1.7, 3.7), (2.6, 4.65), (3.8, 5.9), (5.5, 7.6), (7.2, 9.0), (8.8, 10.2), (11, 11.5), (14, 12.7), (18, 13.2), (24, 14.0), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
-    front = [(0, 11.1), (0.4, 12.4), (1.0, 13.1), (2.0, 13.4), (3.6, 13.5), (6, 14.1), (9, 14.5), (12, 14.4), (15, 13.7), (18, 13.3), (22, 13.8), (26, 14.0), (31, 13.2), (36, 10.8), (39.6, 6.9), (41.3, 3.5), (42, 0.5)]
+    out = [(0, 0.78), (0.45, 1.86), (0.9, 2.6), (1.7, 3.82), (2.6, 4.85), (3.8, 6.08), (5.5, 7.64), (7.2, 8.97), (8.8, 10.09), (11, 11.55), (14, 12.7), (18, 13.2), (24, 14.0), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.9), (0.4, 12.1), (1.0, 12.75), (2.0, 13.15), (3.6, 13.7), (6, 14.45), (9, 14.5), (12, 14.4), (15, 13.7), (18, 13.3), (22, 13.8), (26, 14.0), (31, 13.2), (36, 10.8), (39.6, 6.9), (41.3, 3.5), (42, 0.5)]
     nose = [(10.0, 0), (10.9, 0.40), (11.7, 1.35), (12.4, 2.45), (13.0, 2.80), (13.9, 2.50), (15.4, 1.80), (17.4, 1.15), (19.8, 0.55), (22.6, 0)]
-    return Planes(out, front, BACK, mouth=7.3, nose=13.0, round=1.82, rise=0.7, nosed=nose, breadth=0.98, free=True)
+    return Planes(out, front, BACK, mouth=7.3, nose=13.0, round=1.92, rise=3.0, nosed=nose, breadth=0.98, free=True)
 
 
 @lru_cache
@@ -486,7 +486,7 @@ def hardy():
     return Planes(out, front, back, mouth=7.6, nose=13.5, round=1.90, rise=1.2, cheek=(4.8, 11.2), nosed=nose, breadth=1.18, free=True)
 
 
-def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150, dark=0.80, climb=None):
+def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150, dark=0.80, climb=None, runs_out=None):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
     from the front the two have the same tone, and the chin melted into the neck; the outline runs dry there, as it ends in skin.
@@ -497,6 +497,8 @@ def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150, dark=0.8
     `high`: up to where the edge follows the outline of the face; below that it runs level, which makes a wave where the neck is broader than the chin.
     `climb`: instead of `lean` and `high`, how steeply the edge rises from the chin back to the ear, in one line. A level edge that drops
     to the chin in a step reads from three quarters as a bag of skin.
+    `runs_out`: from which angle on the edge leaves the outline of the face and rises evenly to the ear, thinner and thinner. Otherwise
+    it bends where it reaches `high`: a bump at the back of the jaw, and the outline above it stops short with a hook.
     """
 
     def paint(skin, p):
@@ -524,8 +526,26 @@ def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150, dark=0.8
         across = (n[..., 1] - n[..., 0] * np.sign(q[..., 0]) * steep) / np.sqrt(1 + steep**2)
         above = above / np.maximum(np.sqrt(1 - np.minimum(across**2, 1)), 0.16) ** 0.6
         above[0] = above[1]
+        if runs_out:
+            # Where the edge lies on each column of points; from `runs_out` on a curve of its own.
+            turn = np.abs(np.linspace(-180, 180, cols))
+            lies = np.array([np.interp(0, np.maximum.accumulate(above[1:16, c]) + np.arange(15) * 1e-9, y[1:16, c]) for c in range(cols)])
+            middle = cols // 2
+            here, right = turn[middle:], lies[middle:]
+            start, tilt = np.interp(runs_out, here, right), (np.interp(runs_out, here, right) - np.interp(runs_out - 14, here, right)) / 14
+            t = np.clip((turn - runs_out) / (92 - runs_out), 0, 1)
+            rise = high + 0.0080 - start
+            m = min(tilt * (92 - runs_out), 1.5 * rise)
+            own = start + m * (t**3 - 2 * t**2 + t) + rise * (3 * t**2 - 2 * t**3)
+            lies = np.where(turn > runs_out, own, lies)
+            along = np.linalg.norm(np.gradient(q[8], axis=0), axis=1)
+            slant = np.gradient(lies) / np.maximum(along, 1e-5)
+            level = (y - lies) / np.sqrt(1 + slant**2) / np.maximum(np.sqrt(1 - np.minimum(n[..., 1] ** 2, 1)), 0.16) ** 0.6
+            level[0] = level[1]
+            k = smooth(runs_out - 12, runs_out, turn)
+            above = above * (1 - k) + level * k
         # Beside the neck all is in the shade up to the corner of the jaw, or a pale speck is left between the line and the outline.
-        beside = smooth(66, 80, np.abs(np.linspace(-180, 180, cols)))
+        beside = smooth(66, 80, np.abs(np.linspace(-180, 180, cols))) * (0 if runs_out else 1)
         above = above * (1 - beside) + (np.minimum(above, y - high - 0.0035) if climb is None else level) * beside
         # Below the edge the skin runs nearly level, and still less of that belongs to the line.
         flat = np.sqrt(1 - np.minimum(1, n[..., 1] ** 2))

@@ -219,7 +219,7 @@ def skin(name):
     from pack import Entry
 
     head, _, line = PEOPLE[name]
-    part = body.head_part(True, None, heroes.ROWS[::2] + [heroes.ROWS[-1]], planes.under_chin(head), NET)
+    part = body.head_part(True, None, heroes.ROWS[::2] + [heroes.ROWS[-1]], planes.under_chin(head, runs_out=42), NET)
     part.atlas.final = 256
     e = Entry(f"body:{name}", part, ["skin"], body.JAW, face=True)
     p, *_, faces, _ = e.mesh

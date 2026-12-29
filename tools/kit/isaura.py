@@ -14,8 +14,9 @@ import legwear
 import planes
 import pleats
 import relief
-from body import CHIN, _leg, angles, hand, leg, leg_point, leg_x, on_torso, ring, sleeve, torso, trunk
+from body import CHIN, _leg, angles, leg, leg_point, leg_x, on_torso, ring, sleeve, torso, trunk
 from drawn import tone, under, wedge
+from flesh import hand
 from herohair import Wig
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, stitches, weave
@@ -144,8 +145,7 @@ WAY = [([(0.28, 0.08), (0.33, 0.24), (0.30, 0.40)], 0.006), ([(0.70, 0.07), (0.6
 def arms(s):
     m = s.part.mark()
     skin = s.patch(160, 160, (2, 200)).shade(lambda u, v: 1.02 - 0.08 * v)
-    hand(s.part, skin)
-    sleeve(s.part, np.linspace(0.565, 0.626, 5), 0.0, skin, cap=False)
+    hand(s.part, skin, start=0.560, nails=s.patch(24, 24, (2, 212)))
     s.part.mirror(m)
     x = np.linspace(0.143, 0.588, 32)
     long = x[-1] - x[0]
