@@ -612,6 +612,25 @@ EYES["dauntless"] = {
     "points": [(1.0, (34, -14), 34)],
     "shut": ([(-262, -30), (-124, -62), (44, -68), (198, -38), (300, 14)], [5, 20, 28, 24, 4]),
 }
+# She has found the mistake and waits for you to see it as well: a level lid that comes down on the iris, few lashes, no curl. Grey, blue at the foot.
+EYES["exacting"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0262,
+    "tall": 1.08,
+    "lid": [(-246, -16), (-200, 40), (-112, 76), (4, 92), (122, 92), (216, 74), (276, 36)],
+    "foot": [(260, 4), (228, -48), (164, -102), (66, -130), (-50, -130), (-140, -102), (-204, -52)],
+    "heavy": 78,
+    "iris": (0, 6, 158, 166),
+    "second": "#c6d8ee",
+    "pool": "#e6eef8",
+    "ramp": [(0, "#20242f"), (0.22, "#363e50"), (0.42, "#5d677c"), (0.60, "#8d96a8"), (0.80, "#bac6d8"), (1, "#e2ebf5")],
+    "fold": ([(-154, 138), (-42, 174), (98, 186), (236, 158)], [1, 8, 9, 1]),
+    "brow": ([(-256, 208), (-110, 232), (96, 246), (308, 204)], [20, 36, 28, 3]),
+    "points": [(1.0, (88, 40), 44), (0.90, (74, 56), 34)],
+    "ticks": [(0.09, (30, -14), 11)],
+    "shut": ([(-252, -16), (-122, -62), (44, -74), (194, -46), (296, 8)], [6, 22, 32, 28, 4]),
+}
 # She wants to hear all of it: large and round, the lid high, the lower one a little pushed up by the cheek. Olive with honey in it.
 EYES["curious"] = {
     "deep": True,
@@ -826,6 +845,7 @@ FACES = {
     "corvin": dict(x=0.0374, y=0.0938, eyes="storm", mouth="soft", deep=dict(lid=6, rise=6), nose="strong", brows=(8, 24, -4), smile=0.0012, smirk=0.0044, wide=1.35, blush=0.0, lines="worn", pleased=dict(mouth="soft", smile=0.0036, smirk=0.0050, wide=1.55, brows=(0, 30, 6), blush=0.0, deep=dict(lid=14, rise=54, pupil=1.1, glint=1.4))),
     "mirelle": dict(x=0.0398, y=0.0938, eyes="gracious", mouth="soft", deep=dict(lid=20, tilt=6, rise=20, gaze=(28, -4)), pleased=dict(deep=dict(lid=-6, tilt=-8, rise=38, pupil=1.15, glint=1.5, gaze=(20, 0)), brows=(6, 34, 28)), smile=0.0010, smirk=0.0052, wide=1.30, nose="drawn", brows=(10, 34, 2), blush=0.28),
     "saffi": dict(x=0.0388, y=0.0935, eyes="daring", mouth="soft", deep=dict(lid=8, rise=16), nose="drawn", brows=(-8, 36, 8), smile=0.0022, smirk=0.0050, wide=1.42, lips=0.45, blush=0.10, pleased=dict(mouth="soft", smile=0.0054, smirk=0.0046, wide=1.62, brows=(-10, 44, 24), blush=0.14, deep=dict(lid=8, rise=58, pupil=1.12, glint=1.4))),
+    "odette": dict(x=0.0384, y=0.0938, eyes="exacting", mouth="still", deep=dict(lid=6), mole=(0.0455, 0.0725), nose="drawn", brows=(16, 4, -4), smirk=0.0004, wide=1.15, blush=0.04, pleased=dict(mouth="soft", smile=0.0036, wide=1.34, brows=(2, 14, 10), blush=0.10, deep=dict(lid=12, rise=54, pupil=1.12, glint=1.4))),
     "tamsin": dict(x=0.0400, y=0.0932, eyes="curious", mouth="soft", deep=dict(rise=18), nose="drawn", brows=(-12, 26, 14), smile=0.0046, wide=1.42, blush=0.30, freckles="bridge", pleased=dict(deep=dict(lid=0, tilt=-8, rise=60, pupil=1.15, glint=1.5), mouth="beam", brows=(-12, 40, 32), blush=0.40)),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
     # The player's own: the eyes they chose, with the mouth that suits them. Every one fits every head in heroes.py.
@@ -877,7 +897,7 @@ for _how, _who in HURT.items():
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
 CROWD = ("elder", "granny", "heavy", "matron", "lad", "lass")  # who is only met in the street (crowd.py)
-PLANE = ("quill", "tamsin", "saffi", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", "tomas", "corvin", "anselma", "hale", *CHOSEN, *CROWD)
+PLANE = ("quill", "odette", "tamsin", "saffi", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", "tomas", "corvin", "anselma", "hale", *CHOSEN, *CROWD)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 

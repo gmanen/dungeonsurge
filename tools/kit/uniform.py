@@ -8,6 +8,7 @@ It is seen across a counter most of the time: collar, bow, braces and cuffs coun
 import math
 
 import numpy as np
+from PIL import Image
 
 import legwear
 import relief
@@ -156,15 +157,28 @@ def shorts(s):
     s.part.mirror(m)
 
 
+def sheer(p):
+    """Fine black knitting that her own skin shows through: the mask gives a share of each point to the dye of the skin, the rest is
+    paint. Thinnest where it is stretched, over the shin, the knee and the calf; towards the sides one looks through more of it."""
+    u, v = p.grid()
+    front = np.exp(-(((u - 0.53) / 0.110) ** 2))
+    calf = np.exp(-((np.minimum(u, 1 - u) / 0.120) ** 2))
+    thin = np.clip(0.95 * front + 0.62 * calf + 0.25 * np.exp(-(((v - 0.49) / 0.050) ** 2)) * front, 0, 1)
+    light = 50 + 44 * thin
+    p.rgb = Image.fromarray(np.stack([30 - 16 * thin, light, 1.02 * light], -1).astype(np.uint8))
+    share = (255 * (0.24 + 0.34 * thin)).astype(np.uint8)
+    p.mask = Image.fromarray(np.stack([share * 0, share * 0, share, share * 0 + 255], -1).astype(np.uint8), "RGBA")
+    p._draw()
+
+
 def tights(s):
     y = np.linspace(0.90, 0.10, 44)
     aa, yy = np.meshgrid(angles(29), y)
     q = leg_point(aa, yy, 0.0022)
     q[:, -1] = q[:, 0]
     p = s.patch(320, 640, TIGHTS)
-    # Black, with the soft light of close knitting down the shin, and drawn a little at the knee and the ankle.
-    p.shade(lambda u, v: 1 + 0.30 * np.exp(-(((u - 0.56) / 0.085) ** 2)) - 0.16 * smooth(0.25, 0.05, np.abs(u - 0.02)) )
-    relief.creased(p, [[(0.40, 0.505), (0.50, 0.520), (0.60, 0.507)]], 6, 0.5, 0.80)
+    sheer(p)
+    relief.creased(p, [[(0.40, 0.505), (0.50, 0.520), (0.60, 0.507)]], 6, 0.5, 0.92)
     m = s.part.mark()
     s.part.grid(q, p, leg, away=np.stack([leg_x(y), y, _leg(y)[:, 3]], 1))
     s.part.mirror(m)

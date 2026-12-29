@@ -411,6 +411,16 @@ def merry():
     return Planes(out, front, BACK, mouth=7.0, nose=12.3, round=1.79, rise=1.4, bridge=0.0, tip=1.15, free=True)
 
 
+@lru_cache
+def exact():
+    """A woman of thirty-two who misses nothing: a slim even oval, cheekbones that hardly show, a clean line down to a small firm chin;
+    a straight narrow nose, set low."""
+    out = [(0, 0.9), (0.45, 2.0), (0.9, 2.7), (1.7, 3.7), (2.6, 4.65), (3.8, 5.9), (5.5, 7.6), (7.2, 9.0), (8.8, 10.2), (11, 11.5), (14, 12.7), (18, 13.2), (24, 14.0), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 11.1), (0.4, 12.4), (1.0, 13.1), (2.0, 13.4), (3.6, 13.5), (6, 14.1), (9, 14.5), (12, 14.4), (15, 13.7), (18, 13.3), (22, 13.8), (26, 14.0), (31, 13.2), (36, 10.8), (39.6, 6.9), (41.3, 3.5), (42, 0.5)]
+    nose = [(10.0, 0), (10.9, 0.40), (11.7, 1.35), (12.4, 2.45), (13.0, 2.80), (13.9, 2.50), (15.4, 1.80), (17.4, 1.15), (19.8, 0.55), (22.6, 0)]
+    return Planes(out, front, BACK, mouth=7.3, nose=13.0, round=1.82, rise=0.7, nosed=nose, breadth=0.98, free=True)
+
+
 def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
