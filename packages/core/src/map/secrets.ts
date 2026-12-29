@@ -34,6 +34,8 @@ const IN_CORRIDORS = 0.65;
 /** Hexes a room needs to hold the pieces of a puzzle, how far apart these stand, and how far from the door. */
 const PUZZLE_ROOM = 30;
 const PIECES_APART = 2;
+/** Rooms beyond those a door's signs need, where one of the nearest has no place for a sign. */
+const SPARE_ROOMS = 3;
 const FROM_DOOR = 3;
 
 const pickCount = (rng: Rng, { min, max }: { min: number; max: number }) => rng.int(min, max);
@@ -385,19 +387,26 @@ function carveSigns(
 ): Drawn | null {
   const { layout, slots } = ground;
   const behind = new Set(layout.passages.map((p) => p.to));
-  const door = passage.cells[0]!;
-  const far = (i: number) => {
-    const { q, r } = layout.rooms[i]!.centre;
-    return cellDistance(cellOf(q, r), door);
-  };
+  // As far as one walks: a room behind the next wall may be a long way round.
+  const steps = new Map<Cell, number>([[passage.cells[0]!, 0]]);
+  for (const [c, n] of steps)
+    for (const next of cellNeighbors(c))
+      if (!steps.has(next) && ground.isFloor(next)) steps.set(next, n + 1);
+  const walks = layout.rooms.map((room) =>
+    room.cells.reduce((least, c) => Math.min(least, steps.get(c) ?? Infinity), Infinity),
+  );
   const near = slots
     .flatMap(({ template }, i) => (i === passage.from || behind.has(i) || template.boss ? [] : [i]))
-    .sort((a, b) => far(a) - far(b) || a - b)
-    .slice(0, rule.dials * 2);
+    .sort((a, b) => walks[a]! - walks[b]! || a - b)
+    .slice(0, rule.dials + SPARE_ROOMS);
   const pieces: Cell[] = [];
-  for (const room of rng.shuffle(near)) {
+  for (const room of near) {
     if (pieces.length === rule.dials) break;
-    const at = rng.shuffle(roomFor(ground, room)).find((c) => ground.put(rule.clue, c));
+    // On the side of the room one comes in by.
+    const free = roomFor(ground, room).sort((a, b) => steps.get(a)! - steps.get(b)! || a - b);
+    const at = rng
+      .shuffle(free.slice(0, Math.ceil(free.length / 2)))
+      .find((c) => ground.put(rule.clue, c));
     if (at !== undefined) pieces.push(at);
   }
   if (pieces.length < rule.dials) return clear(ground, pieces);
