@@ -157,6 +157,24 @@ describe("what a dungeon hides", () => {
     expect(kinds).toEqual(new Set(["order", "lights", "dials"]));
   });
 
+  it("has the signs for its dials carved no long walk from the door", () => {
+    const walks: number[] = [];
+    for (const { it: dungeon } of dungeons)
+      for (const p of dungeon.puzzles) {
+        if (index.puzzles.get(p.puzzle)!.rule.kind !== "dials") continue;
+        const at = (id: string) => dungeon.map.props.find((o) => o.id === id)!.hex;
+        const floor = new Set(dungeon.map.floor);
+        const steps = new Map([[hexKey(at(p.door)), 0]]);
+        for (const [key, n] of steps)
+          for (const next of hexNeighbors(hexFromKey(key)).map(hexKey))
+            if (floor.has(next) && !steps.has(next)) steps.set(next, n + 1);
+        walks.push(...p.pieces.map((id) => steps.get(hexKey(at(id)))!));
+      }
+    walks.sort((a, b) => a - b);
+    expect(walks[walks.length >> 1]).toBeLessThan(28);
+    expect(walks.at(-1)).toBeLessThan(75);
+  });
+
   it("holds in every run what quests may ask for", () => {
     for (const { it: dungeon, territory, where } of dungeons) {
       const { map } = dungeon;

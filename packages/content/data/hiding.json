@@ -3,16 +3,16 @@
     "id": "plain",
     "name": "In plain sight, for those who look",
     "notice": {
-      "radius": 3,
-      "chance": 0.1
+      "radius": 4,
+      "chance": 0.2
     },
     "eye": {
       "radius": 5,
       "chance": 0.4
     },
     "hunch": {
-      "radius": 3,
-      "chance": 0.1
+      "radius": 4,
+      "chance": 0.3
     }
   },
   {

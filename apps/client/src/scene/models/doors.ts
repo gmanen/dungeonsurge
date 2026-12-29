@@ -704,6 +704,10 @@ function dialsDoor(b: SceneryBuilder, open: boolean): void {
 const BEASTS = ["raven", "hound", "snake", "tortoise"] as const;
 const beastOn = (kind: (typeof BEASTS)[number], awake: boolean): PropModel => ({
   angled: 0,
+  // The light of its eyes falls on the floor before it, so that a phone shows it too.
+  ...(awake && {
+    flames: [{ at: [0, 0.95, 0.45], size: 0.5, covered: true, hue: "embers", reach: 2.6 }],
+  }),
   build: (b) => void b.worn(`beast-${kind}${awake ? "-awake" : ""}`),
 });
 
