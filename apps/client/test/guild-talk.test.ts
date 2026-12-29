@@ -58,11 +58,11 @@ describe("the talk at the guild's desk", () => {
 
 describe("the adventurer card", () => {
   const build = register(content, form, "tess");
-  it("tells a newcomer's rank, numbers and first skill", () => {
+  it("tells a newcomer's rank, numbers and first skill, and what their shield does", () => {
     const facts = cardFacts(content, build);
     expect(facts.rank).toBe(rank);
     expect(facts.stats).toHaveLength(content.stats.length);
-    expect(facts.skills.map((s) => s.id)).toEqual([form.skill]);
+    expect(facts.skills.map((s) => s.id)).toEqual([form.skill, "shield-block"]);
   });
   it("gives the lowest rank to those who never had one written down", () => {
     const { rank: _, ...older } = build;
