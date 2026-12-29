@@ -193,6 +193,22 @@ describe("the end of a fight", () => {
     expect(events).toContainEqual({ type: "stoodUp", member: 3, hp: after.party[3]!.hp });
   });
 
+  it("whoever has fought their way into a room knows it before they take another step", () => {
+    const { state } = untilSpotted();
+    const den = Object.values(state.map.rooms).find((r) => !r.visited)!;
+    const rigged = rigFight(state, (units, s) => allMonstersDown(s, units));
+    const { combat } = rigged.fight!;
+    const p1 = { ...combat.bodies.p1!, pos: hexToWorld(den.centre) };
+    const inside = {
+      ...rigged,
+      fight: { ...rigged.fight!, combat: { ...combat, bodies: { ...combat.bodies, p1 } } },
+    };
+    const { state: after, events } = play(inside, 1, {}, { until: (s) => s.fight === null });
+    expect(after.fight).toBeNull();
+    expect(after.explored).toContain(hexKey(den.centre));
+    expect(events).toContainEqual({ type: "roomEntered", room: den.id });
+  });
+
   it("a real fight against the den is won on autoplay", () => {
     const { state } = untilSpotted();
     const { state: after, events } = play(
