@@ -4,7 +4,7 @@
  * data, nothing here knows an item, a material or a supply by id.
  */
 import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
-import { memberMaxHp, type Heading, type Leg, type RunState } from "@dungeonsurge/core";
+import { memberMaxHp, wearing, type Heading, type Leg, type RunState } from "@dungeonsurge/core";
 import { describeAffixEffect } from "../describe.ts";
 import { andList, count, titleCase } from "../text.ts";
 
@@ -26,12 +26,18 @@ export function escapeHint(content: Content): string {
 export function exploreHint(content: Content, state: RunState): string {
   const leader = state.party[0];
   if (!leader || state.outcome !== null || state.fight) return "";
-  const supplies = Object.values(state.supplies).some((left) => left > 0);
-  if (supplies && leader.hp < memberMaxHp(content, leader.build) / 2)
+  const draught = content.supplies.some(
+    (s) => s.use.kind === "heal" && (state.supplies[s.id] ?? 0) > 0,
+  );
+  if (draught && leader.hp < memberMaxHp(content, leader.build) / 2)
     return "You are hurt: there is a draught under Party and pack.";
-  return state.pack.items.length > 0 && !state.complete
-    ? "What you find can be worn: see Party and pack."
-    : "";
+  // Until everything that they have room for is worn: what is only left over needs no hint.
+  const { equipment } = leader.build;
+  const fits = state.pack.items.some((item) => {
+    const edit = wearing(content, leader.build, item);
+    return edit.ok && equipment.every((worn) => edit.build.equipment.includes(worn));
+  });
+  return fits && !state.complete ? "What you find can be worn: see Party and pack." : "";
 }
 
 const HEADINGS: Record<Heading, { name: string; dx: number; dy: number }> = {

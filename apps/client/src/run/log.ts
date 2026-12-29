@@ -56,9 +56,10 @@ export function propName(content: Content, state: RunState, id: string): string 
   return prop?.name ?? placed?.prop ?? "thing";
 }
 
-/** "the Rat nest", but "The Crypt Gate" keeps its own article, and "Hask's hall" needs none. */
+/** In a sentence: "the Rat nest", "the Crypt Gate" with its own article, "the smith's chest", and "Hask's hall" without one. */
 export function the(name: string): string {
-  return /^(the|\S+'s)\s/i.test(name) ? name : `the ${name}`;
+  if (/^the\s/i.test(name)) return `t${name.slice(1)}`;
+  return /^\p{Lu}\S*'s\s/u.test(name) ? name : `the ${name}`;
 }
 
 /** "a cracked wall", "an iron-bound door", "fallen stones". */

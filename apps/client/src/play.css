@@ -1103,6 +1103,11 @@
   margin-top: calc(6 * var(--u));
 }
 
+.thing-question {
+  margin-top: calc(8 * var(--u));
+  font-weight: 700;
+}
+
 .thing-whom {
   display: grid;
   gap: calc(3 * var(--u));
@@ -1675,13 +1680,14 @@ body:has(.run-end-screen) {
     justify-content: center;
   }
 
-  /* One under the other, and what the party carries before what it wears. */
+  /* One under the other. In a run, what the party carries comes before what it wears;
+     in town, gear, goods and recipes stay first, as they are on a wide screen. */
   .things-columns {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
 
-  .things-columns > :last-child {
+  .things-columns:not(.town-columns) > :last-child {
     order: -1;
   }
 
@@ -1952,9 +1958,16 @@ body:has(.run-end-screen) {
     height: 56px;
   }
 
+  /* A long name takes a second line, over the foot of its picture. */
   .slot-name {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    height: 1.1em;
     margin-top: 1px;
+    overflow: visible;
     font-size: 11.5px;
+    white-space: normal;
   }
 
   .cd-seconds {
