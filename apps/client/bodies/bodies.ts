@@ -22,7 +22,7 @@ import type { FigureSpec } from "../src/scene/appearance.ts";
 import { createFigure, type Figure } from "../src/scene/figure.ts";
 import { activityOf, type Activity } from "../src/scene/idles.ts";
 import { createShaft } from "../src/scene/lamplight.ts";
-import { bodyOf, headOf } from "../src/scene/models/bodies.ts";
+import { bodyOf } from "../src/scene/models/bodies.ts";
 import { thrift } from "../src/scene/models/joined.ts";
 import type { KitWear } from "../src/scene/models/kit.ts";
 import { createFogField } from "../src/scene/shade.ts";
@@ -42,8 +42,6 @@ export interface Person {
   own?: boolean;
   /** Without settings, as they are in the game. */
   asMade?: boolean;
-  /** With the shapes the game has now, not the measured ones. */
-  old?: boolean;
   colors?: Partial<Record<"skin" | "hair" | "eyes", string>>;
 }
 type Act = "stand" | "walk" | "run" | "guard" | Activity;
@@ -58,7 +56,7 @@ const HEADS = {
 };
 
 function specOf(p: Person): FigureSpec {
-  const body = bodyOf(bodies, p.body, !p.old)!;
+  const body = bodyOf(bodies, p.body)!;
   const head = HEADS[p.body.base as "female" | "male"];
   const colors = {
     skin: "#e8bb96",
@@ -82,7 +80,7 @@ function specOf(p: Person): FigureSpec {
       stance: p.stance ?? "ready",
       armor: p.armor,
       fine: p.fine ?? false,
-      ...(p.asMade ? {} : { shape: body.shape, head: headOf(body.shape, body.scale) }),
+      ...(p.asMade ? {} : { shape: body.shape, head: body.shape.head }),
       colors,
     },
   };
@@ -241,28 +239,20 @@ const ENDS: Body[] = [
   atEnds("male", { weight: "max", muscle: "max", shoulders: "max", waist: "max", hips: "max" }),
 ];
 let lineUp: Body[] | null = null;
-/** Which shapes: the measured ones, those the game has, or both beside each other. */
-let shapes: "new" | "old" | "both" = "both";
-const inShapes = (people: Person[]): Person[] =>
-  people.flatMap((p) =>
-    (shapes === "both" ? [true, false] : [shapes === "old"]).map((old) => ({ ...p, old })),
-  );
 const refresh = (): void =>
   show(
-    inShapes(
-      lineUp
-        ? lineUp.map((body) => {
-            const { armor, fine, gear, stance } = person;
-            return {
-              armor,
-              fine: fine ?? false,
-              gear: gear ?? [],
-              stance: stance ?? "ready",
-              body,
-            };
-          })
-        : [person],
-    ),
+    lineUp
+      ? lineUp.map((body) => {
+          const { armor, fine, gear, stance } = person;
+          return {
+            armor,
+            fine: fine ?? false,
+            gear: gear ?? [],
+            stance: stance ?? "ready",
+            body,
+          };
+        })
+      : [person],
   );
 
 const WEARS: Array<[string, KitWear, boolean, string[]]> = [
@@ -355,20 +345,7 @@ function draw(): void {
     h(
       "p",
       { class: "note" },
-      "A trial of body shapes measured from bones, muscles and fat. Left is the body as the game has it, right the new one, with the same settings. Drag to turn them. Nothing here changes the game.",
-    ),
-    ...row(
-      "Shape",
-      [
-        ["Before and new", "both"],
-        ["New", "new"],
-        ["Before", "old"],
-      ] as Array<[string, typeof shapes]>,
-      (v) => shapes === v,
-      (v) => {
-        shapes = v;
-        refresh();
-      },
+      "The bodies characters can have, as they are in the game. Drag to turn them.",
     ),
     ...row(
       "Show",

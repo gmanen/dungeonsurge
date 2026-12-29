@@ -107,7 +107,7 @@ export function rebuild(
     throat: narrow = 1,
   }: Going = typeof build === "string" ? { go: GOES[build], juts: JUTS[build] } : goingOf(build);
   const [down, ahead] = juts;
-  const measured = typeof build !== "string" && !!build.skin;
+  const measured = typeof build !== "string";
   let covered = false;
   scene.traverse((o) => {
     covered ||=

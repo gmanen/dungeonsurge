@@ -12,7 +12,7 @@ import {
   type FigureColors,
   type Look,
 } from "@dungeonsurge/content";
-import { bodyOf, headOf } from "./models/bodies.ts";
+import { bodyOf } from "./models/bodies.ts";
 import type { CreatureLook, KitArmor, KitLook } from "./models/kit.ts";
 
 export interface FigureSpec {
@@ -110,7 +110,7 @@ export function ownBody(
   const body = parts?.body ? bodyOf(bodies, parts.body) : null;
   if (!body) return null;
   const { shape, scale } = body;
-  return { scale, look: { shape, head: headOf(shape, scale), shared: true } };
+  return { scale, look: { shape, head: shape.head, shared: true } };
 }
 
 export function characterFigure(content: Content, build: CharacterBuild): PersonSpec {

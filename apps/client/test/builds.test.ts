@@ -170,7 +170,16 @@ it("a surface keeps the side it faces, also where rounding made its normal a lit
     "normal",
     new BufferAttribute(new Int16Array(steps.flat()), 3, true),
   );
-  rebuild(scene, { weight: 1, muscle: 0, shoulders: 0, waist: 0, hips: 0, bust: 0 });
+  rebuild(scene, {
+    base: "male",
+    head: 1,
+    weight: 1,
+    muscle: 0,
+    shoulders: 0,
+    waist: 0,
+    hips: 0,
+    bust: 0,
+  });
   const { normal } = clothes.geometry.attributes;
   const turned = steps.filter((_, i) => normal!.getZ(i) < 0);
   expect(turned).toEqual([]);
