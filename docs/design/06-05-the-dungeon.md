@@ -13,7 +13,7 @@ Guillaume, 28 Dec 2026, after playing: secret doors and traps work well but are 
 
 Guillaume, 29 Dec 2026, after playing the second set (D44): no searching, for it makes one stop every few steps. The surroundings hint at secret doors and traps, not in an obvious way, so that one sometimes enters a place, thinks it perfect for a trap, and is right.
 
-_As built, to react to:_
+*As built, to react to:*
 
 - **Nothing of it is needed.** A run can always be finished without finding or opening any of it. The first run has none.
 - **Hidden rooms** lie behind a wall that looks like any other. Once it is found, anybody can open it. Behind it is a treasure room. Four kinds: a cracked wall, a doorway that was plastered over, a hinged bookcase, and a wall that turns when a worn stone is pressed.
@@ -48,7 +48,7 @@ What follows from this:
 
 ## Persistence: the intent (D14)
 
-_Guillaume's examples of the interactions the system is aiming for. Build small first, but keep these as the goal._
+*Guillaume's examples of the interactions the system is aiming for. Build small first, but keep these as the goal.*
 
 **The shape of the dungeon is permanent, per player.**
 
@@ -73,11 +73,11 @@ First rules for elites (Guillaume):
 - **Removal:** in single-player, one kill removes an elite. In async, the number of global kills will need tuning.
 - **Identity:** an elite has a **name** and a **visual mark** that sets it apart from normal monsters.
 
-| Victories against players | Result                              |
-| ------------------------- | ----------------------------------- |
-| 1st                       | Becomes an elite, gains a skill     |
-| 3rd                       | Gains another skill                 |
-| 5th                       | Becomes a boss, gains another skill |
+| Victories against players | Result |
+| --- | --- |
+| 1st | Becomes an elite, gains a skill |
+| 3rd | Gains another skill |
+| 5th | Becomes a boss, gains another skill |
 
 These thresholds live in data, like every other rule list. [GAP] Where do the gained skills come from (a pool per monster type, or something tied to how it won, such as the party's weakness)?
 

@@ -28,28 +28,28 @@ As built, to confirm: the four skills to choose from are First Aid, Shoulder Bar
 
 Reworked after Guillaume's playtest (29 December 2026): Shoulder Barge is good, Stone Throw was bad, and damage has to be consistent ([the rule](06-08-combat.md#how-it-plays)). The set and its numbers are Claude's proposal. Every skill works with any weapon.
 
-| Skill                | What it is for                                                                                    | Needs            |
-| -------------------- | ------------------------------------------------------------------------------------------------- | ---------------- |
-| First Aid            | Heals yourself.                                                                                   |                  |
-| Shoulder Barge       | A short rush that throws everyone in the way back. 60% more on a Slowed, Exposed or Marked enemy. |                  |
-| Stone Throw          | One hard hit from afar that stops all but the heaviest blows. 60% more on a Weak or Marked enemy. |                  |
-| Sand in the Eyes     | Those in front stumble and are left Weak.                                                         |                  |
-| Leg Sweep            | Strikes everyone around and leaves them Slowed.                                                   | Shoulder Barge 2 |
-| Fire Flask           | Bursts on a place and leaves burning ground.                                                      | Stone Throw 2    |
-| Second Wind          | You hit harder for 8 seconds.                                                                     | First Aid 2      |
-| Keen Eye (passive)   | You notice hidden things more often.                                                              |                  |
-| Quick Feet (passive) | The next dodge comes sooner.                                                                      |                  |
+| Skill | What it is for | Needs |
+| --- | --- | --- |
+| First Aid | Heals yourself. | |
+| Shoulder Barge | A short rush that throws everyone in the way back. 60% more on a Slowed, Exposed or Marked enemy. | |
+| Stone Throw | One hard hit from afar that stops all but the heaviest blows. 60% more on a Weak or Marked enemy. | |
+| Sand in the Eyes | Those in front stumble and are left Weak. | |
+| Leg Sweep | Strikes everyone around and leaves them Slowed. | Shoulder Barge 2 |
+| Fire Flask | Bursts on a place and leaves burning ground. | Stone Throw 2 |
+| Second Wind | You hit harder for 8 seconds. | First Aid 2 |
+| Keen Eye (passive) | You notice hidden things more often. | |
+| Quick Feet (passive) | The next dodge comes sooner. | |
 
 Alone, an adventurer has two combos of their own: sand, then a stone; a leg sweep, then a barge. The tree holds 41 levels, against at most 15 points in the job, and seven active skills for five places, so two adventurers can play differently.
 
 ## Starting job tree (first draft)
 
-| Base       | First job | Second jobs            |
-| ---------- | --------- | ---------------------- |
-| Adventurer | Warrior   | Knight, Master at Arms |
-| Adventurer | Acolyte   | Priest, Monk           |
-| Adventurer | Mage      | Wizard, Sage           |
-| Adventurer | Thief     | Assassin, Rogue        |
+| Base | First job | Second jobs |
+| --- | --- | --- |
+| Adventurer | Warrior | Knight, Master at Arms |
+| Adventurer | Acolyte | Priest, Monk |
+| Adventurer | Mage | Wizard, Sage |
+| Adventurer | Thief | Assassin, Rogue |
 
 Requirements for the tree:
 
@@ -98,14 +98,14 @@ The two can combine: jobs give a modest base and gear gives the bulk and the spe
 
 **Stat set (accepted for now, D18).** Six stats. What each does in fully action combat (D36), as built:
 
-| Stat               | What it does                                      |
-| ------------------ | ------------------------------------------------- |
-| STR (Strength)     | Damage of swords, heavy weapons, spears and maces |
-| DEX (Dexterity)    | Damage of bows and daggers                        |
-| AGI (Agility)      | Walking speed                                     |
-| CON (Constitution) | Health                                            |
-| INT (Intelligence) | Damage of spells                                  |
-| SPI (Spirit)       | Healing, holy damage                              |
+| Stat | What it does |
+| --- | --- |
+| STR (Strength) | Damage of swords, heavy weapons, spears and maces |
+| DEX (Dexterity) | Damage of bows and daggers |
+| AGI (Agility) | Walking speed |
+| CON (Constitution) | Health |
+| INT (Intelligence) | Damage of spells |
+| SPI (Spirit) | Healing, holy damage |
 
 Hit chance, critical hits, initiative, mana and push distance went with turn-based combat, so DEX and AGI do less than planned. What else they should do is open.
 
@@ -127,9 +127,9 @@ Hit chance, critical hits, initiative, mana and push distance went with turn-bas
 
 Worked example (Warrior to Knight):
 
-| Skill                          | Effect                                                                                                                     | What its levels raise                            |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Swipe (Warrior)                | Hits a target; half the base damage spreads to adjacent enemies                                                            | Damage of the main hit                           |
+| Skill | Effect | What its levels raise |
+| --- | --- | --- |
+| Swipe (Warrior) | Hits a target; half the base damage spreads to adjacent enemies | Damage of the main hit |
 | Cleave (Knight, evolves Swipe) | Full damage to the first target, then half to an adjacent enemy, then half again to another adjacent enemy not already hit | Percentage of damage passed to the extra targets |
 
 Points in Swipe still raise Cleave's first-hit damage after the evolution. In data, an evolved skill references its base skill and adds or overrides attributes, each with its own per-level scaling.

@@ -1,15 +1,15 @@
 # 12. Milestones and roadmap
 
-_Updated 15 Dec 2026. Each milestone ends with something playable in the browser and one question it answers. Only the decisions a milestone needs have to be settled before it starts; the rest stays open._
+*Updated 15 Dec 2026. Each milestone ends with something playable in the browser and one question it answers. Only the decisions a milestone needs have to be settled before it starts; the rest stays open.*
 
-| Milestone                                | Deliverable                                                                    | Question it answers                                          | Rough size   |
-| ---------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ | ------------ |
-| M0. Foundations                          | Repo, data schemas, CI, agent instructions                                     | Can agents work safely in this repo?                         | 1 week       |
-| **M1. Combat sandbox (first prototype)** | One hex fight in the browser: party of 4 against a monster group               | Is the combat fun, and do jobs and gear change how you play? | 2 to 4 weeks |
-| M2. One run                              | A 30-minute run through a generated layout, with loot and resource pressure    | Is a run fun from start to exit?                             | 3 to 5 weeks |
-| M3. Town loop (vertical slice)           | Run, town, craft, level, run again, with saves                                 | Does the loop make you want another run?                     | 4 to 6 weeks |
-| M4. Living dungeon                       | Global map, persistent paths, elites, cartography maps, surges (single-player) | Does the dungeon feel alive, and is cartography worth it?    | 6 to 8 weeks |
-| M5. Async alpha                          | Small backend: map sharing, shared elites, workshop orders between players     | Do the async features add to the game?                       | 6+ weeks     |
+| Milestone | Deliverable | Question it answers | Rough size |
+| --- | --- | --- | --- |
+| M0. Foundations | Repo, data schemas, CI, agent instructions | Can agents work safely in this repo? | 1 week |
+| **M1. Combat sandbox (first prototype)** | One hex fight in the browser: party of 4 against a monster group | Is the combat fun, and do jobs and gear change how you play? | 2 to 4 weeks |
+| M2. One run | A 30-minute run through a generated layout, with loot and resource pressure | Is a run fun from start to exit? | 3 to 5 weeks |
+| M3. Town loop (vertical slice) | Run, town, craft, level, run again, with saves | Does the loop make you want another run? | 4 to 6 weeks |
+| M4. Living dungeon | Global map, persistent paths, elites, cartography maps, surges (single-player) | Does the dungeon feel alive, and is cartography worth it? | 6 to 8 weeks |
+| M5. Async alpha | Small backend: map sharing, shared elites, workshop orders between players | Do the async features add to the game? | 6+ weeks |
 
 Sizes assume part-time work with agents doing most of the coding; treat them as order of magnitude only.
 
@@ -57,16 +57,16 @@ Built after Guillaume agreed the basis of the companion design (D23 to D27, 6.2)
 
 The eight encounters were thinned for one character plus three companions, with the simulator (20 fights per pairing, the leader on autoplay too). Share of fights won, averaged over the parties of the encounter's level, and the range across them:
 
-| Encounter       | Level | Monsters    | Won on autoplay | Range across parties |
-| --------------- | ----- | ----------- | --------------- | -------------------- |
-| Rat cellar      | 12    | 5           | 99%             | 95% to 100%          |
-| Goblin camp     | 12    | 4 (was 5)   | 81%             | 40% to 100%          |
-| Spider nest     | 12    | 7           | 58%             | 30% to 95%           |
-| Crypt gate      | 12    | 6 (was 7)   | 31%             | 15% to 45%           |
-| Goblin warband  | 20    | 7 (was 9)   | 70%             | 10% to 100%          |
-| Bone gallery    | 20    | 8 (was 10)  | 63%             | 10% to 100%          |
-| Ossuary         | 20    | 8 (was 10)  | 68%             | 40% to 100%          |
-| Gnawer's warren | 20    | 14 (was 15) | 59%             | 5% to 100%           |
+| Encounter | Level | Monsters | Won on autoplay | Range across parties |
+| --- | --- | --- | --- | --- |
+| Rat cellar | 12 | 5 | 99% | 95% to 100% |
+| Goblin camp | 12 | 4 (was 5) | 81% | 40% to 100% |
+| Spider nest | 12 | 7 | 58% | 30% to 95% |
+| Crypt gate | 12 | 6 (was 7) | 31% | 15% to 45% |
+| Goblin warband | 20 | 7 (was 9) | 70% | 10% to 100% |
+| Bone gallery | 20 | 8 (was 10) | 63% | 10% to 100% |
+| Ossuary | 20 | 8 (was 10) | 68% | 40% to 100% |
+| Gnawer's warren | 20 | 14 (was 15) | 59% | 5% to 100% |
 
 How to read it: these are rough numbers, not a balance. Autoplay plays the leader carelessly, and since the fight is lost when the leader falls (D25), parties led by a fragile character (mage, thief, assassin, greatsword) lose often on autoplay and parties led by a shielded Knight almost never. A person playing the leader should do better with the fragile ones. On autoplay the leader deals between a third and two thirds of the party's damage, around the "about half" target.
 
