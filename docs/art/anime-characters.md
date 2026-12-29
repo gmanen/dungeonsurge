@@ -965,6 +965,10 @@ than a palm, two materials with a join that would really hold, and one trace of 
   bump at the back of the jaw, and the outline above it stopped short with a hook. `under_chin(runs_out=42)` lets it leave the
   outline of the face at that angle and rise evenly, thinner and thinner. `high` says where it ends: too low leaves a small V at
   the corner of the jaw, too high a round patch of shade on the cheek. A head held high needs more of it.
+- **Look at everybody as a phone draws them too.** People small on the screen are drawn from a short list of triangles
+  (`tools/kit/far.mjs`). Two layers that lie closer than a few millimetres cut through each other there: leather over a cuff came out
+  in dark spikes. Let one layer end where the other begins, and leave out what is hidden, buttons too. A skirt narrower than half a
+  metre counts as wide cloth and keeps more triangles, or its lining comes through the folds.
 - The jaw climbs from the chin to the ear. A jaw that runs level makes the lower face a box, most of all in three-quarter
   view. It starts to climb a little behind the tip of the chin, or the chin becomes a beak. `heads.py` does it for all heads.
 - From the front the tip of the chin is round, about as wide as the middle of the mouth, and the edge bends evenly from there

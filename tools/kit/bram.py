@@ -209,10 +209,11 @@ def bracers(s):
     for v in (0.07, 0.93):
         stitches(p, [(0, v), (0.5, v), (1, v)], THREAD, 0.0042, 40)
     stitches(p, [(0.585, 0.05), (0.59, 0.5), (0.585, 0.95)], THREAD, 0.0050, 18)
-    x = np.array([0.470, 0.469, 0.474, 0.50, 0.53, 0.56, 0.588, 0.593, 0.592])
-    o = np.array([0.003, 0.0125, 0.0145, 0.0140, 0.0125, 0.0115, 0.0125, 0.0105, 0.001])
+    # The shirt is gathered into them: what lies close under it from afar comes through, so there is nothing.
+    x = np.array([0.494, 0.489, 0.491, 0.503, 0.53, 0.56, 0.588, 0.593, 0.592])
+    o = np.array([0.006, 0.0185, 0.0210, 0.0180, 0.0135, 0.0115, 0.0125, 0.0105, 0.001])
     sleeve(s.part, x, o, p, cap=False, cols=27)
-    for k in (0.492, 0.531, 0.570):
+    for k in (0.512, 0.541, 0.570):
         b = 0.165 * TAU
         r = float(arm_radius(np.array(k))) + 0.0150
         out = np.array([0, math.cos(b), math.sin(b)])
@@ -232,7 +233,8 @@ def outfit():
     m = s.part.mark()
     uniform.shirt(s)
     unseen(s.part.chunks[m])
-    uniform.sleeves(s)
+    s.part.chunks[m + 1 :] = [c for c in s.part.chunks[m + 1 :] if c[0][:, 1].min() > BIB - 0.010]  # the buttons under it
+    uniform.sleeves(s, cuffs=False)
     bracers(s)
     bib(s)
     apron(s)

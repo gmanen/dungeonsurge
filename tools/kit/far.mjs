@@ -11,16 +11,16 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { MeshoptSimplifier } from "meshoptimizer";
 import { unsqueeze } from "../../apps/client/src/scene/models/squeezed.ts";
 
-/** Triangles kept, at best, and how far a surface may move for it, in metres: a third of a pixel from the game's camera. */
+/** Triangles kept, at best, and how far a surface may move for it, in metres: less than what lies between two layers of cloth, or the lower one comes through. */
 const KEPT = 0.2;
-const MOVES = 0.007;
+const MOVES = 0.003;
 /** Parts with fewer triangles than this stay as they are. */
 const FEW = 600;
 /**
  * Wide cloth, a skirt or a robe, has a list of its own: in one with fringes and buttons these use up the triangles, and where its folds
  * become too plain the dark hull of the lining comes through. How wide it is, in metres, and the same two limits for it.
  */
-const WIDE = 0.5;
+const WIDE = 0.35;
 const CLOTH_KEPT = 0.6;
 const CLOTH_MOVES = 0.002;
 /**

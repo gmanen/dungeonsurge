@@ -14,10 +14,10 @@ NORMALS = weld_normals(P, FACES)
 
 
 def hand(part, patch, grow=0.0, start=0.588, nails=None):
-    """The left hand and the arm from `start` on. `grow`: metres further out, for a glove. `nails`: a patch for them."""
+    """The left hand and the arm from `start` on. `grow`: metres further out, for a glove, or for each of the points `P`. `nails`: a patch for them."""
     small = smooth(WRIST[0] + 0.07, WRIST[0] + 0.10, P[:, 0])
     p = P + NORMALS * (grow * (1 - 0.35 * small))[:, None]
-    here = (P[FACES, 0] > start).any(1) & (P[FACES, 0] > start - 0.03).all(1)
+    here = (P[FACES, 0] > start).any(1) & (P[FACES, 0] > start - 0.03).all(1) & (P[FACES, 1] > 1.2).all(1)
     nail = (NAIL[FACES] > 0.4).all(1) & (nails is not None)
     for which, on in ((here & ~nail, patch), (here & nail, nails)):
         if not which.any():

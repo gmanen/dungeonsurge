@@ -17,8 +17,9 @@ import planes
 import pleats
 import relief
 import uniform
-from body import CHIN, arm_radius, hand, on_torso, ring, sleeve, torso, trunk
+from body import CHIN, arm_radius, on_torso, ring, sleeve, torso, trunk
 from drawn import tone, under
+from flesh import P, hand
 from herohair import CROWN, REACH, Wig, cord
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, LEATHERS, stitches, weave
@@ -71,11 +72,10 @@ def arms(s):
     m = s.part.mark()
     skin = s.patch(260, 420, (2, 200)).shade(lambda u, v: 1.02 - 0.08 * v)
     # Where the muscle of the shoulder ends, and the inside of the elbow.
-    relief.creased(skin, [[(0.36, 0.17), (0.46, 0.25), (0.53, 0.33)], [(0.66, 0.16), (0.58, 0.25), (0.53, 0.32)]], 6, 0.7, 0.88)
-    hand(s.part, skin)
-    x = np.concatenate([np.linspace(0.143, 0.30, 10), np.linspace(0.322, 0.626, 13)])
+    relief.creased(skin, [[(0.23, 0.12), (0.41, 0.18), (0.565, 0.24)], [(0.79, 0.11), (0.67, 0.18), (0.565, 0.23)]], 6, 0.7, 0.88)
+    x = P[:, 0]
     full = 0.0045 * np.exp(-(((x - 0.215) / 0.040) ** 2)) + 0.0030 * np.exp(-(((x - 0.300) / 0.040) ** 2)) + 0.0040 * np.exp(-(((x - 0.450) / 0.045) ** 2))
-    sleeve(s.part, x, full, skin, cols=23)
+    hand(s.part, skin, grow=full + 0.0020 * smooth(0.60, 0.50, x), start=0.146, nails=s.patch(24, 24, (2, 212)))
     s.part.mirror(m)
     for right in (False, True):
         m = s.part.mark()
