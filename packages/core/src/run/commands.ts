@@ -70,10 +70,6 @@ function dispatch(ctx: Ctx, command: RunCommand): string | null {
       return turn(ctx, command);
     case "useSupply":
       return useSupply(ctx, command);
-    case "equip":
-      return equip(ctx, command);
-    case "unequip":
-      return unequip(ctx, command);
     case "disassemble":
       return disassemble(ctx, command);
     case "welcome":
@@ -265,13 +261,17 @@ const newProblems = (content: Content, before: CharacterBuild, after: CharacterB
   return validateBuild(content, after).filter((p) => !old.has(p));
 };
 
-/** What a member's build becomes with an item of the pack put on, or why it can't wear it. */
+/**
+ * What a member's build becomes with an item put on, or why it can't wear it. `replace`: the place
+ * among what it wears of the thing to swap for it (which of two rings goes).
+ */
 export function wearing(
   content: Content,
   build: CharacterBuild,
   instance: ItemInstance,
+  options: { replace?: number } = {},
 ): BuildEdit {
-  const edit = withItem(content, build, instance);
+  const edit = withItem(content, build, instance, options);
   const problem = edit.ok ? newProblems(content, build, edit.build)[0] : undefined;
   return problem === undefined ? edit : { ok: false, error: problem };
 }
@@ -283,50 +283,23 @@ export function takingOff(content: Content, build: CharacterBuild, item: number)
   return problem === undefined ? edit : { ok: false, error: problem };
 }
 
-const equip: Handler<"equip"> = (ctx, command) => {
-  const refused = inFight(ctx, "change gear");
-  if (refused) return refused;
-  const s = ctx.s;
-  const instance = Number.isInteger(command.item) ? s.pack.items[command.item] : undefined;
-  if (!instance) return "There is no such item in the pack.";
-  const member = memberAt(ctx, command.member);
-  if (!member) return "There is no such member in the party.";
-  const edit = wearing(ctx.content, member.build, instance);
-  if (!edit.ok) {
-    return `${memberName(member)} can't wear the ${itemName(ctx.content, instance)}: ${edit.error}`;
-  }
-
-  const replaced = member.build.equipment.filter((e) => !edit.build.equipment.includes(e));
-  const items = [...s.pack.items];
-  items.splice(command.item, 1);
-  s.pack = { ...s.pack, items: [...items, ...replaced] };
-  rebuild(ctx, command.member, edit.build);
-  ctx.events.push({
-    type: "equipped",
-    member: command.member,
-    item: copyOf(instance),
-    replaced: copyOf(replaced),
-  });
-  return null;
-};
-
-const unequip: Handler<"unequip"> = (ctx, command) => {
-  const refused = inFight(ctx, "change gear");
-  if (refused) return refused;
-  const member = memberAt(ctx, command.member);
-  if (!member) return "There is no such member in the party.";
-  const instance = Number.isInteger(command.item)
-    ? member.build.equipment[command.item]
-    : undefined;
-  if (!instance) return `${memberName(member)} wears no such item.`;
-  const edit = takingOff(ctx.content, member.build, command.item);
-  if (!edit.ok)
-    return `${memberName(member)} can't take off the ${itemName(ctx.content, instance)}: ${edit.error}`;
-  ctx.s.pack = { ...ctx.s.pack, items: [...ctx.s.pack.items, instance] };
-  rebuild(ctx, command.member, edit.build);
-  ctx.events.push({ type: "unequipped", member: command.member, item: copyOf(instance) });
-  return null;
-};
+/**
+ * Gear is changed in town, not in the dungeon (D45). What people met on the way give is the exception: the
+ * leader has it on at once, and what it takes the place of goes into the pack. Where it cannot be worn, it
+ * goes there itself.
+ */
+function putOnGift(ctx: Ctx, gift: ItemInstance): void {
+  const { s, content } = ctx;
+  const { build } = s.party[0] as RunMember;
+  const edit = wearing(content, build, gift);
+  const replaced = edit.ok
+    ? build.equipment.filter((e) => !edit.build.equipment.includes(e))
+    : [gift];
+  s.pack = { ...s.pack, items: [...s.pack.items, ...copyOf(replaced)] };
+  if (!edit.ok) return;
+  rebuild(ctx, 0, edit.build);
+  ctx.events.push({ type: "equipped", member: 0, item: copyOf(gift), replaced: copyOf(replaced) });
+}
 
 const disassemble: Handler<"disassemble"> = (ctx, command) => {
   const refused = inFight(ctx, "break gear down");
@@ -353,8 +326,6 @@ const meet: Handler<"welcome"> = (ctx) => {
   const { gift } = indexContent(content).meetings.get(s.meeting.id) ?? {};
   welcome(ctx);
   if (!gift) return null;
-  const item = s.pack.items.length;
-  s.pack = { ...s.pack, items: [...s.pack.items, copyOf(gift)] };
   ctx.events.push({
     type: "lootFound",
     source: "gift",
@@ -362,8 +333,7 @@ const meet: Handler<"welcome"> = (ctx) => {
     materials: {},
     supplies: {},
   });
-  // In hand at once. Where it cannot be, it stays in the pack.
-  equip(ctx, { type: "equip", item, member: 0 });
+  putOnGift(ctx, gift);
   return null;
 };
 

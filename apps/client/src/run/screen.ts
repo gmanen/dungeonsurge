@@ -83,6 +83,7 @@ import { clickRefusal, exploreInput, wallTapped } from "./explore.ts";
 import { capital, roomName, spottedText, the } from "./log.ts";
 import { createFinds } from "./finds.ts";
 import { createMinimap } from "./minimap.ts";
+import { GEAR_WAITS } from "../things.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { createRunPanels } from "./panels.ts";
 import { openChoice, type Choice, type Page } from "./choice.ts";
@@ -795,9 +796,17 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   function showCard(): void {
     const build = session.state.party[0]?.build;
     if (!build || card) return;
-    const face =
-      renderer.stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING) ?? cards[0]?.copy() ?? null;
-    card = viewCard(things, content, build, { face, onClose: () => (card = null) });
+    card = viewCard(things, content, build, {
+      face: () =>
+        renderer.stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING) ?? cards[0]?.copy() ?? null,
+      gear: {
+        items: () => session.state.pack.items,
+        place: "in the pack",
+        empty: "There is no gear in the pack.",
+        closed: GEAR_WAITS,
+      },
+      onClose: () => (card = null),
+    });
   }
 
   /** `under`: a second line, for what deserves more than a word. */
