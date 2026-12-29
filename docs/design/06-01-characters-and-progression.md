@@ -24,6 +24,24 @@ As built, to confirm: the four skills to choose from are First Aid, Shoulder Bar
 
 [GAP] Is the rank the character's own, or shared by the party?
 
+## The Adventurer's skills
+
+Reworked after Guillaume's playtest (29 December 2026): Shoulder Barge is good, Stone Throw was bad, and damage has to be consistent ([the rule](06-08-combat.md#how-it-plays)). The set and its numbers are Claude's proposal. Every skill works with any weapon.
+
+| Skill | What it is for | Needs |
+| --- | --- | --- |
+| First Aid | Heals yourself. | |
+| Shoulder Barge | A short rush that throws everyone in the way back. 60% more on a Slowed, Exposed or Marked enemy. | |
+| Stone Throw | One hard hit from afar that stops all but the heaviest blows. 60% more on a Weak or Marked enemy. | |
+| Sand in the Eyes | Those in front stumble and are left Weak. | |
+| Leg Sweep | Strikes everyone around and leaves them Slowed. | Shoulder Barge 2 |
+| Fire Flask | Bursts on a place and leaves burning ground. | Stone Throw 2 |
+| Second Wind | You hit harder for 8 seconds. | First Aid 2 |
+| Keen Eye (passive) | You notice hidden things more often. | |
+| Quick Feet (passive) | The next dodge comes sooner. | |
+
+Alone, an adventurer has two combos of their own: sand, then a stone; a leg sweep, then a barge. The tree holds 41 levels, against at most 15 points in the job, and seven active skills for five places, so two adventurers can play differently.
+
 ## Starting job tree (first draft)
 
 | Base | First job | Second jobs |

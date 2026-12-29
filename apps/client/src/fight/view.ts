@@ -6,6 +6,7 @@
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import {
+  dodgeWait,
   moveOf,
   shotAngles,
   wallEnds,
@@ -520,6 +521,12 @@ export function createFightView(options: FightViewOptions): FightView {
       if (shape.type === "arc" && move.magic && move.power > 0)
         for (const id of e.hit) renderer.land(id, from, move.look, quiet ? 0.55 : 0.68);
     }
+    // A handful of sand: dust in the face of each one.
+    if (shape.type === "arc" && move.power === 0 && shapeOf(move.look) === "lumps")
+      for (const id of e.hit) renderer.land(id, from, move.look, 0.9);
+    // A blow all round, with body or weapon: one sweep that closes on itself.
+    const round = blunt && shape.type === "circle" && shapeOf(move.look) === "sweep";
+    if (round) renderer.sweep({ ...from, angle: body.angle }, shape.radius * UNIT, 360, style);
     if (move.side === "allies") {
       // What steadies the arm rather than the body (a war cry) has no light of its own.
       const guards = move.applies?.some((a) => isGuard(a.status)) ?? false;
@@ -550,9 +557,18 @@ export function createFightView(options: FightViewOptions): FightView {
               }
             : null);
         const small = !skills.has(e.move);
+        // A thing thrown by hand is no larger than a fist or two.
+        const thrown = move.shot === "thrown";
         const size =
-          (move.heavy ? (drawn.has(e.move) && !several ? 2.6 : 1.2) : small ? 0.72 : 1) *
-          (quiet ? 0.85 : 1);
+          (thrown
+            ? 0.5
+            : move.heavy
+              ? drawn.has(e.move) && !several
+                ? 2.6
+                : 1.2
+              : small
+                ? 0.72
+                : 1) * (quiet ? 0.85 : 1);
         if (end)
           flight = renderer.shoot(e.unit, toPixels(end), {
             look: move.look,
@@ -583,7 +599,7 @@ export function createFightView(options: FightViewOptions): FightView {
         renderer.blast(toPixels(at), from, shape.width * UNIT, move.look, true);
     } else if (shape.type === "spot" && move.repeats && e.at) comeDown(move, e.at);
     // What a monster throws at a place is seen to land there, however little it hurts.
-    else if (area && move.power > 0 && (loud || (shape.type === "spot" && !friendly))) {
+    else if (area && !round && move.power > 0 && (loud || (shape.type === "spot" && !friendly))) {
       const at = shape.type === "spot" && e.at ? toPixels(e.at) : from;
       for (const place of [at, ...(e.also ?? []).map(toPixels)])
         renderer.blast(place, from, shape.radius * UNIT, move.look, !loud || (friendly && quiet));
@@ -742,9 +758,9 @@ export function createFightView(options: FightViewOptions): FightView {
       slot.element.classList.toggle("is-dim", left > 0);
       slot.element.classList.toggle("is-open", s.opening?.skill === slot.id);
     }
-    const dodge = content.combat.player.dodge;
+    const me = s.units[leaderId];
     const wait = Math.max(0, (body?.dodgeReadyAt ?? 0) - s.time);
-    dodgeSweep.style.setProperty("--cd", turn(wait / (dodge.seconds + dodge.cooldown)));
+    dodgeSweep.style.setProperty("--cd", turn(me ? wait / dodgeWait(content, me) : 0));
     opening.hidden = s.opening === null;
     if (s.opening) {
       const { on, skill } = s.opening;
