@@ -81,9 +81,7 @@ def under_robe(s):
     pleats.drawn(k, gown.FOLDS, SHADE, 3)
     relief.strapped(k, [(0.900, 0.975)], NIGHT, 1.4)
     deep = 0.007 + 0.005 * smooth(0, 0.12, tt) * smooth(1, 0.86, tt)
-    s.part.sheet(
-        q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(IVORY_DARK), closed=True, as_one=True, ink=0.0
-    )
+    s.part.sheet(q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(IVORY_DARK), closed=True, as_one=True, ink=0.0)
 
 
 def petal(s, mid, half, low, off, colour, seed, sewn=True, thread=THREAD, lean=0.0):
@@ -98,13 +96,7 @@ def petal(s, mid, half, low, off, colour, seed, sewn=True, thread=THREAD, lean=0
     tone(p, [under(0.07, 0.01, 2), wedge(0.24, 0.06, 0.20, 0.70, 0.05), wedge(0.80, 0.10, 0.84, 0.62, 0.05)], BLUE_SHADE)
     relief.creased(p, [[(0.25, 0.02), (0.23, 0.3), (0.22, 0.62)], [(0.79, 0.03), (0.81, 0.26), (0.83, 0.52)]], 8, 1.0, 0.68)
     if sewn:
-        branch(
-            p,
-            [(0.50, 0.94), (0.47, 0.80), (0.53, 0.64), (0.50, 0.46)],
-            [(0.10, 1, 0.21), (0.16, -1, 0.21), (0.38, 1, 0.21), (0.46, -1, 0.21), (0.68, 1, 0.18), (0.76, -1, 0.18), (0.99, 0, 0.17)],
-            0.024,
-            thread,
-        )
+        branch(p, [(0.50, 0.94), (0.47, 0.80), (0.53, 0.64), (0.50, 0.46)], [(0.10, 1, 0.21), (0.16, -1, 0.21), (0.38, 1, 0.21), (0.46, -1, 0.21), (0.68, 1, 0.18), (0.76, -1, 0.18), (0.99, 0, 0.17)], 0.024, thread)
     s.part.sheet(q, 0.006, p, s.low, away=np.stack([t[:, 0] * 0, q[..., 1].mean(1), t[:, 0] * 0], 1), lining_patch=s.plain(NIGHT))
     s.part.tube(np.concatenate([q[1:-1, 0], q[-1, 5:6], q[-2:0:-1, -1]]), 0.0054, s.plain(SILVER, "metal"), s.low, sides=4)
 
@@ -117,12 +109,7 @@ def stole(s):
     q = robe_at((12 - 1.5 * t) * u, y, 0.012 + 0.004 * (1 - u**2))
     p = s.patch(220, 900, NIGHT)
     weave(p, 61, 0.010)
-    branch(
-        p,
-        [(0.50, 0.93), (0.43, 0.75), (0.57, 0.52), (0.44, 0.30), (0.50, 0.14)],
-        [(k, w, 0.30) for i, k in enumerate((0.05, 0.19, 0.33, 0.47, 0.61, 0.75, 0.87)) for w in ((1, -1) if i % 2 == 0 else (-1, 1))] + [(0.99, 0, 0.28)],
-        0.030,
-    )
+    branch(p, [(0.50, 0.93), (0.43, 0.75), (0.57, 0.52), (0.44, 0.30), (0.50, 0.14)], [(k, w, 0.30) for i, k in enumerate((0.05, 0.19, 0.33, 0.47, 0.61, 0.75, 0.87)) for w in ((1, -1) if i % 2 == 0 else (-1, 1))] + [(0.99, 0, 0.28)], 0.030)
     s.part.sheet(q, 0.006, p, s.low, away=np.stack([t[:, 0] * 0, q[..., 1].mean(1), t[:, 0] * 0], 1), lining_patch=s.plain(BLUE_DARK))
     s.part.tube(np.concatenate([q[1:, 0], q[-1, 1:-1], q[:0:-1, -1]]), 0.0044, s.plain(SILVER, "metal"), s.low, sides=4)
 
@@ -146,11 +133,7 @@ def body(s):
     lo = BELT - 0.01
     at = lambda b, y: ((b + 180) / 360, (float(hi(b)) - y) / (float(hi(b)) - lo))
     ways = [[((c + 180) / 360, v) for c, v in w] for w, _, _ in gown.PULLS]
-    tone(
-        p,
-        [wedge(0.31, 0.42, 0.34, 1.0, 0.040), wedge(0.69, 0.46, 0.66, 1.0, 0.040), wedge(0.85, 0.44, 0.88, 1.0, 0.045), wedge(0.15, 0.42, 0.11, 1.0, 0.045)],
-        BLUE_SHADE,
-    )
+    tone(p, [wedge(0.31, 0.42, 0.34, 1.0, 0.040), wedge(0.69, 0.46, 0.66, 1.0, 0.040), wedge(0.85, 0.44, 0.88, 1.0, 0.045), wedge(0.15, 0.42, 0.11, 1.0, 0.045)], BLUE_SHADE)
     relief.creased(p, ways, 9, 0.8, 0.66)
     p.poly([at(-b, y) for b, y in V] + [at(b, y) for b, y in V[::-1]] + [(0.58, 0), (0.42, 0)], IVORY)
     # Inside, the shirt's own crossed edge and cooler linen, laced: pale wool alone looked like a bare breast.
@@ -163,12 +146,7 @@ def body(s):
     for y in (1.365, 1.335, 1.305):
         for m in (-1, 1):
             p.line([at(m * 5.5, y), at(-m * 5.5, y - 0.022)], 0.0034, NIGHT)
-    full = lambda a, t: (
-        0.019
-        + 0.008 * np.exp(-((a / 62) ** 2)) * np.exp(-(((t - 0.42) / 0.26) ** 2))
-        + 0.012 * np.exp(-(((t - 0.80) / 0.13) ** 2))
-        + 0.004 * smooth(0.6, 0.9, t)
-    )
+    full = lambda a, t: 0.019 + 0.008 * np.exp(-((a / 62) ** 2)) * np.exp(-(((t - 0.42) / 0.26) ** 2)) + 0.012 * np.exp(-(((t - 0.80) / 0.13) ** 2)) + 0.004 * smooth(0.6, 0.9, t)
     s.wrap(lo, hi, lambda a, t: full(a, t) - relief.creases(a, t, gown.PULLS, 0.38), p, rows=20, cols=81, thick=0.007, lining=s.plain(BLUE_DARK))
     # Broad borders, the left one over the right.
     silver = s.plain(SILVER, "metal")
@@ -191,22 +169,7 @@ def girdle(s):
     for m in (-1, 1):
         for start in (0.5, 0.5 - 0.5 * m):
             x = lambda d: start + m * d
-            branch(
-                b,
-                [(x(0.03), 0.52), (x(0.09), 0.34), (x(0.16), 0.52), (x(0.22), 0.38)],
-                [
-                    (0.05, 1, 0.034),
-                    (0.05, -1, 0.034),
-                    (0.28, 1, 0.036),
-                    (0.34, -1, 0.036),
-                    (0.56, 1, 0.036),
-                    (0.62, -1, 0.036),
-                    (0.80, 1, 0.030),
-                    (0.86, -1, 0.030),
-                    (0.99, 0, 0.030),
-                ],
-                0.0036,
-            )
+            branch(b, [(x(0.03), 0.52), (x(0.09), 0.34), (x(0.16), 0.52), (x(0.22), 0.38)], [(0.05, 1, 0.034), (0.05, -1, 0.034), (0.28, 1, 0.036), (0.34, -1, 0.036), (0.56, 1, 0.036), (0.62, -1, 0.036), (0.80, 1, 0.030), (0.86, -1, 0.030), (0.99, 0, 0.030)], 0.0036)
     peak = lambda a: 0.030 * np.exp(-np.abs(a) / 24) + 0.022 * np.exp(-(180 - np.abs(a)) / 24)
     q = s.wrap(BELT - 0.012, lambda a: 1.104 + peak(a), lambda a, t: 0.040 + 0.004 * t, b, rows=6, cols=81, thick=0.007, lining=s.plain(BLUE_DARK))
     s.part.tube(q[0][:-1], 0.0040, s.plain(SILVER, "metal"), trunk, sides=5, loop=True)
@@ -219,7 +182,6 @@ def girdle(s):
     s.gem(at, f, 0.0165, s.plain(SAPPHIRE, "gem"), silver, trunk)
     at, f = on_torso(-6 * D, BELT, 0.066)
     s.buckle(at, f, 0.021, 0.024, silver, trunk, 0.0046)
-
     # The pouch hangs on a loop round the belt, low enough for the wide sleeve to pass over it.
     def hold(p):
         k = 0.14 * smooth(BELT - 0.030, BELT - 0.080, p[:, 1])
@@ -235,24 +197,13 @@ def arms(s):
     hand(s.part, skin, nails=s.patch(24, 24, (2, 212)))
     lin = s.patch(320, 300, IVORY)
     weave(lin, 41, 0.008)
-    relief.creased(
-        lin, [[(0.1, 0.20), (0.4, 0.28), (0.7, 0.21)], [(0.4, 0.45), (0.7, 0.52), (0.95, 0.44)], [(0.15, 0.60), (0.45, 0.66), (0.7, 0.60)]], 7, 1.0, 0.70
-    )
+    relief.creased(lin, [[(0.1, 0.20), (0.4, 0.28), (0.7, 0.21)], [(0.4, 0.45), (0.7, 0.52), (0.95, 0.44)], [(0.15, 0.60), (0.45, 0.66), (0.7, 0.60)]], 7, 1.0, 0.70)
     relief.strapped(lin, [(0.80, 0.97)], NIGHT, 1.4)
-    sleeve(
-        s.part,
-        np.array([0.40, 0.45, 0.50, 0.55, 0.585, 0.590, 0.612, 0.624, 0.627]),
-        np.array([0.012, 0.014, 0.013, 0.012, 0.010, 0.013, 0.013, 0.011, 0.001]),
-        lin,
-        cap=False,
-    )
+    sleeve(s.part, np.array([0.40, 0.45, 0.50, 0.55, 0.585, 0.590, 0.612, 0.624, 0.627]), np.array([0.012, 0.014, 0.013, 0.012, 0.010, 0.013, 0.013, 0.011, 0.001]), lin, cap=False)
     x = np.linspace(0.150, 0.566, 26)
     long = x[-1] - x[0]
     ripple = lambda a, xx: 0.008 * np.cos(4 * a + 0.6) * smooth(0.36, 0.54, xx)
-    push = lambda a, xx: (
-        ripple(a, xx)
-        - relief.creases((a / TAU + 0.5) * 100, (xx - x[0]) / long, [([(c * 100, d) for c, d in w], deep, 0.015) for w, deep in gown.SLEEVE], long)
-    )
+    push = lambda a, xx: ripple(a, xx) - relief.creases((a / TAU + 0.5) * 100, (xx - x[0]) / long, [([(c * 100, d) for c, d in w], deep, 0.015) for w, deep in gown.SLEEVE], long)
     off = np.interp(x, [0.150, 0.24, 0.36, 0.45, 0.566], [0.009, 0.012, 0.020, 0.042, 0.080])
     fall = lambda xx: 0.165 * smooth(0.33, 0.566, xx) ** 1.3
     p = s.patch(560, 600, BLUE)
@@ -261,12 +212,7 @@ def arms(s):
     relief.creased(p, [w for w, _ in gown.SLEEVE], 8, 0.9, 0.66)
     p.rect(0, 0.86, 1, 1, NIGHT)
     relief.creased(p, [[(0, 0.855), (0.5, 0.855), (1, 0.855)]], 7, 1.2, 0.62)
-    branch(
-        p,
-        [(0.02, 0.93), (0.27, 0.92), (0.52, 0.94), (0.77, 0.92), (0.98, 0.93)],
-        [(k, w, 0.060) for k in (0.06, 0.19, 0.32, 0.45, 0.58, 0.71, 0.84) for w in (1, -1)],
-        0.007,
-    )
+    branch(p, [(0.02, 0.93), (0.27, 0.92), (0.52, 0.94), (0.77, 0.92), (0.98, 0.93)], [(k, w, 0.060) for k in (0.06, 0.19, 0.32, 0.45, 0.58, 0.71, 0.84) for w in (1, -1)], 0.007)
     q = sleeve(s.part, x, off, p, cols=31, push=push, drop=fall(x))
     s.part.tube(q[-1][:-1], 0.0042, s.plain(SILVER, "metal"), "leftLowerArm", sides=5, loop=True, up=(1, 0, 0))
     xi = np.array([0.566, 0.52, 0.46, 0.42])
@@ -280,15 +226,7 @@ def shoulder_at(a, d, out=0.0):
     """On the shoulders, `d` metres down from the neck at the angle `a`."""
     form = curve(
         [0, 0.015, 0.035, 0.065, 0.11, 0.17, 0.25],
-        [
-            [0.080, 0.074, 0.082],
-            [0.118, 0.096, 0.104],
-            [0.170, 0.124, 0.122],
-            [0.206, 0.138, 0.132],
-            [0.228, 0.146, 0.140],
-            [0.240, 0.150, 0.146],
-            [0.246, 0.152, 0.150],
-        ],
+        [[0.080, 0.074, 0.082], [0.118, 0.096, 0.104], [0.170, 0.124, 0.122], [0.206, 0.138, 0.132], [0.228, 0.146, 0.140], [0.240, 0.150, 0.146], [0.246, 0.152, 0.150]],
     )(d)
     x, z = ring(np.asarray(a) * D, form[..., 0] + out, form[..., 1] + out, form[..., 2] + out, 2.25)
     return np.stack([x, 1.421 - d, z - 0.012], -1)
@@ -307,10 +245,7 @@ def flower(s):
         return {share: arm * left, other: arm * ~left, "chest": 1 - arm}
 
     silver = s.plain(SILVER, "metal")
-    rows = (
-        (((66, 27, 0.180), (124, 27, 0.185)), 0.006, IVORY, False),
-        (((38, 19, 0.135), (94, 33, 0.150), (180, 34, 0.215), (146, 20, 0.160)), 0.017, BLUE, True),
-    )
+    rows = (((66, 27, 0.180), (124, 27, 0.185)), 0.006, IVORY, False), (((38, 19, 0.135), (94, 33, 0.150), (180, 34, 0.215), (146, 20, 0.160)), 0.017, BLUE, True)
     for places, off, colour, top in rows:
         for mid, half, long in places:
             for m in (1, -1) if mid < 180 else (1,):
@@ -321,22 +256,10 @@ def flower(s):
                 weave(p, 51 + mid % 7, 0.010)
                 tone(p, [under(0.10, 0.01, 2)], BLUE_SHADE if top else SHADE)
                 if top:
-                    branch(
-                        p,
-                        [(0.5, 0.92), (0.48, 0.70), (0.5, 0.40)],
-                        [(0.12, 1, 0.24), (0.12, -1, 0.24), (0.48, 1, 0.23), (0.48, -1, 0.23), (0.99, 0, 0.20)],
-                        0.026,
-                    )
+                    branch(p, [(0.5, 0.92), (0.48, 0.70), (0.5, 0.40)], [(0.12, 1, 0.24), (0.12, -1, 0.24), (0.48, 1, 0.23), (0.48, -1, 0.23), (0.99, 0, 0.20)], 0.026)
                 else:
                     relief.fluted(p, [[(0.5, 0.95), (0.5, 0.10)]], 0.030, 2.0)
-                s.part.sheet(
-                    q,
-                    0.006,
-                    p,
-                    near,
-                    away=np.stack([t[:, 0] * 0, q[..., 1].mean(1), t[:, 0] * 0 - 0.02], 1),
-                    lining_patch=s.plain(NIGHT if top else IVORY_DARK),
-                )
+                s.part.sheet(q, 0.006, p, near, away=np.stack([t[:, 0] * 0, q[..., 1].mean(1), t[:, 0] * 0 - 0.02], 1), lining_patch=s.plain(NIGHT if top else IVORY_DARK))
                 s.part.tube(np.concatenate([q[1:-1, 0], q[-1, 5:6], q[-2:0:-1, -1]]), 0.0036, silver, near, sides=4)
 
 
@@ -345,13 +268,7 @@ def collar(s):
     weave(c, 31, 0.010)
     branch(c, [(0.04, 0.5), (0.3, 0.42), (0.6, 0.58), (0.96, 0.5)], [(k, w, 0.050) for k in (0.06, 0.22, 0.38, 0.54, 0.70, 0.86) for w in (1, -1)], 0.007)
     q = s.collar(c, lo=1.372, hi=1.446, r0=0.090, r1=0.080, gap=17, thick=0.006, flare=0.006, lining=s.plain(IVORY))
-    s.part.tube(
-        np.concatenate([q[:0:-1, 0], q[0], q[1:, -1]]),
-        0.0036,
-        s.plain(SILVER, "metal"),
-        lambda v: {"chest": 1 - 0.6 * smooth(1.40, 1.45, v[:, 1]), "neck": 0.6 * smooth(1.40, 1.45, v[:, 1])},
-        sides=5,
-    )
+    s.part.tube(np.concatenate([q[:0:-1, 0], q[0], q[1:, -1]]), 0.0036, s.plain(SILVER, "metal"), lambda v: {"chest": 1 - 0.6 * smooth(1.40, 1.45, v[:, 1]), "neck": 0.6 * smooth(1.40, 1.45, v[:, 1])}, sides=5)
     u = s.patch(300, 60, COOL)
     s.wrap(1.345, lambda a: 1.414 - 0.046 * np.exp(-((a / 16) ** 2)), 0.007, u, rows=6, cols=49)
 
@@ -359,21 +276,7 @@ def collar(s):
 def lower(s):
     top = 0.300
     gown.legs(s, TROUSERS, puff=0.003)
-    legwear.each(
-        s,
-        legwear.footwear,
-        BOOT,
-        top,
-        off=0.010,
-        sole="#241b1c",
-        heel=0.024,
-        cap=BOOT_DARK,
-        counter=BOOT_DARK,
-        laces=SILVER_LOW,
-        flare=0.006,
-        peak=0.016,
-        thread="#a5835c",
-    )
+    legwear.each(s, legwear.footwear, BOOT, top, off=0.010, sole="#241b1c", heel=0.024, cap=BOOT_DARK, counter=BOOT_DARK, laces=SILVER_LOW, flare=0.006, peak=0.016, thread="#a5835c")
 
 
 STRAP = (BOOT, BOOT_DARK, SILVER, SILVER_LOW)  # hide, keepers, metal, thread

@@ -24,26 +24,11 @@ SHADE = (0.76, 0.72, 0.76)
 TROUSERS, BOOT, BOOT_DARK, INK, BRASS = "#544c50", "#6a4b38", "#4a3329", "#2b2840", "#b99550"
 HEM = 0.300
 
-FOLDS = (
-    (-160, 0.034, 0.02, 1, 8),
-    (-122, 0.022, 0.0, 0.62, -5),
-    (-90, 0.024, 0.04, 1, 8),
-    (-50, 0.020, 0.30, 1, -6),
-    (-16, 0.022, 0.02, 1, -5),
-    (44, 0.022, 0.05, 1, 7),
-    (78, 0.020, 0.0, 0.6, -6),
-    (108, 0.028, 0.10, 1, 7),
-    (146, 0.034, 0.02, 1, -6),
-)
+FOLDS = ((-160, 0.034, 0.02, 1, 8), (-122, 0.022, 0.0, 0.62, -5), (-90, 0.024, 0.04, 1, 8), (-50, 0.020, 0.30, 1, -6), (-16, 0.022, 0.02, 1, -5), (44, 0.022, 0.05, 1, 7), (78, 0.020, 0.0, 0.6, -6), (108, 0.028, 0.10, 1, 7), (146, 0.034, 0.02, 1, -6))
 PULLS = [
-    ([(-60, 0.36), (-34, 0.64), (6, 0.96)], 0.011, 0.016),
-    ([(-40, 0.62), (-18, 0.82), (8, 1.03)], 0.009, 0.013),
-    ([(72, 0.40), (60, 0.70), (50, 1.02)], 0.012, 0.016),
-    ([(94, 0.52), (90, 0.76), (92, 1.02)], 0.011, 0.015),
-    ([(-94, 0.50), (-88, 0.76), (-92, 1.02)], 0.011, 0.015),
-    ([(122, 0.42), (130, 0.72), (126, 1.02)], 0.012, 0.016),
-    ([(-120, 0.44), (-130, 0.72), (-126, 1.02)], 0.012, 0.016),
-    ([(176, 0.56), (172, 0.78), (178, 1.02)], 0.010, 0.014),
+    ([(-60, 0.36), (-34, 0.64), (6, 0.96)], 0.011, 0.016), ([(-40, 0.62), (-18, 0.82), (8, 1.03)], 0.009, 0.013),
+    ([(72, 0.40), (60, 0.70), (50, 1.02)], 0.012, 0.016), ([(94, 0.52), (90, 0.76), (92, 1.02)], 0.011, 0.015), ([(-94, 0.50), (-88, 0.76), (-92, 1.02)], 0.011, 0.015),
+    ([(122, 0.42), (130, 0.72), (126, 1.02)], 0.012, 0.016), ([(-120, 0.44), (-130, 0.72), (-126, 1.02)], 0.012, 0.016), ([(176, 0.56), (172, 0.78), (178, 1.02)], 0.010, 0.014),
 ]
 # Where the upper half ends, from the neck to the belt: (angle, height). Below, it goes on to the hem.
 EDGE = [(-16, 1.395), (-4, 1.33), (10, 1.22), (18, 1.12), (20, 1.022)]
@@ -75,18 +60,9 @@ def gown(s):
     hi = lambda a: 1.402 - 0.030 * np.exp(-((a / 14) ** 2))
     lo = BELT - 0.02
     ways = [[((c + 180) / 360, v) for c, v in w] for w, _, _ in PULLS]
-    tone(
-        p,
-        [wedge(0.31, 0.42, 0.34, 1.0, 0.045), wedge(0.69, 0.46, 0.66, 1.0, 0.045), wedge(0.85, 0.44, 0.88, 1.0, 0.045), wedge(0.15, 0.42, 0.11, 1.0, 0.045)],
-        SHADE,
-    )
+    tone(p, [wedge(0.31, 0.42, 0.34, 1.0, 0.045), wedge(0.69, 0.46, 0.66, 1.0, 0.045), wedge(0.85, 0.44, 0.88, 1.0, 0.045), wedge(0.15, 0.42, 0.11, 1.0, 0.045)], SHADE)
     relief.creased(p, ways, 9, 0.8, 0.66)
-    full = lambda a, t: (
-        0.019
-        + 0.008 * np.exp(-((a / 62) ** 2)) * np.exp(-(((t - 0.42) / 0.26) ** 2))
-        + 0.009 * np.exp(-(((t - 0.82) / 0.09) ** 2))
-        - 0.006 * smooth(0.90, 1.0, t)
-    )
+    full = lambda a, t: 0.019 + 0.008 * np.exp(-((a / 62) ** 2)) * np.exp(-(((t - 0.42) / 0.26) ** 2)) + 0.009 * np.exp(-(((t - 0.82) / 0.09) ** 2)) - 0.006 * smooth(0.90, 1.0, t)
     s.wrap(lo, hi, lambda a, t: full(a, t) - relief.creases(a, t, PULLS, 0.38), p, rows=26, cols=89, thick=0.007, lining=s.plain(GREY_DARK))
     a, t = np.linspace(-180, 180, 109), np.linspace(0, 1, 22)
     aa, tt = np.meshgrid(a, t)
@@ -102,9 +78,7 @@ def gown(s):
     relief.mended(k, [(0.408, 0.66), (0.446, 0.645), (0.450, 0.775), (0.412, 0.785)], HEATHER, LINEN, 0.45)
     # Close behind the cloth and without ink: the dark hull of the lining came through the folds, and deep behind them through the lap.
     deep = 0.007 + 0.005 * smooth(0, 0.12, tt) * smooth(1, 0.86, tt)
-    s.part.sheet(
-        q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(GREY_DARK), closed=True, as_one=True, ink=0.0
-    )
+    s.part.sheet(q, deep[..., None], k, s.low, away=np.stack([t * 0, q[..., 1].mean(1), t * 0], 1), lining_patch=s.plain(GREY_DARK), closed=True, as_one=True, ink=0.0)
     # The pale edge of the upper half, above the belt and below it.
     line = spline(np.array(EDGE) * [1 / 60, 8], 20) / [1 / 60, 8]
     spots = [on_torso(b * D, y, float(full(np.array(b), (float(hi(b)) - y) / (float(hi(b)) - lo))) + 0.005) for b, y in line]
@@ -119,13 +93,7 @@ def gown(s):
     s.band(way, unit(np.cross(side, np.gradient(way, axis=0)) * -1), 0.034, 0.004, e, s.low, whole=True)
 
 
-SLEEVE = [
-    ([(0.28, 0.10), (0.33, 0.34), (0.30, 0.60)], 0.010),
-    ([(0.70, 0.08), (0.65, 0.30), (0.71, 0.54)], 0.010),
-    ([(0.18, 0.52), (0.40, 0.61), (0.58, 0.54)], 0.012),
-    ([(0.50, 0.72), (0.68, 0.66), (0.86, 0.73)], 0.010),
-    ([(0.14, 0.96), (0.17, 0.80), (0.12, 0.64)], 0.010),
-]
+SLEEVE = [([(0.28, 0.10), (0.33, 0.34), (0.30, 0.60)], 0.010), ([(0.70, 0.08), (0.65, 0.30), (0.71, 0.54)], 0.010), ([(0.18, 0.52), (0.40, 0.61), (0.58, 0.54)], 0.012), ([(0.50, 0.72), (0.68, 0.66), (0.86, 0.73)], 0.010), ([(0.14, 0.96), (0.17, 0.80), (0.12, 0.64)], 0.010)]
 
 
 def arms(s):
@@ -135,20 +103,11 @@ def arms(s):
     lin = s.patch(320, 240, LINEN)
     weave(lin, 41, 0.008)
     relief.creased(lin, [[(0.1, 0.35), (0.4, 0.45), (0.7, 0.36)], [(0.4, 0.68), (0.7, 0.74), (0.95, 0.66)]], 7, 1.0, 0.70)
-    sleeve(
-        s.part,
-        np.array([0.42, 0.48, 0.54, 0.585, 0.598, 0.600, 0.614, 0.624, 0.627]),
-        np.array([0.012, 0.013, 0.012, 0.012, 0.006, 0.010, 0.011, 0.008, 0.001]),
-        lin,
-        cap=False,
-    )
+    sleeve(s.part, np.array([0.42, 0.48, 0.54, 0.585, 0.598, 0.600, 0.614, 0.624, 0.627]), np.array([0.012, 0.013, 0.012, 0.012, 0.006, 0.010, 0.011, 0.008, 0.001]), lin, cap=False)
     s.part.mirror(m)
     x = np.linspace(0.150, 0.548, 28)
     long = x[-1] - x[0]
-    push = lambda a, xx: (
-        0.006 * np.cos(4 * a + 0.6) * smooth(0.38, 0.54, xx)
-        - relief.creases((a / TAU + 0.5) * 100, (xx - x[0]) / long, [([(c * 100, d) for c, d in w], deep, 0.015) for w, deep in SLEEVE], long)
-    )
+    push = lambda a, xx: 0.006 * np.cos(4 * a + 0.6) * smooth(0.38, 0.54, xx) - relief.creases((a / TAU + 0.5) * 100, (xx - x[0]) / long, [([(c * 100, d) for c, d in w], deep, 0.015) for w, deep in SLEEVE], long)
     off = np.interp(x, [0.150, 0.24, 0.36, 0.45, 0.548], [0.009, 0.013, 0.022, 0.034, 0.052])
     fall = lambda xx: 0.036 * smooth(0.36, 0.548, xx)
     for right in (False, True):
@@ -171,11 +130,7 @@ def arms(s):
         legwear.only(s, m, right)
 
 
-FALLS = [
-    (m * c, deep, start, 1.0, lean * m)
-    for m in (1, -1)
-    for c, deep, start, lean in ((34, 0.012, 0.30, 5), (62, 0.015, 0.22, 4), (90, 0.013, 0.36, -2), (118, 0.013, 0.22, -4), (148, 0.012, 0.30, -5))
-]
+FALLS = [(m * c, deep, start, 1.0, lean * m) for m in (1, -1) for c, deep, start, lean in ((34, 0.012, 0.30, 5), (62, 0.015, 0.22, 4), (90, 0.013, 0.36, -2), (118, 0.013, 0.22, -4), (148, 0.012, 0.30, -5))]
 
 
 def cape(s):
@@ -191,16 +146,7 @@ def cape(s):
 
     shape = curve(
         [0, 0.015, 0.035, 0.065, 0.11, 0.17, 0.25, 0.34],
-        [
-            [0.080, 0.074, 0.082],
-            [0.118, 0.096, 0.104],
-            [0.170, 0.124, 0.122],
-            [0.210, 0.142, 0.136],
-            [0.234, 0.152, 0.146],
-            [0.248, 0.156, 0.154],
-            [0.258, 0.158, 0.164],
-            [0.264, 0.160, 0.174],
-        ],
+        [[0.080, 0.074, 0.082], [0.118, 0.096, 0.104], [0.170, 0.124, 0.122], [0.210, 0.142, 0.136], [0.234, 0.152, 0.146], [0.248, 0.156, 0.154], [0.258, 0.158, 0.164], [0.264, 0.160, 0.174]],
     )
     lo, hi = 9, 351
     cols, rows = 97, 18
@@ -211,14 +157,9 @@ def cape(s):
     reach = curve([0, 0.10, 0.27, 0.42, 0.5, 0.58, 0.73, 0.90, 1], [0.150, 0.190, 0.232, 0.262, 0.315, 0.262, 0.232, 0.190, 0.150])(k)
     d = tt * reach
     form = shape(d)
-    f = (
-        0.004
-        + 0.009 * smooth(0.02, 0.08, d)
-        + smooth(0.10, 0.22, d) * (0.011 * np.exp(-(((np.abs(turn) - 116) / 34) ** 2)) + 0.018 * np.exp(-(((np.abs(turn) - 46) / 30) ** 2)))
-        - pleats.dips(turn, d / 0.25, FALLS, 7.0)
-    )
+    f = 0.004 + 0.009 * smooth(0.02, 0.08, d) + smooth(0.10, 0.22, d) * (0.011 * np.exp(-(((np.abs(turn) - 116) / 34) ** 2)) + 0.018 * np.exp(-(((np.abs(turn) - 46) / 30) ** 2))) - pleats.dips(turn, d / 0.25, FALLS, 7.0)
     # It opens before as it falls.
-    x, z = ring((aa + (180 - aa) / 171 * 16 * tt * np.exp(-(((np.abs(turn) - 9) / 30) ** 2))) * D, form[..., 0] + f, form[..., 1] + f, form[..., 2] + f, 2.25)
+    x, z = ring((aa + (180 - aa) / 171 * 16 * tt * np.exp(-((np.abs(turn) - 9) / 30) ** 2)) * D, form[..., 0] + f, form[..., 1] + f, form[..., 2] + f, 2.25)
     q = np.stack([x, 1.421 - d, z - 0.012], -1)
     p = s.patch(1300, 430, BLUE)
     weave(p, 51, 0.012)
@@ -287,30 +228,14 @@ def belt(s):
 def lower(s):
     top = 0.285
     legs(s, TROUSERS, puff=0.003)
-    legwear.each(
-        s,
-        legwear.footwear,
-        BOOT,
-        top,
-        off=0.010,
-        sole="#2c1f1c",
-        heel=0.020,
-        cap=BOOT_DARK,
-        counter=BOOT_DARK,
-        laces=HORN,
-        flare=0.006,
-        peak=0.012,
-        thread="#a5835c",
-    )
+    legwear.each(s, legwear.footwear, BOOT, top, off=0.010, sole="#2c1f1c", heel=0.020, cap=BOOT_DARK, counter=BOOT_DARK, laces=HORN, flare=0.006, peak=0.012, thread="#a5835c")
 
 
 STRAP = (HIDE, BOOT_DARK, "#8d99a3", HORN)  # hide, keepers, metal, thread
 
 
 def hanging(s):
-    s.low = s.drops(
-        BELT, 0.090, (0.505, 0.15), (0.625, -0.22), HEM, 84, shins=(70, 96), soft=0.11, sides=(40, 108), belt=0.15, shared=True, falls=(38, 62, 0.085)
-    )
+    s.low = s.drops(BELT, 0.090, (0.505, 0.15), (0.625, -0.22), HEM, 84, shins=(70, 96), soft=0.11, sides=(40, 108), belt=0.15, shared=True, falls=(38, 62, 0.085))
 
 
 def under_strap(s):
