@@ -305,6 +305,8 @@ export function openDesk(
     // Here they are near, whatever the game drew last.
     thrift.lists = thrift.figures = thrift.shadows = false;
     time += seconds;
+    // On a slow device the wait can end before she is there: nobody sees the plain body she waits in.
+    serving.root.visible = serving.loaded;
     at(CLERK_Z, seconds, serving, desk.mood);
     // It is there once her hand has turned up.
     offered = desk.offers ? offered + seconds : 0;
