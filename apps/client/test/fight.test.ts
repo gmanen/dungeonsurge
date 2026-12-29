@@ -245,6 +245,9 @@ describe("fingers", () => {
     } as unknown as Parameters<typeof foeToStrike>[0];
     expect(foeToStrike(state, "me", { hidden: new Set(["unseen"]) })).toBe("near");
     expect(foeToStrike(state, "me", { hidden: new Set(["unseen", "near", "far"]) })).toBeNull();
+    // Up on the roof, there is nothing to strike.
+    Object.assign(state.bodies.near!, { aloft: { since: 0 } });
+    expect(foeToStrike(state, "me", { hidden: new Set(["unseen"]) })).toBe("far");
   });
 
   it("whoever holds Strike stays with the one they fight, until they walk towards another", () => {

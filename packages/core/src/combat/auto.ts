@@ -64,7 +64,6 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
   if (!player || player.downed) return {};
   const body = bodyOf(s, player.id);
   const foes = foesOf(s, player);
-  if (foes.length === 0) return {};
   const go = (to: Vec) => heading(s.arena, body.pos, to, content.combat.bodyRadius);
 
   const [danger] = dangers(content, s, "players");
@@ -72,6 +71,7 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
     const out = wayOut({ s, content }, body.pos, danger);
     if (out) return { move: go(out), dodge: notices > 0 && danger.left < 0.8 };
   }
+  if (foes.length === 0) return {};
   for (const foe of foes) {
     const other = bodyOf(s, foe.id);
     if (!other.move || other.move.struck) continue;

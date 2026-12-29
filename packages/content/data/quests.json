@@ -345,7 +345,9 @@
               "goblin-shieldbearer",
               "goblin-chief",
               "goblin-lookout",
-              "goblin-doorkeeper"
+              "goblin-doorkeeper",
+              "goblin-poacher",
+              "goblin-bruiser"
             ]
           }
         ]
@@ -580,7 +582,7 @@
             "id": "rats",
             "one": "rat",
             "many": "rats",
-            "monsters": ["giant-rat", "cellar-rat"]
+            "monsters": ["giant-rat", "cellar-rat", "lean-rat"]
           }
         ]
       },
@@ -615,7 +617,7 @@
             "id": "spiders",
             "one": "spider",
             "many": "spiders",
-            "monsters": ["cave-spider", "cellar-spider"]
+            "monsters": ["cave-spider", "cellar-spider", "web-spinner", "cellar-spinner"]
           }
         ]
       },
@@ -650,7 +652,7 @@
             "id": "spiders",
             "one": "spider",
             "many": "spiders",
-            "monsters": ["cave-spider", "cellar-spider"]
+            "monsters": ["cave-spider", "cellar-spider", "web-spinner", "cellar-spinner"]
           }
         ]
       },
@@ -846,7 +848,7 @@
             "id": "rats",
             "one": "rat",
             "many": "rats",
-            "monsters": ["giant-rat", "cellar-rat"]
+            "monsters": ["giant-rat", "cellar-rat", "lean-rat"]
           }
         ]
       },

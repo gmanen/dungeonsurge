@@ -4,7 +4,8 @@ import { createRng, type Rng } from "../rng.ts";
 import { add, angleTo, distance, fromAngle, scale, type Vec } from "../space.ts";
 import { heading, slide, standable } from "./arena.ts";
 import { offerOpening } from "./combos.ts";
-import { bodyOf, leader, monsters, moveOf, skillsFor, standing, type Ctx } from "./context.ts";
+import { bodyOf, leader, monsters, moveOf, standing, type Ctx } from "./context.ts";
+import { enter, newUnit, nextNumber } from "./arrivals.ts";
 import { dealDamage, removeStatus } from "./effects.ts";
 import { runGrounds } from "./ground.ts";
 import { playLeader } from "./leader.ts";
@@ -78,14 +79,9 @@ export function joinCombat(
 ): { state: CombatState; ids: UnitId[] } {
   const s = copy(state);
   const rng = createRng({ state: s.rngState });
-  const known = [
-    ...Object.values(s.units),
-    ...s.reserve.flatMap((w) => w.units.map((u) => u.unit)),
-  ];
-  const next = { players: 0, monsters: 0 };
-  for (const u of known) next[u.team] = Math.max(next[u.team], Number(u.id.slice(1)));
+  const next = { players: nextNumber(s, "players"), monsters: nextNumber(s, "monsters") };
   const make = (p: Placement): { unit: Unit; at: Vec } => ({
-    unit: newUnit(p, `${p.team === "players" ? "p" : "m"}${++next[p.team]}`),
+    unit: newUnit(p, `${p.team === "players" ? "p" : "m"}${next[p.team]++}`),
     at: p.at,
   });
   const arrivals = units.map(make);
@@ -101,89 +97,6 @@ export function joinCombat(
     state: s,
     ids: [...arrivals, ...later.flatMap((w) => w.units)].map((a) => a.unit.id),
   };
-}
-
-const newUnit = ({ spec, team, hp }: Placement, id: UnitId): Unit => ({
-  ...spec,
-  id,
-  team,
-  hp: Math.max(1, Math.min(spec.maxHp, hp ?? spec.maxHp)),
-  statuses: [],
-  downed: false,
-});
-
-function enter(
-  content: Content,
-  s: CombatState,
-  rng: Rng,
-  arrivals: ReadonlyArray<{ unit: Unit; at: Vec }>,
-): void {
-  for (const { unit, at } of arrivals) {
-    s.units[unit.id] = unit;
-    s.bodies[unit.id] = newBody(content, s, unit, at, rng.next(), rng.next());
-  }
-  for (const { unit } of arrivals) {
-    const body = bodyOf(s, unit.id);
-    const [nearest] = standing(s)
-      .filter((u) => u.team !== unit.team)
-      .map((u) => bodyOf(s, u.id).pos)
-      .sort((a, b) => distance(a, body.pos) - distance(b, body.pos));
-    if (nearest) body.angle = angleTo(body.pos, nearest);
-  }
-}
-
-/** `luck` spreads the first blows out, so that nobody starts in step. */
-function newBody(
-  content: Content,
-  s: CombatState,
-  unit: Unit,
-  at: Vec,
-  temper: number,
-  luck: number,
-): Body {
-  const now = s.time;
-  return {
-    pos: standable(s.arena, at, content.combat.bodyRadius),
-    angle: 0,
-    walking: { x: 0, y: 0 },
-    push: null,
-    move: null,
-    next: null,
-    staggerUntil: 0,
-    dodge: null,
-    dodgeReadyAt: 0,
-    ready: firstUses(content, unit, now, temper),
-    blockAt: 0,
-    nextAt: now + 0.4 + luck * 1.2,
-    thinkAt: now + luck * content.combat.minds.thinkSeconds,
-    target: null,
-    chain: 0,
-    chainUntil: 0,
-    buffer: null,
-    plan: null,
-    order: null,
-    said: {},
-    chanted: 0,
-    blows: {},
-    anger: null,
-    temper,
-  };
-}
-
-/** Big moves are not there from the first second (`after`), nor a long spell always at the same one. */
-function firstUses(
-  content: Content,
-  unit: Unit,
-  now: number,
-  luck: number,
-): Record<string, number> {
-  if (unit.role === "leader") return {};
-  const long = new Set(skillsFor(content, unit, "crowd").map(({ id }) => id));
-  return Object.fromEntries(
-    content.skills
-      .filter((skill) => skill.after !== undefined && unit.loadout.includes(skill.id))
-      .map(({ id, after = 0 }) => [id, now + after * (long.has(id) ? 0.4 + luck * 1.2 : 1)]),
-  );
 }
 
 /** A copy to work on. The floor never changes, so it is shared (and what is known about it with it). */
@@ -216,7 +129,9 @@ function tick(ctx: Ctx, input: CombatInput): void {
   runGrounds(ctx);
   if (settle(ctx)) return;
   bringWave(ctx);
-  if (s.opening && (s.time > s.opening.until || s.units[s.opening.on]?.downed)) s.opening = null;
+  const { opening } = s;
+  if (opening && (s.time > opening.until || !monsters(s).some((u) => u.id === opening.on)))
+    s.opening = null;
   offerOpening(ctx);
 
   for (const unit of standing(s)) {
@@ -255,7 +170,7 @@ function runStatuses(ctx: Ctx): void {
   const hurts = s.time >= s.dotAt;
   if (hurts) s.dotAt += damageOverTimeEvery;
   for (const unit of standing(s)) {
-    if (hurts)
+    if (hurts && !bodyOf(s, unit.id).aloft)
       for (const { instance, rule } of statusRules(content, unit, "damageOverTime"))
         dealDamage(ctx, unit, instance.potency, rule.kind, s.units[instance.source ?? ""]);
     for (const status of [...unit.statuses]) {
@@ -278,14 +193,14 @@ function settle(ctx: Ctx): boolean {
   if (s.winner !== null) return true;
   const player = leader(s);
   if (!player || player.downed) s.winner = "monsters";
-  else if (s.reserve.length === 0 && monsters(s).length === 0) s.winner = "players";
+  else if (s.reserve.length === 0 && standing(s, "monsters").length === 0) s.winner = "players";
   if (s.winner === null) return false;
   ctx.out.push({ type: "combatEnded", winner: s.winner });
   return true;
 }
 
 function isDue(s: CombatState, { when }: Wave): boolean {
-  if ("standing" in when) return monsters(s).length <= when.standing;
+  if ("standing" in when) return standing(s, "monsters").length <= when.standing;
   const who = s.units[when.who];
   return !who || who.downed || who.hp <= who.maxHp * when.hurt;
 }
@@ -332,6 +247,7 @@ function moveBodies(ctx: Ctx): void {
     for (const b of units.slice(i + 1)) {
       const one = bodyOf(s, a.id);
       const two = bodyOf(s, b.id);
+      if (one.aloft || two.aloft) continue;
       // Nobody stands in the way of a dodge or a rush.
       if (one.dodge || two.dodge || isRushing(one, s.time) || isRushing(two, s.time)) continue;
       const gap = distance(one.pos, two.pos);
