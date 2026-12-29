@@ -96,6 +96,7 @@ describe("the line along the floor's edge", () => {
     expect(Math.max(...alphas())).toBeGreaterThan(0.5);
     expect(alphas().filter((a) => a > 0).length).toBeLessThan(alphas().length / 2);
     // Something in the dungeon changes, a chest or a door: the line stays as it was.
+    verge.update(5); // At rest.
     const before = alphas();
     verge.setOpen(disc(1), none);
     verge.update(0.01);
