@@ -1051,7 +1051,8 @@ the client needs to know something about the rules, add a query to `core`.
   tabs. "Skills", in a story's city: to spend skill points, the companions' too (`guild/spend.ts`, pure, and
   `guild/points.ts`). "Equipment" (`guild/gear.ts`, pure, and `guild/equipment.ts`): every slot of the data
   with what the player's character wears there, and the gear on hand, all of it or what fits the slot tapped,
-  each with what it would change or why it can't be worn. In the city that is the store and it can be changed
+  each with what it would change or why it can't be worn. A weapon unfolds to
+  its basic, heavy and special attacks (`weaponMoveText`). In the city that is the store and it can be changed
   (`CardGear.change`, town commands); in a run it is the pack, to look at only.
   `main.ts` keeps every change in the story at once.
 - **Pages over the city** (`town/sheet.ts`: the empty frame, `openSheet`). In a story's city, using what
