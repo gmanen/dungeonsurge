@@ -92,6 +92,23 @@ function allMonstersDown(s: RunState, units: Record<string, Unit>) {
   s.fight!.combat.winner = "players";
 }
 
+describe("sprinting into a fight", () => {
+  it("ends the sprint: the leader is in the fight at its usual speed, and has not dodged", () => {
+    const m = made();
+    const { state } = play(
+      runOn(m),
+      40,
+      { goTo: m.at("r"), sprint: true },
+      { until: (s) => s.fight !== null },
+    );
+    expect(state.fight).not.toBeNull();
+    expect(state.sprinting).toBe(false);
+    const { events } = play(state, 0.5, { sprint: true });
+    const inFight = events.flatMap((e) => (e.type === "fight" ? e.events : []));
+    expect(inFight.some((e) => e.type === "dodged")).toBe(false);
+  });
+});
+
 describe("monsters notice the party", () => {
   it("a group that sees a standing member within monsterSight starts a fight where it is", () => {
     const { state, events, made: m } = untilSpotted();

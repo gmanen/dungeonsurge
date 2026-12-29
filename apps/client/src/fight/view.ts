@@ -48,6 +48,8 @@ export interface FightViewOptions {
   fight: Fight;
   /** On a touch screen: what the player walks with. */
   stick?: Stick | null;
+  /** The keys that are down already, for whoever walks into the fight; kept up to date here meanwhile. */
+  held?: Set<string>;
   /** The builds of the characters, for their looks. */
   party: readonly CharacterBuild[];
   /** The party's cards on the screen, kept up to date here. */
@@ -141,7 +143,7 @@ export function createFightView(options: FightViewOptions): FightView {
   }
   const name = (id: UnitId): string => (id === leaderId ? "you" : (labels.get(id)?.name ?? id));
 
-  const held = new Set<string>();
+  const held = options.held ?? new Set<string>();
   let pointer: { x: number; y: number } | null = null;
   let pointedAt = -Infinity;
   /** The finger that points and strikes. The others are on the stick and the skills. */

@@ -433,19 +433,34 @@
 .fight-top,
 .fight-bar,
 .stick,
+.sprint-slot,
 .world-bottom {
   transition: opacity 0.2s;
 }
 
 /* Nor when the player's character has just fallen. */
 :is(.is-boss-coming, .is-falling)
-  :is(.world-left, .party-cards, .world-right, .fight-top, .fight-bar, .stick, .world-bottom) {
+  :is(
+    .world-left,
+    .party-cards,
+    .world-right,
+    .fight-top,
+    .fight-bar,
+    .stick,
+    .sprint-slot,
+    .world-bottom
+  ) {
   opacity: 0;
 }
 
 .is-falling :is(.arena-hud, .world-banner) {
   opacity: 0;
   transition: opacity 0.2s;
+}
+
+/* In a fight the dodge has its place. */
+.world-screen:is(.is-fighting, .is-in-talk) .sprint-slot {
+  display: none;
 }
 
 /* In a fight only the way to pause stays of all this. */
@@ -1979,6 +1994,21 @@ body:has(.run-end-screen) {
     order: -1;
   }
 
+  /* Where a fight has the dodge, beside the strike. */
+  .play .sprint-slot {
+    position: absolute;
+    right: 96px;
+    bottom: 8px;
+    z-index: 4;
+    background: none;
+    touch-action: none;
+  }
+
+  .sprint-slot.is-held .slot-face {
+    transform: scale(0.93);
+    filter: brightness(1.45);
+  }
+
   /* What is said stands above both thumbs. */
   .world-bottom,
   .is-fighting .world-bottom,
@@ -2018,6 +2048,10 @@ body:has(.run-end-screen) {
 
   .play .strike-slot {
     width: 74px;
+  }
+
+  .play .sprint-slot {
+    right: 88px;
   }
 
   .strike-slot .slot-face {

@@ -11,23 +11,30 @@ import {
   type RunInput,
   type Vec,
 } from "@dungeonsurge/core";
-import { walkDirection } from "../fight/input.ts";
+import { SPRINT_CODE, walkDirection } from "../fight/input.ts";
 import { screenToGround } from "../scene/iso.ts";
 
 /**
  * The input of one exploring step. Keys held, or the stick (`pushed`), walk that way on screen and drop the
  * click's goal; a click not yet sent goes once (`goTo`); else nothing, and
- * the leader keeps walking to its goal.
+ * the leader keeps walking to its goal. The sprint key held, or its button (`hurried`), makes any of it a sprint.
  */
 export function exploreInput(
   held: Iterable<string>,
   click: Hex | null | undefined,
   pushed: Vec | null = null,
+  hurried = false,
 ): RunInput {
-  const move = walkDirection(held) ?? pushed;
-  if (move) return { move: screenToGround(move), goTo: null };
-  if (click !== undefined) return { goTo: click };
-  return {};
+  const keys = [...held];
+  const move = walkDirection(keys) ?? pushed;
+  return {
+    ...(move
+      ? { move: screenToGround(move), goTo: null }
+      : click !== undefined
+        ? { goTo: click }
+        : {}),
+    ...(hurried || keys.includes(SPRINT_CODE) ? { sprint: true } : {}),
+  };
 }
 
 /**

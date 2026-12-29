@@ -260,6 +260,8 @@ export interface RunState {
   explored: HexKey[];
   /** Where the leader is walking to while exploring (a click), or null. */
   goal: Hex | null;
+  /** The leader is sprinting: moving, and faster than a walk. Nobody notices anything hidden meanwhile. */
+  sprinting: boolean;
   /** The last room with a camp the party was in: where newcomers wake when they fall. */
   refuge: RoomId;
   fight: LocalFight | null;
@@ -291,6 +293,8 @@ export interface RunInput {
   move?: Vec;
   /** Exploring: walk there along the shortest way (a click on the map). null clears it. */
   goTo?: Hex | null;
+  /** Exploring: sprint rather than walk, wherever the leader is going. */
+  sprint?: boolean;
   /** In a fight: what the player's character does. */
   fight?: CombatInput;
 }

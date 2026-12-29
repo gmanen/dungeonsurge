@@ -110,6 +110,18 @@ describe("a hidden way", () => {
     expect(of(events, "found").map((e) => e.kind)).toContain(index.props.get(crack)!.find);
   });
 
+  it("is not noticed, nor felt, by whoever sprints past it, however often", () => {
+    const m = made({ D: wall });
+    const door = m.at("D");
+    const start = all(runOn(m), hex(door.q - 1, door.r + 1));
+    const toAndFro = (sprint: boolean) =>
+      play(start, 20, (s) => ({ move: { x: Math.floor(s.time) % 2 ? -1 : 1, y: 0 }, sprint }));
+    expect(of(toAndFro(false).events, "noticed")).toHaveLength(1);
+    const { events } = toAndFro(true);
+    expect(of(events, "noticed")).toEqual([]);
+    expect(of(events, "hunch")).toEqual([]);
+  });
+
   it("is not noticed from far away, however long the party waits", () => {
     const { state, events } = play(alone(made({ D: wall })), 30);
     expect(of(events, "noticed")).toEqual([]);

@@ -8,7 +8,7 @@ export { rollItem, rollLoot, salvageOf, type Loot } from "./loot.ts";
 export { fitRun, usualDifficulty, type RunFit } from "./scale.ts";
 export { levelWith, xpToNext, monsterXp } from "./party.ts";
 export { playRun, playFrom, type PlayRunOptions, type PlayedRun } from "./auto.ts";
-export { idleOf, walkingSpeed } from "./explore.ts";
+export { idleOf, sprintingSpeed, walkingSpeed } from "./explore.ts";
 export { hearthOf, isTogether, isWithThem } from "./meeting.ts";
 export { besideProp, inReach } from "./reach.ts";
 export { dialsOf, isSpent, puzzleOf, riddle } from "./puzzles.ts";

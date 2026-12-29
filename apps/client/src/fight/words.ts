@@ -50,6 +50,7 @@ export const controls = (walkKeys: string): Array<[string, string]> => [
   ["Left click", "Attack. Hold it to keep striking"],
   ["1 to 5", "Skills, towards the pointer"],
   ["Space", "Dodge the way you move. Blows pass through you"],
+  ["Hold Space", "Sprint, outside a fight. In a hurry nobody notices what is hidden"],
   ["Esc or P", "Pause"],
 ];
 
@@ -61,6 +62,7 @@ export const TOUCH_CONTROLS: ReadonlyArray<readonly [string, string]> = [
   ["Hold a place", "Attack towards it"],
   ["Tap a skill", "Use it on the nearest enemy, or where you just touched"],
   ["Dodge", "The way you walk. Blows pass through you"],
+  ["Sprint", "Hold it outside a fight. In a hurry nobody notices what is hidden"],
 ];
 
 /** "0:42" for the fight's clock. */
