@@ -1239,7 +1239,9 @@
 
 .slot-face .mouse-key .move-symbol {
   position: static;
-  display: block;
+  display: inline-block;
+  margin-right: calc(4 * var(--u));
+  vertical-align: middle;
   width: calc(15 * var(--u));
   height: calc(18 * var(--u));
   fill: var(--ink);

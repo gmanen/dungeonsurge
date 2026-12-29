@@ -33,6 +33,7 @@ import {
   DODGE_CODE,
   isPauseKey,
   isWalkKey,
+  SPECIAL_CODE,
   pressed,
   foeToStrike,
   skillSlotOf,
@@ -126,9 +127,10 @@ const SHOWN_LIGHT = { radius: 5, weight: 4, height: 1.2 };
 const AREA_WAIT = 0.25;
 const BLOW_WAIT = 0.12;
 
-/** The key of what the right button of the mouse does: a mouse with that button dark. */
-function rightButton(): HTMLElement {
-  const key = h("kbd", { class: "mouse-key", attrs: { "aria-label": "Right click" } });
+/** The keys of the special attack: a mouse with its right button dark, and the letter that does the same. */
+function specialKeys(): HTMLElement {
+  const letter = SPECIAL_CODE.slice(-1);
+  const key = h("kbd", { class: "mouse-key", attrs: { "aria-label": `Right click or ${letter}` } });
   key.append(
     drawShapes({
       paths: [
@@ -136,6 +138,7 @@ function rightButton(): HTMLElement {
       ],
     }),
   );
+  key.append(letter);
   return key;
 }
 
@@ -238,7 +241,7 @@ export function createFightView(options: FightViewOptions): FightView {
     ),
   );
   const own = special
-    ? slotFor(special, "skill-slot special-slot", "data-special", rightButton(), () =>
+    ? slotFor(special, "skill-slot special-slot", "data-special", specialKeys(), () =>
         fight.press("special"),
       )
     : null;
@@ -258,7 +261,6 @@ export function createFightView(options: FightViewOptions): FightView {
           fight.press("attack");
           strike.classList.add("is-held");
         },
-        contextmenu: (e: Event) => e.preventDefault(),
         touchend: (e: TouchEvent) => {
           if (e.cancelable) e.preventDefault();
         },
@@ -334,6 +336,8 @@ export function createFightView(options: FightViewOptions): FightView {
     if (isWalkKey(e.code)) held.add(e.code);
     else if (e.code === DODGE_CODE) {
       if (!e.repeat) fight.press("dodge");
+    } else if (e.code === SPECIAL_CODE && special) {
+      if (!e.repeat) fight.press("special");
     } else if (slot !== null) {
       const skill = me.loadout[slot];
       if (skill && !e.repeat) fight.press({ skill });
@@ -360,7 +364,10 @@ export function createFightView(options: FightViewOptions): FightView {
   // Each button of a mouse by itself: while one is down, a second one is no new pointer.
   const onButton = (e: MouseEvent): void => {
     if (e.button === 0 && finger === null && !touching) strikeNow();
-    else if (e.button === 2 && special) fight.press("special");
+  };
+  // The right one anywhere: over a name or a card it is meant for the enemy behind it.
+  const onRightButton = (e: MouseEvent): void => {
+    if (e.button === 2 && special && !fight.over && !fight.paused) fight.press("special");
   };
   const onButtonUp = (e: MouseEvent): void => {
     if (e.button === 0 && finger === null) attacking = false;
@@ -375,7 +382,6 @@ export function createFightView(options: FightViewOptions): FightView {
       attacking = false;
     }
   };
-  const onMenu = (e: Event): void => e.preventDefault();
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", release);
@@ -385,7 +391,7 @@ export function createFightView(options: FightViewOptions): FightView {
   window.addEventListener("mouseup", onButtonUp);
   host.addEventListener("pointerdown", onDown);
   host.addEventListener("mousedown", onButton);
-  host.addEventListener("contextmenu", onMenu);
+  window.addEventListener("mousedown", onRightButton);
 
   /** What is pressed while a boss comes in is for getting on with it. */
   const onSkip = (e: Event): void => {
@@ -914,7 +920,7 @@ export function createFightView(options: FightViewOptions): FightView {
       window.removeEventListener("mouseup", onButtonUp);
       host.removeEventListener("pointerdown", onDown);
       host.removeEventListener("mousedown", onButton);
-      host.removeEventListener("contextmenu", onMenu);
+      window.removeEventListener("mousedown", onRightButton);
       renderer.setModel(null);
     },
   };

@@ -1,6 +1,6 @@
 # 5. Game mode and scope
 
-[DECIDED D1] Single-player for early prototypes and possibly the first version; asynchronous multiplayer as soon as possible after that. The async features in this document (global market, shared and customised maps, a dungeon shaped by many players) stay in the design, marked *(async)*. To keep that path cheap:
+[DECIDED D1] Single-player for early prototypes and possibly the first version; asynchronous multiplayer as soon as possible after that. The async features in this document (global market, shared and customised maps, a dungeon shaped by many players) stay in the design, marked _(async)_. To keep that path cheap:
 
 - All game state (dungeon regions, maps, items, roster) is serialisable data.
 - The rules are deterministic from a seed, so a server can re-run and validate a run with the same code.

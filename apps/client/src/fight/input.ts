@@ -24,6 +24,8 @@ export const WALK_KEYS: Readonly<Record<string, Vec>> = {
 export const isWalkKey = (code: string): boolean => code in WALK_KEYS;
 export const isPauseKey = (code: string): boolean => code === "Escape" || code === "KeyP";
 export const DODGE_CODE = "Space";
+/** Does what the weapon does by itself, like the right button of the mouse: an app around the page may keep that one. */
+export const SPECIAL_CODE = "KeyF";
 /** Held while exploring: the same key, which only dodges in a fight. */
 export const SPRINT_CODE = DODGE_CODE;
 /** Uses what one stands beside, in the town and while exploring. */
@@ -97,6 +99,21 @@ export function foeToStrike(
 export function skillSlotOf(code: string): number | null {
   const match = /^(?:Digit|Numpad)([1-9])$/.exec(code);
   return match ? Number(match[1]) - 1 : null;
+}
+
+/**
+ * Keeps the browser's menu shut everywhere on the page: the right button of the mouse belongs to the game, and
+ * a finger held on a button would open it too. Where somebody writes it stays, to paste with.
+ */
+export function keepMenuShut(page: Pick<Window, "addEventListener">): void {
+  page.addEventListener(
+    "contextmenu",
+    (e) => {
+      const at = e.target as Partial<Element> | null;
+      if (!at?.closest?.("input, textarea, [contenteditable]")) e.preventDefault();
+    },
+    { capture: true },
+  );
 }
 
 /** Played with fingers: hints speak of taps, not of keys. */

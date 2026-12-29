@@ -13,7 +13,11 @@ import { endSummary } from "../src/fight/end.ts";
 import { encounterFight, startFight, type Source } from "../src/fight/fight.ts";
 import {
   ANY_WALK_KEYS,
+  DODGE_CODE,
   isPauseKey,
+  isWalkKey,
+  keepMenuShut,
+  SPECIAL_CODE,
   skillSlotOf,
   foeToStrike,
   stickWay,
@@ -73,6 +77,27 @@ describe("the keys of a fight", () => {
 
   it("Escape and P pause; Space is for dodging", () => {
     expect(["Escape", "KeyP", "Space"].map(isPauseKey)).toEqual([true, true, false]);
+  });
+
+  it("the right button is the game's: no menu opens over it, but where one writes", () => {
+    let menu: (e: Event) => void = () => {};
+    keepMenuShut({
+      addEventListener: (_: string, act: unknown) => (menu = act as typeof menu),
+    } as unknown as Window);
+    const opens = (writing: boolean) => {
+      let open = true;
+      const target = { closest: () => (writing ? {} : null) };
+      menu({ target, preventDefault: () => (open = false) } as unknown as Event);
+      return open;
+    };
+    expect(opens(false)).toBe(false);
+    expect(opens(true)).toBe(true);
+  });
+
+  it("the key of the special attack is no key of anything else in a fight", () => {
+    expect(isWalkKey(SPECIAL_CODE) || isPauseKey(SPECIAL_CODE)).toBe(false);
+    expect(skillSlotOf(SPECIAL_CODE)).toBeNull();
+    expect(SPECIAL_CODE).not.toBe(DODGE_CODE);
   });
 
   it("names the walking keys as they are printed: ZQSD on an AZERTY keyboard", () => {

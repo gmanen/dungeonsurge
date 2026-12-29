@@ -1119,7 +1119,7 @@ the client needs to know something about the rules, add a query to `core`.
     leader.
   - `input.ts` (pure): the keys, by physical place (`KeyboardEvent.code`), so
     Z Q S D on AZERTY walk; click to attack, hold for a heavy attack, right click for the
-    weapon's special one, 1 to 5 for skills, Space dodges, Esc or P pauses.
+    weapon's special one (F does it too, and the page never opens a menu of its own: `keepMenuShut`), 1 to 5 for skills, Space dodges, Esc or P pauses.
     With fingers (`byTouch`) one walks with a stick (`stick.ts`), in a run also outside fights and in
     the city; each finger is followed by itself. The largest button is Strike, with the weapon in the
     player's hand on it: a tap is a basic blow, held a heavy one; the special one is right above it. It and the skills go to `foeToStrike`, the nearest

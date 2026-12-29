@@ -1,6 +1,6 @@
 # 6.6 Cartography (the main character's craft)
 
-*Guillaume considers this the most innovative system in the game. This section turns the scattered mentions in the original into one design, keeping all of his ideas, and lists what still needs deciding.*
+_Guillaume considers this the most innovative system in the game. This section turns the scattered mentions in the original into one design, keeping all of his ideas, and lists what still needs deciding._
 
 ## Fantasy and purpose
 
@@ -24,7 +24,7 @@ It is balanced by the living dungeon: unmapped and freshly surged areas hold exc
 - A map covers a **limited number of rooms and corridors**, so the player picks the key areas. Cartography level raises the limit and the detail.
 - Maps record when they were made. As the dungeon evolves, a map's **freshness** drops; when a surge hits, the map item gets a mention that it was made before the surge and is mostly obsolete (D15). [Q12]
 
-*As built, a first step, to confirm:* at the adventurers' guild the player makes survey kits, route maps (show the rooms on the way to the boss) and treasure maps (show the rooms with an unopened chest) from parchment, ink and rooms surveyed in earlier runs. A map is used up when it is laid out in a run. This settles nothing about Q13. Recipes are data (`recipes.json`).
+_As built, a first step, to confirm:_ at the adventurers' guild the player makes survey kits, route maps (show the rooms on the way to the boss) and treasure maps (show the rooms with an unopened chest) from parchment, ink and rooms surveyed in earlier runs. A map is used up when it is laid out in a run. This settles nothing about Q13. Recipes are data (`recipes.json`).
 
 ## 3. What a map is: guide or instance [Q13]
 
@@ -33,7 +33,7 @@ The original's ideas imply two different things, and this is the key choice for 
 - **A. Guide.** The map is an overlay on the live dungeon: it shows layout, enemies and resources and lets you start at its entrance, but the live dungeon may have changed since.
 - **B. Instance.** The map is a playable snapshot of a region: running a map plays that recorded layout, with the creator's customisations. The live dungeon stays where discovery and new content happen.
 
-*Recommendation: B, instance.* Customising maps (upgrade monsters, add traps, hide passages), rewarding the creator when others run it, and "the game suggests maps that match your objective" all only work if a map is a fixed thing you can play. It also makes maps easy to share asynchronously: a map is just data (seed plus edits) that another player's game can load. The live dungeon keeps the original's promise of discovery: exclusive rewards and events only happen in unmapped or newly changed areas. With rooms generated per run (6.5), a map is also the only way to return to a layout you liked.
+_Recommendation: B, instance._ Customising maps (upgrade monsters, add traps, hide passages), rewarding the creator when others run it, and "the game suggests maps that match your objective" all only work if a map is a fixed thing you can play. It also makes maps easy to share asynchronously: a map is just data (seed plus edits) that another player's game can load. The live dungeon keeps the original's promise of discovery: exclusive rewards and events only happen in unmapped or newly changed areas. With rooms generated per run (6.5), a map is also the only way to return to a layout you liked.
 
 ## 4. Using maps
 

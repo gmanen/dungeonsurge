@@ -49,7 +49,7 @@ export const controls = (walkKeys: string): Array<[string, string]> => [
   ["Mouse", "Aim"],
   ["Left click", "Attack. Three in a row make a combo"],
   ["Hold left click", "Heavy attack"],
-  ["Right click", "Your weapon's special attack"],
+  ["Right click or F", "Your weapon's special attack"],
   ["1 to 5", "Skills, towards the pointer"],
   ["Space", "Dodge the way you move. Blows pass through you"],
   ["Hold Space", "Sprint, outside a fight. In a hurry nobody notices what is hidden"],

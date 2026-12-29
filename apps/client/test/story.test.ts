@@ -417,7 +417,9 @@ describe("what newcomers are told", () => {
     lessons.begin(hero);
     expect(lessons.now).toBe("special");
     const parry = { name: "", heals: false, special: { name: "Parry", parries: true } };
-    expect(lessonText("special", false, parry)).toMatch(/^Right click for Parry just before/);
+    expect(lessonText("special", false, parry)).toMatch(
+      /^Right click or press F for Parry just before/,
+    );
     lessons.watch([struck("parry")], hero);
     lessons.begin(hero);
     expect(lessons.now).toBeNull();

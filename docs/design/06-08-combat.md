@@ -18,36 +18,36 @@ The criterion has not changed (Guillaume): the combat must make two things **imp
 
 Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `terrains.json`, `monsters.json`, `rules.json`). The values are Claude's proposal, for playtesting.
 
-**The player acts at once.** Free movement, no hexes. Each click is a blow, and blows in a row make a combo (a hit lands about 0.1 s after the press). Holding the button is a heavy attack, the right button the weapon's special one. Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
+**The player acts at once.** Free movement, no hexes. Each click is a blow, and blows in a row make a combo (a hit lands about 0.1 s after the press). Holding the button is a heavy attack, the right button (or F) the weapon's special one. Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
 
 **The weapon decides the blows** (D45). Each type of weapon (`weapons.json`) has its own: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
 
-| Type | Click | Hold | Right click |
-| --- | --- | --- | --- |
-| Sword and shield | A cut, a back cut, a lunge | Two crossing cuts that leave a bleeding wound | Parry: a blow or shot in the next 0.35 s does nothing; whoever struck from close by is stunned for 1 s, an elite or a boss for 0.5 s |
-| Bow | An arrow | A drawn arrow, larger, through everybody in its way | Arrows rain on the place pointed at, five times |
-| Fire staff | A bolt of fire | A fireball that goes off on the first body in its way | A wall of fire across the way that keeps burning |
-| Holy staff | A bolt of light | A lance of light through everybody that leaves them Weak | A circle that heals the party members near by |
-| Spear | Two thrusts, a sweep | A long thrust, further than any other blow, through a row; it leaves a bleeding wound | A whirl that throws back everybody round |
-| Mace | A blow, a back blow, a crushing swing | One hard blow that leaves the enemy Exposed | A slam on the ground that stuns everybody round for 1 s |
-| Daggers | Two stabs, a twist | Three quick stabs, stronger from the side and from behind | A rush past the enemy, to their back, that leaves them bleeding |
-| Throwing knives | A knife, a second, then two at once | Five knives spread out | A knife that pins an enemy where they stand for 2 s |
-| Ice staff | An icicle that slows | Five shards side by side, through everybody | Ice bursts out all round and the ground stays frozen |
+| Type             | Click                                 | Hold                                                                                  | Right click                                                                                                                          |
+| ---------------- | ------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Sword and shield | A cut, a back cut, a lunge            | Two crossing cuts that leave a bleeding wound                                         | Parry: a blow or shot in the next 0.35 s does nothing; whoever struck from close by is stunned for 1 s, an elite or a boss for 0.5 s |
+| Bow              | An arrow                              | A drawn arrow, larger, through everybody in its way                                   | Arrows rain on the place pointed at, five times                                                                                      |
+| Fire staff       | A bolt of fire                        | A fireball that goes off on the first body in its way                                 | A wall of fire across the way that keeps burning                                                                                     |
+| Holy staff       | A bolt of light                       | A lance of light through everybody that leaves them Weak                              | A circle that heals the party members near by                                                                                        |
+| Spear            | Two thrusts, a sweep                  | A long thrust, further than any other blow, through a row; it leaves a bleeding wound | A whirl that throws back everybody round                                                                                             |
+| Mace             | A blow, a back blow, a crushing swing | One hard blow that leaves the enemy Exposed                                           | A slam on the ground that stuns everybody round for 1 s                                                                              |
+| Daggers          | Two stabs, a twist                    | Three quick stabs, stronger from the side and from behind                             | A rush past the enemy, to their back, that leaves them bleeding                                                                      |
+| Throwing knives  | A knife, a second, then two at once   | Five knives spread out                                                                | A knife that pins an enemy where they stand for 2 s                                                                                  |
+| Ice staff        | An icicle that slows                  | Five shards side by side, through everybody                                           | Ice bursts out all round and the ground stays frozen                                                                                 |
 
 The attacks of the sword, the bow, the fire staff and the ice staff are Guillaume's, the others are Claude's proposal. The numbers, and what can be parried, are Claude's proposal: blows, rushes, arrows and bolts can, what falls on a place or bursts all round cannot. The other types have only their combo so far, and holding the button strings it together. On a phone Strike is tapped or held, and the special attack has a button right above it.
 
 **Who fights with what** (`weapons` in `jobs.json`). Guillaume chose the types of the Adventurer and of the first jobs (29 Dec 2026); the split over the second jobs is Claude's proposal, but for the flail, which Guillaume wants on one of them. Whoever takes a job keeps the types of the jobs before it.
 
-| Job | Types it adds | Still to come |
-| --- | --- | --- |
-| Adventurer | One-handed sword (with or without a shield), bow, fire staff | |
-| Warrior | Spear (with or without a shield) | |
-| Acolyte | One-handed mace, holy staff | |
-| Mage | Ice staff | |
-| Thief | Daggers, throwing knives | |
-| Knight | Two-handed hammer | |
-| Master at Arms | Two-handed sword | |
-| Wizard | Wand and arcane staff, for more complex attacks than fire and ice | |
+| Job            | Types it adds                                                     | Still to come |
+| -------------- | ----------------------------------------------------------------- | ------------- |
+| Adventurer     | One-handed sword (with or without a shield), bow, fire staff      |               |
+| Warrior        | Spear (with or without a shield)                                  |               |
+| Acolyte        | One-handed mace, holy staff                                       |               |
+| Mage           | Ice staff                                                         |               |
+| Thief          | Daggers, throwing knives                                          |               |
+| Knight         | Two-handed hammer                                                 |               |
+| Master at Arms | Two-handed sword                                                  |               |
+| Wizard         | Wand and arcane staff, for more complex attacks than fire and ice |               |
 
 Later jobs share the rest of Guillaume's list: flails, halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
 
@@ -77,22 +77,22 @@ A test holds the Adventurer's skills to within 10% of it. The first jobs' skills
 
 **Each family fights in its own way** (D49). The difference is there from the first levels; harder tricks come in with the level of the dungeon, which on hard is higher than the player's. What each does and all the numbers are Claude's proposal (`families.json`, and `later` in `monsters.json`).
 
-| Family | How they fight from the start | What comes in later |
-| --- | --- | --- |
-| Rats, a swarm | Bite and dart out of reach, always on the move. | 4: when one falls, those near go wild for a moment; lean rats dart through people. 9: lean rats squeal for another; giant rats' bite festers and weakens. |
-| Goblins, a troop | Shields stand in front, archers behind them. When one falls the others run for a moment, once each, unless a boss or an elite of theirs stands; when that one falls, all run. | 4: bruisers rush with the shield. 5: archers throw iron spikes on the floor. 9: three pots of powder at once. |
-| Spiders, hunters | Keep further away, scuttle and freeze, make for somebody's back, and go for whoever is slowed or held. | 5: spinners drag somebody out of the party with a thread. 9: hurt ones run up the wall and drop, one at a time. |
-| Skeletons, relentless | Come on slowly, stand still while they wait, and are only thrown off by heavy blows. Struck down they are a heap that gets up after 4 s, once, unless it is broken or nobody of theirs stands. A priest mends a heap at once. Breaking one takes several blows, and companions leave it to the player: break it, or beat the others first. | 4: double cuts and long bones. 8: they get up with a blow all round. |
+| Family                | How they fight from the start                                                                                                                                                                                                                                                                                                              | What comes in later                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rats, a swarm         | Bite and dart out of reach, always on the move.                                                                                                                                                                                                                                                                                            | 4: when one falls, those near go wild for a moment; lean rats dart through people. 9: lean rats squeal for another; giant rats' bite festers and weakens. |
+| Goblins, a troop      | Shields stand in front, archers behind them. When one falls the others run for a moment, once each, unless a boss or an elite of theirs stands; when that one falls, all run.                                                                                                                                                              | 4: bruisers rush with the shield. 5: archers throw iron spikes on the floor. 9: three pots of powder at once.                                             |
+| Spiders, hunters      | Keep further away, scuttle and freeze, make for somebody's back, and go for whoever is slowed or held.                                                                                                                                                                                                                                     | 5: spinners drag somebody out of the party with a thread. 9: hurt ones run up the wall and drop, one at a time.                                           |
+| Skeletons, relentless | Come on slowly, stand still while they wait, and are only thrown off by heavy blows. Struck down they are a heap that gets up after 4 s, once, unless it is broken or nobody of theirs stands. A priest mends a heap at once. Breaking one takes several blows, and companions leave it to the player: break it, or beat the others first. | 4: double cuts and long bones. 8: they get up with a blow all round.                                                                                      |
 
 Bosses keep to ways of their own. In the first run only rats and goblins are met.
 
-| Who | What they do |
-| --- | --- |
-| Rats | Dart past somebody and back again. |
-| Spiders | Some bite and spring at somebody. Spinners keep away and throw webs at a place: little damage, but whoever stands or walks there is slow. Fire burns webs away. |
-| Goblins | Archers loose three arrows with room between them; shield bearers and bruisers rush; bruisers swing twice. |
-| Skeletons | Warriors cut twice; archers draw a long bone that goes through everybody; priests call hands out of the floor in three places. |
-| Elites | A firebrand sends fire over the floor three ways, a captain charges twice, a cold one throws three spears of ice, a leaper leaps three times, a broodmother covers the floor with webs. |
+| Who       | What they do                                                                                                                                                                            |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rats      | Dart past somebody and back again.                                                                                                                                                      |
+| Spiders   | Some bite and spring at somebody. Spinners keep away and throw webs at a place: little damage, but whoever stands or walks there is slow. Fire burns webs away.                         |
+| Goblins   | Archers loose three arrows with room between them; shield bearers and bruisers rush; bruisers swing twice.                                                                              |
+| Skeletons | Warriors cut twice; archers draw a long bone that goes through everybody; priests call hands out of the floor in three places.                                                          |
+| Elites    | A firebrand sends fire over the floor three ways, a captain charges twice, a cold one throws three spears of ice, a leaper leaps three times, a broodmother covers the floor with webs. |
 
 **Bosses change as they are hurt.**
 
@@ -132,16 +132,15 @@ Each companion gives these its own weights, says what it takes on, and sees what
 
 [GAP] Stats, damage formula, status effects and crowd control types, enemy AI and boss design are undefined. [GAP] Simultaneous planning versus initiative: with model A, use individual initiative for the prototype.
 
-
 ## How we got here
 
-| When | What | Verdict |
-| --- | --- | --- |
-| 15 Dec 2026 | Turn-based on a hex grid (D17), chosen among five models because it was the easiest to read, build and test | "Kind of a slog" |
-| 16 Dec | Action points instead of one action per turn (D29); setups in both directions (D28) | The setups stay |
-| 17 to 18 Dec | Real time with pause next to it, compared over four playtests | Preferred to turns (D32), but skills did not answer fast enough and combos were hard to see |
-| 22 Dec | One fight in the fully action direction, "Openings" (D35) | "A lot more responsive, it plays good now" |
-| 23 Dec | Companions speak | "The voices do help" |
-| 23 Dec | Fully action combat everywhere, the rest removed (D36) | |
+| When         | What                                                                                                        | Verdict                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 15 Dec 2026  | Turn-based on a hex grid (D17), chosen among five models because it was the easiest to read, build and test | "Kind of a slog"                                                                            |
+| 16 Dec       | Action points instead of one action per turn (D29); setups in both directions (D28)                         | The setups stay                                                                             |
+| 17 to 18 Dec | Real time with pause next to it, compared over four playtests                                               | Preferred to turns (D32), but skills did not answer fast enough and combos were hard to see |
+| 22 Dec       | One fight in the fully action direction, "Openings" (D35)                                                   | "A lot more responsive, it plays good now"                                                  |
+| 23 Dec       | Companions speak                                                                                            | "The voices do help"                                                                        |
+| 23 Dec       | Fully action combat everywhere, the rest removed (D36)                                                      |                                                                                             |
 
 **For later** (Guillaume, 23 Dec 2026), once the skill trees take shape: skills need icons, also used to mark enemies who are primed for the matching skill, and a special animation that makes a priming skill pop.
