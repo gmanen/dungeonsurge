@@ -3,6 +3,7 @@ import {
   findsIn,
   holds,
   indexContent,
+  isJobQuest,
   type Content,
   type Quest,
   type QuestLog,
@@ -61,7 +62,7 @@ function rewardOf(
   };
 }
 
-function draw(
+export function draw(
   content: Content,
   t: QuestTemplate,
   targets: readonly string[],
@@ -91,7 +92,9 @@ export function pinBoards(content: Content, log: QuestLog, place: QuestPlace): Q
   const rng = createRng({ state: log.rngState });
   let { next } = log;
   const open = templates.filter((t) =>
-    log.begun ? t.id !== first && isFor(t, place.level) : t.id === first,
+    log.begun
+      ? t.id !== first && !isJobQuest(content, t.id) && isFor(t, place.level)
+      : t.id === first,
   );
   const boards: QuestLog["boards"] = {};
   for (const { id: guild } of content.guilds) {
@@ -152,14 +155,14 @@ export function withFirst(content: Content, log: QuestLog): QuestLog {
   return took?.ok ? took.log : log;
 }
 
-/** Gives a quest up. What was counted for it is lost. The first one goes back to its board. */
+/** Gives a quest up. What was counted for it is lost. The first one, and one that leads to a job, go back to their board. */
 export function dropQuest(content: Content, log: QuestLog, id: string): QuestResult {
   const quest = log.taken.find((q) => q.id === id);
   if (!quest) return { ok: false, error: "You have no such quest." };
   const taken = log.taken.filter((q) => q !== quest);
   const guild = content.quests.templates.find((t) => t.id === quest.template)?.guild;
-  if (quest.template !== content.quests.first || !guild)
-    return { ok: true, log: { ...log, taken } };
+  const stays = quest.template === content.quests.first || isJobQuest(content, quest.template);
+  if (!stays || !guild) return { ok: true, log: { ...log, taken } };
   const boards = { ...log.boards, [guild]: [...(log.boards[guild] ?? []), { ...quest, done: 0 }] };
   return { ok: true, log: { ...log, taken, boards } };
 }

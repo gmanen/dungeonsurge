@@ -125,7 +125,7 @@ describe("level and points", () => {
     const summary = pointsSummary(content, preset("warrior-sword-and-board"));
     expect(summary).toMatchObject({ total: 12, spent: 12, left: 0 });
     expect(summary.perJob.map((j) => [j.job.id, j.spent, j.max])).toEqual([
-      ["adventurer", 1, 5],
+      ["adventurer", 1, 15],
       ["warrior", 11, 15],
     ]);
   });
@@ -148,10 +148,10 @@ describe("level and points", () => {
 
   it("a character cannot drop below the level a job it holds needs", () => {
     const warrior = character(12, ["warrior"]);
-    expect(refusal(withLevel(content, warrior, 4))).toBe(
-      "Warrior needs level 5; drop it before going down to level 4.",
+    expect(refusal(withLevel(content, warrior, 9))).toBe(
+      "Warrior needs level 10; drop it before going down to level 9.",
     );
-    expect(done(withLevel(content, warrior, 5)).level).toBe(5);
+    expect(done(withLevel(content, warrior, 10)).level).toBe(10);
   });
 
   it("a level is a whole number of at least 1", () => {
@@ -178,14 +178,14 @@ describe("jobs", () => {
     });
   });
 
-  it("a level 4 Adventurer is too young for a first job", () => {
-    const tess = character(4);
+  it("a level 9 Adventurer is too young for a first job", () => {
+    const tess = character(9);
     expect(jobOption(tess, "warrior")).toMatchObject({
       canTake: false,
-      takeBlocker: "Warrior needs level 5; Tess is level 4.",
+      takeBlocker: "Warrior needs level 10; Tess is level 9.",
     });
     expect(refusal(withJob(content, tess, "warrior"))).toBe(
-      "Warrior needs level 5; Tess is level 4.",
+      "Warrior needs level 10; Tess is level 9.",
     );
   });
 

@@ -3,12 +3,19 @@
  * what the next level of each brings, and one point given or taken back. The
  * rules are the core's (`character/edit.ts`), the same as in the workshop.
  */
-import { indexContent, type CharacterBuild, type Content, type Skill } from "@dungeonsurge/content";
+import {
+  buildHolder,
+  indexContent,
+  type CharacterBuild,
+  type Content,
+  type Skill,
+} from "@dungeonsurge/content";
 import {
   loadoutOptions,
   pointsSummary,
   skillOptions,
   withLoadoutSkill,
+  withoutLoadoutSkill,
   withSkillPoint,
   type BuildEdit,
 } from "@dungeonsurge/core";
@@ -92,3 +99,23 @@ export function spendPoint(
   const ready = loadoutOptions(content, edit.build).some((o) => o.skill.id === skill && o.canEquip);
   return ready ? withLoadoutSkill(content, edit.build, skill) : edit;
 }
+
+/**
+ * Which skills go into a fight, by id, once there is something to choose: more are known than there is room for, or one
+ * was left out. Null when all are used anyway, as companions use theirs (D30).
+ */
+export function skillsInUse(content: Content, build: CharacterBuild): Map<string, boolean> | null {
+  if (buildHolder(content, build) === "companion") return null;
+  const options = loadoutOptions(content, build);
+  if (options.every((o) => o.equipped)) return null;
+  return new Map(options.map((o) => [o.skill.id, o.equipped]));
+}
+
+/** Takes a skill into fights from now on, or leaves it out. */
+export const useSkill = (
+  content: Content,
+  build: CharacterBuild,
+  skill: string,
+  use: boolean,
+): BuildEdit =>
+  use ? withLoadoutSkill(content, build, skill) : withoutLoadoutSkill(content, build, skill);

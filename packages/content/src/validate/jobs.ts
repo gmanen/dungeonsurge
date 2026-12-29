@@ -38,6 +38,9 @@ export const checkJobs: Checker = ({ c, err, ids, checkStatMap }) => {
         );
       }
     }
+    for (const sign of job.suits ?? [])
+      if ("skill" in sign && !ids.skills.has(sign.skill))
+        err(`jobs.${job.id}.suits: unknown skill "${sign.skill}"`);
     for (const w of job.weapons) {
       if (!ids.weapons.has(w)) err(`jobs.${job.id}: unknown type of weapon "${w}" (weapons.json)`);
       // Listing one twice along a branch would promise something new and give nothing.

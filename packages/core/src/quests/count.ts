@@ -1,16 +1,19 @@
 /** How far quests are: what a run counts for them, and what they pay. */
 import {
   indexContent,
+  isJobQuest,
   type CharacterBuild,
   type Content,
   type Quest,
   type QuestLog,
   type TownStore,
 } from "@dungeonsurge/content";
+import { withJob } from "../character/edit.ts";
 import { levelWith } from "../run/party.ts";
 import type { RunState } from "../run/types.ts";
 import { gain, pay } from "../town/store.ts";
 import { pinBoards } from "./board.ts";
+import { jobsFor } from "./jobs.ts";
 import type { QuestResult } from "./types.ts";
 
 const templateOf = (content: Content, quest: Quest) =>
@@ -81,7 +84,8 @@ export function questProgress(
 
 /**
  * Hands a finished quest in: the guild takes what it asked for and pays, and everybody in the party learns from it.
- * The first one opens the boards, for where the door leads now (`territory`).
+ * The first one opens the boards, for where the door leads now (`territory`). One that leads to a job makes the
+ * player's character, the first of the party, a `job` of their choice.
  */
 export function handIn(
   content: Content,
@@ -90,6 +94,7 @@ export function handIn(
   store: TownStore,
   party: readonly CharacterBuild[],
   territory: string,
+  job?: string,
 ): QuestResult<{ store: TownStore; party: CharacterBuild[] }> {
   const quest = log.taken.find((q) => q.id === id);
   if (!quest) return { ok: false, error: "You have no such quest." };
@@ -100,10 +105,18 @@ export function handIn(
     ? pay(content, store, { materials: { [quest.target]: quest.count } })
     : ({ ok: true, store } as const);
   if (!paid.ok) return paid;
-  const learned = party.map((build) => {
+  const learned: CharacterBuild[] = party.map((build) => {
     const { level, rest } = levelWith(content, build.level, (build.xp ?? 0) + quest.reward.xp);
     return { ...build, level, xp: rest };
   });
+  const me = learned[0];
+  if (me && isJobQuest(content, quest.template)) {
+    if (!jobsFor(content, me, quest.template).some(({ id }) => id === job))
+      return { ok: false, error: "Choose what you want to become first." };
+    const became = withJob(content, me, job!);
+    if (!became.ok) return became;
+    learned[0] = became.build;
+  }
   const rest = { ...log, taken: log.taken.filter((q) => q !== quest) };
   const opens = !log.begun && quest.template === content.quests.first;
   return {

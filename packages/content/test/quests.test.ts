@@ -85,4 +85,23 @@ describe("what a territory holds", () => {
     expect(cellars.rooms).toContain("robbed-tomb");
     expect(cellars.materials).toContain("spider-silk");
   });
+
+  it("a quest that leads to a job can be done anywhere, and leaves its level to the job", () => {
+    const changed = (change: (t: Raw) => void) => issuesFor((d) => change(quest(d, "first-job")));
+    expect(changed((t) => (t.levels = { min: 3 }))).toEqual(has("its level is that of the jobs"));
+    expect(changed((t) => (t.goal = { kind: "room", room: "hask-hall" }))).toEqual(
+      has("nobody may be kept from a job"),
+    );
+    expect(issuesFor((d) => (d.quests.first = "first-job"))).toEqual(has("cannot lead to a job"));
+  });
+
+  it("a job can only be suggested for skills there are", () => {
+    expect(
+      issuesFor((d) => {
+        d.jobs.find((j: Raw) => j.id === "warrior").suits = [
+          { skill: "juggling", worth: 1, because: "You juggle." },
+        ];
+      }),
+    ).toEqual(has('jobs.warrior.suits: unknown skill "juggling"'));
+  });
 });
