@@ -2,25 +2,28 @@
  * What a newcomer's fights teach: one thing in each, said beside the button it speaks of, until the
  * player has done it. What they already did by themselves is never taught.
  */
-import type { CombatEvent, UnitId } from "@dungeonsurge/core";
+import type { CombatEvent, Unit } from "@dungeonsurge/core";
 import { h } from "../dom.ts";
 
-export type Lesson = "strike" | "dodge" | "skill";
+export type Lesson = "strike" | "dodge" | "heavy" | "skill" | "special";
 
 /** In the order they are taught. */
-const LESSONS: readonly Lesson[] = ["strike", "dodge", "skill"];
+const LESSONS: readonly Lesson[] = ["strike", "dodge", "heavy", "skill", "special"];
 
 /** What each of them speaks of, among the buttons of a fight. */
 const BUTTONS: Record<Lesson, string> = {
   strike: ".strike-slot",
   dodge: ".dodge-slot",
+  heavy: ".strike-slot",
   skill: "[data-skill]",
+  special: ".special-slot",
 };
 
-/** The skill a newcomer has. */
+/** The skill a newcomer has, and what their weapon does by itself. */
 export interface FirstSkill {
   name: string;
   heals: boolean;
+  special?: { name: string; parries: boolean };
 }
 
 /** In words for the hand they play with. */
@@ -28,8 +31,19 @@ export function lessonText(lesson: Lesson, touch: boolean, skill: FirstSkill): s
   switch (lesson) {
     case "strike":
       return touch
-        ? "Hold Strike to attack. The third blow in a row is the heaviest."
-        : "Hold the left mouse button to strike. The third blow in a row is the heaviest.";
+        ? "Tap Strike to attack. The third blow in a row is the strongest."
+        : "Left click to strike. The third blow in a row is the strongest.";
+    case "heavy":
+      return touch
+        ? "Hold Strike for a heavy attack. It is slower and hurts more."
+        : "Hold the left mouse button for a heavy attack. It is slower and hurts more.";
+    case "special": {
+      const { name, parries } = skill.special ?? { name: "your weapon's trick", parries: false };
+      return [
+        touch ? `Tap ${name}` : `Right click for ${name}`,
+        parries ? " just before a blow lands: it does nothing, and whoever struck it reels." : ".",
+      ].join("");
+    }
     case "dodge":
       return touch
         ? "When the ground lights up, a blow is coming. Walk out of it, or tap Dodge."
@@ -43,17 +57,14 @@ export function lessonText(lesson: Lesson, touch: boolean, skill: FirstSkill): s
   }
 }
 
-export interface Hero {
-  unit: UnitId;
-  /** The blows it strikes one after the other. */
-  chain: readonly string[];
-}
+/** The player's character, and what it can do. */
+export type Hero = Pick<Unit, "id" | "chain" | "heavy" | "special" | "loadout">;
 
 export interface Lessons {
   /** What is taught now. */
   readonly now: Lesson | null;
   /** A fight begins: the next thing that has not been done yet. */
-  begin(): void;
+  begin(hero?: Hero): void;
   /** What the player's character did: nothing is taught twice. */
   watch(events: readonly CombatEvent[], hero: Hero): void;
   end(): void;
@@ -66,16 +77,22 @@ export function createLessons(): Lessons {
     get now() {
       return now;
     },
-    begin() {
-      now = LESSONS.find((lesson) => !done.has(lesson)) ?? null;
+    begin(hero) {
+      // Not every weapon has a heavy attack or a trick of its own.
+      const can = (lesson: Lesson) =>
+        (lesson !== "heavy" && lesson !== "special") || hero?.[lesson] !== undefined;
+      now = LESSONS.find((lesson) => !done.has(lesson) && can(lesson)) ?? null;
     },
-    watch(events, { unit, chain }) {
+    watch(events, { id, chain, heavy, special, loadout }) {
       for (const e of events) {
-        if (!("unit" in e) || e.unit !== unit) continue;
+        if (!("unit" in e) || e.unit !== id) continue;
         if (e.type === "dodged") done.add("dodge");
-        // A skill, or the last blow of the chain: those before it come from a mere tap.
-        else if (e.type === "moveStruck" && !chain.includes(e.move)) done.add("skill");
-        else if (e.type === "moveStruck" && e.move === chain.at(-1)) done.add("strike");
+        if (e.type !== "moveStruck") continue;
+        if (loadout.includes(e.move)) done.add("skill");
+        else if (e.move === heavy) done.add("heavy");
+        else if (e.move === special) done.add("special");
+        // The last blow of the chain: those before it come from a mere click.
+        else if (e.move === chain.at(-1)) done.add("strike");
       }
       if (now && done.has(now)) now = null;
     },

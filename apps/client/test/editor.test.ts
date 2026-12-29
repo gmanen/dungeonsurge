@@ -132,7 +132,7 @@ describe("what a build is worth, as the editor shows it", () => {
   });
 
   it("a passive that adds max health counts: more Toughness, more health", () => {
-    const base = withLevel(content, preset("warrior-greatsword"), 30);
+    const base = withLevel(content, preset("warrior-glass-cannon"), 30);
     if (!base.ok) throw new Error(base.error);
     const tougher = withSkillPoint(content, base.build, "toughness", 1);
     if (!tougher.ok) throw new Error(tougher.error);

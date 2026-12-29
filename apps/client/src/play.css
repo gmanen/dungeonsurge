@@ -1236,6 +1236,16 @@
   transform: rotate(-3deg);
 }
 
+.slot-face .mouse-key .move-symbol {
+  position: static;
+  display: block;
+  width: calc(15 * var(--u));
+  height: calc(18 * var(--u));
+  fill: var(--ink);
+  stroke: none;
+  opacity: 1;
+}
+
 .slot-name {
   display: block;
   margin-top: calc(6 * var(--u));
@@ -1934,7 +1944,7 @@ body:has(.run-end-screen) {
 
   .play .strike-slot {
     display: block;
-    order: -2;
+    order: -3;
     width: 82px;
   }
 
@@ -1987,6 +1997,12 @@ body:has(.run-end-screen) {
   }
 
   .dodge-slot {
+    order: -2;
+  }
+
+  /* The first skill ends the lowest row: what the weapon does by itself comes right above the strike. */
+  .skill-slot:first-child,
+  .special-slot {
     order: -1;
   }
 

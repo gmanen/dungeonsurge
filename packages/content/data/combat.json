@@ -5,6 +5,7 @@
   "dashSpeed": 16,
   "player": {
     "chainWindow": 0.5,
+    "hold": 0.2,
     "buffer": 0.25,
     "damageTaken": 0.8,
     "aimHelp": {
@@ -18,8 +19,18 @@
     }
   },
   "attackers": {
-    "party": { "onOne": 2, "total": 3, "apart": 1.1, "waitDistance": 2.6 },
-    "alone": { "onOne": 1, "total": 1, "apart": 1.5, "waitDistance": 3.2 },
+    "party": {
+      "onOne": 2,
+      "total": 3,
+      "apart": 1.1,
+      "waitDistance": 2.6
+    },
+    "alone": {
+      "onOne": 1,
+      "total": 1,
+      "apart": 1.5,
+      "waitDistance": 3.2
+    },
     "sameSkill": 6,
     "angerSeconds": 4,
     "noticeCasting": 1.4,
@@ -86,11 +97,11 @@
     },
     {
       "id": "blade-3",
-      "name": "Follow through",
+      "name": "Lunge",
       "shape": {
         "type": "arc",
-        "reach": 1.85,
-        "degrees": 130
+        "reach": 2.25,
+        "degrees": 55
       },
       "power": 0.85,
       "windup": 0.16,
@@ -98,8 +109,81 @@
       "walk": 0.35,
       "stagger": 0.35,
       "push": 0.7,
-      "lunge": 0.35,
+      "lunge": 0.6,
       "heavy": true,
+      "look": "steel"
+    },
+    {
+      "id": "blade-heavy",
+      "name": "Crossing cuts",
+      "shape": {
+        "type": "arc",
+        "reach": 1.95,
+        "degrees": 130
+      },
+      "power": 0.9,
+      "windup": 0.42,
+      "recover": 0.2,
+      "then": ["blade-heavy-2"],
+      "walk": 0.25,
+      "stagger": 0.3,
+      "push": 0.1,
+      "lunge": 0.3,
+      "heavy": true,
+      "applies": [
+        {
+          "status": "bleed",
+          "seconds": 4,
+          "potency": 0.5
+        }
+      ],
+      "look": "steel"
+    },
+    {
+      "id": "blade-heavy-2",
+      "name": "Crossing cuts",
+      "shape": {
+        "type": "arc",
+        "reach": 1.95,
+        "degrees": 130
+      },
+      "power": 0.9,
+      "windup": 0.14,
+      "recover": 0.4,
+      "walk": 0.25,
+      "stagger": 0.4,
+      "push": 0.6,
+      "lunge": 0.2,
+      "heavy": true,
+      "applies": [
+        {
+          "status": "bleed",
+          "seconds": 4,
+          "potency": 0.5
+        }
+      ],
+      "look": "steel"
+    },
+    {
+      "id": "parry",
+      "name": "Parry",
+      "shape": {
+        "type": "circle",
+        "radius": 0
+      },
+      "power": 0,
+      "windup": 0,
+      "recover": 0.55,
+      "cooldown": 1.5,
+      "walk": 0.2,
+      "parry": {
+        "seconds": 0.35,
+        "leaves": {
+          "status": "stunned",
+          "seconds": 1,
+          "strong": 0.5
+        }
+      },
       "look": "steel"
     },
     {
@@ -414,6 +498,58 @@
       "look": "fire"
     },
     {
+      "id": "fire-heavy",
+      "name": "Fireball",
+      "shape": {
+        "type": "line",
+        "length": 7.5,
+        "width": 0.7
+      },
+      "power": 1.5,
+      "windup": 0.6,
+      "recover": 0.4,
+      "walk": 0.3,
+      "stagger": 0.4,
+      "push": 0.6,
+      "bursts": {
+        "radius": 1.4
+      },
+      "shot": "magic",
+      "heavy": true,
+      "applies": [
+        {
+          "status": "burning",
+          "seconds": 3,
+          "potency": 0.5
+        }
+      ],
+      "look": "fire"
+    },
+    {
+      "id": "fire-wall",
+      "name": "Fire wall",
+      "shape": {
+        "type": "wall",
+        "range": 6,
+        "length": 4,
+        "width": 0.9
+      },
+      "power": 0.5,
+      "windup": 0.4,
+      "recover": 0.35,
+      "cooldown": 12,
+      "walk": 0.2,
+      "stagger": 0.2,
+      "magic": true,
+      "leaves": {
+        "ground": "burning-ground",
+        "radius": 0.7,
+        "seconds": 5,
+        "potency": 1
+      },
+      "look": "fire"
+    },
+    {
       "id": "fire-strike",
       "name": "Spark",
       "shape": {
@@ -426,6 +562,159 @@
       "shot": "magic",
       "stagger": 0.1,
       "look": "fire"
+    },
+    {
+      "id": "ice-1",
+      "name": "Icicle",
+      "shape": {
+        "type": "line",
+        "length": 6.5,
+        "width": 0.4
+      },
+      "power": 0.65,
+      "windup": 0.14,
+      "recover": 0.22,
+      "walk": 0.55,
+      "stagger": 0.1,
+      "shot": "magic",
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 1.5,
+          "potency": 1
+        }
+      ],
+      "look": "frost"
+    },
+    {
+      "id": "ice-2",
+      "name": "Second icicle",
+      "shape": {
+        "type": "line",
+        "length": 6.5,
+        "width": 0.4
+      },
+      "power": 0.65,
+      "windup": 0.14,
+      "recover": 0.22,
+      "walk": 0.55,
+      "stagger": 0.1,
+      "shot": "magic",
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 1.5,
+          "potency": 1
+        }
+      ],
+      "look": "frost"
+    },
+    {
+      "id": "ice-3",
+      "name": "Great icicle",
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.6
+      },
+      "power": 1.05,
+      "windup": 0.22,
+      "recover": 0.32,
+      "walk": 0.35,
+      "stagger": 0.3,
+      "shot": "magic",
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 2.5,
+          "potency": 1
+        }
+      ],
+      "look": "frost",
+      "push": 0.4,
+      "heavy": true
+    },
+    {
+      "id": "ice-heavy",
+      "name": "Hail of shards",
+      "shape": {
+        "type": "line",
+        "length": 6,
+        "width": 0.4,
+        "through": true,
+        "fan": {
+          "shots": 5,
+          "degrees": 44
+        }
+      },
+      "power": 1.4,
+      "windup": 0.6,
+      "recover": 0.4,
+      "walk": 0.3,
+      "stagger": 0.4,
+      "push": 0.4,
+      "shot": "magic",
+      "heavy": true,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 3,
+          "potency": 1
+        }
+      ],
+      "look": "frost"
+    },
+    {
+      "id": "ice-burst",
+      "name": "Ice burst",
+      "shape": {
+        "type": "circle",
+        "radius": 2.4
+      },
+      "power": 0.6,
+      "windup": 0.25,
+      "recover": 0.35,
+      "cooldown": 10,
+      "walk": 0.3,
+      "stagger": 0.4,
+      "push": 0.6,
+      "magic": true,
+      "heavy": true,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 3,
+          "potency": 1
+        }
+      ],
+      "leaves": {
+        "ground": "frozen-ground",
+        "radius": 2.2,
+        "seconds": 5,
+        "potency": 1
+      },
+      "look": "frost"
+    },
+    {
+      "id": "ice-strike",
+      "name": "Icicle",
+      "shape": {
+        "type": "single",
+        "range": 6.5
+      },
+      "power": 0.7,
+      "windup": 0.55,
+      "recover": 0.45,
+      "shot": "magic",
+      "stagger": 0.1,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 1.5,
+          "potency": 1
+        }
+      ],
+      "look": "frost"
     },
     {
       "id": "arcane-1",
@@ -542,6 +831,46 @@
       "look": "steel"
     },
     {
+      "id": "bow-heavy",
+      "name": "Piercing shot",
+      "shape": {
+        "type": "line",
+        "length": 10,
+        "width": 0.8,
+        "through": true
+      },
+      "power": 2.1,
+      "windup": 0.7,
+      "recover": 0.35,
+      "walk": 0.3,
+      "stagger": 0.4,
+      "push": 0.6,
+      "shot": "arrow",
+      "heavy": true,
+      "look": "steel"
+    },
+    {
+      "id": "bow-rain",
+      "name": "Rain of arrows",
+      "shape": {
+        "type": "spot",
+        "range": 8,
+        "radius": 1.8
+      },
+      "power": 0.45,
+      "windup": 0.45,
+      "recover": 0.3,
+      "cooldown": 10,
+      "walk": 0.3,
+      "repeats": {
+        "times": 4,
+        "every": 0.35
+      },
+      "stagger": 0.12,
+      "shot": "arrow",
+      "look": "steel"
+    },
+    {
       "id": "bow-strike",
       "name": "Shot",
       "shape": {
@@ -635,7 +964,11 @@
     {
       "id": "heavy-club",
       "name": "Heavy club",
-      "shape": { "type": "arc", "reach": 1.6, "degrees": 80 },
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 80
+      },
       "power": 0.9,
       "windup": 1.05,
       "recover": 1.1,
@@ -647,7 +980,11 @@
     {
       "id": "hammer-swing",
       "name": "Hammer swing",
-      "shape": { "type": "arc", "reach": 2.1, "degrees": 130 },
+      "shape": {
+        "type": "arc",
+        "reach": 2.1,
+        "degrees": 130
+      },
       "power": 1.1,
       "windup": 1.15,
       "recover": 0.9,

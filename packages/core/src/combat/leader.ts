@@ -1,5 +1,5 @@
 /** The player's character: whatever is asked happens now, or as soon as the last blow has landed. */
-import type { Content, Move } from "@dungeonsurge/content";
+import { indexContent, type Content, type Move } from "@dungeonsurge/content";
 import {
   add,
   angleTo,
@@ -33,6 +33,11 @@ export function playLeader(ctx: Ctx, unit: Unit, input: CombatInput): Vec {
     if (reason) ctx.out.push({ type: "refused", unit: unit.id, skill: input.skill, reason });
     else body.buffer = { skill: input.skill, aim, until: s.time + player.buffer };
   }
+  if (input.special && unit.special) {
+    const reason = skillRefusal(content, s, unit, unit.special);
+    if (reason) ctx.out.push({ type: "refused", unit: unit.id, skill: unit.special, reason });
+    else body.buffer = { skill: unit.special, aim, until: s.time + player.buffer };
+  }
   if (body.dodge && s.time >= body.dodge.until) body.dodge = null;
 
   // Dodging gets out of anything.
@@ -52,20 +57,26 @@ export function playLeader(ctx: Ctx, unit: Unit, input: CombatInput): Vec {
   if (buffer && s.time > buffer.until && !body.move) body.buffer = null;
   else if (buffer && !held) {
     // A skill cuts short a plain blow, and the end of any blow that has landed.
-    const free = !body.move || body.move.struck || unit.chain.includes(body.move.id);
+    const free = !body.move || body.move.struck || !indexContent(content).skills.has(body.move.id);
     if (free) {
       body.buffer = null;
       stopMove(ctx, unit);
       useAt(ctx, unit, buffer.skill, input.aim ?? buffer.aim);
     }
   }
-  if (input.attack && !held && !body.move && !body.buffer) {
-    if (s.time > body.chainUntil) body.chain = 0;
-    const id = unit.chain[body.chain % unit.chain.length] as string;
-    useAt(ctx, unit, id, aim);
-    const { windup, recover } = moveOf(content, unit, id);
-    body.chain = (body.chain + 1) % unit.chain.length;
-    body.chainUntil = s.time + windup + recover + player.chainWindow;
+  const attack = askedFor(ctx, unit, input.attack === true);
+  if (attack && !held && !body.move && !body.buffer) {
+    if (body.press) body.press.used = true;
+    body.pressed = null;
+    if (attack.heavy !== undefined) useAt(ctx, unit, attack.heavy, aim);
+    else {
+      if (s.time > body.chainUntil) body.chain = 0;
+      const id = unit.chain[body.chain % unit.chain.length] as string;
+      const { windup, recover } = moveOf(content, unit, id);
+      useAt(ctx, unit, id, aim, Math.min(attack.ahead, Math.max(0, windup - LEAST_WINDUP)));
+      body.chain = (body.chain + 1) % unit.chain.length;
+      body.chainUntil = s.time + windup + recover + player.chainWindow;
+    }
   }
 
   if (!body.move && !body.dodge) {
@@ -75,8 +86,44 @@ export function playLeader(ctx: Ctx, unit: Unit, input: CombatInput): Vec {
   return held ? { x: 0, y: 0 } : wanted;
 }
 
+/** A blow is seen coming for at least this long. */
+const LEAST_WINDUP = 0.04;
+
+/**
+ * What the attack button asks for now: let go within `player.hold` a basic
+ * attack, held longer a heavy one, and another after that while it stays
+ * down. The time a tap took counts as windup (`ahead`), so that telling the
+ * two apart makes no blow land later. With a weapon that has no heavy attack,
+ * holding strings the basic ones together.
+ */
+function askedFor(
+  ctx: Ctx,
+  unit: Unit,
+  down: boolean,
+): { heavy: string | undefined; ahead: number } | null {
+  const { s, content } = ctx;
+  const { hold, buffer } = content.combat.player;
+  const body = bodyOf(s, unit.id);
+  const { heavy } = unit;
+  if (down) {
+    body.press ??= { at: s.time, used: false };
+    if (heavy === undefined) return { heavy, ahead: 0 };
+    return s.time - body.press.at >= hold ? { heavy, ahead: 0 } : null;
+  }
+  const now = body.press !== null;
+  if (body.press) {
+    const { at, used } = body.press;
+    body.press = null;
+    if (!used) body.pressed = { lasted: s.time - at, until: s.time + buffer };
+  }
+  if (body.pressed && s.time > body.pressed.until) body.pressed = null;
+  if (!body.pressed) return null;
+  const { lasted } = body.pressed;
+  return { heavy: lasted >= hold ? heavy : undefined, ahead: now ? lasted : 0 };
+}
+
 /** Uses a move where the player points, turned a little towards an enemy who is nearly there. */
-function useAt(ctx: Ctx, unit: Unit, id: string, aim: Vec): void {
+function useAt(ctx: Ctx, unit: Unit, id: string, aim: Vec, ahead = 0): void {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
   const move = moveOf(content, unit, id);
@@ -88,15 +135,21 @@ function useAt(ctx: Ctx, unit: Unit, id: string, aim: Vec): void {
     });
     return;
   }
-  if (shape.type === "spot") {
+  if (shape.type === "spot" || shape.type === "wall") {
     const far = Math.min(shape.range, distance(body.pos, aim));
     const at = untilWall(s.arena, body.pos, towards(body.pos, aim, far));
-    body.target = foeNear(ctx, at, shape.radius)?.id ?? body.target;
+    body.target =
+      foeNear(ctx, at, shape.type === "spot" ? shape.radius : shape.length / 2)?.id ?? body.target;
     startMove(ctx, unit, id, { at });
     return;
   }
-  const angle = shape.type === "circle" ? body.angle : helpAim(ctx, unit, move, aim);
-  startMove(ctx, unit, id, { angle, ...(shape.type === "dash" ? { at: aim } : {}) });
+  const angle =
+    shape.type !== "circle"
+      ? helpAim(ctx, unit, move, aim)
+      : move.parry
+        ? angleTo(body.pos, aim)
+        : body.angle;
+  startMove(ctx, unit, id, { angle, ahead, ...(shape.type === "dash" ? { at: aim } : {}) });
 }
 
 /** The direction of a blow aimed at `aim`: at an enemy who is nearly there, whom the player is now fighting. */
@@ -157,7 +210,8 @@ export function skillRefusal(
   unit: Unit,
   skill: string,
 ): string | null {
-  if (!unit.loadout.includes(skill)) return `${unit.name} does not have this skill ready.`;
+  if (skill !== unit.special && !unit.loadout.includes(skill))
+    return `${unit.name} does not have this skill ready.`;
   const body = bodyOf(s, unit.id);
   if (isReady(s, body, skill)) return null;
   const left = Math.ceil((body.ready[skill] ?? 0) - s.time);

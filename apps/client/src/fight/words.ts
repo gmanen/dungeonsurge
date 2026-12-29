@@ -47,7 +47,9 @@ export function doing(
 export const controls = (walkKeys: string): Array<[string, string]> => [
   [walkKeys, "Move"],
   ["Mouse", "Aim"],
-  ["Left click", "Attack. Hold it to keep striking"],
+  ["Left click", "Attack. Three in a row make a combo"],
+  ["Hold left click", "Heavy attack"],
+  ["Right click", "Your weapon's special attack"],
   ["1 to 5", "Skills, towards the pointer"],
   ["Space", "Dodge the way you move. Blows pass through you"],
   ["Hold Space", "Sprint, outside a fight. In a hurry nobody notices what is hidden"],
@@ -58,8 +60,9 @@ export const controls = (walkKeys: string): Array<[string, string]> => [
 export const TOUCH_CONTROLS: ReadonlyArray<readonly [string, string]> = [
   ["The stick", "Walk"],
   ["Tap the ground", "Walk there, outside a fight"],
-  ["Strike", "Hold it to keep attacking the nearest enemy"],
-  ["Hold a place", "Attack towards it"],
+  ["Strike", "Tap it to attack the nearest enemy, hold it for a heavy attack"],
+  ["The button above Strike", "Your weapon's special attack"],
+  ["Tap a place", "Attack towards it in a fight. Hold it for a heavy attack"],
   ["Tap a skill", "Use it on the nearest enemy, or where you just touched"],
   ["Dodge", "The way you walk. Blows pass through you"],
   ["Sprint", "Hold it outside a fight. In a hurry nobody notices what is hidden"],

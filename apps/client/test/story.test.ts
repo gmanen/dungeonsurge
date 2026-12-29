@@ -275,8 +275,14 @@ describe("a talk that parts and comes together again", () => {
 });
 
 describe("what newcomers are told", () => {
-  const hero = { unit: "mina", chain: ["cut", "back-cut", "follow-through"] };
-  const struck = (move: string, unit = hero.unit) => ({
+  const hero = {
+    id: "mina",
+    chain: ["cut", "back-cut", "follow-through"],
+    heavy: "cross",
+    special: "parry",
+    loadout: ["first-aid"],
+  };
+  const struck = (move: string, unit = hero.id) => ({
     type: "moveStruck" as const,
     unit,
     move,
@@ -308,7 +314,7 @@ describe("what newcomers are told", () => {
   it("what was not done comes again, and what they found out by themselves never does", () => {
     const lessons = createLessons();
     lessons.begin();
-    lessons.watch([{ type: "dodged", unit: hero.unit }], hero);
+    lessons.watch([{ type: "dodged", unit: hero.id }], hero);
     lessons.end();
     expect(lessons.now).toBeNull();
     lessons.begin();
@@ -318,6 +324,21 @@ describe("what newcomers are told", () => {
     expect(lessons.now).toBe("skill");
     lessons.watch([struck("first-aid")], hero);
     lessons.begin();
+    expect(lessons.now).toBeNull();
+  });
+
+  it("the heavy attack and the trick of their weapon, if it has them", () => {
+    const lessons = createLessons();
+    lessons.watch([struck("follow-through"), { type: "dodged", unit: hero.id }], hero);
+    lessons.begin(hero);
+    expect(lessons.now).toBe("heavy");
+    lessons.watch([struck("cross"), struck("first-aid")], hero);
+    lessons.begin(hero);
+    expect(lessons.now).toBe("special");
+    const parry = { name: "", heals: false, special: { name: "Parry", parries: true } };
+    expect(lessonText("special", false, parry)).toMatch(/^Right click for Parry just before/);
+    lessons.watch([struck("parry")], hero);
+    lessons.begin(hero);
     expect(lessons.now).toBeNull();
   });
 

@@ -238,7 +238,7 @@ describe("walls", () => {
           { brakk: [0, 0], monsters: [["goblin-chief", [5, 0]]] },
           { leader: "mage-fire", blocked },
         ),
-        0.5,
+        1.2,
         { attack: true, aim: east },
       );
     expect(shoot([])).toBeGreaterThan(0);

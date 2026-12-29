@@ -48,6 +48,9 @@ const FADES = 0.6;
 /** It is drawn anew when its end has moved by more than this (a pause). */
 const DRIFT = 0.12;
 
+/** Marks an edge that lies on more ground of its kind. */
+const COVERED = 2;
+
 const fract = (v: number): number => v - Math.floor(v);
 const chance = (seed: number): number => fract(Math.sin(seed * 127.1 + 11.7) * 43758.5453);
 const seedOf = ([x, z]: Spot): number => fract(x * 0.371 + z * 0.733);
@@ -171,7 +174,7 @@ export function standing(g: Lasting, age: number): Cutout[] {
 
 const FLOATS = {
   position: 3,
-  /** From the middle; how far it is to the edge along this ray; whether a wall ends it here. */
+  /** From the middle; how far it is to the edge along this ray; whether a wall ends it here (1), or it goes on (`COVERED`). */
   local: 4,
   /** Its shape, its seed, when it was laid and when it is gone. */
   what: 4,
@@ -244,7 +247,8 @@ export function createGrounds(time: IUniform<number>): Grounds {
         px = max(fwidth(vLocal.x) + fwidth(vLocal.y), 1e-4) * 0.7;
         float t = floor(uTime * ${TWOS.toFixed(1)}) / ${TWOS.toFixed(1)};
         vec2 p = vLocal.xy;
-        float in_ = vLocal.z, open = 1.0 - vLocal.w, seed = vWhat.y;
+        float goes = step(1.5, vLocal.w);
+        float in_ = vLocal.z + 9.0 * goes, open = 1.0 - min(1.0, vLocal.w), seed = vWhat.y;
         float r = length(p), along = atan(p.y, p.x) * (r + in_);
         vec2 q = p + seed * 40.0;
         vec4 on = vec4(0.0);
@@ -350,10 +354,20 @@ export function createGrounds(time: IUniform<number>): Grounds {
         data.edge.set(inks[2]!, i * 3);
         i++;
       };
+      // Where grounds of a kind lie over each other, only the edge round them all is drawn.
+      const others = grounds.filter((o) => o !== g && o.shape === g.shape);
+      const covered = (x: number, z: number): boolean =>
+        others.some((o) => {
+          const [dx, dz] = [g.at[0] + x - o.at[0], g.at[1] + z - o.at[1]];
+          return Math.hypot(dx, dz) < edgeAt(o, Math.atan2(dz, dx));
+        });
       g.rays.forEach((a, k) => {
         const b = g.rays[(k + 1) % g.rays.length]!;
         const [ea, eb] = [Math.min(a.edge, g.radius), Math.min(b.edge, g.radius)];
-        const walled = Math.min(ea, eb) < g.radius - 0.02 ? 1 : 0;
+        const middle = (a.angle + b.angle + (b.angle < a.angle ? Math.PI * 2 : 0)) / 2;
+        const far = Math.min(ea, eb);
+        const over = covered(Math.cos(middle) * far, Math.sin(middle) * far);
+        const walled = over ? COVERED : far < g.radius - 0.02 ? 1 : 0;
         vertex(0, 0, Math.max(ea, eb), walled);
         vertex(Math.cos(a.angle) * ea, Math.sin(a.angle) * ea, 0, walled);
         vertex(Math.cos(b.angle) * eb, Math.sin(b.angle) * eb, 0, walled);

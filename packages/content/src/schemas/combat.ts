@@ -18,6 +18,10 @@ export const WeaponTypeSchema = z.strictObject({
   about: z.string().min(1),
   /** The player's character: one after the other, then from the first again. */
   basic: z.array(Id).min(1),
+  /** Held: a slower, stronger one. Absent (for now): holding strings the basic ones together. */
+  heavy: Id.optional(),
+  /** Its own trick, with a cooldown. */
+  special: Id.optional(),
   /** A companion's single blow. */
   strike: Id,
 });
@@ -71,6 +75,8 @@ export const CombatSchema = z.strictObject({
   dashSpeed: z.number().positive(),
   player: z.strictObject({
     chainWindow: Seconds,
+    /** The attack button held this long is a heavy attack; let go sooner, a basic one. */
+    hold: Seconds,
     /** A key pressed this early still counts. */
     buffer: Seconds,
     damageTaken: z.number().positive(),

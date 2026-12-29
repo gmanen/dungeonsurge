@@ -38,6 +38,9 @@ export interface UnitSpec {
   attack: { damage: number; stat: string; reach: number };
   /** The player's character: its blows, one after the other. Moves in combat.json. */
   chain: string[];
+  /** The player's character: what its weapon does when the button is held, and its own trick. Moves in combat.json. */
+  heavy?: string;
+  special?: string;
   /** Everybody else's single blow. */
   strike: string;
   /** Level of every learned or granted skill, keyed by skill id. Includes the base of an evolved skill. */
@@ -97,6 +100,15 @@ export interface Ground {
   potency: number;
   team: TeamId;
   source: UnitId;
+}
+
+/** What keeps falling on a place after the one who called it is free again (`repeats`). */
+export interface Falling {
+  by: UnitId;
+  move: string;
+  at: Vec;
+  left: number;
+  nextAt: number;
 }
 
 /** A move in progress. */
@@ -179,6 +191,9 @@ export interface Body {
   /** Player's character: how far into the chain of blows it is, and the skill it pressed early. */
   chain: number;
   chainUntil: number;
+  /** Player's character: the attack button, while it is down (`used`: something came of it already), and a press let go that waits for its turn. */
+  press: { at: number; used: boolean } | null;
+  pressed: { lasted: number; until: number } | null;
   buffer: { skill: string; aim: Vec; until: number } | null;
   /** Companions. */
   plan: Plan | null;
@@ -228,6 +243,7 @@ export interface CombatState {
   units: Record<UnitId, Unit>;
   bodies: Record<UnitId, Body>;
   grounds: Ground[];
+  falling: Falling[];
   /** Waves still to come, first first. */
   reserve: Wave[];
   opening: Opening | null;
@@ -268,8 +284,10 @@ export interface WavePlacement {
 export interface CombatInput {
   move?: Vec;
   aim?: Vec;
-  /** The attack button is held. */
+  /** The attack button is down: let go soon it is a basic attack, held (`player.hold`) a heavy one. */
   attack?: boolean;
+  /** The weapon's special attack, pressed. */
+  special?: boolean;
   skill?: string;
   dodge?: boolean;
 }
@@ -298,6 +316,10 @@ export type CombatEvent =
   | { type: "moveStarted"; unit: UnitId; move: string; seconds: number; target?: UnitId; at?: Vec }
   /** The move landed (or fell short, with nobody in `hit`). */
   | { type: "moveStruck"; unit: UnitId; move: string; hit: UnitId[]; at?: Vec }
+  /** What a move called down falls again on the same place (`repeats`). */
+  | { type: "fell"; unit: UnitId; move: string; hit: UnitId[]; at: Vec }
+  /** A blow or a shot of `source` came to nothing: `unit` was ready for it. */
+  | { type: "parried"; unit: UnitId; source: UnitId }
   /** The move was given up or knocked away before it landed. */
   | { type: "moveStopped"; unit: UnitId; move: string }
   /** A long spell was set back by a blow. */

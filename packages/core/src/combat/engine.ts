@@ -10,7 +10,7 @@ import { runGrounds } from "./ground.ts";
 import { playLeader } from "./leader.ts";
 import { playCompanion } from "./minds.ts";
 import { playMonster } from "./monsters.ts";
-import { advanceMove, stopMove } from "./moves.ts";
+import { advanceMove, runFalling, stopMove } from "./moves.ts";
 import { hasStatusFlag, statusFactor, statusRules } from "./statuses.ts";
 import { cryOut } from "./talk.ts";
 import type {
@@ -38,6 +38,7 @@ export function createCombat(content: Content, setup: CombatSetup): CombatState 
     units: {},
     bodies: {},
     grounds: [],
+    falling: [],
     reserve: [],
     opening: null,
     answerReadyAt: 0,
@@ -159,6 +160,8 @@ function newBody(
     target: null,
     chain: 0,
     chainUntil: 0,
+    press: null,
+    pressed: null,
     buffer: null,
     plan: null,
     order: null,
@@ -202,7 +205,7 @@ export function stepCombat(
   const s = copy(state);
   const ctx: Ctx = { content, s, out: [], rng: createRng({ state: s.rngState }) };
   // A key press counts once, what is held counts throughout.
-  const { skill: _skill, dodge: _dodge, ...held } = input;
+  const { skill: _skill, dodge: _dodge, special: _special, ...held } = input;
   for (let i = 0; i < ticks && s.winner === null; i++) tick(ctx, i === 0 ? input : held);
   s.rngState = ctx.rng.state;
   return { state: s, events: ctx.out };
@@ -214,6 +217,7 @@ function tick(ctx: Ctx, input: CombatInput): void {
   s.time += content.combat.tickSeconds;
   runStatuses(ctx);
   runGrounds(ctx);
+  runFalling(ctx);
   if (settle(ctx)) return;
   bringWave(ctx);
   if (s.opening && (s.time > s.opening.until || s.units[s.opening.on]?.downed)) s.opening = null;

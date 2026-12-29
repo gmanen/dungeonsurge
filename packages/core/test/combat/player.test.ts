@@ -4,16 +4,10 @@ import { begin, body, of, play, scene, suffer, unit } from "./helpers.ts";
 const swing = { attack: true, aim: { x: 1, y: 0 } };
 
 describe("the player's character answers at once", () => {
-  it("a blow lands within a seventh of a second of the button", () => {
+  it("a blow lands within a seventh of a second of the button, however long the tap took", () => {
     const sc = scene({ brakk: [0, 0], monsters: [["goblin-shieldbearer", [1.3, 0]]] });
-    const events = play(sc, 0.14, swing);
+    const events = [...play(sc, 0.06, swing), ...play(sc, 0.08, { aim: swing.aim })];
     expect(of(events, "damaged")).toMatchObject([{ unit: "m1", source: "p1" }]);
-  });
-
-  it("holding the button strings different blows together", () => {
-    const sc = scene({ brakk: [0, 0], monsters: [["goblin-chief", [1.3, 0]]] });
-    const moves = of(play(sc, 1.2, swing), "moveStarted").map((e) => e.move);
-    expect(moves.slice(0, 3)).toEqual(unit(sc, "p1").chain);
   });
 
   it("walks while striking, only slower", () => {
