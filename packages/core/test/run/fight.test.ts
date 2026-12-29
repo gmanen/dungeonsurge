@@ -92,6 +92,23 @@ function allMonstersDown(s: RunState, units: Record<string, Unit>) {
   s.fight!.combat.winner = "players";
 }
 
+describe("sprinting into a fight", () => {
+  it("ends the sprint: the leader is in the fight at its usual speed, and has not dodged", () => {
+    const m = made();
+    const { state } = play(
+      runOn(m),
+      40,
+      { goTo: m.at("r"), sprint: true },
+      { until: (s) => s.fight !== null },
+    );
+    expect(state.fight).not.toBeNull();
+    expect(state.sprinting).toBe(false);
+    const { events } = play(state, 0.5, { sprint: true });
+    const inFight = events.flatMap((e) => (e.type === "fight" ? e.events : []));
+    expect(inFight.some((e) => e.type === "dodged")).toBe(false);
+  });
+});
+
 describe("monsters notice the party", () => {
   it("a group that sees a standing member within monsterSight starts a fight where it is", () => {
     const { state, events, made: m } = untilSpotted();
@@ -240,6 +257,7 @@ describe("the end of a fight", () => {
       // The leader is far from every rat, back at the entrance.
       for (const id of monsterUnits(s)) s.fight!.combat.bodies[id]!.pos = hexToWorld(hex(28, 4));
       s.fight!.combat.bodies[leader]!.pos = hexToWorld(s.map.start);
+      s.fight!.awayFor = content.rules.run.explore.escapeAwaySeconds;
     });
     const { state: after, events } = play(rigged, 0.05);
     expect(after.fight).toBeNull();
@@ -255,6 +273,29 @@ describe("the end of a fight", () => {
     expect(rats.calmUntil).toBeGreaterThan(after.time);
     // Not straight back into it: the group stays calm a moment.
     expect(play(after, 0.5).state.fight).toBeNull();
+  });
+
+  /** Whether the party is away a tick later, `far` from every monster and so for `seconds` already. */
+  const awayAt = (far: number, seconds: number) => {
+    const { state } = untilSpotted();
+    const rigged = rigFight(state, (_, s) => {
+      const { bodies } = s.fight!.combat;
+      const from = bodies[memberUnit(state, 0)]!.pos;
+      for (const id of monsterUnits(s)) bodies[id]!.pos = { x: from.x + far, y: from.y };
+      s.fight!.awayFor = seconds;
+    });
+    const { events } = play(rigged, content.combat.tickSeconds);
+    return events.some((e) => e.type === "escaped");
+  };
+  const { escapeDistance, escapeAwaySeconds } = content.rules.run.explore;
+
+  it("the party gets away once the player is far enough from every monster, and no sooner", () => {
+    expect(awayAt(escapeDistance + 0.5, escapeAwaySeconds)).toBe(true);
+    expect(awayAt(escapeDistance - 0.5, escapeAwaySeconds)).toBe(false);
+  });
+
+  it("nobody has run away when the last monster near by falls and another is still far off", () => {
+    expect(awayAt(escapeDistance + 0.5, 0)).toBe(false);
   });
 
   it("the party also gets away when no monster has seen it for escapeSeconds", () => {

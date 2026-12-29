@@ -69,16 +69,18 @@
       "torchRadius": 3,
       "sightRange": 10,
       "monsterSight": 7,
-      "escapeDistance": 14,
+      "escapeDistance": 9,
+      "escapeAwaySeconds": 1,
       "escapeSeconds": 6,
       "followDistance": 2,
       "ambientSeconds": 12,
       "minutesPerSecond": 0.25,
-      "walkFactor": 0.8,
+      "walkFactor": 0.6,
+      "sprintFactor": 1.2,
       "roam": {
         "radius": 4,
         "spacing": 2,
-        "pace": 0.55,
+        "pace": 0.7,
         "rest": {
           "min": 2,
           "max": 6

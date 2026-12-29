@@ -88,6 +88,28 @@ export function easeLean(lean: Point, target: Point, seconds: number): Point {
   return { x: lean.x + (dx / far) * step, y: lean.y + (dy / far) * step };
 }
 
+/** On a small screen the leader stays this near the middle in a fight, as shares of its width and height, whatever else draws the view away. */
+export const KEEP_ROOM = { across: 0.24, up: 0.24 };
+
+/** The camera moved just so far that the leader is within `room` of its middle: whoever runs away sees where to. */
+export function keepNear(
+  camera: Camera,
+  leader: Point,
+  view: { width: number; height: number; zoom: number },
+  room = KEEP_ROOM,
+): Camera {
+  const at = worldToView({ ...view, x: camera.x, y: camera.y }, leader);
+  const over = (off: number, most: number) => off - Math.max(-most, Math.min(most, off));
+  const right = over(at.x - view.width / 2, room.across * view.width);
+  const down = over(at.y - view.height / 2, room.up * view.height);
+  if (right === 0 && down === 0) return camera;
+  const by = viewToWorld(
+    { ...view, x: 0, y: 0 },
+    { x: view.width / 2 + right, y: view.height / 2 + down },
+  );
+  return { ...camera, x: camera.x + by.x, y: camera.y + by.y };
+}
+
 /** A boss who comes in stands so far (world pixels) above the middle of its feet, for its size. */
 const CHEST = WORLD_HEX * 0.9;
 /** How close the view goes to one of size 1, and at most; on a smaller screen than this, less. */

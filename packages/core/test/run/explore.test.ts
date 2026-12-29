@@ -3,9 +3,10 @@ import { hexToWorld, worldToHex } from "../../src/space.ts";
 import { hexDistance, hexKey } from "../../src/hex.ts";
 import { walkSteps } from "../../src/grid.ts";
 import { walkGrid } from "../../src/run/paths.ts";
-import { idleOf, walkingSpeed } from "../../src/run/explore.ts";
+import { idleOf, sprintingSpeed, walkingSpeed } from "../../src/run/explore.ts";
 import { stepRun } from "../../src/run/step.ts";
 import { buildUnitSpec } from "../../src/character/build.ts";
+import type { RunInput, RunState } from "../../src/run/types.ts";
 import { asciiMap, content, hexOf, placed, play, runOn } from "./helpers.ts";
 
 vi.mock("../../src/run/geometry.ts", () => import("./fake-map.ts"));
@@ -76,6 +77,48 @@ describe("walking", () => {
     expect(walkingSpeed(content, leader)).toBeCloseTo(
       buildUnitSpec(content, leader).speed * explore.walkFactor,
     );
+  });
+
+  it("holding sprint is about twice as fast as walking, by keys and by a click alike", () => {
+    const made = corridor();
+    const start = placed(runOn(made), 0, { q: 1, r: 1 });
+    const leader = start.party[0]!.build;
+    const far = (s: RunState) => s.party[0]!.pos.x - start.party[0]!.pos.x;
+    const keys = play(start, 1, { move: { x: 1, y: 0 }, sprint: true }).state;
+    expect(far(keys)).toBeCloseTo(sprintingSpeed(content, leader), 1);
+    const click = play(start, 1, { goTo: { q: 9, r: 1 }, sprint: true }).state;
+    expect(far(click)).toBeCloseTo(far(keys), 1);
+    expect(sprintingSpeed(content, leader)).toBeGreaterThan(1.5 * walkingSpeed(content, leader));
+  });
+
+  it("the leader sprints only while moving: not on the spot, nor against a wall", () => {
+    const start = placed(runOn(corridor()), 0, { q: 1, r: 1 });
+    const step = (s: RunState, input: RunInput) => stepRun(content, s, input).state;
+    const running = step(start, { move: { x: 1, y: 0 }, sprint: true });
+    expect(running.sprinting).toBe(true);
+    expect(step(running, { sprint: true }).sprinting).toBe(false);
+    expect(step(running, { move: { x: 1, y: 0 } }).sprinting).toBe(false);
+    const stuck = play(start, 3, { move: { x: -1, y: 0 }, sprint: true }).state;
+    expect(stuck.sprinting).toBe(false);
+  });
+
+  it("companions keep up with a sprinting leader", () => {
+    const made = asciiMap(
+      ["#".repeat(40), `#@${".".repeat(36)}g#`, `#${".".repeat(38)}#`, "#".repeat(40)],
+      {
+        rooms: [{ id: "a", template: "quiet-hall", at: "@", radius: 1 }],
+      },
+    );
+    const grid = walkGrid(content, made.map);
+    let s = runOn(made);
+    let worst = 0;
+    for (let t = 0; t < 7; t += 0.5) {
+      s = play(s, 0.5, { goTo: made.at("g"), sprint: true }).state;
+      for (let i = 1; i < s.party.length; i++)
+        worst = Math.max(worst, walkSteps(grid, hexOf(s, i), hexOf(s, 0)));
+    }
+    expect(hexOf(s, 0).q).toBeGreaterThan(25);
+    expect(worst).toBeLessThanOrEqual(explore.followDistance + 3);
   });
 
   it("a click walks the leader there along the shortest way, round walls", () => {

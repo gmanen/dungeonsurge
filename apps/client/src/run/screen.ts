@@ -49,11 +49,13 @@ import {
   byTouch,
   isPauseKey,
   isWalkKey,
+  SPRINT_CODE,
   pressed,
   SEARCH_CODE,
   USE_CODE,
 } from "../fight/input.ts";
 import { createStick } from "../fight/stick.ts";
+import { createSprintButton } from "./sprint.ts";
 import { createCard, partyOf } from "../fight/cards.ts";
 import { createPausePanel } from "../fight/pause.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
@@ -71,6 +73,7 @@ import {
   easeLean,
   followCamera,
   towardsBoss,
+  keepNear,
   leanTowards,
   ZOOM_START,
   zoomCamera,
@@ -183,7 +186,7 @@ const EARSHOT = 3.5;
 /** With less than this share of their health, the player is shown how to heal. */
 const HURT = 0.75;
 /** Whoever steps aside to listen has got there by then, or stays where they are (seconds). */
-const ASIDE = 3;
+const ASIDE = 4;
 /** Who is farther from the player's character than this (world pixels) is not part of a talk. */
 const TALK_REACH = 8 * WORLD_HEX;
 /** A page that was away does not have to catch up. */
@@ -196,6 +199,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
 
   // --- state of the screen -----------------------------------------------------
 
+  /** The walking and sprinting keys that are down. A fight shares them, so that whoever walks into one walks on. */
   const held = new Set<string>();
   /** A click not sent yet: the next exploring step walks there. */
   let click: Hex | undefined;
@@ -501,6 +505,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   });
   /** The same one all through the run: a thumb on it walks on into a fight. */
   const stick = byTouch() ? createStick() : null;
+  const sprint = byTouch() ? createSprintButton() : null;
   /** What a fight puts on screen; empty while exploring. */
   const fightLayer = h("div", { class: "world-fight" });
   const offers = h("div", { class: "world-offers", attrs: { "data-run-offers": "" } });
@@ -518,6 +523,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     finds.element,
     fightLayer,
     stick?.element,
+    sprint?.element,
     h("div", { class: "world-left" }, party, thingsButton),
     h(
       "div",
@@ -635,6 +641,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     carry = 0;
     held.clear();
     stick?.release();
+    sprint?.release();
     view?.release();
     if (view) view.fight.paused = on;
     mixer.setPaused(on);
@@ -661,6 +668,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     carry = 0;
     held.clear();
     stick?.release();
+    sprint?.release();
     thingsButton.blur();
   }
 
@@ -811,7 +819,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   // --- the fight in place -------------------------------------------------------------
 
   function beginFight(): void {
-    browse(false);
+    // Only if they are open: it lets go of the keys and the stick, and whoever walks into a fight walks on.
+    if (browsing) browse(false);
     finds.clear();
     talk.hush();
     restLeft = 0;
@@ -830,6 +839,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       host,
       fight,
       stick,
+      held,
       party: session.state.party.map((m) => m.build),
       cards: new Map(
         inFight.flatMap(([id, who]) => {
@@ -848,7 +858,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       banner.classList.remove("is-on");
       bannerUntil = 0;
     }
-    held.clear();
+    sprint?.release();
     click = undefined;
     wanted = null;
     panelsDirty = true;
@@ -869,10 +879,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     fallVeil.classList.remove("is-lifting");
     talk.hush();
     stick?.release();
+    held.clear();
   }
 
   function endFall(): void {
     fall = null;
+    held.clear();
     element.classList.remove("is-falling");
     closeFight();
     const { outcome, party } = session.state;
@@ -1048,8 +1060,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         : ""
       : walked < LEARNING
         ? byTouch()
-          ? "Walk with the stick, or tap a place you have seen"
-          : `${walkKeys} to walk · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`
+          ? "Walk with the stick, or tap a place you have seen. Hold Sprint to go faster"
+          : `${walkKeys} to walk · hold Space to sprint · click a place you have seen to walk there · mouse wheel to zoom · Esc to pause`
         : learning
           ? exploreHint(content, session.state)
           : "";
@@ -1195,6 +1207,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     } else if (!view && !paused && !browsing && !scene && !choice && isWalkKey(e.code)) {
       held.add(e.code);
       click = undefined;
+    } else if (!view && !paused && !browsing && !scene && !choice && e.code === SPRINT_CODE) {
+      held.add(e.code);
     } else if (
       !view &&
       !paused &&
@@ -1276,7 +1290,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (ticks === 0) return;
     carry = Math.max(0, carry - ticks * tickSeconds);
     last = { before: session.state.party.map((m) => m.pos), ticks };
-    const asked = exploreInput(held, click, stick?.way());
+    const asked = exploreInput(held, click, stick?.way(), sprint?.held());
     const input: RunInput = aside ? {} : asked;
     if (input.move) wanted = null;
     click = undefined;
@@ -1379,6 +1393,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         view?.otherFoes(),
       );
     camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
+    if (view && !scene && isSmall({ width, height }))
+      camera = keepNear(camera, at, { width, height, zoom: own });
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     const coming = view?.coming() ?? null;
     element.classList.toggle("is-boss-coming", coming !== null);

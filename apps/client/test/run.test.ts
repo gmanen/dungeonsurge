@@ -40,6 +40,8 @@ import {
   clampZoom,
   easeLean,
   followCamera,
+  KEEP_ROOM,
+  keepNear,
   LEAN_REACH,
   LEAN_ROOM,
   leanTowards,
@@ -202,6 +204,7 @@ function fixture(): RunState {
     finds: [],
     puzzles: [],
     clouds: [],
+    sprinting: false,
     searchUntil: null,
     hidden: 0,
     complete: false,
@@ -322,6 +325,19 @@ describe("the camera", () => {
         const { across, up } = leaderIn(leanTowards(leader, crowd, view));
         expect(Math.abs(across)).toBeLessThanOrEqual(LEAN_ROOM.across + 1e-9);
         expect(Math.abs(up)).toBeLessThanOrEqual(LEAN_ROOM.up + 1e-9);
+      }
+    });
+
+    it("goes along with a leader who runs away from the fight, and leaves the view alone while they are near the middle", () => {
+      const from = { x: leader.x, y: leader.y, zoom: view.zoom };
+      expect(keepNear(from, beside(10, 0), view)).toBe(from);
+      for (let turn = 0; turn < 12; turn++) {
+        const a = (turn * Math.PI) / 6;
+        const gone = beside(Math.cos(a) * 900, Math.sin(a) * 900);
+        const seen = keepNear(from, gone, view);
+        const at = worldToView({ ...view, x: seen.x, y: seen.y }, gone);
+        expect(Math.abs(at.x / view.width - 0.5)).toBeLessThanOrEqual(KEEP_ROOM.across + 1e-9);
+        expect(Math.abs(at.y / view.height - 0.5)).toBeLessThanOrEqual(KEEP_ROOM.up + 1e-9);
       }
     });
 
@@ -478,6 +494,21 @@ describe("exploring input", () => {
     // The stick walks like the keys do.
     expect(exploreInput([], hex(3, 0), { x: 0, y: -1 })).toEqual({ move: AWAY, goTo: null });
     expect(exploreInput(["KeyW", "KeyS"], undefined)).toEqual({});
+  });
+
+  it("Space held, or the button, sprints whichever way one goes; alone it goes nowhere", () => {
+    expect(exploreInput(["KeyW", "Space"], undefined)).toEqual({
+      move: AWAY,
+      goTo: null,
+      sprint: true,
+    });
+    expect(exploreInput(["Space"], hex(3, 0))).toEqual({ goTo: hex(3, 0), sprint: true });
+    expect(exploreInput([], undefined, { x: 0, y: -1 }, true)).toEqual({
+      move: AWAY,
+      goTo: null,
+      sprint: true,
+    });
+    expect(exploreInput(["Space"], undefined)).toEqual({ sprint: true });
   });
 
   it("a click walks only to a seen place the party can stand on, else says why", () => {
@@ -933,7 +964,7 @@ describe("a fight in place", () => {
     return {
       ...state,
       groups: state.groups.map((g) => ({ ...g, state: "fighting" })),
-      fight: { combat, units, groups: ["g1"], unseenFor: 0 },
+      fight: { combat, units, groups: ["g1"], unseenFor: 0, awayFor: 0 },
     };
   }
 

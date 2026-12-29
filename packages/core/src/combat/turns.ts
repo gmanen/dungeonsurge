@@ -13,10 +13,17 @@ import type { Unit } from "./types.ts";
 
 type Limits = Combat["attackers"]["party"];
 
-/** What monsters keep to now: less against somebody who stands alone. */
+/** What monsters keep to now: less against somebody who stands alone, who must be able to dodge each blow; more in a hard run. */
 export function limitsOf({ s, content }: View): Limits {
   const { alone, party } = content.combat.attackers;
-  return characters(s).length > 1 ? party : alone;
+  if (characters(s).length <= 1) return alone;
+  const { more, apart } = s.pressure;
+  return {
+    ...party,
+    onOne: party.onOne + more,
+    total: party.total + more,
+    apart: party.apart * apart,
+  };
 }
 
 /** Within this share of its reach, a monster swings: a step back should not be enough to spoil it. */

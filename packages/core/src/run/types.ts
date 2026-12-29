@@ -16,7 +16,7 @@
  * `Vec`s from space.ts (hexToWorld). Fights use the same.
  */
 import type { CharacterBuild, EliteSpec, ItemInstance } from "@dungeonsurge/content";
-import type { CombatEvent, CombatInput, CombatState, UnitId } from "../combat/types.ts";
+import type { CombatEvent, CombatInput, CombatState, Pressure, UnitId } from "../combat/types.ts";
 import type { HexKey } from "../grid.ts";
 import type { Hex } from "../hex.ts";
 import type { Vec } from "../space.ts";
@@ -168,6 +168,8 @@ export interface LocalFight {
   groups: string[];
   /** Fight seconds since a fighting monster last saw a standing party member (escape, D16). */
   unseenFor: number;
+  /** Fight seconds the leader has been far from every monster of the fight (escape, D16). */
+  awayFor: number;
 }
 
 /** Somebody met in the dungeon who is not in the party yet. */
@@ -202,6 +204,8 @@ export interface RunScale {
   rarity: number;
   /** On everybody's share of the XP. */
   xp: number;
+  /** How close its monsters' blows come. */
+  pressure: Pressure;
 }
 
 /** Something the party has found: its kind (finds.json) and where it is. */
@@ -256,6 +260,8 @@ export interface RunState {
   explored: HexKey[];
   /** Where the leader is walking to while exploring (a click), or null. */
   goal: Hex | null;
+  /** The leader is sprinting: moving, and faster than a walk. Nobody notices anything hidden meanwhile. */
+  sprinting: boolean;
   /** The last room with a camp the party was in: where newcomers wake when they fall. */
   refuge: RoomId;
   fight: LocalFight | null;
@@ -287,6 +293,8 @@ export interface RunInput {
   move?: Vec;
   /** Exploring: walk there along the shortest way (a click on the map). null clears it. */
   goTo?: Hex | null;
+  /** Exploring: sprint rather than walk, wherever the leader is going. */
+  sprint?: boolean;
   /** In a fight: what the player's character does. */
   fight?: CombatInput;
 }
