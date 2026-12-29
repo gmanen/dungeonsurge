@@ -85,6 +85,7 @@ export const TRAILS = {
   blades: 5,
   drops: 6,
   wisps: 7,
+  threads: 7,
 } as const;
 
 /** A mark left on the floor. */

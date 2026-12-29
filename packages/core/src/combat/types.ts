@@ -48,6 +48,8 @@ export interface UnitSpec {
   passives: Passive[];
   /** On-hit effects from gear affixes, applied by weapon hits. */
   onHit: OnHitEffect[];
+  /** Monsters it can call to its side in a fight (`calls`), ready to come, by monster id. */
+  brood?: Record<string, UnitSpec>;
   /**
    * Characters only (D21). "leader": the player's own character; the fight is
    * lost when it goes down (D25). "companion": plays by itself.
@@ -112,6 +114,8 @@ export interface MoveState {
   target?: UnitId;
   /** Where a spell falls, or where a rush ends. */
   at?: Vec;
+  /** A spell that falls on several places: where the others are, from `at`. */
+  around?: Vec[];
   /** Whom a rush has struck so far. */
   hit?: UnitId[];
   /** Blows taken during a long spell. */
@@ -164,6 +168,8 @@ export interface Body {
   move: MoveState | null;
   /** The moves that follow the one that is over, as soon as it is their turn, and until when they may. */
   next: { moves: string[]; target: UnitId; until: number } | null;
+  /** Up out of reach since then: nothing strikes it, and `pos` is its shadow. It comes down with the move `lands`. */
+  aloft: { since: number; until: number; lands: string; called: UnitId[] } | null;
   staggerUntil: number;
   dodge: { x: number; y: number; until: number } | null;
   dodgeReadyAt: number;
@@ -294,10 +300,22 @@ export type CombatEvent =
   | { type: "groundLaid"; ground: string; at: Vec; radius: number }
   | { type: "downed"; unit: UnitId }
   | { type: "combatEnded"; winner: TeamId }
-  | { type: "waveArrived"; units: UnitId[] }
+  /** `by`: who called them. */
+  | { type: "waveArrived"; units: UnitId[]; by?: UnitId }
   | { type: "moveStarted"; unit: UnitId; move: string; seconds: number; target?: UnitId; at?: Vec }
   /** The move landed (or fell short, with nobody in `hit`). */
-  | { type: "moveStruck"; unit: UnitId; move: string; hit: UnitId[]; at?: Vec }
+  | {
+      type: "moveStruck";
+      unit: UnitId;
+      move: string;
+      hit: UnitId[];
+      at?: Vec;
+      /** Where else it fell, for one that falls on several places. */
+      also?: Vec[];
+    }
+  /** Up out of reach, and down again. */
+  | { type: "climbed"; unit: UnitId }
+  | { type: "cameDown"; unit: UnitId }
   /** The move was given up or knocked away before it landed. */
   | { type: "moveStopped"; unit: UnitId; move: string }
   /** A long spell was set back by a blow. */

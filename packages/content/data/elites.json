@@ -1,30 +1,39 @@
 [
   {
     "id": "firebrand",
-    "about": "Throws burning pitch: the floor runs out, so go for it first or keep moving.",
-    "monsters": ["goblin-lookout", "goblin-scout", "goblin-doorkeeper", "goblin-shieldbearer"],
+    "about": "Throws burning pitch and sends fire over the floor: it runs out, so go for it first or keep moving.",
+    "monsters": [
+      "goblin-lookout",
+      "goblin-scout",
+      "goblin-doorkeeper",
+      "goblin-shieldbearer",
+      "goblin-poacher",
+      "goblin-bruiser"
+    ],
     "names": ["Tarpot the Firebrand", "Old Cinder", "Singe-Fingers"],
-    "extraSkills": ["fire-pot"],
+    "extraSkills": ["fire-pot", "burning-trails"],
     "toughness": 1.8
   },
   {
     "id": "captain",
-    "about": "Its orders make everyone round it hit harder and take less. Fell it, or draw the others away.",
+    "about": "Its orders make everyone round it hit harder and take less, and it charges twice. Fell it, or draw the others away.",
     "monsters": [
       "goblin-doorkeeper",
       "goblin-shieldbearer",
       "goblin-lookout",
       "goblin-scout",
       "skeleton-warrior",
-      "loose-bones"
+      "loose-bones",
+      "goblin-poacher",
+      "goblin-bruiser"
     ],
     "names": ["Captain Nail", "Captain Rust", "Captain Half-Ear"],
-    "extraSkills": ["hold-the-line", "war-cry"],
+    "extraSkills": ["hold-the-line", "war-cry", "captains-charge"],
     "toughness": 2
   },
   {
     "id": "grave-cold",
-    "about": "Freezes the floor all around it: strike and step out before the cold breaks out.",
+    "about": "Freezes the floor all around it and sends spears of ice from afar: strike and step out before the cold breaks out.",
     "monsters": [
       "skeleton-warrior",
       "skeleton-archer",
@@ -33,15 +42,23 @@
       "bone-priest"
     ],
     "names": ["Winterbones", "The Cold Guest", "Rime-Skull"],
-    "extraSkills": ["grave-cold"],
+    "extraSkills": ["grave-cold", "ice-spears"],
     "toughness": 2
   },
   {
     "id": "leaper",
-    "about": "Never stays put: it leaps through the whole party, over and over. Step aside, strike while it lands.",
-    "monsters": ["cellar-rat", "giant-rat", "cellar-spider", "cave-spider"],
+    "about": "Never stays put: it leaps through the whole party three times over. Step aside each time, strike when it is out of breath.",
+    "monsters": ["cellar-rat", "giant-rat", "cellar-spider", "cave-spider", "lean-rat"],
     "names": ["Longtooth", "Quickshanks", "The Larder Queen"],
     "extraSkills": ["long-leap"],
     "toughness": 2.6
+  },
+  {
+    "id": "broodmother",
+    "about": "Webs from afar until there is hardly a way round them: get to it before the floor is full.",
+    "monsters": ["web-spinner", "cellar-spinner"],
+    "names": ["Mother Threadbare", "Old Eight-Fingers"],
+    "extraSkills": ["web-rain"],
+    "toughness": 2
   }
 ]

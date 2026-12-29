@@ -10,6 +10,8 @@ import {
   turnBetween,
   type Vec,
 } from "../space.ts";
+import { wallBetween } from "./arena.ts";
+import type { Arena } from "./types.ts";
 
 /** Whether `move`, struck from `pos` looking along `angle`, reaches a body at `p`. `at`: where a spell falls. */
 export function reaches(
@@ -53,6 +55,16 @@ export function shotAngles({ shape }: Pick<Move, "shape">, angle: number): numbe
   const wide = (degrees * Math.PI) / 180;
   return Array.from({ length: shots }, (_, i) => angle + wide * (i / (shots - 1) - 0.5));
 }
+
+/** Whether a move does anything to an enemy. What does not needs no turn and no warning. */
+export const harms = (move: Move): boolean =>
+  move.side !== "allies" && (move.power > 0 || !!move.applies || !!move.leaves);
+
+/** Every place a spell falls on: `at`, and those round it that no wall cuts off from there. */
+export const placesOf = (arena: Arena, at: Vec, around: readonly Vec[] = []): Vec[] => [
+  at,
+  ...around.map((off) => add(at, off)).filter((p) => !wallBetween(arena, at, p)),
+];
 
 /** How far a move reaches from the one who does it. */
 export function reachOf({ shape }: Pick<Move, "shape">): number {

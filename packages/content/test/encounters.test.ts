@@ -201,11 +201,13 @@ describe("the encounters in the data", () => {
   });
 
   it("use every monster", () => {
-    const used = new Set(
-      content.encounters.flatMap((e) =>
+    const called = content.skills.flatMap((s) => s.move?.calls?.monster ?? []);
+    const used = new Set([
+      ...called,
+      ...content.encounters.flatMap((e) =>
         [e.monsters, ...(e.waves ?? []).map((w) => w.monsters)].flat().map((m) => m.monster),
       ),
-    );
+    ]);
     for (const m of content.monsters) expect(used.has(m.id), m.id).toBe(true);
   });
 });
