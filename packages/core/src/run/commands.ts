@@ -21,7 +21,7 @@ import { isWithThem, welcome } from "./meeting.ts";
 import { memberMaxHp, shareOf } from "./party.ts";
 import { inReach } from "./reach.ts";
 import { touch, turnDial } from "./puzzles.ts";
-import { answer as answerEvent, beginSearch, disarm, open, searchRoom } from "./secrets.ts";
+import { answer as answerEvent, disarm, open, searchRoom } from "./secrets.ts";
 import {
   addExplored,
   addMinutes,
@@ -68,8 +68,6 @@ function dispatch(ctx: Ctx, command: RunCommand): string | null {
       return answer(ctx, command);
     case "turnDial":
       return turn(ctx, command);
-    case "search":
-      return inFight(ctx, "search") ?? beginSearch(ctx);
     case "useSupply":
       return useSupply(ctx, command);
     case "equip":

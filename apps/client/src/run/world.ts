@@ -471,17 +471,6 @@ export function createWorldView(
     }
   }
 
-  /** The spot that is being searched: a line that runs out as far as the search goes. */
-  function drawSearch({ state }: WorldFrame): void {
-    if (state.searchUntil === null) return;
-    const { seconds, radius } = content.rules.run.explore.search;
-    const t = Math.max(0, Math.min(1, 1 - (state.searchUntil - state.time) / seconds));
-    const at = toPixels(state.party[0]!.pos);
-    const reach = WORLD_HEX * Math.sqrt(3) * (radius + 0.5);
-    rings.ring(at, reach, 2, { color: THEME.move, alpha: 0.35 });
-    rings.ring(at, reach * t, 3, { color: THEME.move, alpha: 0.8 });
-  }
-
   /** Gas in the air: drifting puffs, and the line up to which it hurts. */
   function drawClouds({ state, now }: WorldFrame): void {
     for (const { trap, at, until } of state.clouds) {
@@ -656,7 +645,6 @@ export function createWorldView(
       rings.clear();
       drawTraps(frame);
       drawClouds(frame);
-      drawSearch(frame);
       drawMonsters(frame);
       drawMet(frame);
       drawParty(frame);

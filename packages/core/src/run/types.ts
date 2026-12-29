@@ -280,8 +280,8 @@ export interface RunState {
   /** Doors with a puzzle to them. */
   puzzles: RunPuzzle[];
   clouds: Cloud[];
-  /** The party searches the spot the leader stands on until this run time; null when it doesn't. */
-  searchUntil: number | null;
+  /** The hidden door the leader is walking straight against, and since when; null when there is none. */
+  leaning: { prop: string; since: number } | null;
   /** How many hidden things there were as the run began. */
   hidden: number;
   /** The boss room's fight has been won. */
@@ -308,8 +308,6 @@ export type RunCommand =
   | { type: "answer"; prop: string; choice: number }
   /** Turn a dial of a door to its next sign, standing next to it (counted from 0). */
   | { type: "turnDial"; prop: string; dial: number }
-  /** Search the spot: takes a moment of standing still, and finds everything hidden close by. */
-  | { type: "search" }
   /** `member`: who drinks a heal (party index). Survey kits survey the room the leader stands in. */
   | { type: "useSupply"; supply: string; member?: number }
   | { type: "equip"; item: number; member: number }
@@ -327,12 +325,8 @@ export type RunEvent =
   | ({ type: "found" } & Found)
   /** Somebody noticed what a prop really is. `prop`: its id on the map. */
   | { type: "noticed"; member: number; prop: string }
-  /** Somebody feels that something is hidden near by, and doesn't know where. */
+  /** A companion stops at something odd that hints at what is hidden near by, and says so. */
   | { type: "hunch"; member: number; line: string }
-  /** The party has begun to search the spot; it takes so many seconds. */
-  | { type: "searching"; seconds: number }
-  /** It is done: these props have turned out to be something else. */
-  | { type: "searched"; props: string[] }
   /** A piece of a puzzle was touched, or a clue read. `back`: it was the wrong one, and all begins anew. */
   | { type: "puzzleTouched"; prop: string; line: string; back: boolean }
   /** The leader stepped on a trap: it goes off at that prop in so many seconds, and hurts whoever is within `radius` hexes. */

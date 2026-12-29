@@ -10,6 +10,7 @@ import {
   type DungeonEvent,
   type EventEffect,
   type Prop,
+  type Signs,
   type Trap,
 } from "@dungeonsurge/content";
 import {
@@ -21,7 +22,7 @@ import {
   hexNeighbors,
   type Hex,
 } from "../hex.ts";
-import { worldToHex } from "../space.ts";
+import { hexToWorld, worldToHex } from "../space.ts";
 import { startFight } from "./fight.ts";
 import { isWalkable, seesHex } from "./geometry.ts";
 import { addCounts } from "./loot.ts";
@@ -46,6 +47,9 @@ const propOf = (content: Content, placed: PlacedProp): Prop | undefined =>
 
 const placedAt = (ctx: Ctx, id: string): PlacedProp | undefined =>
   ctx.s.map.props.find((p) => p.id === id);
+
+/** How straight somebody has to walk at a wall to lean on it, rather than along it (a cosine). */
+const STRAIGHT = 0.8;
 
 const hexOf = (member: RunMember): Hex => worldToHex(member.pos);
 
@@ -106,8 +110,8 @@ export const hiddenIn = (content: Content, map: DungeonMap): number =>
   look(content, map).hidden.length;
 
 /**
- * Whoever has something hidden in sight close by may notice it, or have a hunch about it, as well as it is hidden
- * (hiding.json). `dt`: the seconds that pass.
+ * Whoever has something hidden in sight close by may notice it, as well as it is hidden (hiding.json). A companion may
+ * stop at what gives it away, and wonder. `dt`: the seconds that pass.
  */
 export function noticeThings(ctx: Ctx, dt: number): void {
   const { content } = ctx;
@@ -135,43 +139,66 @@ export function noticeThings(ctx: Ctx, dt: number): void {
       continue;
     }
     if (placed.felt || hidden.hunch === undefined) continue;
-    const feels = first(() => level.hunch);
+    // The player's own character says nothing: that is for the player to think.
+    const feels = first((m) => (m === ctx.s.party[0] ? undefined : level.hunch));
     if (feels < 0) continue;
+    wonder(ctx, feels, placed, hidden.signs);
     patchProp(ctx, placed.id, { felt: true });
     ctx.events.push({ type: "hunch", member: feels, line: by(ctx, hidden.hunch, feels) });
   }
 }
 
-/** The party stops and searches the spot. */
-export function beginSearch(ctx: Ctx): string | null {
+/** Companion `i` stops for a moment and turns to the nearest sign of something hidden, not to the thing itself. */
+function wonder(ctx: Ctx, i: number, placed: PlacedProp, { props }: Signs): void {
   const { s } = ctx;
-  if (s.searchUntil !== null) return "The party is searching already.";
-  const { seconds } = ctx.content.rules.run.explore.search;
-  s.goal = null;
-  s.searchUntil = round(s.time + seconds);
-  ctx.events.push({ type: "searching", seconds });
-  return null;
+  const member = s.party[i] as RunMember;
+  const far = (p: PlacedProp) => hexDistance(p.hex, hexOf(member));
+  const sign = s.map.props
+    .filter((p) =>
+      props.some((o) => o.prop === p.prop && hexDistance(p.hex, placed.hex) <= o.within),
+    )
+    .sort((a, b) => far(a) - far(b))[0];
+  if (!sign) return;
+  const at = hexToWorld(sign.hex);
+  const [x, y] = [at.x - member.pos.x, at.y - member.pos.y];
+  if (Math.hypot(x, y) > 0.1) setMember(ctx, i, { angle: Math.atan2(y, x) });
+  const roam = s.roam[i];
+  if (roam)
+    s.roam[i] = { ...roam, busyUntil: s.time + ctx.content.rules.run.explore.interactSeconds };
 }
 
-/** Once its time is up, a search finds what is hidden around the leader. Walking off ends it. `from`: where they were. */
-export function finishSearch(ctx: Ctx, from: Hex, input: RunInput): void {
+/**
+ * The leader lays a hand on the wall: walking straight against it for a moment (`explore.lean`), or walking up to it
+ * after a tap on it or right beside it, finds the hidden door that is there. `goal`: where they were on their way to.
+ */
+export function leanOnWalls(ctx: Ctx, input: RunInput, goal: Hex | null): void {
   const { s, content } = ctx;
-  if (s.searchUntil === null) return;
-  const at = hexOf(s.party[0] as RunMember);
-  const walks =
-    Boolean(input.move && Math.hypot(input.move.x, input.move.y) > 0) || s.goal !== null;
-  if (walks || !hexEquals(from, at)) {
-    s.searchUntil = null;
+  const { pos } = s.party[0] as RunMember;
+  const at = worldToHex(pos);
+  const { move } = input;
+  const force = move ? Math.hypot(move.x, move.y) : 0;
+  /** A tap on a wall, and they have got there. */
+  const tapped =
+    force === 0 && s.goal === null && goal && hexDistance(goal, at) === 1 ? goal : null;
+  const against = (p: PlacedProp): boolean => {
+    if (!propOf(content, p)?.blocksMove) return false;
+    if (tapped) return hexDistance(p.hex, tapped) <= 1 && !isWalkable(content, s.map, tapped);
+    if (!move || force === 0 || hexDistance(p.hex, at) !== 1) return false;
+    const wall = hexToWorld(p.hex);
+    const [x, y] = [wall.x - pos.x, wall.y - pos.y];
+    return (x * move.x + y * move.y) / (Math.hypot(x, y) * force) > STRAIGHT;
+  };
+  const placed = look(content, s.map).hidden.find(against);
+  if (!placed) {
+    s.leaning = null;
     return;
   }
-  if (s.time < s.searchUntil) return;
-  s.searchUntil = null;
-  const { radius } = content.rules.run.explore.search;
-  const found = look(content, s.map).hidden.filter(
-    (p) => hexDistance(p.hex, at) <= radius && seesHex(content, s.map, at, p.hex),
-  );
-  for (const placed of found) uncover(ctx, placed);
-  ctx.events.push({ type: "searched", props: found.map((p) => p.id) });
+  if (force > 0) {
+    if (s.leaning?.prop !== placed.id) s.leaning = { prop: placed.id, since: s.time };
+    if (s.time - s.leaning.since < content.rules.run.explore.lean.seconds) return;
+  }
+  s.leaning = null;
+  if (uncover(ctx, placed)) ctx.events.push({ type: "noticed", member: 0, prop: placed.id });
 }
 
 /** What is worth telling is found once the party sees it. `visible`: the hexes in its sight. */
@@ -301,7 +328,7 @@ export function springTraps(ctx: Ctx): void {
 
 /** A fight begins: whatever was about to go off does so in the turmoil, and hits nobody. The air clears. */
 export function settleTraps(ctx: Ctx): void {
-  ctx.s.searchUntil = null;
+  ctx.s.leaning = null;
   ctx.s.clouds = [];
   for (const placed of look(ctx.content, ctx.s.map).traps)
     if (placed.goesOffAt !== undefined)

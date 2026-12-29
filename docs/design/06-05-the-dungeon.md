@@ -11,12 +11,17 @@ Guillaume, 28 Dec 2026: traps, secret passages, hidden treasure rooms, random ev
 
 Guillaume, 28 Dec 2026, after playing: secret doors and traps work well but are maybe too obvious. Exploring matters, for it is an adventurer's job: they should be more varied, some harder to find than others, and some secret doors could need a puzzle.
 
-*As built, a first set to react to:*
+Guillaume, 29 Dec 2026, after playing the second set (D44): no searching, for it makes one stop every few steps. The surroundings hint at secret doors and traps, not in an obvious way, so that one sometimes enters a place, thinks it perfect for a trap, and is right.
+
+*As built, to react to:*
 
 - **Nothing of it is needed.** A run can always be finished without finding or opening any of it. The first run has none.
 - **Hidden rooms** lie behind a wall that looks like any other. Once it is found, anybody can open it. Behind it is a treasure room. Four kinds: a cracked wall, a doorway that was plastered over, a hinged bookcase, and a wall that turns when a worn stone is pressed.
-- **Some things are harder to find than others.** In plain sight: anybody may notice it when close. Faint: only a companion of the right craft does. Deep: nobody does without searching. Everything hidden has a small sign to be seen, and gives somebody near it a hunch ("Something about this floor is too neat"), which never says where.
-- **Searching**: the player stands still for a moment, and whatever is hidden within two hexes is found. It is always offered, so the offer gives nothing away.
+- **The place hints at what it hides, always and never loudly.** Near every trap and every hidden door lies something that belongs to it: footprints that end at a wall, a candle whose flame leans where there is no window, coins somebody dropped, rusty needles, a scorched patch, a scratch as straight as a ruler, dead rats without a bite on them. Now and then the signs of a trap lie where there is none, so that they make one careful and not certain.
+- **Traps lie where somebody would put one**: in a doorway, before a chest, in the gap between two things, along a straight stretch, at the end of a way that leads nowhere. Hidden doors are mostly in quiet rooms that lead nowhere else, in a bare stretch of wall.
+- **Finding a hidden door**: the player walks straight against the wall for a moment, or taps it. There is nothing to press and nothing to wait for. A companion of the right craft sometimes sees one by themselves.
+- **Finding a trap**: anybody may see one in time while walking, some more easily than others, and a companion of the right craft best of all.
+- **Companions wonder aloud**: once in a while one of them stops at such a sign and says something about it ("Finch counts the dead rats. Not a bite on any of them."), never what it means or where.
 - **Doors with a puzzle** stand in plain sight, and a treasure room lies behind. Three kinds: stone beasts to wake in the order of a riddle; fire bowls on one chain, where touching one also turns those next to it; and a door with dials, whose signs are carved in stones in rooms near by. The pieces and the answer are drawn anew for every run, and a mistake costs nothing but time.
 - **An outline of the walkable floor** (Guillaume, 29 Dec 2026, to be tried): a line shows where one can walk, on floor the party has seen. It gives nothing hidden away: a closed secret door can't be walked through and has the outline of a wall, noticed or not, until it is opened. Hidden traps have no mark.
 - The end of a run says how many of its hidden things were found.

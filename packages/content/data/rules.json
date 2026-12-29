@@ -90,7 +90,7 @@
       },
       "interactSeconds": 3,
       "chatRange": 2,
-      "search": { "seconds": 1.5, "radius": 2 }
+      "lean": { "seconds": 0.5 }
     }
   },
   "money": {
