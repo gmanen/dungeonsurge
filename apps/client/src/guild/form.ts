@@ -9,6 +9,7 @@ import { h, replace, type Child } from "../dom.ts";
 import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
 import { choicePicture } from "../scene/models/heroes.ts";
 import { guildStar } from "./card.ts";
+import { wordList } from "./words.ts";
 
 export interface FormOptions {
   content: Content;
@@ -229,7 +230,8 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
         return button;
       }),
     );
-    replace(body, group);
+    const texts = registration.skills.map(({ skill }) => skills.get(skill)!.description);
+    replace(body, group, wordList(content, texts));
   }
 
   ({ name: drawName, looks: drawLooks, skill: drawSkills })[part]();

@@ -1155,7 +1155,9 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   into the store in the city, dungeon time, the run's shape (`summary.legs` as a small polyline
   from the entrance and "North 3 rooms, then East 2", `legsText`: how it
   inscribes on the global map, D14), survey data,
-  XP, levels and injuries per member. "New run" keeps the party with a new
+  XP, levels, and who went down where (not for how many runs: an injury does
+  nothing in later runs yet), and what came home or was lost, supplies of the
+  party's own included. "New run" keeps the party with a new
   seed; "Keep this party" (`run/keep.ts`) saves each member's build as the
   run left it, at the level the summary gives, in the build library (a
   preset becomes a new build of the player's own, a build already theirs is

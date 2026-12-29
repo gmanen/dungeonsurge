@@ -5,6 +5,7 @@ import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
 import { count, possessive } from "../text.ts";
 import { guildStar } from "./card.ts";
 import { pointsLeft, skillRows, spendPoint } from "./spend.ts";
+import { wordList } from "./words.ts";
 
 /** Draws the page for `build`; `onBuild` hears of every point given or taken back. */
 export function pointsPage(
@@ -14,6 +15,7 @@ export function pointsPage(
 ): HTMLElement {
   const left = h("p", { class: "points-left", attrs: { role: "status" } });
   const list = h("ul", { class: "points-skills" });
+  const words = h("div", null);
 
   function change(skill: string, by: 1 | -1): void {
     const edit = spendPoint(content, build, skill, by);
@@ -54,29 +56,36 @@ export function pointsPage(
         ? `${count(points, "point")} to spend`
         : "No points to spend. Every level brings one.",
     );
+    const rows = skillRows(content, build);
+    replace(
+      words,
+      wordList(
+        content,
+        rows.map(({ brings }) => brings),
+      ),
+    );
     replace(
       list,
-      skillRows(content, build).map(
-        ({ skill, level, maxLevel, brings, needs, addBlocker, removeBlocker }) =>
+      rows.map(({ skill, level, maxLevel, brings, needs, addBlocker, removeBlocker }) =>
+        h(
+          "li",
+          { class: level > 0 ? "is-known" : "", attrs: { "data-skill": skill.id } },
+          h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill))),
           h(
-            "li",
-            { class: level > 0 ? "is-known" : "", attrs: { "data-skill": skill.id } },
-            h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill))),
-            h(
-              "div",
-              null,
-              h("b", null, skill.name),
-              h("small", null, level > 0 ? `Level ${level} of ${maxLevel}` : "Not learned"),
-              h("p", null, brings),
-              needs !== null && h("p", { class: "points-needs" }, needs),
-            ),
-            h(
-              "div",
-              { class: "points-change" },
-              button(skill.id, skill.name, -1, removeBlocker),
-              button(skill.id, skill.name, 1, addBlocker),
-            ),
+            "div",
+            null,
+            h("b", null, skill.name),
+            h("small", null, level > 0 ? `Level ${level} of ${maxLevel}` : "Not learned"),
+            h("p", null, brings),
+            needs !== null && h("p", { class: "points-needs" }, needs),
           ),
+          h(
+            "div",
+            { class: "points-change" },
+            button(skill.id, skill.name, -1, removeBlocker),
+            button(skill.id, skill.name, 1, addBlocker),
+          ),
+        ),
       ),
     );
   }
@@ -91,6 +100,7 @@ export function pointsPage(
     ),
     left,
     list,
+    words,
   );
   draw();
   return page;
