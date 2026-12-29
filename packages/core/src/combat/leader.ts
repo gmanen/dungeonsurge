@@ -12,11 +12,26 @@ import {
   type Vec,
 } from "../space.ts";
 import { untilWall, wallBetween } from "./arena.ts";
-import { bodyOf, characters, isReady, monsters, moveOf, type Ctx } from "./context.ts";
+import {
+  bodyOf,
+  characters,
+  isReady,
+  monsters,
+  moveOf,
+  passivesOfType,
+  type Ctx,
+} from "./context.ts";
 import { startMove, stopMove } from "./moves.ts";
 import { reachOf } from "./reach.ts";
 import { hasStatusFlag } from "./statuses.ts";
 import type { CombatInput, CombatState, Unit } from "./types.ts";
+
+/** Seconds from the start of a dodge until the next one. */
+export function dodgeWait(content: Content, unit: Pick<Unit, "passives">): number {
+  const { seconds, cooldown } = content.combat.player.dodge;
+  const sooner = passivesOfType(unit, "dodge").reduce((sum, p) => sum + p.sooner, 0);
+  return seconds + Math.max(0, cooldown - sooner);
+}
 
 /** Plays the input, and returns the direction it walks in. */
 export function playLeader(ctx: Ctx, unit: Unit, input: CombatInput): Vec {
@@ -46,7 +61,7 @@ export function playLeader(ctx: Ctx, unit: Unit, input: CombatInput): Vec {
     const v = scale(dir, player.dodge.distance / player.dodge.seconds);
     stopMove(ctx, unit);
     body.dodge = { ...v, until: s.time + player.dodge.seconds };
-    body.dodgeReadyAt = s.time + player.dodge.seconds + player.dodge.cooldown;
+    body.dodgeReadyAt = s.time + dodgeWait(content, unit);
     body.staggerUntil = 0;
     body.push = null;
     ctx.out.push({ type: "dodged", unit: unit.id });

@@ -19,10 +19,10 @@ describe("what a body does for a move", () => {
       expect(["bless", "shout"], id).toContain(bearingOf(content, id, move));
   });
 
-  it("whatever hurts without magic is struck", () => {
+  it("whatever hurts without magic is struck, or thrown by hand", () => {
     for (const { id, move } of moves)
       if (move.power > 0 && !move.magic && move.shot !== "magic")
-        expect(bearing(id), id).toBe("strike");
+        expect(bearing(id), id).toBe(move.shot === "thrown" ? "cast" : "strike");
   });
 
   it("magic is cast, but for the plain attacks of a wand and what is struck with the weapon", () => {

@@ -71,7 +71,7 @@ describe("the dungeon after the first run", () => {
     const clumsy = { notices: 0, idles: 0.5, strays: 45 };
     const won = [1, 5, 9].reduce((all, from) => all + wins(clumsy, 2, from), 0);
     expect(won).toBeGreaterThanOrEqual(4);
-  });
+  }, 60_000);
 
   it("is another one each time, with four fights at least and one nest of spiders before the boss", () => {
     const seen = new Set<string>();

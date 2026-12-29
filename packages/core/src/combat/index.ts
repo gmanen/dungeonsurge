@@ -1,7 +1,7 @@
 export * from "./types.ts";
 export { createCombat, joinCombat, stepCombat } from "./engine.ts";
 export { countHabits, type Habits } from "./habits.ts";
-export { skillRefusal } from "./leader.ts";
+export { dodgeWait, skillRefusal } from "./leader.ts";
 export { autoInput, type Hands } from "./auto.ts";
 export {
   companionRules,

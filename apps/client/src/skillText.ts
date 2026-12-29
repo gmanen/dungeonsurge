@@ -224,6 +224,10 @@ function describePassive(rule: Passive): string {
       return `The ground it leaves is ${percent(rule.bonus)} stronger.`;
     case "damageOnGround":
       return `${moreOrLess(rule.bonus, "damage")} to enemies on burning, frozen or other changed ground.`;
+    case "dodge":
+      return `The next dodge is ready ${seconds(rule.sooner)} sooner.`;
+    case "notice":
+      return `Notices hidden things ${percent(rule.bonus)} more often.`;
   }
 }
 

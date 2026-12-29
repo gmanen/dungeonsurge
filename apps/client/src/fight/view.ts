@@ -6,6 +6,7 @@
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import {
+  dodgeWait,
   moveOf,
   shotAngles,
   wallEnds,
@@ -521,6 +522,9 @@ export function createFightView(options: FightViewOptions): FightView {
       if (shape.type === "arc" && move.magic && move.power > 0)
         for (const id of e.hit) renderer.land(id, from, move.look, quiet ? 0.55 : 0.68);
     }
+    // A handful of sand: dust in the face of each one.
+    if (shape.type === "arc" && move.power === 0 && shapeOf(move.look) === "lumps")
+      for (const id of e.hit) renderer.land(id, from, move.look, 0.9);
     // A blow all round, with body or weapon: one sweep that closes on itself.
     const round = blunt && shape.type === "circle" && shapeOf(move.look) === "sweep";
     if (round) renderer.sweep({ ...from, angle: body.angle }, shape.radius * UNIT, 360, style);
@@ -758,9 +762,9 @@ export function createFightView(options: FightViewOptions): FightView {
       slot.element.classList.toggle("is-dim", left > 0);
       slot.element.classList.toggle("is-open", s.opening?.skill === slot.id);
     }
-    const dodge = content.combat.player.dodge;
+    const me = s.units[leaderId];
     const wait = Math.max(0, (body?.dodgeReadyAt ?? 0) - s.time);
-    dodgeSweep.style.setProperty("--cd", turn(wait / (dodge.seconds + dodge.cooldown)));
+    dodgeSweep.style.setProperty("--cd", turn(me ? wait / dodgeWait(content, me) : 0));
     opening.hidden = s.opening === null;
     if (s.opening) {
       const { on, skill } = s.opening;

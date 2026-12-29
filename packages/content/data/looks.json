@@ -99,6 +99,15 @@
     "edge": "#33291f"
   },
   {
+    "id": "sand",
+    "name": "Sand",
+    "about": "Pale dust thrown by the handful, in rounded lumps.",
+    "shape": "lumps",
+    "core": "#f6e8c0",
+    "color": "#d9bf87",
+    "edge": "#6b5433"
+  },
+  {
     "id": "web",
     "name": "Webs",
     "about": "Pale threads from the middle outwards, with rounds between them.",

@@ -51,6 +51,14 @@ The attacks of the sword, the bow, the fire staff and the ice staff are Guillaum
 
 Later jobs share the rest of Guillaume's list: flails, halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
 
+**How hard a skill hits.** Damage is consistent for what a skill does (Guillaume, 29 Dec 2026): one that strikes a single enemy hits harder than one that strikes several. The numbers are Claude's proposal. At level 1, as a multiple of a weapon hit:
+
+- one enemy: 1, and 0.15 more for each second of cooldown (5 seconds: 1.75);
+- several enemies (a sweep, a rush, a burst): 60% of that;
+- a quarter less when it also throws back, leaves a status or changes the ground.
+
+A test holds the Adventurer's skills to within 10% of it. The first jobs' skills mostly fit; Smite and Judgment hit harder than the rule and wait for a look at the Acolyte. Skills count in weapon hits, so they serve every weapon and grow with it.
+
 **The others act seldom.** Monsters take turns, with every kind of attack (webs, arrows and spells too): at most two blows are on their way to one character and three in all, and they fall on the same character at least 1.1 s apart, which is what a dodge needs to be ready again. Somebody who stands alone faces one blow at a time, 1.5 s apart (Guillaume, 26 Dec 2026: too many spiders attacked at the same time). Whoever has struck steps back and another takes its place; the rest circle. A group does not use the same skill on somebody twice within 6 s. Every enemy blow shows where it will land. It turns with its target only at first (the first third or so) and then goes where it was aimed, so stepping aside works (Guillaume, 29 Dec 2026: attacks followed the player until just before they fell, which got messy with several monsters). A monster may strike several times in a row, aiming each blow anew; there is always time to dodge between two of them. Shots stop at walls and at the first body in their way, so standing in front of somebody protects them.
 
 **Companions weigh the situation.** A few times a second each companion scores what it could do and does what scores best, with some chance in it:

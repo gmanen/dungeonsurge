@@ -126,6 +126,30 @@ describe("a hidden way", () => {
     expect(of(events, "hunch")).toEqual([]);
   });
 
+  it("is seen sooner by somebody with a keen eye", () => {
+    const m = made({ D: content.traps[0]!.prop });
+    const door = m.at("D");
+    const [leader] = starterParty();
+    const seconds = (level: number): number => {
+      const sharp = { ...leader!, skills: { ...leader!.skills, "keen-eye": level } };
+      let sum = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const start = runOn(m, { party: [sharp], seed });
+        const { state } = play(
+          all(start, hex(door.q - 1, door.r + 1)),
+          60,
+          {},
+          {
+            until: (_, events) => events.some((e) => e.type === "noticed"),
+          },
+        );
+        sum += state.time - start.time;
+      }
+      return sum;
+    };
+    expect(seconds(3)).toBeLessThan(seconds(0) * 0.6);
+  });
+
   it("is not noticed from far away, however long the party waits", () => {
     const { state, events } = play(alone(made({ D: wall })), 30);
     expect(of(events, "noticed")).toEqual([]);

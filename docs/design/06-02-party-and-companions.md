@@ -119,6 +119,8 @@ Combos are mostly started by the player and only sometimes by a companion, never
 
 | Player's payoff | Job | On an enemy that is | What it gives | Companions can set it up with |
 | --- | --- | --- | --- | --- |
+| Shoulder Barge | Adventurer | Slowed, Exposed or Marked | 60% more damage to a Slowed, Exposed or Marked enemy. | Sunder, Mark Target, Chill |
+| Stone Throw | Adventurer | Weak or Marked | 60% more damage to a Weak or Marked enemy. | Crippling Shot, Mark Target |
 | Swipe | Warrior | Marked | 50% more damage to a Marked enemy, which uses the mark up. | Mark Target |
 | Charge | Warrior | Slowed or Rooted | Ready again at once when it catches a Slowed or Rooted enemy. | Chill, Bind |
 | Crushing Blow | Warrior | Weak or Exposed | 70% more damage to a Weak or Exposed enemy. | Sunder, Crippling Shot |
@@ -134,14 +136,14 @@ The player's own statuses, and who answers them:
 
 | Status | The player lays it with | Companions answer with |
 | --- | --- | --- |
-| Weak | Charge, Smite | Exploit Weakness, Condemn, Aggravate |
-| Slowed | Smite, Frost Nova, Frostbite | Shield Bash, Sitting Duck, Shatter |
+| Weak | Sand in the Eyes, Charge, Smite | Exploit Weakness, Condemn, Aggravate |
+| Slowed | Leg Sweep, Smite, Frost Nova, Frostbite | Shield Bash, Sitting Duck, Shatter |
 | Rooted | Frostbite | Shield Bash, Sitting Duck, Condemn |
 | Stunned | Frost Nova, Spark Line | Shield Bash, Sitting Duck, Condemn, Overload |
 | Bleeding | Backstab | Wounded Prey, Aggravate |
 | Poisoned | Poison Blade | Wounded Prey, Aggravate |
 | Provoked | Provoke | Sitting Duck |
-| Burning | Firebolt | Fan the Flames |
+| Burning | Fire Flask, Firebolt | Fan the Flames |
 
 Weapon affixes lay statuses too (Barbed, Venomous, Chilling, Sapping, Snaring and so on), so gear can open a combo as well. Every companion job answers something and, except the Chaplain, opens something; the Chaplain blesses, wards and spurs on instead.
 
