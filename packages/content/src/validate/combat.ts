@@ -31,6 +31,14 @@ export function checkMove({ c, err, ids }: CheckContext, where: string, move: Mo
   }
   if (move.long && move.shape.type !== "spot")
     err(`${where}: a long spell falls on a spot, so its shape must be "spot"`);
+  if (move.parry) {
+    status("parry", move.parry.leaves.status);
+    if (move.power !== 0) err(`${where}: a parry strikes nobody, so its power is 0`);
+  }
+  if (move.bursts && (move.shape.type !== "line" || move.shape.through))
+    err(`${where}: only a shot that stops at somebody ("line", not through) bursts`);
+  if (move.repeats && move.shape.type !== "spot")
+    err(`${where}: only what falls on a spot repeats`);
   if (move.side === "allies" && !["single", "circle"].includes(move.shape.type))
     err(`${where}: what helps allies is aimed at one of them ("single") or all near ("circle")`);
   const { calls, climbs } = move;
@@ -86,14 +94,21 @@ export const checkCombat: Checker = (ctx) => {
   if (alone.onOne > party.onOne || alone.apart < party.apart)
     err("combat.attackers: somebody alone would face more at once than a party");
 
-  checkChained(ctx);
-
-  for (const w of c.weapons) for (const id of [...w.basic, w.strike]) attack(`weapons.${w.id}`, id);
+  for (const w of c.weapons) {
+    const where = `weapons.${w.id}`;
+    for (const id of [...w.basic, w.strike]) attack(where, id);
+    if (w.heavy !== undefined) attack(where, w.heavy);
+    if (w.special === undefined) continue;
+    attack(where, w.special);
+    if (combat.moves.some((m) => m.id === w.special && m.cooldown === undefined))
+      err(`${where}: its special attack "${w.special}" needs a cooldown`);
+  }
   const allowed = new Set([c.rules.combat.unarmed.type, ...c.jobs.flatMap((j) => j.weapons)]);
   for (const id of ids.weapons)
     if (!allowed.has(id)) err(`weapons.${id}: no job lets anybody fight with it (jobs.json)`);
   if (!ids.weapons.has(c.rules.combat.unarmed.type))
     err(`rules.combat.unarmed: unknown type of weapon "${c.rules.combat.unarmed.type}"`);
+  checkChained(ctx);
   if (!ids.stats.has(c.rules.combat.unarmed.stat))
     err(`rules.combat.unarmed: unknown stat "${c.rules.combat.unarmed.stat}"`);
   for (const f of c.families) if (f.manner.rises?.blow) used.add(f.manner.rises.blow.move);

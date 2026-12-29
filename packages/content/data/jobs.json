@@ -30,7 +30,7 @@
       "quest": "first-job"
     },
     "maxPoints": 15,
-    "weapons": ["greatsword", "spear"],
+    "weapons": ["spear"],
     "signature": "In the thick of it: heavy blows that throw enemies back, and Charge to open them.",
     "suits": [
       {
@@ -129,7 +129,7 @@
       "quest": "first-job"
     },
     "maxPoints": 15,
-    "weapons": ["arcane-staff"],
+    "weapons": ["ice-staff"],
     "signature": "Elemental ground: spells leave burning, frozen or charged ground.",
     "suits": [
       {
@@ -278,7 +278,7 @@
       "quest": "job-change-master-at-arms"
     },
     "maxPoints": 20,
-    "weapons": [],
+    "weapons": ["greatsword"],
     "signature": "To be designed.",
     "statBonuses": [
       {
@@ -395,7 +395,7 @@
       "quest": "job-change-wizard"
     },
     "maxPoints": 20,
-    "weapons": [],
+    "weapons": ["arcane-staff"],
     "signature": "To be designed.",
     "statBonuses": [
       {

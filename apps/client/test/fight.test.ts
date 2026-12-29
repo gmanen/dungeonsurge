@@ -116,8 +116,17 @@ describe("the clock of a fight", () => {
     const { inputs, fight } = quiet();
     fight.press({ skill: "charge" });
     fight.press("dodge");
+    fight.press("special");
     fight.advance(TICK * 2.5, { attack: true });
-    expect(inputs).toEqual([{ attack: true, skill: "charge", dodge: true }, { attack: true }]);
+    const once = { skill: "charge", dodge: true, special: true };
+    expect(inputs).toEqual([{ attack: true, ...once }, { attack: true }]);
+  });
+
+  it("the shortest tap of the attack button is a tap, even between two frames", () => {
+    const { inputs, fight } = quiet();
+    fight.press("attack");
+    fight.advance(TICK * 2.5, { attack: false });
+    expect(inputs).toEqual([{ attack: true }, { attack: false }]);
   });
 
   it("stands still while paused, and does not catch up on a page left behind", () => {

@@ -12,11 +12,14 @@ export type MoveSymbol =
   | "rush"
   | "arrow"
   | "bolt"
+  | "throw"
   | "sweep"
   | "smash"
   | "ring"
   | "fall"
   | "thrust"
+  | "parry"
+  | "wall"
   | "mark"
   | "dodge"
   | "sprint"
@@ -26,17 +29,21 @@ export type MoveSymbol =
 const WIDE = 150;
 
 export function symbolOf(move: MoveData): MoveSymbol {
+  if (move.parry) return "parry";
   if (move.brace) return "shield";
   if (move.heals !== undefined) return "heal";
   if (move.side === "allies") return "boon";
   if (move.shape.type === "spot") return "fall";
-  if (move.shot) return move.shot === "arrow" ? "arrow" : "bolt";
+  if (move.shot === "thrown") return "throw";
+  if (move.shot) return move.shot === "magic" ? "bolt" : "arrow";
   switch (move.shape.type) {
     case "dash":
       return "rush";
     case "arc":
       if (move.behind) return "thrust";
       return move.heavy && move.shape.degrees < WIDE ? "smash" : "sweep";
+    case "wall":
+      return "wall";
     case "circle":
       return "ring";
     case "line":
@@ -66,6 +73,10 @@ const DRAWINGS: Record<MoveSymbol, readonly string[]> = {
     "M35 4C44 5 45 14 39 19C33 24 28 20 28 15C28 9 30 5 35 4Z",
     "M27 18C22 25 13 32 3 38C10 28 17 20 25 14ZM32 23C28 31 21 38 12 44C18 36 24 29 29 22Z",
   ],
+  throw: [
+    "M27 7L38 6L45 14L43 25L33 30L23 26L20 15ZM28 11L25 16L33 18L39 10Z",
+    "M19 24L23 29L4 43ZM15 19L17 22L3 31ZM27 31L31 33L16 45Z",
+  ],
   sweep: ["M5 30C10 13 27 4 44 10C32 11 23 17 19 26C16 33 18 39 22 44C12 42 5 38 5 30Z"],
   smash: [
     "M29 3L35 6L29 28L24 37L21 27Z",
@@ -80,6 +91,17 @@ const DRAWINGS: Record<MoveSymbol, readonly string[]> = {
     "M4 38C14 32 34 32 44 38C34 45 14 45 4 38ZM11 38C18 41 30 41 37 38C30 35 18 35 11 38Z",
   ],
   thrust: ["M44 4L30 25L25.5 22.5L23 18Z", "M22 20L28 26L17 34L14 31ZM13 32L16 35L8 43L5 40Z"],
+  // Two blades crossed.
+  parry: [
+    "M7 4L15 8L38 34L34 38L10 13ZM30 41L41 30L44 33L38.5 35.5L43 41L41 43L35.5 38.5L33 44Z",
+    "M41 4L33 8L25.5 16.5L29.5 21L38 13ZM18.5 24.5L10 34L14 38L22.5 29ZM18 41L7 30L4 33L9.5 35.5L5 41L7 43L12.5 38.5L15 44Z",
+  ],
+  // Three flames side by side on one strip.
+  wall: [
+    "M24 4C31 14 33 20 32 27C31 33 28 35 24 35C20 35 17 33 16 27C15 20 19 14 24 4Z",
+    "M10 14C15 21 15.5 25 15 29C14.5 33 12.5 35 9.5 35C6 35 4 32 4 28C4 23 7 20 10 14ZM38 14C41 20 44 23 44 28C44 32 42 35 38.5 35C35.5 35 33.5 33 33 29C32.5 25 33 21 38 14Z",
+    "M4 39C16 37 32 37 44 39C32 43 16 43 4 39Z",
+  ],
   mark: [
     "M24 13C33 13 40 18 45 24C40 30 33 35 24 35C15 35 8 30 3 24C8 18 15 13 24 13ZM24 17C17 17 12 20 8.5 24C12 28 17 31 24 31C31 31 36 28 39.5 24C36 20 31 17 24 17Z",
     "M24 18.5A5.5 5.5 0 1 0 24 29.5A5.5 5.5 0 1 0 24 18.5Z",

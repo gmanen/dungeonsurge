@@ -119,6 +119,8 @@ Combos are mostly started by the player and only sometimes by a companion, never
 
 | Player's payoff | Job | On an enemy that is | What it gives | Companions can set it up with |
 | --- | --- | --- | --- | --- |
+| Shoulder Barge | Adventurer | Slowed, Exposed or Marked | 60% more damage to a Slowed, Exposed or Marked enemy. | Sunder, Mark Target, Chill |
+| Stone Throw | Adventurer | Weak or Marked | 60% more damage to a Weak or Marked enemy. | Crippling Shot, Mark Target |
 | Swipe | Warrior | Marked | 50% more damage to a Marked enemy, which uses the mark up. | Mark Target |
 | Charge | Warrior | Slowed or Rooted | Ready again at once when it catches a Slowed or Rooted enemy. | Chill, Bind |
 | Crushing Blow | Warrior | Weak or Exposed | 70% more damage to a Weak or Exposed enemy. | Sunder, Crippling Shot |
@@ -134,14 +136,14 @@ The player's own statuses, and who answers them:
 
 | Status | The player lays it with | Companions answer with |
 | --- | --- | --- |
-| Weak | Charge, Smite | Exploit Weakness, Condemn, Aggravate |
-| Slowed | Smite, Frost Nova, Frostbite | Shield Bash, Sitting Duck, Shatter |
+| Weak | Sand in the Eyes, Charge, Smite | Exploit Weakness, Condemn, Aggravate |
+| Slowed | Leg Sweep, Smite, Frost Nova, Frostbite | Shield Bash, Sitting Duck, Shatter |
 | Rooted | Frostbite | Shield Bash, Sitting Duck, Condemn |
 | Stunned | Frost Nova, Spark Line | Shield Bash, Sitting Duck, Condemn, Overload |
 | Bleeding | Backstab | Wounded Prey, Aggravate |
 | Poisoned | Poison Blade | Wounded Prey, Aggravate |
 | Provoked | Provoke | Sitting Duck |
-| Burning | Firebolt | Fan the Flames |
+| Burning | Fire Flask, Firebolt | Fan the Flames |
 
 Weapon affixes lay statuses too (Barbed, Venomous, Chilling, Sapping, Snaring and so on), so gear can open a combo as well. Every companion job answers something and, except the Chaplain, opens something; the Chaplain blesses, wards and spurs on instead.
 
@@ -170,7 +172,7 @@ Nine preset parties, each one leader and three companions of the leader's level.
 | Starter party | Brakk, Warrior (12) | Shieldbearer, Marksman, Chaplain | Charge leaves an enemy Weak, Provoke pins the pack: the companions hit the Weak and the Provoked. | Sunder and Crippling Shot for Crushing Blow, Mark Target for Swipe. The Chaplain blesses and spurs the leader on. |
 | Shield wall | Brother Tomas, Acolyte (12) | Shieldbearer, Chaplain, Evoker | A Sapping mace and Smite leave enemies Weak for all three. | Sunder for Smite, Chill for Judgment. The Chaplain blesses and spurs the leader on. |
 | Ranged line | Wren, Thief archer (12) | Shieldbearer, Marksman, Evoker | Poison and slow from range; the Marksman knocks back whoever reaches her. | Mark Target and Chill for Backstab, for what reaches her. The Shieldbearer has no setup she can use. |
-| Glass cannons | Rurik, Warrior (12) | Marksman, Chaplain, Evoker | Weak and Bleeding from a greatsword; no Shieldbearer, the Chaplain keeps him up. | Mark Target for Swipe, Crippling Shot for Crushing Blow, Chill and Bind for Charge. |
+| Glass cannons | Rurik, Warrior (12) | Marksman, Chaplain, Evoker | Weak and Bleeding from a sword without a shield; no Shieldbearer, the Chaplain keeps him up. | Mark Target for Swipe, Crippling Shot for Crushing Blow, Chill and Bind for Charge. |
 | Frozen ground | Isolde, Mage (12) | Shieldbearer, Marksman, Evoker | Frozen and burning ground for the Evoker, Slowed enemies for the other two. | Chill and Bind for Frost Nova, Sunder and Mark Target for Spark Line. |
 | Knights' vanguard | Ser Aldric, Knight (20) | Shieldbearer, Marksman, Chaplain | Charge and Provoke from the middle of the line. | Sunder and Crippling Shot for Crushing Blow, Mark Target for Cleave. The Chaplain blesses and spurs the leader on. |
 | Veteran strike team | Veska, Master-at-Arms (20) | Marksman, Chaplain, Evoker | Poison, Weak and Provoked from a spear's length. | Mark Target for Swipe, Chill and Bind for Charge. The Chaplain blesses and spurs the leader on. |

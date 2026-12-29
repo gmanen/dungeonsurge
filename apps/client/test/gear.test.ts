@@ -30,7 +30,7 @@ describe("the equipment page", () => {
   });
 
   it("shows a two-handed weapon in one hand, and says that the other is taken by it", () => {
-    const build = { ...mina, equipment: [plain("spear")] };
+    const build = { ...mina, equipment: [plain("shortbow")] };
     expect(place("main-hand-0", build).partOf).toBeNull();
     expect(place("off-hand-0", build)).toMatchObject({ partOf: "Main hand", worn: { at: 0 } });
   });
@@ -57,7 +57,7 @@ describe("the equipment page", () => {
   });
 
   it("says of a weapon that their job does not use why it stays on hand", () => {
-    const [row] = handRows(content, mina, [plain("greatsword")], null);
+    const [row] = handRows(content, mina, [plain("spear")], null);
     expect(row).toMatchObject({ refused: true });
     expect(row!.text).toContain("Warrior");
   });

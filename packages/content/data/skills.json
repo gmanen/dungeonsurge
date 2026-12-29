@@ -32,7 +32,7 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Lower your shoulder and run: whoever is in the way is thrown back and off balance. Payoff: 60% more damage to an Exposed or Marked enemy.",
+    "description": "Lower your shoulder and run: whoever is in the way is thrown back and off balance. Payoff: 60% more damage to a Slowed, Exposed or Marked enemy.",
     "move": {
       "shape": {
         "type": "dash",
@@ -40,7 +40,7 @@
         "width": 0.7
       },
       "power": {
-        "base": 0.6,
+        "base": 0.9,
         "perLevel": 0.1
       },
       "windup": 0.08,
@@ -48,7 +48,7 @@
       "stagger": 0.7,
       "push": 0.9,
       "payoff": {
-        "statuses": ["exposed", "marked"],
+        "statuses": ["slow", "exposed", "marked"],
         "power": 1.6
       },
       "cooldown": 7,
@@ -63,28 +63,30 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Throw a stone at somebody far away. It makes them stumble for a moment. Payoff: 60% more damage to a Marked enemy.",
+    "description": "Hurl a heavy stone at one enemy, hard enough to stop all but the heaviest blows on their way. Payoff: 60% more damage to a Weak or Marked enemy.",
     "move": {
       "shape": {
         "type": "line",
-        "length": 6,
-        "width": 0.3
+        "length": 7,
+        "width": 0.4
       },
       "power": {
-        "base": 0.7,
-        "perLevel": 0.1
+        "base": 1.7,
+        "perLevel": 0.18
       },
       "windup": 0.2,
       "recover": 0.2,
       "walk": 0.4,
-      "stagger": 0.4,
+      "stagger": 0.5,
       "payoff": {
-        "statuses": ["marked"],
+        "statuses": ["weak", "marked"],
         "power": 1.6
       },
-      "cooldown": 4,
-      "shot": "arrow",
-      "look": "steel"
+      "cooldown": 5,
+      "shot": "thrown",
+      "look": "stone",
+      "push": 0.3,
+      "heavy": true
     }
   },
   {
@@ -94,29 +96,151 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "Throw a handful of sand: everyone close in front of you is left Weak for 4 seconds, 1 more per level.",
+    "description": "Throw a handful of sand: everyone close in front of you stumbles and is left Weak for 5 seconds, 1 more per level.",
     "move": {
       "shape": {
         "type": "arc",
-        "reach": 2.0,
+        "reach": 2.4,
         "degrees": 100
       },
       "power": 0,
       "windup": 0.12,
       "recover": 0.2,
       "walk": 0.6,
-      "cooldown": 9,
+      "cooldown": 8,
       "applies": [
         {
           "status": "weak",
           "seconds": {
-            "base": 4,
+            "base": 5,
             "perLevel": 1
           },
           "potency": 1
         }
       ],
+      "look": "sand",
+      "stagger": 0.6
+    }
+  },
+  {
+    "id": "leg-sweep",
+    "name": "Leg Sweep",
+    "job": "adventurer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "shoulder-barge",
+        "level": 2
+      }
+    ],
+    "description": "Drop low and kick the legs from under everyone around you: they stumble and are left Slowed.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 1.8
+      },
+      "power": {
+        "base": 0.85,
+        "perLevel": 0.1
+      },
+      "windup": 0.16,
+      "recover": 0.24,
+      "walk": 0.3,
+      "stagger": 0.5,
+      "cooldown": 6,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": {
+            "base": 3,
+            "perLevel": 0.5
+          },
+          "potency": 1
+        }
+      ],
+      "heavy": true,
       "look": "steel"
+    }
+  },
+  {
+    "id": "fire-flask",
+    "name": "Fire Flask",
+    "job": "adventurer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "stone-throw",
+        "level": 2
+      }
+    ],
+    "description": "Throw a flask of burning oil: it bursts on everyone where it lands, and the ground there burns on.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 6,
+        "radius": 1.5
+      },
+      "power": {
+        "base": 1.1,
+        "perLevel": 0.12
+      },
+      "windup": 0.3,
+      "recover": 0.25,
+      "walk": 0.4,
+      "stagger": 0.3,
+      "cooldown": 10,
+      "leaves": {
+        "ground": "burning-ground",
+        "radius": 1.4,
+        "seconds": {
+          "base": 4,
+          "perLevel": 0.5
+        },
+        "potency": 1
+      },
+      "shot": "thrown",
+      "magic": true,
+      "heavy": true,
+      "look": "fire"
+    }
+  },
+  {
+    "id": "second-wind",
+    "name": "Second Wind",
+    "job": "adventurer",
+    "kind": "active",
+    "maxLevel": 5,
+    "prerequisites": [
+      {
+        "skill": "first-aid",
+        "level": 2
+      }
+    ],
+    "description": "Catch your breath and go again: for 8 seconds all you do hits harder, whatever is in your hands.",
+    "move": {
+      "side": "allies",
+      "shape": {
+        "type": "single",
+        "range": 0
+      },
+      "power": 0,
+      "windup": 0.15,
+      "recover": 0.15,
+      "walk": 0.8,
+      "cooldown": 16,
+      "applies": [
+        {
+          "status": "rallied",
+          "seconds": 8,
+          "potency": {
+            "base": 0.25,
+            "perLevel": 0.05
+          }
+        }
+      ],
+      "look": "holy"
     }
   },
   {
@@ -126,7 +250,34 @@
     "kind": "passive",
     "maxLevel": 3,
     "prerequisites": [],
-    "description": "Notices more while exploring. Not at work yet."
+    "description": "You notice traps and hidden doors far more often while you walk.",
+    "passive": [
+      {
+        "type": "notice",
+        "bonus": {
+          "base": 1,
+          "perLevel": 0.5
+        }
+      }
+    ]
+  },
+  {
+    "id": "quick-feet",
+    "name": "Quick Feet",
+    "job": "adventurer",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "You are back on your feet sooner after a dodge.",
+    "passive": [
+      {
+        "type": "dodge",
+        "sooner": {
+          "base": 0.1,
+          "perLevel": 0.1
+        }
+      }
+    ]
   },
   {
     "id": "swipe",

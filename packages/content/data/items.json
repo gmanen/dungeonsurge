@@ -99,10 +99,10 @@
     "kind": "weapon",
     "symbol": "spear",
     "model": "spear",
-    "occupies": ["main-hand", "off-hand"],
+    "occupies": ["main-hand"],
     "attack": {
       "type": "spear",
-      "damage": 7,
+      "damage": 6,
       "stat": "str"
     },
     "salvage": [
@@ -241,7 +241,25 @@
       }
     ]
   },
-
+  {
+    "id": "ice-staff",
+    "name": "Rime Staff",
+    "kind": "weapon",
+    "symbol": "staff",
+    "model": "staff",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": {
+      "type": "ice-staff",
+      "damage": 4,
+      "stat": "int"
+    },
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 3
+      }
+    ]
+  },
   {
     "id": "wooden-shield",
     "name": "Wooden Shield",

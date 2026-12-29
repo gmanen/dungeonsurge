@@ -105,7 +105,7 @@ The rules of play are in `docs/design/06-08-combat.md`; the contract is
   (a second group of monsters in a run). None of them modifies its input; the
   same state and inputs give the same fight.
 - **`CombatInput`** is what the player's hands do: `move`, `aim`, `attack`
-  (held), `skill` and `dodge` (pressed). There is nothing to pause: a client
+  (the button, down or not), `skill`, `special` and `dodge` (pressed). There is nothing to pause: a client
   that stops stepping has paused.
 
 Positions are points on a plane (`Vec`, `space.ts`) and bodies are circles.
@@ -142,12 +142,25 @@ ground, a shield. There are three places for them, all in one schema
 
 - `weapons.json`: the types of weapon and their attacks, by the ids of moves in
   `combat.json`. `basic` blows, one after the other, for the player's character,
-  one `strike` for companions. An item names its type in `attack.type`, a job the
+  one `strike` for companions. `heavy` and `special` (which needs a cooldown)
+  are optional while not every type has its own. An item names its type in `attack.type`, a job the
   types it allows in `weapons` (`wieldProblem` in `core/src/character` says who
   may fight with what).
 - `skills.json` `move`: what an active skill does. Numbers may be plain (`5`)
   or grow with the skill's level (`{ "base": 5, "perLevel": 1 }`).
 - `combat.json` `moves`: the weapons' blows and the monsters' own.
+
+The attack button (`leader.ts`): let go within `player.hold` seconds it is a
+basic blow, and the time the tap took counts as windup, so nothing lands later
+for it; held longer it is the heavy one, again and again. With a type that has
+no `heavy`, holding strings the basic blows together.
+
+What a move can do besides striking, for weapons and skills alike: `parry`
+(blows do nothing for a moment and whoever struck from close by gets a status;
+what falls on the ground or bursts all round, `canParry`, goes through),
+`bursts` (a shot goes off where it stops), `repeats` (a `spot` keeps falling on
+its place, `CombatState.falling`, event `fell`), the shape `wall` (a stretch of
+ground across the way), and `then` and `fan` (below).
 
 A companion's skill also says **when it is used** (`use.when`): `answer` (the
 player just laid one of these statuses), `open` (lays a status for the
@@ -1097,11 +1110,11 @@ the client needs to know something about the rules, add a query to `core`.
     instant when a heavy blow lands (hit stop). "Auto" lets the core play the
     leader.
   - `input.ts` (pure): the keys, by physical place (`KeyboardEvent.code`), so
-    Z Q S D on AZERTY walk; hold the left button to attack, 1 to 5 for
-    skills, Space dodges, Esc or P pauses.
+    Z Q S D on AZERTY walk; click to attack, hold for a heavy attack, right click for the
+    weapon's special one, 1 to 5 for skills, Space dodges, Esc or P pauses.
     With fingers (`byTouch`) one walks with a stick (`stick.ts`), in a run also outside fights and in
     the city; each finger is followed by itself. The largest button is Strike, with the weapon in the
-    player's hand on it: held, it keeps striking. It and the skills go to `foeToStrike`, the nearest
+    player's hand on it: a tap is a basic blow, held a heavy one; the special one is right above it. It and the skills go to `foeToStrike`, the nearest
     enemy, who stays the one aimed at until another is much nearer or the player walks towards them;
     a place touched a moment before comes first.
   - `view.ts`: what each event looks and sounds like, the skills. Each has a

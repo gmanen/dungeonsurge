@@ -328,7 +328,11 @@ describe("skill points", () => {
       "shoulder-barge",
       "stone-throw",
       "sand-in-the-eyes",
+      "leg-sweep",
+      "fire-flask",
+      "second-wind",
       "keen-eye",
+      "quick-feet",
       "swipe",
       "charge",
       "toughness",
@@ -508,49 +512,61 @@ describe("gear", () => {
     expect(names("hands")).toEqual([null]);
     expect(names("ring")).toEqual([null, null]);
 
-    const lancer = preset("warrior-spear");
-    expect(names("main-hand", lancer)).toEqual(["Spear"]);
-    expect(names("off-hand", lancer)).toEqual(["Spear"]);
+    const archer = preset("thief-archer");
+    expect(names("main-hand", archer)).toEqual(["Longbow"]);
+    expect(names("off-hand", archer)).toEqual(["Longbow"]);
     const wizard = preset("wizard-storm");
     expect(names("ring", wizard)).toEqual(["Copper Ring", "Copper Ring"]);
   });
 
-  it("equipping a two-handed spear unequips the sword and the shield", () => {
+  it("equipping a bow, which takes both hands, unequips the sword and the shield", () => {
     const brakk = preset("warrior-sword-and-board");
-    const lancer = done(withItem(content, brakk, item("spear", "uncommon", "long")));
-    expect(lancer.equipment.map((e) => e.item)).toEqual([
+    const archer = done(withItem(content, brakk, item("shortbow", "uncommon", "long")));
+    expect(archer.equipment.map((e) => e.item)).toEqual([
       "leather-cap",
       "leather-vest",
       "leather-boots",
-      "spear",
+      "shortbow",
     ]);
+    expect(validateBuild(content, archer)).toEqual([]);
+  });
+
+  it("a Warrior's spear takes the sword's place and leaves the shield", () => {
+    const brakk = preset("warrior-sword-and-board");
+    const lancer = done(withItem(content, brakk, item("spear")));
+    const held = lancer.equipment.map((e) => e.item);
+    expect(held).toEqual(expect.arrayContaining(["spear", "wooden-shield"]));
+    expect(held).not.toContain("short-sword");
     expect(validateBuild(content, lancer)).toEqual([]);
   });
 
   it("a weapon none of somebody's jobs can fight with is refused, and says which job can", () => {
     const tess = character(12);
     expect(refusal(withItem(content, tess, item("greatsword")))).toBe(
-      "Tess can't fight with the Greatsword: it takes the Warrior job.",
+      "Tess can't fight with the Greatsword: it takes the Master at Arms job.",
+    );
+    expect(refusal(withItem(content, tess, item("spear")))).toBe(
+      "Tess can't fight with the Spear: it takes the Warrior job.",
     );
     // What the first job allows stays allowed after a job change.
     const warrior = character(12, ["warrior"]);
-    for (const weapon of ["short-sword", "shortbow", "fire-staff", "greatsword"])
+    for (const weapon of ["short-sword", "shortbow", "fire-staff", "spear"])
       expect(done(withItem(content, warrior, item(weapon))).equipment).toHaveLength(1);
   });
 
   it("a job cannot be dropped with a weapon in hand that only it allows", () => {
     const armed = (weapon: string) =>
       done(withItem(content, character(12, ["warrior"]), item(weapon)));
-    expect(refusal(withoutJob(content, armed("greatsword"), "warrior"))).toBe(
-      "Only Warrior lets Tess fight with the Greatsword; put it away first.",
+    expect(refusal(withoutJob(content, armed("spear"), "warrior"))).toBe(
+      "Only Warrior lets Tess fight with the Spear; put it away first.",
     );
     expect(done(withoutJob(content, armed("short-sword"), "warrior")).jobs).toEqual(["adventurer"]);
   });
 
   it("equipping a shield unequips a two-handed weapon", () => {
-    const lancer = preset("warrior-spear");
-    const shielded = done(withItem(content, lancer, item("wooden-shield")));
-    expect(shielded.equipment.map((e) => e.item)).not.toContain("spear");
+    const archer = preset("thief-archer");
+    const shielded = done(withItem(content, archer, item("wooden-shield")));
+    expect(shielded.equipment.map((e) => e.item)).not.toContain("longbow");
     expect(shielded.equipment.map((e) => e.item)).toContain("wooden-shield");
   });
 
@@ -633,7 +649,7 @@ describe("gear", () => {
 
     // Unequipping the shield, or pushing it out with a two-handed weapon, removes the skill.
     expect(done(withoutItem(hornShield, tess, 0)).loadout).toEqual([]);
-    expect(done(withItem(hornShield, tess, item("greatsword"))).loadout).toEqual([]);
+    expect(done(withItem(hornShield, tess, item("shortbow"))).loadout).toEqual([]);
   });
 
   it("lists the items that go in a slot and the affixes an item can carry", () => {

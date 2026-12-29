@@ -5,7 +5,15 @@
  * calls `frame`. It holds no rules.
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { moveOf, shotAngles, type CombatEvent, type UnitId, type Vec } from "@dungeonsurge/core";
+import {
+  dodgeWait,
+  moveOf,
+  shotAngles,
+  wallEnds,
+  type CombatEvent,
+  type UnitId,
+  type Vec,
+} from "@dungeonsurge/core";
 import { cuesFor } from "../audio/cues.ts";
 import type { Mixer } from "../audio/mixer.ts";
 import { h } from "../dom.ts";
@@ -13,7 +21,7 @@ import { unitLabels } from "../labels.ts";
 import type { Point } from "../layout.ts";
 import type { Coming } from "../run/camera.ts";
 import { screenToGround, toPixels, UNIT, WORLD_HEX } from "../scene/iso.ts";
-import { skillTooltip } from "../skillText.ts";
+import { skillTooltip, weaponMoveText } from "../skillText.ts";
 import { THEME } from "../theme.ts";
 import { bearingOf } from "./bearing.ts";
 import { bossOf, comesIn, createBossPlate } from "./boss.ts";
@@ -30,12 +38,12 @@ import {
   skillSlotOf,
   walkDirection,
 } from "./input.ts";
-import { createFightOverlay, type Speech } from "./overlay.ts";
+import { createFightOverlay, SWINGS, type Speech } from "./overlay.ts";
 import { createShouts, late } from "./shout.ts";
 import type { MemberCard } from "./cards.ts";
 import type { FightRenderer, Placed, StruckWith } from "./renderer.ts";
 import type { Stick } from "./stick.ts";
-import { drawSymbol, symbolOf } from "./symbols.ts";
+import { drawShapes, drawSymbol, symbolOf } from "./symbols.ts";
 import { drawThing } from "../things.ts";
 import { doing } from "./words.ts";
 
@@ -102,8 +110,8 @@ const SPEECH_SECONDS = 2.6;
 const AIM_MS = 400;
 /** A place touched is aimed at for this long: time enough to tap an enemy, then a skill. */
 const TOUCHED_MS = 1500;
-/** A tap of the strike button is over before the fight's clock moves on: it counts for this long. */
-const TAP_MS = 120;
+/** The player's own blows that take this long to land are seen drawn back first (seconds). */
+const DRAWN = 0.3;
 /** From the start of a strike to the moment it lands, as a share of the movement. */
 const SWING = 0.28;
 /** A boss who comes in strikes the floor before it, not the whole hall (hexes). */
@@ -117,6 +125,19 @@ const SHOWN_LIGHT = { radius: 5, weight: 4, height: 1.2 };
 /** Seconds a blow is seen before its numbers rise: a large burst, and any other. */
 const AREA_WAIT = 0.25;
 const BLOW_WAIT = 0.12;
+
+/** The key of what the right button of the mouse does: a mouse with that button dark. */
+function rightButton(): HTMLElement {
+  const key = h("kbd", { class: "mouse-key", attrs: { "aria-label": "Right click" } });
+  key.append(
+    drawShapes({
+      paths: [
+        "M24 3C35 3 41 10 41 21V29C41 39 34 45 24 45C14 45 7 39 7 29V21C7 10 13 3 24 3ZM21 8C15 9 11.5 13 11.5 21V22H21ZM11.5 26V29C11.5 36.5 16 41 24 41C32 41 36.5 36.5 36.5 29V26Z",
+      ],
+    }),
+  );
+  return key;
+}
 
 export function createFightView(options: FightViewOptions): FightView {
   const { content, renderer, mixer, host, fight } = options;
@@ -152,9 +173,8 @@ export function createFightView(options: FightViewOptions): FightView {
   /** Where on the ground that finger was last. */
   let touched: { at: Vec; until: number } | null = null;
   let attacking = false;
-  /** The finger on the strike button, and until when a mere tap of it counts. */
+  /** The finger on the strike button. */
   let striking: number | null = null;
-  let tapped = -Infinity;
   /** Whom a finger that points nowhere aims at, and which way the player walks, on the ground. */
   let fought: UnitId | null = null;
   let way: Vec | null = null;
@@ -179,30 +199,48 @@ export function createFightView(options: FightViewOptions): FightView {
     attrs: { role: "status", "data-notice": "" },
   });
   const opening = h("div", { class: "fight-opening", attrs: { hidden: true } });
-  const slots = me.loadout.map((id, i) => {
+  const { special } = me;
+  /** What the weapon does, in the order of its drawn blows: the basic ones, then the heavy one and what follows it. */
+  const plain = [
+    ...me.chain,
+    ...(me.heavy ? [me.heavy, ...(moveOf(content, me, me.heavy).then ?? [])] : []),
+  ];
+  const drawn = new Set(
+    [me.heavy, special].flatMap((id) =>
+      id && moveOf(content, me, id).windup >= DRAWN ? [id] : [],
+    ),
+  );
+  /** A button with its symbol, its key and the wait until it is ready again. */
+  const slotFor = (id: string, kind: string, data: string, key: HTMLElement, press: () => void) => {
     const move = moveOf(content, me, id);
     const sweep = h("span", { class: "cd-sweep" });
     const seconds = h("span", { class: "cd-seconds" });
     const element = h(
       "button",
       {
-        class: "skill-slot",
-        attrs: { type: "button", "data-skill": id, tabindex: -1 },
-        title: [skills.get(id)?.description, ...skillTooltip(content, me, id)].join("\n"),
-        on: pressed(() => fight.press({ skill: id })),
+        class: kind,
+        attrs: { type: "button", [data]: id, tabindex: -1 },
+        title: (id === special
+          ? weaponMoveText(content, me, id)
+          : skillTooltip(content, me, id)
+        ).join("\n"),
+        on: pressed(press),
       },
-      h(
-        "span",
-        { class: "slot-face" },
-        drawSymbol(symbolOf(move)),
-        sweep,
-        seconds,
-        h("kbd", null, String(i + 1)),
-      ),
+      h("span", { class: "slot-face" }, drawSymbol(symbolOf(move)), sweep, seconds, key),
       h("span", { class: "slot-name" }, move.name),
     );
     return { id, element, sweep, seconds, cooldown: move.cooldown ?? 1 };
-  });
+  };
+  const slots = me.loadout.map((id, i) =>
+    slotFor(id, "skill-slot", "data-skill", h("kbd", null, String(i + 1)), () =>
+      fight.press({ skill: id }),
+    ),
+  );
+  const own = special
+    ? slotFor(special, "skill-slot special-slot", "data-special", rightButton(), () =>
+        fight.press("special"),
+      )
+    : null;
   // The player's own weapon is what is drawn on it.
   const weapon = options.party
     .find((build) => build.id === me.sourceId)
@@ -216,7 +254,7 @@ export function createFightView(options: FightViewOptions): FightView {
       on: {
         pointerdown: (e: PointerEvent) => {
           striking = e.pointerId;
-          tapped = performance.now();
+          fight.press("attack");
           strike.classList.add("is-held");
         },
         contextmenu: (e: Event) => e.preventDefault(),
@@ -250,6 +288,7 @@ export function createFightView(options: FightViewOptions): FightView {
       "div",
       { class: "skill-slots" },
       slots.map((s) => s.element),
+      own?.element ?? null,
       h(
         "button",
         {
@@ -311,7 +350,19 @@ export function createFightView(options: FightViewOptions): FightView {
   const onDown = (e: PointerEvent): void => {
     if (e.pointerType === "touch") finger = e.pointerId;
     onMove(e);
-    if (e.button === 0) attacking = true;
+    if (e.pointerType === "touch") strikeNow();
+  };
+  function strikeNow(): void {
+    attacking = true;
+    fight.press("attack");
+  }
+  // Each button of a mouse by itself: while one is down, a second one is no new pointer.
+  const onButton = (e: MouseEvent): void => {
+    if (e.button === 0 && finger === null && !touching) strikeNow();
+    else if (e.button === 2 && special) fight.press("special");
+  };
+  const onButtonUp = (e: MouseEvent): void => {
+    if (e.button === 0 && finger === null) attacking = false;
   };
   const onUp = (e: PointerEvent): void => {
     if (e.pointerId === striking) letGo();
@@ -321,7 +372,7 @@ export function createFightView(options: FightViewOptions): FightView {
       touched = at && { at, until: performance.now() + TOUCHED_MS };
       finger = null;
       attacking = false;
-    } else if (e.button === 0) attacking = false;
+    }
   };
   const onMenu = (e: Event): void => e.preventDefault();
   window.addEventListener("keydown", onKeyDown);
@@ -330,7 +381,9 @@ export function createFightView(options: FightViewOptions): FightView {
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
+  window.addEventListener("mouseup", onButtonUp);
   host.addEventListener("pointerdown", onDown);
+  host.addEventListener("mousedown", onButton);
   host.addEventListener("contextmenu", onMenu);
 
   /** What is pressed while a boss comes in is for getting on with it. */
@@ -374,10 +427,11 @@ export function createFightView(options: FightViewOptions): FightView {
     const move = moveOf(content, unit, e.move);
     // The player's blow shows from its first moment; the others are seen winding up.
     if (e.unit === leaderId) {
-      const nth = Math.max(...content.weapons.map((w) => w.basic.indexOf(e.move)));
+      if (drawn.has(e.move)) return;
+      const nth = plain.indexOf(e.move);
       renderer.gesture(
         e.unit,
-        move.brace ? "block" : bearingOf(content, e.move, move),
+        move.brace || move.parry ? "block" : bearingOf(content, e.move, move),
         Math.max(0.3, move.windup / SWING),
         nth < 0 ? undefined : nth,
       );
@@ -419,6 +473,24 @@ export function createFightView(options: FightViewOptions): FightView {
     });
   }
 
+  /** The player's drawn blow, a moment before it lands. */
+  let swung = -1;
+  function swing(): void {
+    const { state } = fight;
+    const move = state.bodies[leaderId]?.move;
+    if (!move || move.struck || move.startedAt === swung || !drawn.has(move.id)) return;
+    const rules = moveOf(content, me!, move.id);
+    if (rules.shape.type !== "arc" || move.hitsAt - state.time > SWINGS) return;
+    swung = move.startedAt;
+    renderer.gesture(
+      leaderId,
+      bearingOf(content, move.id, rules),
+      undefined,
+      plain.indexOf(move.id),
+    );
+    streak(leaderId, rules, false);
+  }
+
   function struck(e: Extract<CombatEvent, { type: "moveStruck" }>): void {
     const unit = fight.state.units[e.unit];
     const body = fight.state.bodies[e.unit];
@@ -427,8 +499,15 @@ export function createFightView(options: FightViewOptions): FightView {
     const { shape } = move;
     const friendly = unit.team === "players";
     const from = toPixels(body.pos);
-    if (e.unit !== leaderId && !move.brace)
-      renderer.gesture(e.unit, bearingOf(content, e.move, move));
+    if ((e.unit !== leaderId && !move.brace) || (drawn.has(e.move) && shape.type !== "arc")) {
+      const nth = e.unit === leaderId ? plain.indexOf(e.move) : -1;
+      renderer.gesture(
+        e.unit,
+        bearingOf(content, e.move, move),
+        undefined,
+        nth < 0 ? undefined : nth,
+      );
+    }
     const quiet = e.unit !== leaderId;
     const style = { look: move.look, heavy: move.heavy === true, quiet, rough: !friendly };
     const blunt = isBlunt(move);
@@ -442,6 +521,12 @@ export function createFightView(options: FightViewOptions): FightView {
       if (shape.type === "arc" && move.magic && move.power > 0)
         for (const id of e.hit) renderer.land(id, from, move.look, quiet ? 0.55 : 0.68);
     }
+    // A handful of sand: dust in the face of each one.
+    if (shape.type === "arc" && move.power === 0 && shapeOf(move.look) === "lumps")
+      for (const id of e.hit) renderer.land(id, from, move.look, 0.9);
+    // A blow all round, with body or weapon: one sweep that closes on itself.
+    const round = blunt && shape.type === "circle" && shapeOf(move.look) === "sweep";
+    if (round) renderer.sweep({ ...from, angle: body.angle }, shape.radius * UNIT, 360, style);
     if (move.side === "allies") {
       // What steadies the arm rather than the body (a war cry) has no light of its own.
       const guards = move.applies?.some((a) => isGuard(a.status)) ?? false;
@@ -454,18 +539,36 @@ export function createFightView(options: FightViewOptions): FightView {
     if ((move.shot || beam) && shape.type !== "spot")
       for (const angle of shotAngles(move, body.angle)) {
         const several = shape.type === "line" && shape.fan !== undefined;
-        const hit = beam ? undefined : several ? inTheWay(e.hit, body.pos, angle) : e.hit[0];
+        const passes = shape.type === "line" && shape.through === true;
+        const hit =
+          beam || passes || move.bursts
+            ? undefined
+            : several
+              ? inTheWay(e.hit, body.pos, angle)
+              : e.hit[0];
         const target = fight.state.bodies[hit ?? ""]?.pos;
         const end =
           target ??
+          (move.bursts && e.at) ??
           (shape.type === "line"
             ? {
                 x: body.pos.x + Math.cos(angle) * shape.length,
                 y: body.pos.y + Math.sin(angle) * shape.length,
               }
             : null);
-        const plain = !skills.has(e.move);
-        const size = (move.heavy ? 1.2 : plain ? 0.72 : 1) * (quiet ? 0.85 : 1);
+        const small = !skills.has(e.move);
+        // A thing thrown by hand is no larger than a fist or two.
+        const thrown = move.shot === "thrown";
+        const size =
+          (thrown
+            ? 0.5
+            : move.heavy
+              ? drawn.has(e.move) && !several
+                ? 2.6
+                : 1.2
+              : small
+                ? 0.72
+                : 1) * (quiet ? 0.85 : 1);
         if (end)
           flight = renderer.shoot(e.unit, toPixels(end), {
             look: move.look,
@@ -486,8 +589,17 @@ export function createFightView(options: FightViewOptions): FightView {
     const big = move.power >= content.combat.minds.bigBlow;
     const area = shape.type === "spot" || shape.type === "circle";
     const loud = big || move.heavy === true;
+    if (move.bursts && e.at) {
+      const { radius } = move.bursts;
+      renderer.blast(toPixels(e.at), from, radius * UNIT, move.look, friendly && quiet, flight);
+      shake = Math.max(shake, 0.35);
+    } else if (shape.type === "wall" && e.at) {
+      // It goes up all along the way.
+      for (const at of [e.at, ...wallEnds(shape.length * 0.7, body, e.at)])
+        renderer.blast(toPixels(at), from, shape.width * UNIT, move.look, true);
+    } else if (shape.type === "spot" && move.repeats && e.at) comeDown(move, e.at);
     // What a monster throws at a place is seen to land there, however little it hurts.
-    if (area && move.power > 0 && (loud || (shape.type === "spot" && !friendly))) {
+    else if (area && !round && move.power > 0 && (loud || (shape.type === "spot" && !friendly))) {
       const at = shape.type === "spot" && e.at ? toPixels(e.at) : from;
       for (const place of [at, ...(e.also ?? []).map(toPixels)])
         renderer.blast(place, from, shape.radius * UNIT, move.look, !loud || (friendly && quiet));
@@ -495,6 +607,12 @@ export function createFightView(options: FightViewOptions): FightView {
       blow.wait = AREA_WAIT;
     } else if (move.heavy && e.hit.length > 0 && e.unit === leaderId) shake = Math.max(shake, 0.35);
     if (move.heavy && e.hit.includes(leaderId)) shake = Math.max(shake, 0.6);
+  }
+
+  /** What falls on a place again and again. */
+  function comeDown(move: ReturnType<typeof moveOf>, at: Vec): void {
+    if (move.shape.type === "spot")
+      renderer.rain(toPixels(at), move.shape.radius * UNIT, move.look, move.shot === "arrow");
   }
 
   function show(happened: readonly CombatEvent[]): void {
@@ -511,6 +629,17 @@ export function createFightView(options: FightViewOptions): FightView {
           break;
         case "dodged":
           renderer.gesture(e.unit, "dodge");
+          break;
+        case "fell": {
+          const unit = fight.state.units[e.unit];
+          if (unit) comeDown(moveOf(content, unit, e.move), e.at);
+          break;
+        }
+        case "parried":
+          renderer.say(e.unit, "Parried", THEME.reaction, 1.15);
+          renderer.gesture(e.unit, "block");
+          renderer.star(e.unit, { look: undefined, heavy: true, quiet: false, rough: false });
+          if (e.unit === leaderId) shake = Math.max(shake, 0.4);
           break;
         case "evaded":
           renderer.say(e.unit, "Dodged", THEME.reaction);
@@ -628,16 +757,16 @@ export function createFightView(options: FightViewOptions): FightView {
       });
     }
     const turn = (share: number) => `${(Math.min(1, share) * 360).toFixed(0)}deg`;
-    for (const slot of slots) {
+    for (const slot of own ? [...slots, own] : slots) {
       const left = Math.max(0, (body?.ready[slot.id] ?? 0) - s.time);
       slot.sweep.style.setProperty("--cd", turn(left / slot.cooldown));
       setText(slot.seconds, left > 0 ? String(Math.ceil(left)) : "");
       slot.element.classList.toggle("is-dim", left > 0);
       slot.element.classList.toggle("is-open", s.opening?.skill === slot.id);
     }
-    const dodge = content.combat.player.dodge;
+    const me = s.units[leaderId];
     const wait = Math.max(0, (body?.dodgeReadyAt ?? 0) - s.time);
-    dodgeSweep.style.setProperty("--cd", turn(wait / (dodge.seconds + dodge.cooldown)));
+    dodgeSweep.style.setProperty("--cd", turn(me ? wait / dodgeWait(content, me) : 0));
     opening.hidden = s.opening === null;
     if (s.opening) {
       const { on, skill } = s.opening;
@@ -685,7 +814,7 @@ export function createFightView(options: FightViewOptions): FightView {
       const events = fight.advance(waits ? 0 : deltaMs / 1000, {
         ...(way ? { move: way } : {}),
         ...(at ? { aim: at } : {}),
-        attack: attacking || striking !== null || performance.now() - tapped < TAP_MS,
+        attack: attacking || striking !== null,
       });
       if (shown !== fight.state) {
         shown = fight.state;
@@ -696,6 +825,7 @@ export function createFightView(options: FightViewOptions): FightView {
       renderer.setPositions(positions);
       renderer.setBars(!waits || entrance!.leaving);
       show(events);
+      swing();
       renderer.setTimeScale(fight.paused ? 0 : 1);
       const now = performance.now();
       speech = speech.filter((s) =>
@@ -710,6 +840,7 @@ export function createFightView(options: FightViewOptions): FightView {
         now,
         aim: at && !waits ? toPixels(at) : null,
         top: plate.bottom(),
+        drawn,
       });
       if (waits && !fight.paused) comeIn(Math.min(deltaMs / 1000, LONGEST));
       plate.update(bossOf(fight.state), entrance?.named ?? false, entrance === null);
@@ -776,7 +907,9 @@ export function createFightView(options: FightViewOptions): FightView {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("mouseup", onButtonUp);
       host.removeEventListener("pointerdown", onDown);
+      host.removeEventListener("mousedown", onButton);
       host.removeEventListener("contextmenu", onMenu);
       renderer.setModel(null);
     },

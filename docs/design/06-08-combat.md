@@ -18,22 +18,41 @@ The criterion has not changed (Guillaume): the combat must make two things **imp
 
 Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `terrains.json`, `monsters.json`, `rules.json`). The values are Claude's proposal, for playtesting.
 
-**The player acts at once.** Free movement, no hexes. Holding the attack button strings blows together (a hit lands about 0.1 s after the press). Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
+**The player acts at once.** Free movement, no hexes. Each click is a blow, and blows in a row make a combo (a hit lands about 0.1 s after the press). Holding the button is a heavy attack, the right button the weapon's special one. Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
 
 **The weapon decides the blows** (D45). Each type of weapon (`weapons.json`) has its own: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
 
-**Who fights with what** (`weapons` in `jobs.json`). Guillaume chose the Adventurer's three types and asked for one or two more per job; the split over the other jobs is Claude's proposal. Whoever takes a job keeps the types of the jobs before it.
+| Type | Click | Hold | Right click |
+| --- | --- | --- | --- |
+| Sword and shield | A cut, a back cut, a lunge | Two crossing cuts that leave a bleeding wound | Parry: a blow or shot in the next 0.35 s does nothing; whoever struck from close by is stunned for 1 s, an elite or a boss for 0.5 s |
+| Bow | An arrow | A drawn arrow, larger, through everybody in its way | Arrows rain on the place pointed at, five times |
+| Fire staff | A bolt of fire | A fireball that goes off on the first body in its way | A wall of fire across the way that keeps burning |
+| Ice staff | An icicle that slows | Five shards side by side, through everybody | Ice bursts out all round and the ground stays frozen |
+
+The attacks are Guillaume's; the numbers, and what can be parried, are Claude's proposal: blows, rushes, arrows and bolts can, what falls on a place or bursts all round cannot. The other types have only their combo so far, and holding the button strings it together. On a phone Strike is tapped or held, and the special attack has a button right above it.
+
+**Who fights with what** (`weapons` in `jobs.json`). Guillaume chose the types of the Adventurer and of the first jobs (29 Dec 2026); the split over the second jobs is Claude's proposal, but for the flail, which Guillaume wants on one of them. Whoever takes a job keeps the types of the jobs before it.
 
 | Job | Types it adds | Still to come |
 | --- | --- | --- |
 | Adventurer | One-handed sword (with or without a shield), bow, fire staff | |
-| Warrior | Two-handed sword, spear | |
+| Warrior | Spear (with or without a shield) | |
 | Acolyte | One-handed mace | Holy staff |
-| Mage | Wand and arcane staff | Ice staff |
+| Mage | Ice staff | |
 | Thief | Daggers | Throwing knives |
 | Knight | Two-handed hammer | |
+| Master at Arms | Two-handed sword | |
+| Wizard | Wand and arcane staff, for more complex attacks than fire and ice | |
 
-Later jobs share the rest of Guillaume's list: halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
+Later jobs share the rest of Guillaume's list: flails, halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
+
+**How hard a skill hits.** Damage is consistent for what a skill does (Guillaume, 29 Dec 2026): one that strikes a single enemy hits harder than one that strikes several. The numbers are Claude's proposal. At level 1, as a multiple of a weapon hit:
+
+- one enemy: 1, and 0.15 more for each second of cooldown (5 seconds: 1.75);
+- several enemies (a sweep, a rush, a burst): 60% of that;
+- a quarter less when it also throws back, leaves a status or changes the ground.
+
+A test holds the Adventurer's skills to within 10% of it. The first jobs' skills mostly fit; Smite and Judgment hit harder than the rule and wait for a look at the Acolyte. Skills count in weapon hits, so they serve every weapon and grow with it.
 
 **The others act seldom.** Monsters take turns, with every kind of attack (webs, arrows and spells too): at most two blows are on their way to one character and three in all, and they fall on the same character at least 1.1 s apart, which is what a dodge needs to be ready again. Somebody who stands alone faces one blow at a time, 1.5 s apart (Guillaume, 26 Dec 2026: too many spiders attacked at the same time). Whoever has struck steps back and another takes its place; the rest circle. A group does not use the same skill on somebody twice within 6 s. Every enemy blow shows where it will land. It turns with its target only at first (the first third or so) and then goes where it was aimed, so stepping aside works (Guillaume, 29 Dec 2026: attacks followed the player until just before they fell, which got messy with several monsters). A monster may strike several times in a row, aiming each blow anew; there is always time to dodge between two of them. Shots stop at walls and at the first body in their way, so standing in front of somebody protects them.
 

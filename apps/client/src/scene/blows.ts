@@ -110,6 +110,114 @@ const BACK_CUT: Blow = {
   lean: 0.12,
 };
 
+/** One hand: drawn back past the hip, then the whole arm and the front leg behind the point. */
+const STAB: Blow = {
+  back: {
+    hips: -0.6,
+    chest: -0.6,
+    bow: 0.02,
+    hand: [-0.72, 0.42, -0.35],
+    points: [0.3, 0.12, 1],
+    arm: [-1.1, 0, 0.1],
+    fore: [-0.6, 0, -0.3],
+  },
+  on: {
+    hips: 0.3,
+    chest: 0.35,
+    bow: 0.12,
+    hand: [-0.1, 0.62, 1.0],
+    points: [0, 0.08, 1],
+    arm: [0.2, 0, 0.4],
+    fore: [-0.9, 0, -0.1],
+  },
+  through: {
+    hips: 0.45,
+    chest: 0.45,
+    bow: 0.18,
+    hand: [-0.05, 0.62, 1.12],
+    points: [0, 0.04, 1],
+    arm: [0.5, 0, 0.45],
+    fore: [-0.8, 0, 0],
+  },
+  recoil: 0.2,
+  lunge: 0.5,
+  step: 0.7,
+  sink: 0.22,
+  lean: 0.24,
+};
+
+/** The first half of a cross: from high over the right shoulder down to the left hip. */
+const CROSS_DOWN: Blow = {
+  back: {
+    hips: -0.6,
+    chest: -0.6,
+    bow: -0.2,
+    hand: [-0.62, 1.3, -0.1],
+    points: [-0.45, 1, -0.5],
+    arm: [-1.0, 0, 0],
+    fore: [-0.9, 0, -0.4],
+  },
+  on: {
+    hips: 0.12,
+    chest: 0.1,
+    bow: 0.24,
+    hand: [-0.12, 0.62, 0.96],
+    points: [-0.05, 0.2, 1],
+    arm: [-0.45, 0, 0.3],
+    fore: [-1.1, 0, -0.3],
+  },
+  through: {
+    hips: 0.5,
+    chest: 0.5,
+    bow: 0.45,
+    hand: [0.5, -0.12, 0.6],
+    points: [0.65, -0.75, 0.35],
+    arm: [0.3, 0, 0.55],
+    fore: [-1.2, 0, -0.1],
+  },
+  recoil: 0.18,
+  lunge: 0.42,
+  step: 0.55,
+  sink: 0.2,
+  lean: 0.2,
+};
+
+/** The other half: from high over the left shoulder down to the right hip. */
+const CROSS_BACK: Blow = {
+  back: {
+    hips: 0.45,
+    chest: 0.55,
+    bow: -0.1,
+    hand: [0.36, 1.2, 0.36],
+    points: [0.6, 0.95, -0.45],
+    arm: [0.15, 0, 0.5],
+    fore: [-1.2, 0, 0],
+  },
+  on: {
+    hips: 0,
+    chest: 0,
+    bow: 0.24,
+    hand: [-0.2, 0.6, 0.96],
+    points: [0.05, 0.2, 1],
+    arm: [-0.2, 0, 0.4],
+    fore: [-1.1, 0, -0.2],
+  },
+  through: {
+    hips: -0.4,
+    chest: -0.5,
+    bow: 0.42,
+    hand: [-0.88, -0.08, 0.45],
+    points: [-0.65, -0.75, 0.35],
+    arm: [-0.7, 0, 0.1],
+    fore: [-0.9, 0, -0.45],
+  },
+  recoil: 0.12,
+  lunge: 0.42,
+  step: 0.52,
+  sink: 0.2,
+  lean: 0.18,
+};
+
 /** Both hands: round in a wide, falling arc. */
 const BROAD: Blow = {
   back: {
@@ -190,8 +298,8 @@ const THRUST: Blow = {
     bow: 0.02,
     hand: [-0.5, 0.2, -0.35],
     points: [0.42, 0.08, 1],
-    arm: [0, 0, 0],
-    fore: [0, 0, 0],
+    arm: [-1.1, 0, 0.1],
+    fore: [-0.6, 0, -0.3],
   },
   on: {
     hips: 0.15,
@@ -199,8 +307,8 @@ const THRUST: Blow = {
     bow: 0.14,
     hand: [-0.2, 0.46, 0.78],
     points: [0.02, 0.24, 1],
-    arm: [0, 0, 0],
-    fore: [0, 0, 0],
+    arm: [0.2, 0, 0.4],
+    fore: [-0.9, 0, -0.1],
   },
   through: {
     hips: 0.32,
@@ -208,8 +316,8 @@ const THRUST: Blow = {
     bow: 0.2,
     hand: [-0.12, 0.56, 0.94],
     points: [-0.1, 0.32, 1],
-    arm: [0, 0, 0],
-    fore: [0, 0, 0],
+    arm: [0.4, 0, 0.45],
+    fore: [-0.8, 0, 0],
   },
   recoil: 0.2,
   lunge: 0.42,
@@ -227,8 +335,8 @@ const SHAFT_SWEEP: Blow = {
     bow: 0,
     hand: [-0.55, 0.42, -0.1],
     points: [-0.75, 0.15, -0.5],
-    arm: [0, 0, 0],
-    fore: [0, 0, 0],
+    arm: [-0.9, 0, 0],
+    fore: [-0.9, 0, -0.4],
   },
   on: {
     hips: 0.1,
@@ -236,8 +344,8 @@ const SHAFT_SWEEP: Blow = {
     bow: 0.18,
     hand: [-0.1, 0.45, 0.95],
     points: [-0.1, -0.04, 1],
-    arm: [0, 0, 0],
-    fore: [0, 0, 0],
+    arm: [-0.45, 0, 0.3],
+    fore: [-1.1, 0, -0.3],
   },
   through: {
     hips: 0.55,
@@ -245,8 +353,8 @@ const SHAFT_SWEEP: Blow = {
     bow: 0.2,
     hand: [0.45, 0.42, 0.75],
     points: [0.95, -0.05, 0.2],
-    arm: [0, 0, 0],
-    fore: [0, 0, 0],
+    arm: [0.3, 0, 0.55],
+    fore: [-1.2, 0, -0.1],
   },
   recoil: 0.16,
   lunge: 0.36,
@@ -438,7 +546,7 @@ const SHOUT: Blow = {
 
 /** One after the other, where blows follow quickly on each other. */
 const BLOWS: Readonly<Record<string, readonly Blow[]>> = {
-  slash: [CUT, BACK_CUT, CUT],
+  slash: [CUT, BACK_CUT, STAB, CROSS_DOWN, CROSS_BACK],
   heavy: [BROAD, OVERHEAD],
   thrust: [THRUST, THRUST, SHAFT_SWEEP],
   magic: [THROW],
