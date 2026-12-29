@@ -11,6 +11,7 @@
  * It holds no rules: every change goes through the session (`stepRun`,
  * `applyRunCommand`), and a refusal shows as the core's sentence.
  */
+import { eliteIn } from "../scene/appearance.ts";
 import { indexContent, type Content, type MeetingLine } from "@dungeonsurge/content";
 import {
   besideProp,
@@ -51,7 +52,6 @@ import {
   isWalkKey,
   SPRINT_CODE,
   pressed,
-  SEARCH_CODE,
   USE_CODE,
 } from "../fight/input.ts";
 import { createStick } from "../fight/stick.ts";
@@ -79,7 +79,7 @@ import {
   zoomCamera,
   type Camera,
 } from "./camera.ts";
-import { clickRefusal, exploreInput } from "./explore.ts";
+import { clickRefusal, exploreInput, wallTapped } from "./explore.ts";
 import { capital, roomName, spottedText, the } from "./log.ts";
 import { createFinds } from "./finds.ts";
 import { createMinimap } from "./minimap.ts";
@@ -171,7 +171,6 @@ const SHOWN_OTHERWISE: ReadonlySet<RunEvent["type"]> = new Set([
   "lootFound",
   "xpGained",
   "rested",
-  "searching",
   "healed",
   "runComplete",
 ]);
@@ -560,7 +559,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     session.state.groups.flatMap((g) => {
       const turns = groupTurns(session.state, g);
       return g.monsters.flatMap((m, i) =>
-        m.down ? [] : [{ id: m.monster, elite: m.elite !== undefined, turn: turns[i]! }],
+        m.down ? [] : [{ id: m.monster, elite: eliteIn(content, m), turn: turns[i]! }],
       );
     }),
   );
@@ -980,10 +979,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           );
           break;
         }
-        case "searching":
-          // Whoever stands close by looks too.
-          session.state.party.forEach((_, i) => world.interact(i, "inspect", event.seconds));
-          break;
         case "hunch":
           world.interact(event.member, "inspect", 1.6);
           break;
@@ -1112,12 +1107,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     // Whoever asked for a moment says when they are ready.
     const won = state.complete && !upcoming && !scene && !savouring;
     const ready = thinking && isWithThem(state) && meeting;
-    // Where nothing is hidden, nobody need look for it.
-    const search = state.hidden > 0 && !state.fight && state.outcome === null && !ready;
-    const searching = state.searchUntil !== null;
-    const key = [...list.map((o) => o.label + o.prop), won, Boolean(ready), search, searching].join(
-      ",",
-    );
+    const key = [...list.map((o) => o.label + o.prop), won, Boolean(ready)].join(",");
     if (key === shownOffers) return;
     shownOffers = key;
     offered = list;
@@ -1147,18 +1137,6 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           i === 0 && !byTouch() && h("kbd", null, USE_CODE.slice(-1)),
         ),
       ),
-      search &&
-        h(
-          "button",
-          {
-            class: "run-use run-search",
-            attrs: { type: "button", "data-run": "search", tabindex: -1, disabled: searching },
-            title: "Stand still for a moment and search the walls and the floor around you.",
-            on: pressed(() => use({ type: "search" })),
-          },
-          searching ? "Searching" : "Search",
-          !searching && !byTouch() && h("kbd", null, SEARCH_CODE.slice(-1)),
-        ),
       // Once the run is won the way out is what comes next.
       won && leaveButton,
     );
@@ -1216,13 +1194,9 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       !noting &&
       !scene &&
       !choice &&
-      (e.code === USE_CODE || e.code === SEARCH_CODE) &&
+      e.code === USE_CODE &&
       !e.repeat
     ) {
-      if (e.code === SEARCH_CODE) {
-        if (session.state.hidden > 0 && session.state.searchUntil === null) use({ type: "search" });
-        return e.preventDefault();
-      }
       const first = offered[0];
       if (!first) return;
       use(first.command);
@@ -1262,14 +1236,13 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (thing) return approach(thing.placed, thing.command);
     const obstacle = session.explored().has(hexKey(hex)) && inTheWay(content, session.state, hex);
     if (obstacle) return approach(obstacle, null);
-    const why = clickRefusal(
-      map,
-      session.explored(),
-      (place) => session.core.isWalkable(content, map, place),
-      hex,
-    );
-    if (why) say(why);
-    else click = hex;
+    const walkable = (place: Hex) => session.core.isWalkable(content, map, place);
+    const why = clickRefusal(map, session.explored(), walkable, hex);
+    if (!why) return void (click = hex);
+    // A tap on a wall: somebody walks up to it, whatever may be behind it.
+    const wall = wallTapped(session.explored(), walkable, at);
+    if (wall) click = wall;
+    else say(why);
   }
   function onWheel(e: WheelEvent): void {
     e.preventDefault();

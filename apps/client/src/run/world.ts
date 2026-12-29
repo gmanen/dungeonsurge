@@ -22,7 +22,13 @@ import {
 import { DANGER } from "../fight/overlay.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
-import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
+import {
+  characterFigure,
+  eliteIn,
+  monsterFigure,
+  packTurns,
+  type FigureSpec,
+} from "../scene/appearance.ts";
 import { foreground, rockAround } from "../scene/dungeon.ts";
 import type { Site } from "../scene/stoneAhead.ts";
 import { activityOf } from "../scene/idles.ts";
@@ -400,7 +406,7 @@ export function createWorldView(
             ? (at.angle as number)
             : scatter(monster.home.q, monster.home.r, 41) * Math.PI * 2;
         const spec = specOf(key, monster.elite, () =>
-          monsterFigure(content, monster.monster, monster.elite !== undefined, turns[i]),
+          monsterFigure(content, monster.monster, eliteIn(content, monster), turns[i]),
         );
         const figure = stage.figure(key, spec, {
           x: at.x,
@@ -414,6 +420,9 @@ export function createWorldView(
         const colors = THEME.teams.monsters ?? { fill: 0xc04a3c, edge: 0xffb3a6 };
         const ink = { color: monster.elite ? THEME.elite : colors.edge, alpha: 0.6 };
         rings.ring(at, WORLD_HEX * 0.56, 2, ink);
+        const known = eliteIn(content, monster);
+        if (typeof known === "object")
+          rings.ring(at, WORLD_HEX * 0.72, 4, { color: colorNumber(known.color, 0), alpha: 0.8 });
         // Asleep: a "z" that drifts up.
         const t = (frame.now / 2200 + i * 0.37) % 1;
         const p = worldToView(view, at, figure.height * 0.7 + t * 22);
@@ -460,17 +469,6 @@ export function createWorldView(
       rings.ring(at, reach, 5, { color: DANGER, alpha: 0.95 });
       rings.ring(at, reach * t, 3, { color: DANGER, alpha: 0.8 });
     }
-  }
-
-  /** The spot that is being searched: a line that runs out as far as the search goes. */
-  function drawSearch({ state }: WorldFrame): void {
-    if (state.searchUntil === null) return;
-    const { seconds, radius } = content.rules.run.explore.search;
-    const t = Math.max(0, Math.min(1, 1 - (state.searchUntil - state.time) / seconds));
-    const at = toPixels(state.party[0]!.pos);
-    const reach = WORLD_HEX * Math.sqrt(3) * (radius + 0.5);
-    rings.ring(at, reach, 2, { color: THEME.move, alpha: 0.35 });
-    rings.ring(at, reach * t, 3, { color: THEME.move, alpha: 0.8 });
   }
 
   /** Gas in the air: drifting puffs, and the line up to which it hurts. */
@@ -647,7 +645,6 @@ export function createWorldView(
       rings.clear();
       drawTraps(frame);
       drawClouds(frame);
-      drawSearch(frame);
       drawMonsters(frame);
       drawMet(frame);
       drawParty(frame);

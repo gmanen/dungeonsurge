@@ -13,7 +13,7 @@ import { hexDistance, hexEquals, hexFromKey, hexKey, hexNeighbors, type Hex } fr
 import { notices, startFight } from "./fight.ts";
 import { isBarred } from "./meeting.ts";
 import { carefulGrid, walkGrid } from "./paths.ts";
-import { finishSearch, isInDanger, noticeThings, springTraps, stepOnTraps } from "./secrets.ts";
+import { isInDanger, leanOnWalls, noticeThings, springTraps, stepOnTraps } from "./secrets.ts";
 import { memberName, propName, roomAt, type Ctx } from "./shared.ts";
 import { seen, sightKey, updateSight } from "./sight.ts";
 import type { PlacedProp, Roam, RunEvent, RunInput, RunMember, RunState } from "./types.ts";
@@ -30,15 +30,16 @@ export function stepExplore(ctx: Ctx, input: RunInput, dt: number): void {
   const before = sightKey(ctx.s);
   const grid = walkGrid(content, ctx.s.map);
   const from = ctx.s.party[0] as RunMember;
+  const goal = input.goTo === undefined ? ctx.s.goal : input.goTo;
   const pace = input.sprint ? sprintingSpeed : walkingSpeed;
   walkLeader(ctx, grid, input, pace(content, from.build) * dt);
   holdBack(ctx, from);
+  leanOnWalls(ctx, input, goal);
   ctx.s.sprinting = input.sprint === true && ctx.s.party[0]?.pos !== from.pos;
   stepOnTraps(ctx, worldToHex(from.pos));
   follow(ctx, grid, dt);
   if (sightKey(ctx.s) !== before) updateSight(ctx);
   if (!ctx.s.sprinting) noticeThings(ctx, dt);
-  finishSearch(ctx, worldToHex(from.pos), input);
   springTraps(ctx);
   detect(ctx);
 }
@@ -122,6 +123,14 @@ const towards = (pos: Vec, to: Hex): Vec => {
 };
 
 /** `length`: how far the leader gets in this step. */
+/** Where to walk to get to a place: up to the foot of a wall, to the place itself otherwise. */
+function footOf(grid: WalkGrid, from: Hex, to: Hex): Hex | null {
+  if (grid.cell(to) >= 0) return to;
+  const steps = (h: Hex) => walkSteps(grid, from, h);
+  const feet = hexNeighbors(to).filter((h) => isOpen(grid, h) && steps(h) >= 0);
+  return feet.sort((a, b) => steps(a) - steps(b))[0] ?? null;
+}
+
 function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, length: number): void {
   const s = ctx.s;
   const leader = s.party[0] as RunMember;
@@ -148,7 +157,8 @@ function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, length: number): 
     }
     return;
   }
-  const next = nextStep(carefulGrid(ctx.content, s.map, here, goal), here, goal);
+  const to = footOf(grid, here, goal);
+  const next = to && nextStep(carefulGrid(ctx.content, s.map, here, to), here, to);
   if (!next || (!isOpen(grid, next) && !hexEquals(next, goal))) {
     s.goal = null;
     return;

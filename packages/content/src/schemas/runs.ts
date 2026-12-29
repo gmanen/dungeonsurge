@@ -540,8 +540,14 @@ export const DifficultySchema = z.strictObject({
   monsters: z.number().positive(),
   /** Their blows against a party, next to `attackers.party` in combat.json: so many `more` at once, and the time `apart` as a share. */
   pressure: z.strictObject({ more: NonNegInt, apart: z.number().positive() }),
+  /** A longer way to the boss: more stretches of the main path, and more rests along it. Places with a fixed path keep theirs. */
+  longer: z.strictObject({ legs: NonNegInt, camps: NonNegInt }).optional(),
+  /** So many ordinary monsters on the way are elites (elites.json). */
+  elites: NonNegInt.optional(),
   /** Things found, times this many. */
   loot: z.number().positive(),
+  /** Draughts and rations, given and found, times this many: with less of them, the rests on the way matter. */
+  healing: z.number().nonnegative(),
   /** Gear better than common is this many times as likely. */
   rarity: z.number().nonnegative(),
   /** The one chosen until the player says otherwise. */

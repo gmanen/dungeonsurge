@@ -64,17 +64,36 @@ export const MonsterSchema = z.strictObject({
   tags: z.array(Id),
 });
 
+/**
+ * What makes a monster an elite (D14): its own name, skills its kind does not have, and the bonuses in `rules.elite`.
+ * It is drawn in the colour of its first extra skill's `look`.
+ */
+const EliteSpecSchema = z.strictObject({
+  name: z.string().min(1),
+  extraSkills: z.array(Id),
+  boss: BossSchema.optional(),
+  /** Its health, times what it would be. */
+  toughness: z.number().positive().optional(),
+});
+
+/** A way for an ordinary monster to be an elite, met on the harder runs (`elites` in difficulties.json). */
+export const EliteKindSchema = z.strictObject({
+  id: Id,
+  /** What the fight against it is about, for whoever edits it. */
+  about: z.string().min(1),
+  /** Ids in monsters.json: whom it can happen to. */
+  monsters: z.array(Id).min(1),
+  /** Each is used once in a run. */
+  names: z.array(z.string().min(1)).min(1),
+  extraSkills: z.array(Id).min(1),
+  toughness: z.number().positive(),
+});
+
 const EncounterMonsterSchema = z.strictObject({
   monster: Id,
   position: HexSchema,
-  /** Makes this monster an elite (D14): its own name, extra skills and the bonuses in `rules.elite`. */
-  elite: z
-    .strictObject({
-      name: z.string().min(1),
-      extraSkills: z.array(Id),
-      boss: BossSchema.optional(),
-    })
-    .optional(),
+  /** Makes this monster an elite. */
+  elite: EliteSpecSchema.optional(),
 });
 
 /** What the place of a single fight is made of. Each piece is a prop. */
@@ -151,4 +170,5 @@ export type Boss = z.infer<typeof BossSchema>;
 export type Arena = z.infer<typeof ArenaSchema>;
 export type Encounter = z.infer<typeof EncounterSchema>;
 export type EncounterMonster = Encounter["monsters"][number];
-export type EliteSpec = NonNullable<EncounterMonster["elite"]>;
+export type EliteSpec = z.infer<typeof EliteSpecSchema>;
+export type EliteKind = z.infer<typeof EliteKindSchema>;

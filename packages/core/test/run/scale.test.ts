@@ -77,12 +77,67 @@ describe("a run fits whoever goes in", () => {
     expect(apart).toBeLessThan(1);
   });
 
-  it("the same seed is the same dungeon at every difficulty", () => {
-    const [a, b] = [run(3, easiest, 7), run(0, hardest, 7)];
+  it("the same seed is the same dungeon wherever the way is as long", () => {
+    const [a, b] = [run(3, easiest, 7), run(0, usual, 7)];
     expect(a.map.floor).toEqual(b.map.floor);
     // Who comes along only changes which doors for a craft there are.
-    expect(a.map.props).toEqual(run(3, hardest, 7).map.props);
+    expect(a.map.props).toEqual(run(3, usual, 7).map.props);
     expect(run(3, hardest, 7)).toEqual(run(3, hardest, 7));
+  });
+
+  it("the hardest run is a longer way, with several rests spread along it and never two in a row", () => {
+    const way = (s: RunState) => Object.values(s.map.rooms).filter((r) => r.path.main);
+    const index = new Map(content.rooms.map((r) => [r.id, r]));
+    const rests = (s: RunState): number[] =>
+      way(s).flatMap((r, i) => (i > 0 && index.get(r.template)?.camp ? [i] : []));
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const [short, long] = [run(3, usual, seed), run(3, hardest, seed)];
+      expect(way(long).length).toBeGreaterThan(way(short).length);
+      expect(rests(short)).toHaveLength(1);
+      const at = rests(long);
+      expect(at.length).toBeGreaterThanOrEqual(3);
+      expect(at.every((n, i) => i === 0 || n - at[i - 1]! >= 2)).toBe(true);
+      // The boss still waits at the end of it.
+      expect(index.get(long.map.rooms[long.map.end]!.template)?.boss).toBe(true);
+    }
+  });
+
+  it("only the hardest run has elites on the way: each in a group of its own, with a name of its own, none in the first", () => {
+    const made = (s: RunState) =>
+      s.groups.flatMap((g, i) => g.monsters.flatMap((m) => (m.elite?.toughness ? [{ m, i }] : [])));
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      expect(made(run(3, usual, seed))).toEqual([]);
+      const elites = made(run(3, hardest, seed));
+      expect(elites.length).toBeGreaterThan(0);
+      expect(elites.every(({ i }) => i > 0)).toBe(true);
+      expect(new Set(elites.map(({ i }) => i)).size).toBe(elites.length);
+      expect(new Set(elites.map(({ m }) => m.elite!.name)).size).toBe(elites.length);
+    }
+  });
+
+  it("an elite can do what its kind can't, and stands longer", () => {
+    for (const kind of content.elites) {
+      const elite = { name: kind.names[0]!, extraSkills: kind.extraSkills };
+      for (const id of kind.monsters) {
+        const plain = monsterUnitSpec(content, id);
+        const spec = monsterUnitSpec(content, id, { ...elite, toughness: kind.toughness });
+        expect(spec.loadout.length).toBeGreaterThan(plain.loadout.length);
+        expect(spec.maxHp).toBeGreaterThan(monsterUnitSpec(content, id, elite).maxHp);
+      }
+    }
+  });
+
+  it("the hardest run gives fewer draughts and rations, and as many of the other supplies", () => {
+    const heals = new Set(
+      content.supplies.filter((s) => ["heal", "rest"].includes(s.use.kind)).map((s) => s.id),
+    );
+    const count = (s: RunState, healing: boolean) =>
+      Object.entries(s.supplies).reduce((n, [id, k]) => n + (heals.has(id) === healing ? k : 0), 0);
+    const [as, less] = [run(3, usual, 1), run(3, hardest, 1)];
+    expect(count(less, true)).toBeLessThan(count(as, true));
+    expect(count(less, false)).toBe(count(as, false));
+    // What was lent for the run is what goes back after it.
+    expect(less.lent).toEqual(less.supplies);
   });
 
   it("the boss always comes, once, however few go in, and nobody stands in anybody's place", () => {

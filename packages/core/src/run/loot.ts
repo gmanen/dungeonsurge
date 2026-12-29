@@ -10,8 +10,8 @@ import type { RunScale } from "./types.ts";
 import { pickWeighted } from "./weighted.ts";
 
 /** How much more there is to find, and how much finer it is. */
-export type Finds = Pick<RunScale, "loot" | "rarity">;
-const AS_MADE: Finds = { loot: 1, rarity: 1 };
+export type Finds = Pick<RunScale, "loot" | "rarity" | "healing">;
+const AS_MADE: Finds = { loot: 1, rarity: 1, healing: 1 };
 
 export interface Loot {
   items: ItemInstance[];
@@ -27,6 +27,25 @@ export const addCounts = (
   for (const [id, n] of Object.entries(from)) out[id] = (out[id] ?? 0) + n;
   return out;
 };
+
+/** Whether a supply gives health back. */
+const isHealing = (content: Content, supply: string): boolean => {
+  const kind = indexContent(content).supplies.get(supply)?.use.kind;
+  return kind === "heal" || kind === "rest";
+};
+
+/** What a territory gives the party to take along, on a run this hard. */
+export const suppliesFor = (
+  content: Content,
+  given: Readonly<Record<string, number>>,
+  scale: Pick<RunScale, "healing"> | null,
+): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(given).map(([id, n]) => [
+      id,
+      isHealing(content, id) ? Math.round(n * (scale?.healing ?? 1)) : n,
+    ]),
+  );
 
 /** How often a rarity comes up; those with affixes `finer` times as often. */
 export const rarityWeight = (rarity: Content["rarities"][number], finer: number): number =>
@@ -53,7 +72,7 @@ export function rollItem(content: Content, itemId: string, rng: Rng, finer = 1):
 
 /**
  * Rolls a loot table from loot.json: what is always in it, then `rolls` entries drawn by weight, each independently.
- * `finds`: a harder run has more of these rolls, and finer gear.
+ * `finds`: a harder run has more of these rolls, finer gear, and fewer draughts and rations among it.
  */
 export function rollLoot(
   content: Content,
@@ -61,7 +80,7 @@ export function rollLoot(
   rng: Rng,
   finds: Finds | null = AS_MADE,
 ): Loot {
-  const { loot: more, rarity: finer } = finds ?? AS_MADE;
+  const { loot: more, rarity: finer, healing } = finds ?? AS_MADE;
   const table = indexContent(content).loot.get(tableId);
   if (!table) throw new Error(`unknown loot table "${tableId}"`);
   const loot: Loot = { items: [], materials: {}, supplies: {} };
@@ -71,7 +90,11 @@ export function rollLoot(
   }
   const rolls = Math.max(1, roundBy(rng, table.rolls * more));
   for (let i = 0; i < rolls; i++) {
-    const entry = pickWeighted(rng, table.entries, (e) => e.weight);
+    const entry = pickWeighted(
+      rng,
+      table.entries,
+      (e) => e.weight * (e.kind === "supply" && isHealing(content, e.supply) ? healing : 1),
+    );
     switch (entry.kind) {
       case "item": {
         const bases = entry.items ?? content.items.flatMap((i) => (i.unique ? [] : [i.id]));

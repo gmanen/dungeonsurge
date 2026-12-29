@@ -126,8 +126,8 @@ export const RunRulesSchema = z.strictObject({
     interactSeconds: z.number().positive(),
     /** Another companion this close (hexes) makes a companion at a prop say something aloud. */
     chatRange: PositiveInt,
-    /** The player searches the spot: standing still so many seconds finds everything hidden this close, in hexes. */
-    search: z.strictObject({ seconds: z.number().positive(), radius: PositiveInt }),
+    /** Walking straight against a wall for so many seconds finds the hidden door in it. */
+    lean: z.strictObject({ seconds: z.number().positive() }),
     /** Dungeon minutes per second of exploring (the run clock, D3). */
     minutesPerSecond: z.number().nonnegative(),
   }),

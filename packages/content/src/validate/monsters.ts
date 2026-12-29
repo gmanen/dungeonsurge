@@ -49,6 +49,26 @@ function checkUses(
   }
 }
 
+/** What an elite can do that its kind can't: at least one thing, and nothing of a job's. */
+function checkExtraSkills(
+  err: (message: string) => void,
+  where: string,
+  extra: readonly string[],
+  monster: string,
+  monsters: ReadonlyMap<string, Content["monsters"][number]>,
+  skills: ReadonlyMap<string, Skill>,
+): void {
+  checkUses(err, where, extra, skills);
+  if (extra.length === 0) err(`${where} needs an extra skill`);
+  for (const id of extra) {
+    const s = skills.get(id);
+    if (!s) err(`${where} has unknown skill "${id}"`);
+    else if (s.job !== undefined) err(`${where} uses job skill "${id}"`);
+    if (monsters.get(monster)?.skills.includes(id))
+      err(`${where} already has "${id}" as a ${monster}`);
+  }
+}
+
 /** How much taller or smaller than its kind a variant may be: all of them are hit alike. */
 const VARIED = 0.1;
 
@@ -152,20 +172,27 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
       const elite = `elite "${m.elite.name}"`;
       if (eliteNames.has(m.elite.name)) err(`${where}: two elites are called "${m.elite.name}"`);
       eliteNames.add(m.elite.name);
-      checkUses(err, `${where}: ${elite}`, m.elite.extraSkills, skills);
       const known = [...(monsters.get(m.monster)?.skills ?? []), ...m.elite.extraSkills];
       if (m.elite.boss && !known.includes(m.elite.boss.entrance))
         err(`${where}: ${elite} comes in with "${m.elite.boss.entrance}", which it can't do`);
-      if (m.elite.extraSkills.length === 0) err(`${where}: ${elite} needs an extra skill`);
-      for (const id of m.elite.extraSkills) {
-        const s = skills.get(id);
-        if (!s) err(`${where}: ${elite} has unknown skill "${id}"`);
-        else if (s.job !== undefined) err(`${where}: ${elite} uses job skill "${id}"`);
-        if (monsters.get(m.monster)?.skills.includes(id)) {
-          err(`${where}: ${elite} already has "${id}" as a ${m.monster}`);
-        }
-      }
+      checkExtraSkills(err, `${where}: ${elite}`, m.elite.extraSkills, m.monster, monsters, skills);
     });
+  }
+
+  // Elites met on the harder runs.
+  const called = new Set<string>();
+  for (const e of c.elites) {
+    const where = `elites.${e.id}`;
+    for (const id of e.monsters) {
+      const monster = monsters.get(id);
+      if (!monster) err(`${where}: unknown monster "${id}"`);
+      if (monster?.boss) err(`${where}: "${id}" is a boss, and those are never elites on the way`);
+      checkExtraSkills(err, `${where}: a ${id}`, e.extraSkills, id, monsters, skills);
+    }
+    for (const name of e.names) {
+      if (called.has(name)) err(`${where}: another elite is called "${name}" too`);
+      called.add(name);
+    }
   }
 
   // Tiers: a recommended level on some encounters and not on others is an oversight.

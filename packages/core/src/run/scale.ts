@@ -11,6 +11,7 @@ import {
   type CharacterBuild,
   type Content,
   type Difficulty,
+  type EliteKind,
 } from "@dungeonsurge/content";
 import type { UnitSpec } from "../combat/types.ts";
 import { nearestOpen } from "../grid.ts";
@@ -23,6 +24,10 @@ import type { DungeonMap, GroupMonster, MonsterGroup, RunScale } from "./types.t
 export interface RunFit {
   scale: RunScale;
   monsters: number;
+  /** How much longer the way is, if it is. */
+  longer?: Difficulty["longer"];
+  /** So many of the monsters on the way are elites. */
+  elites: number;
 }
 
 /** 1 at level 1, and `perLevel` more with each level. */
@@ -62,6 +67,8 @@ export function fitRun(
     grown(perLevel, level) / grown(perLevel, territory.level);
   return {
     monsters: chosen.monsters * party.monsters,
+    longer: chosen.longer,
+    elites: chosen.elites ?? 0,
     scale: {
       difficulty: chosen.id,
       level,
@@ -70,6 +77,7 @@ export function fitRun(
       damage: against(scaling.damagePerLevel) * party.damage,
       loot: grown(scaling.lootPerLevel, level) * chosen.loot,
       rarity: grown(scaling.rarityPerLevel, level) * chosen.rarity,
+      healing: chosen.healing,
       xp: party.xp,
       pressure: chosen.pressure,
     },
@@ -145,4 +153,55 @@ export function crowd(
     }
     return { ...group, monsters: [...group.monsters.filter((m) => !gone.has(m)), ...more] };
   });
+}
+
+/**
+ * Some of the ordinary monsters are elites, on the main path as far as it has enough groups, and spread over the way:
+ * never in the first group one meets, never two in a group, none beside a boss, and as many different kinds of elite as
+ * there are.
+ */
+export function withElites(
+  content: Content,
+  map: DungeonMap,
+  groups: readonly MonsterGroup[],
+  count: number,
+  rng: Rng,
+): MonsterGroup[] {
+  if (count <= 0) return [...groups];
+  const { monsters } = indexContent(content);
+  const kindsFor = (m: GroupMonster): EliteKind[] =>
+    content.elites.filter((e) => m.wave === undefined && e.monsters.includes(m.monster));
+  // The rooms of the main path come in the order one walks them.
+  const fit = groups.filter(
+    (g, i) =>
+      i > 0 &&
+      g.state === "asleep" &&
+      g.monsters.every((m) => !m.elite && !monsters.get(m.monster)?.boss) &&
+      g.monsters.some((m) => kindsFor(m).length > 0),
+  );
+  const onTheWay = fit.filter((g) => map.rooms[g.room]?.path.main);
+  // Only where the way itself has too few of them, the side paths have some too.
+  const open = onTheWay.length >= count ? onTheWay : fit;
+  const many = Math.min(count, open.length);
+  const met = new Map<string, number>();
+  const called = new Set<string>();
+  const made = new Map<string, MonsterGroup>();
+  for (let n = 0; n < many; n++) {
+    const from = Math.floor((n * open.length) / many);
+    const group = rng.pick(open.slice(from, Math.floor(((n + 1) * open.length) / many)));
+    const fits = group.monsters.flatMap((m) => kindsFor(m).map((kind) => ({ m, kind })));
+    const fewest = Math.min(...fits.map(({ kind }) => met.get(kind.id) ?? 0));
+    const { m, kind } = rng.pick(fits.filter((f) => (met.get(f.kind.id) ?? 0) === fewest));
+    const names = kind.names.filter((name) => !called.has(name));
+    if (names.length === 0) continue;
+    const name = rng.pick(names);
+    met.set(kind.id, (met.get(kind.id) ?? 0) + 1);
+    called.add(name);
+    const elite = { name, extraSkills: [...kind.extraSkills], toughness: kind.toughness };
+    made.set(group.id, {
+      ...group,
+      monsters: group.monsters.map((one) => (one === m ? { ...one, elite } : one)),
+    });
+  }
+  return groups.map((g) => made.get(g.id) ?? g);
 }

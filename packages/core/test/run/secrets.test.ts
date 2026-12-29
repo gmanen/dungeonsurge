@@ -1,6 +1,7 @@
 import { indexContent } from "@dungeonsurge/content";
 import { describe, expect, it, vi } from "vitest";
 import { hex, hexDistance, hexKey, type Hex } from "../../src/hex.ts";
+import { hexToWorld } from "../../src/space.ts";
 import { applyRunCommand } from "../../src/run/commands.ts";
 import { memberMaxHp, shareOf } from "../../src/run/party.ts";
 import { dialsOf, riddle } from "../../src/run/puzzles.ts";
@@ -22,13 +23,13 @@ vi.mock("../../src/run/geometry.ts", () => import("./fake-map.ts"));
 const index = indexContent(content);
 const wall = content.territories.find((t) => t.secrets)!.secrets!.hidden.doors[0]!.door;
 const crafts = new Set(starterParty().flatMap((b) => b.craft ?? []));
-/** Hidden things of a level that nobody notices by themselves, and that no companion of the party has an eye for. */
+/** The door that nobody notices, whatever their craft. */
 const wellHidden = content.props.find(
-  (p) =>
-    p.hidden &&
-    p.blocksSight &&
-    !index.hiding.get(p.hidden.level)!.notice &&
-    !crafts.has(p.hidden.eye ?? ""),
+  (p) => p.hidden && p.blocksSight && !index.hiding.get(p.hidden.level)!.eye,
+)!.id;
+/** A door that a companion of the party may notice. */
+const wallFor = content.props.find(
+  (p) => p.hidden && p.blocksSight && crafts.has(p.hidden.eye ?? ""),
 )!.id;
 const crack = index.props.get(wall)!.hidden!.becomes;
 const doorFor = (theirs: boolean) =>
@@ -99,23 +100,26 @@ const puzzleOfKind = <K extends "order" | "lights" | "dials">(kind: K) => {
 const alone = (m: ReturnType<typeof made>) => runOn(m, { party: starterParty().slice(0, 1) });
 
 describe("a hidden way", () => {
-  it("is noticed by whoever stays near it for a while, and that is a find", () => {
-    const m = made({ D: wall });
+  it("may be noticed by a companion of the right craft who stays near it, and that is a find", () => {
+    const m = made({ D: wallFor });
     const door = m.at("D");
     const start = all(runOn(m), hex(door.q - 1, door.r + 1));
-    const { state, events } = play(start, 20);
-    const id = start.map.props.find((p) => p.prop === wall)!.id;
-    expect(nowAt(state, id)).toBe(crack);
-    expect(of(events, "noticed")).toHaveLength(1);
-    expect(of(events, "found").map((e) => e.kind)).toContain(index.props.get(crack)!.find);
+    const { state, events } = play(start, 60);
+    const becomes = index.props.get(wallFor)!.hidden!.becomes;
+    expect(nowAt(state, propOf(m.map, wallFor))).toBe(becomes);
+    const [noticed, ...more] = of(events, "noticed");
+    expect(more).toEqual([]);
+    expect(state.party[noticed!.member]!.build.craft).toBe(index.props.get(wallFor)!.hidden!.eye);
+    expect(of(events, "found").map((e) => e.kind)).toContain(index.props.get(becomes)!.find);
   });
 
   it("is not noticed, nor felt, by whoever sprints past it, however often", () => {
-    const m = made({ D: wall });
+    // A trap, which anybody may see.
+    const m = made({ D: content.traps[0]!.prop });
     const door = m.at("D");
     const start = all(runOn(m), hex(door.q - 1, door.r + 1));
     const toAndFro = (sprint: boolean) =>
-      play(start, 20, (s) => ({ move: { x: Math.floor(s.time) % 2 ? -1 : 1, y: 0 }, sprint }));
+      play(start, 60, (s) => ({ move: { x: Math.floor(s.time) % 2 ? -1 : 1, y: 0 }, sprint }));
     expect(of(toAndFro(false).events, "noticed")).toHaveLength(1);
     const { events } = toAndFro(true);
     expect(of(events, "noticed")).toEqual([]);
@@ -138,55 +142,106 @@ describe("a hidden way", () => {
     expect(runSummary(content, state).roomsTotal).toBe(1);
   });
 
-  it("is felt, once, before anybody sees it, and nothing says where", () => {
-    const m = made({ D: wellHidden });
+  const sign = index.props.get(wellHidden)!.hidden!.signs.props[0]!.prop;
+
+  it("makes a companion stop, once, at what gives it away, and wonder, without a word of what or where", () => {
+    const m = made({ D: wellHidden, T: sign });
     const door = m.at("D");
-    const { state, events } = play(all(alone(m), hex(door.q - 1, door.r + 1)), 60);
+    // One of the signs lies right in front of it.
+    const lies = hex(door.q, door.r + 1);
+    m.map.props = m.map.props.map((p) => (p.prop === sign ? { ...p, hex: lies } : p));
+    const { state, events } = play(all(runOn(m), hex(door.q - 1, door.r + 1)), 120);
     expect(of(events, "noticed")).toEqual([]);
     const [hunch, ...more] = of(events, "hunch");
     expect(more).toEqual([]);
-    expect(hunch!.line).toContain(state.party[0]!.build.name);
+    expect(hunch!.member).toBeGreaterThan(0);
+    expect(hunch!.line).toContain(state.party[hunch!.member]!.build.name);
     expect(Object.keys(hunch!).sort()).toEqual(["line", "member", "type"]);
     expect(state.map.props.some((p) => p.prop === wellHidden)).toBe(true);
   });
 
-  it("is always found by searching beside it, however well it is hidden", () => {
-    const { seconds } = content.rules.run.explore.search;
-    for (const wall of content.props.filter((p) => p.hidden && p.blocksSight)) {
-      const m = made({ D: wall.id });
-      const door = m.at("D");
-      const start = apply(all(alone(m), hex(door.q - 1, door.r + 1)), { type: "search" });
-      expect(of(play(start.state, seconds / 2).events, "searched")).toEqual([]);
-      const { state, events } = play(start.state, seconds + 0.2);
-      expect(nowAt(state, propOf(m.map, wall.id)), wall.id).toBe(wall.hidden!.becomes);
-      expect(of(events, "searched").length + of(events, "noticed").length).toBeGreaterThan(0);
-      expect(state.searchUntil).toBe(null);
+  it("leaves the player's own character without a word: that is for the player to think", () => {
+    const m = made({ D: wellHidden });
+    const door = m.at("D");
+    const { events } = play(all(alone(m), hex(door.q - 1, door.r + 1)), 60);
+    expect(of(events, "hunch")).toEqual([]);
+  });
+
+  /** The leader in front of the door, and the way from there to it. */
+  const before = (door: string) => {
+    const m = made({ D: door });
+    const at = m.at("D");
+    const from = hex(at.q, at.r + 1);
+    const [a, b] = [hexToWorld(from), hexToWorld(at)];
+    const long = Math.hypot(b.x - a.x, b.y - a.y);
+    return {
+      m,
+      at,
+      id: propOf(m.map, door),
+      start: placed(alone(m), 0, from),
+      to: { x: (b.x - a.x) / long, y: (b.y - a.y) / long },
+    };
+  };
+
+  it("is found by walking straight against it for a moment, however well it is hidden", () => {
+    const { seconds } = content.rules.run.explore.lean;
+    for (const door of content.props.filter((p) => p.hidden && p.blocksSight)) {
+      const { start, to, id } = before(door.id);
+      const bumped = play(start, seconds / 2, { move: to });
+      expect(nowAt(bumped.state, id), door.id).toBe(door.id);
+      const { state, events } = play(start, seconds + 0.3, { move: to });
+      expect(nowAt(state, id), door.id).toBe(door.hidden!.becomes);
+      expect(of(events, "noticed"), door.id).toEqual([{ type: "noticed", member: 0, prop: id }]);
+      expect(state.leaning).toBe(null);
     }
   });
 
-  it("is not found by searching somewhere else, and a search says so when it finds nothing", () => {
-    const start = apply(alone(made({ D: wellHidden })), { type: "search" });
-    const { events } = play(start.state, 3);
-    expect(of(events, "searched")).toEqual([{ type: "searched", props: [] }]);
+  it("is not found by walking past it along the wall", () => {
+    const { m, at, id } = before(wellHidden);
+    const start = placed(alone(m), 0, hex(at.q - 3, at.r + 1));
+    const { state } = play(start, 4, { move: { x: 1, y: 0 } });
+    expect(hexOf(state, 0).q).toBeGreaterThan(at.q);
+    expect(nowAt(state, id)).toBe(wellHidden);
   });
 
-  it("is not found by whoever walks off while searching", () => {
-    const m = made({ D: wellHidden });
-    const door = m.at("D");
-    const start = apply(all(alone(m), hex(door.q - 1, door.r + 1)), { type: "search" });
-    expect(refusal(start.state, { type: "search" })).toBe("The party is searching already.");
-    const { state, events } = play(start.state, 3, { move: { x: 1, y: 0 } });
-    expect(of(events, "searched")).toEqual([]);
-    expect(state.searchUntil).toBe(null);
+  it("is found by whoever is sent up to that very wall, and by nobody sent somewhere near it", () => {
+    const { m, at, id } = before(wellHidden);
+    const start = alone(m);
+    expect(nowAt(play(start, 8, { goTo: hex(at.q, at.r + 1) }).state, id)).toBe(wellHidden);
+    const sent = play(start, 8, (s) => (s.time === start.time ? { goTo: at } : {}));
+    expect(nowAt(sent.state, id)).toBe(index.props.get(wellHidden)!.hidden!.becomes);
+  });
+
+  it("is found by a tap on the wall right beside it too: fingers are wide", () => {
+    const { m, at, id } = before(wellHidden);
+    for (const [beside, found] of [
+      [hex(at.q - 1, at.r), true],
+      [hex(at.q + 1, at.r), true],
+      [hex(at.q + 4, at.r), false],
+    ] as const) {
+      const sent = play(alone(m), 8, (s) => (s.time === 0 ? { goTo: beside } : {}));
+      expect(nowAt(sent.state, id) !== wellHidden, hexKey(beside)).toBe(found);
+    }
+  });
+
+  it("can't be walked through before it is opened", () => {
+    const { m, start, to } = before(wellHidden);
+    const { state } = play(start, 6, { move: to });
+    expect(hexOf(state, 0).r).toBeGreaterThan(m.at("D").r);
   });
 
   it("counts among what the party found of what there was", () => {
     const m = made({ D: wellHidden, T: content.traps[0]!.prop });
-    const door = m.at("D");
-    const start = apply(all(alone(m), hex(door.q - 1, door.r + 1)), { type: "search" });
-    expect(runSummary(content, start.state).secrets).toEqual({ found: 0, of: 2 });
-    const { state } = play(start.state, 3);
-    expect(runSummary(content, state).secrets).toEqual({ found: 1, of: 2 });
+    const start = all(alone(m), hex(m.at("D").q, m.at("D").r + 1));
+    expect(runSummary(content, start).secrets).toEqual({ found: 0, of: 2 });
+    const kit = content.supplies.find((s) => s.use.kind === "survey")!.id;
+    const leant = play(start, 2, { move: before(wellHidden).to });
+    expect(runSummary(content, leant.state).secrets).toEqual({ found: 1, of: 2 });
+    const surveyed = apply(
+      { ...leant.state, supplies: { [kit]: 1 } },
+      { type: "useSupply", supply: kit },
+    );
+    expect(runSummary(content, surveyed.state).secrets).toEqual({ found: 2, of: 2 });
   });
 
   it("shows on a survey of the room it starts from", () => {

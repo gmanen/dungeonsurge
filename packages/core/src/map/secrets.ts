@@ -5,11 +5,12 @@
  * and nothing that was there before depends on them: every such room is a dead
  * end behind its door, and there is a way round every trap.
  */
-import type { ContentIndex, PuzzleRule, Secrets } from "@dungeonsurge/content";
+import type { ContentIndex, PuzzleRule, Secrets, Signs, TrapPlace } from "@dungeonsurge/content";
 import type { Rng } from "../rng.ts";
+import { hexToWorld } from "../space.ts";
 import { pickWeighted } from "../run/weighted.ts";
 import { turned } from "../run/puzzles.ts";
-import { cellNeighbors, cellOf, cellDistance, hexOfCell, type Cell } from "./cells.ts";
+import { cellNeighbors, cellOf, cellDistance, hexOfCell, lineIsClear, type Cell } from "./cells.ts";
 import { roomAt, crowded, type Layout, type Passage, type Slot } from "./layout.ts";
 
 /**
@@ -28,8 +29,14 @@ const WIDEST_END = 3;
 const ROOM_TRIES = 6;
 /** Between two traps, and between a trap and where the party arrives or monsters wait, in hexes. */
 const APART = { traps: 6, start: 5, monsters: 4 };
-/** How often a trap lies in a corridor, where everybody passes, rather than in a room. */
-const IN_CORRIDORS = 0.65;
+/** Hexes of floor in a row that ask for a blade to run along them. */
+const LONG_ROW = 6;
+/** Hexes from a chest, or from where a way ends, that still belong to it. */
+const NEAR = 2;
+/** How far a hidden door keeps from the ways in and out of its room, where it can. */
+const FROM_WAYS = 4;
+/** Places looked at for one kind of trap before the next is tried. */
+const SPOTS = 40;
 
 /** Hexes a room needs to hold the pieces of a puzzle, how far apart these stand, and how far from the door. */
 const PUZZLE_ROOM = 30;
@@ -94,6 +101,8 @@ export function addSecretRooms(
 
   const hosts = rng.shuffle(slots.flatMap((_, i) => (i === end ? [] : [i])));
   const used = new Set<number>();
+  const ways = (room: number) =>
+    layout.corridors.filter((c) => c.a === room || c.b === room).length;
   const branches = slots.map(({ path }) => (path.main ? -1 : path.branch));
   let branch = Math.max(-1, ...branches);
   for (const { room, door, puzzle } of wanted) {
@@ -118,7 +127,19 @@ export function addSecretRooms(
         Number(!!slots[h]!.template.encounters);
       order = order.filter((h) => h > 0).sort((a, b) => worse(a) - worse(b));
     }
-    const ways: Array<Omit<Way, "from">> = [
+    const secret = index.props.get(door)?.hidden !== undefined;
+    if (secret) {
+      // Where one would look for it: a quiet room that leads nowhere else, more often than not.
+      const plain = new Map(
+        order.map((h) => [
+          h,
+          Number(!!slots[h]!.template.encounters) + Number(ways(h) > 1) + rng.next() * 1.5,
+        ]),
+      );
+      const unused = (h: number) => Number(used.has(h)) * 9;
+      order.sort((a, b) => unused(a) + plain.get(a)! - unused(b) - plain.get(b)!);
+    }
+    const digs: Array<Omit<Way, "from">> = [
       { step: AWAY, lengths: LENGTHS },
       { step: AWAY, lengths: LONGER },
       ...rng.shuffle(ASLANT).map((step) => ({ step, lengths: [...LENGTHS, ...LONGER] })),
@@ -126,8 +147,10 @@ export function addSecretRooms(
     // Rooms with a landmark last: a way through the back wall may take its place.
     const marked = (h: number) => !!slots[h]!.template.landmark;
     const host = [order.filter((h) => !marked(h)), order.filter(marked)]
-      .flatMap((some) => ways.flatMap((way) => some.map((from) => ({ ...way, from }))))
-      .find((way) => attach(rng, layout, slots.length, shape, full, way, door, puzzle))?.from;
+      .flatMap((some) => digs.flatMap((way) => some.map((from) => ({ ...way, from }))))
+      .find((way) =>
+        attach(rng, layout, slots.length, shape, full, way, door, puzzle, secret),
+      )?.from;
     if (host === undefined) continue;
     used.add(host);
     slots.push(slot);
@@ -165,6 +188,7 @@ function attach(
   { from, step: ahead, lengths }: Way,
   door: string,
   puzzle?: string,
+  secret = false,
 ): boolean {
   const host = layout.rooms[from]!;
   const taken = (c: Cell) => layout.owner.has(c);
@@ -176,7 +200,15 @@ function attach(
       !host.kept.has(c + ahead) &&
       cellNeighbors(c + ahead).every((n) => !taken(n) || layout.owner.get(n) === from),
   );
-  for (const start of rng.shuffle(starts)) {
+  const order = rng.shuffle(starts);
+  if (secret) {
+    // A bare stretch of wall, away from the ways in: why would anybody walk there?
+    const open = layout.corridors.flatMap((c) => c.cells);
+    const bare = (c: Cell) => open.every((o) => cellDistance(o, c) >= FROM_WAYS);
+    const far = new Map(order.map((c) => [c, Number(bare(c))]));
+    order.sort((a, b) => far.get(b)! - far.get(a)!);
+  }
+  for (const start of order) {
     for (const length of rng.shuffle(lengths)) {
       const cells = range(1, length).map((k) => start + ahead * k);
       // Only the door touches the room it starts from.
@@ -224,6 +256,10 @@ export interface Ground {
   isFloor(c: Cell): boolean;
   /** Free to stand on, with nothing there at all. */
   isBare(c: Cell): boolean;
+  /** Floor that nothing stands on that is in the way. */
+  isOpen(c: Cell): boolean;
+  /** Where the chests stand. */
+  chests: readonly Cell[];
   /** Whether everybody still gets everywhere with this hex closed. */
   canBlock(c: Cell): boolean;
   put(prop: string, c: Cell, faces?: number): boolean;
@@ -231,42 +267,146 @@ export interface Ground {
   undo(c: Cell): void;
 }
 
-/** Traps in corridors and in rooms without monsters, each with a way round it. */
-export function addTraps(rng: Rng, index: ContentIndex, ground: Ground, secrets: Secrets): void {
-  const { layout, slots, start, homes, mouth } = ground;
-  const placed: Cell[] = [];
-  const ok = (c: Cell) =>
-    ground.isBare(c) &&
-    cellDistance(c, start) >= APART.start &&
-    [...homes].every((h) => cellDistance(c, h) >= APART.monsters) &&
-    placed.every((t) => cellDistance(c, t) >= APART.traps) &&
-    ground.canBlock(c);
-  const ways = layout.corridors.flatMap((c) => c.cells);
-  const rooms = slots.flatMap(({ template }, i) =>
-    template.encounters || template.camp || i === 0
-      ? []
-      : layout.rooms[i]!.cells.filter((c) => !mouth.has(c)),
-  );
-  for (let n = pickCount(rng, secrets.traps.count); n > 0; n--) {
-    const { trap: id } = pickWeighted(rng, secrets.traps.kinds, (k) => k.weight);
-    const trap = index.traps.get(id);
-    if (!trap) throw new Error(`There is no trap called "${id}".`);
-    const [first, second] = rng.chance(IN_CORRIDORS) ? [ways, rooms] : [rooms, ways];
-    const at = rng.shuffle(first).find(ok) ?? rng.shuffle(second).find(ok);
-    if (at === undefined) continue;
-    if (!ground.put(trap.prop, at, trap.line === undefined ? undefined : longest(ground, at)))
-      continue;
-    placed.push(at);
+/** Which of the six ways `faces` counts points most nearly from one hex to another. */
+function facing(from: Cell, to: Cell): number {
+  const a = hexToWorld(hexOfCell(from));
+  const b = hexToWorld(hexOfCell(to));
+  // Down the map is +y, so that angles count clockwise too.
+  const turns = Math.round(Math.atan2(b.y - a.y, b.x - a.x) / (Math.PI / 3));
+  return (turns + 6) % 6;
+}
+
+/**
+ * What gives a hidden thing away: tracks, soot, a flame that leans, laid near it and turned towards it. Along its row,
+ * for a trap that strikes in a line. Returns how many found a place.
+ */
+function addSigns(rng: Rng, ground: Ground, at: Cell, signs: Signs, row?: number): number {
+  let placed = 0;
+  const wanted = pickCount(rng, signs.count);
+  const left = pickSome(rng, signs.props, signs.props.length);
+  for (const { prop, within } of left) {
+    if (placed === wanted) break;
+    const around = range(-within, within)
+      .flatMap((dq) =>
+        range(-within, within).map(
+          (dr) => at + dq * (cellOf(1, 0) - cellOf(0, 0)) + dr * (cellOf(0, 1) - cellOf(0, 0)),
+        ),
+      )
+      .filter(
+        (c) =>
+          c !== at &&
+          cellDistance(c, at) <= within &&
+          ground.isBare(c) &&
+          nothingBetween(ground, c, at),
+      );
+    const along = row === undefined ? [] : around.filter((c) => inRow(c, at, row));
+    const spots = along.length > 0 ? along : around;
+    if (spots.length === 0) continue;
+    const spot = rng.pick(spots);
+    if (ground.put(prop, spot, row ?? facing(spot, at))) placed++;
+  }
+  return placed;
+}
+
+/** Whether whoever stands on one sees the other: no wall and nothing big in between. */
+function nothingBetween(ground: Ground, from: Cell, to: Cell): boolean {
+  const [a, b] = [hexOfCell(from), hexOfCell(to)];
+  return lineIsClear((c) => !ground.isOpen(c) && c !== to, a.q, a.r, b.q, b.r);
+}
+
+const inRow = (c: Cell, at: Cell, row: number): boolean =>
+  range(1, 3).some((k) => c === at + WAYS[row]! * k || c === at - WAYS[row]! * k);
+
+/** The signs of the hidden doors, before anything else takes their place. */
+export function addDoorSigns(rng: Rng, index: ContentIndex, ground: Ground): void {
+  for (const { door, cells } of ground.layout.passages) {
+    const hidden = index.props.get(door)?.hidden;
+    if (hidden) addSigns(rng, ground, cells[0]!, hidden.signs);
   }
 }
 
-/** The way (0 to 2: east, and clockwise) in which the floor goes on for longest from here: where a blade runs. */
-function longest(ground: Ground, at: Cell): number {
-  const long = WAYS.map((step) => {
+/** The hexes of each kind of place where somebody would think of a trap (traps.json `places`). */
+function placesOf(ground: Ground): Record<TrapPlace, () => Cell[]> {
+  const { layout, slots, mouth } = ground;
+  const ways = layout.corridors.flatMap((c) => c.cells);
+  const rooms = slots.flatMap(({ template }, i) =>
+    template.encounters || template.camp || i === 0 ? [] : layout.rooms[i]!.cells,
+  );
+  const all = [...ways, ...rooms];
+  const isNear = (some: readonly Cell[]) => (c: Cell) =>
+    some.some((s) => s !== c && cellDistance(s, c) <= NEAR);
+  return {
+    doorway: () =>
+      all.filter(
+        (c) =>
+          mouth.has(c) ||
+          (layout.owner.get(c) === -1 && cellNeighbors(c).some((n) => mouth.has(n))),
+      ),
+    corridor: () => ways,
+    treasure: () => rooms.filter(isNear(ground.chests)),
+    "long-row": () =>
+      all.filter((c) => !mouth.has(c) && rowsAt(ground, c).some((n) => n + 1 >= LONG_ROW)),
+    gap: () => all.filter((c) => WAYS.some((w) => !ground.isOpen(c + w) && !ground.isOpen(c - w))),
+    "dead-end": () => all.filter(isNear(layout.ends.flat())),
+  };
+}
+
+/**
+ * Traps where the place gives a reason for them, each with a way round it and with signs of it near by; and signs with
+ * no trap to them. None among monsters, at a camp or where the party arrives.
+ */
+export function addTraps(rng: Rng, index: ContentIndex, ground: Ground, secrets: Secrets): void {
+  const { start, homes } = ground;
+  const places = placesOf(ground);
+  const placed: Cell[] = [];
+  // A doorway nobody knows of is no reason for a trap.
+  const secret = ground.layout.passages.flatMap(({ door, cells }) =>
+    index.props.get(door)?.hidden ? [cells[0]!] : [],
+  );
+  const ok = (c: Cell) =>
+    ground.isBare(c) &&
+    cellDistance(c, start) >= APART.start &&
+    placed.every((t) => cellDistance(c, t) >= APART.traps) &&
+    [...homes].every((h) => cellDistance(c, h) >= APART.monsters) &&
+    secret.every((d) => cellDistance(c, d) > 1) &&
+    ground.canBlock(c);
+  const { count, harmless, kinds } = secrets.traps;
+  const lay = (real: boolean): void => {
+    // Each kind in turn, until one has a place made for it.
+    for (const { trap: id } of pickSome(rng, kinds, kinds.length)) {
+      const trap = index.traps.get(id);
+      if (!trap) throw new Error(`There is no trap called "${id}".`);
+      const signs = index.props.get(trap.prop)?.hidden?.signs;
+      for (const { place } of pickSome(rng, trap.places, trap.places.length)) {
+        for (const at of rng.shuffle(places[place]()).filter(ground.isBare).slice(0, SPOTS)) {
+          if (!ok(at)) continue;
+          const row = trap.line === undefined ? undefined : longest(ground, at);
+          if (real && !ground.put(trap.prop, at, row)) continue;
+          if (signs && addSigns(rng, ground, at, signs, row) === 0) {
+            if (real) ground.undo(at);
+            continue;
+          }
+          placed.push(at);
+          return;
+        }
+      }
+    }
+  };
+  for (let n = pickCount(rng, count); n > 0; n--) lay(true);
+  for (let n = pickCount(rng, harmless); n > 0; n--) lay(false);
+}
+
+/** Hexes of floor in a row with this one, for each of the three rows through it. */
+const rowsAt = (ground: Ground, at: Cell): number[] =>
+  WAYS.map((step) => {
     let n = 0;
-    for (const way of [step, -step]) for (let c = at + way; ground.isFloor(c); c += way) n++;
+    for (const way of [step, -step]) for (let c = at + way; ground.isOpen(c); c += way) n++;
     return n;
   });
+
+/** The way (0 to 2: east, and clockwise) in which the floor goes on for longest from here: where a blade runs. */
+function longest(ground: Ground, at: Cell): number {
+  const long = rowsAt(ground, at);
   return long.indexOf(Math.max(...long));
 }
 
@@ -451,6 +591,8 @@ export function addEvents(
         return (
           ground.isBare(c) &&
           !mouth.has(c) &&
+          // Nor beside a way in: whoever stands there would shut it.
+          !around.some((n) => mouth.has(n)) &&
           c !== middle &&
           around.some((n) => !ground.isFloor(n)) &&
           around.filter((n) => ground.isBare(n)).length >= 2

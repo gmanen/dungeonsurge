@@ -28,8 +28,6 @@ export const DODGE_CODE = "Space";
 export const SPRINT_CODE = DODGE_CODE;
 /** Uses what one stands beside, in the town and while exploring. */
 export const USE_CODE = "KeyE";
-/** Searches the spot one stands on for what is hidden, while exploring. */
-export const SEARCH_CODE = "KeyF";
 
 /**
  * The walking direction for the keys held, of length 1 (diagonals combine),
