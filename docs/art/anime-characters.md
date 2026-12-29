@@ -957,6 +957,10 @@ than a palm, two materials with a join that would really hold, and one trace of 
   from a head that is too narrow between chin and mouth (`out` at heights 2 to 6 in `planes.py`), too flat ahead there
   (`front`), or too pointed in section (`round` below 1.9). The edge should run from ear to chin in one slightly
   rounded line.
+- **The shadow under the jaw is an edge too, and it can sag on its own.** Painted level and then dropping to the chin in a
+  step, it reads as a bag of skin. `under_chin(climb=0.4)` lets it rise in one line from the chin to the ear. Let the
+  jaw itself climb as well (`rise` 3): then the chin can be small and the cheek still tapers into it. Closing a dip only
+  by filling out the lower face makes it heavy.
 - The jaw climbs from the chin to the ear. A jaw that runs level makes the lower face a box, most of all in three-quarter
   view. It starts to climb a little behind the tip of the chin, or the chin becomes a beak. `heads.py` does it for all heads.
 - From the front the tip of the chin is round, about as wide as the middle of the mouth, and the edge bends evenly from there

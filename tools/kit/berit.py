@@ -33,7 +33,7 @@ LEATHERS.update((HIDE, HIDE_DARK, STRAP, BOOT, BOOT_DARK))
 
 ROWS = heroes.ROWS
 EAR = np.array([0.0785, CHIN + 0.0870, -0.0090])
-JAW = planes.under_chin(planes.steady, 0.0008, ends=(70, 20), high=0.0210, dark=0.38)
+JAW = planes.under_chin(planes.steady, 0.0009, ends=(70, 20), dark=0.38, climb=0.40)
 build = heroes.fitted(planes.steady, 0.0)
 bare = heroes.bare
 BELT, HEM = 1.040, 0.470

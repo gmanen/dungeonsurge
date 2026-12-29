@@ -27,7 +27,7 @@ SHOE, SOLE = "#2a262d", "#17141a"
 
 ROWS = heroes.ROWS
 EAR = np.array([0.0785, CHIN + 0.0870, -0.0090])
-JAW = planes.under_chin(planes.poised, 0.0010, ends=(46, 14), lean=0.10, high=0.0190)
+JAW = planes.under_chin(planes.poised, 0.0011, ends=(70, 20), climb=0.40)
 build = heroes.fitted(planes.poised, 0.0)
 bare = heroes.bare
 WAIST, HEM, LOW = 1.045, 0.390, 0.315  # where the skirt begins, the end of the coat, and of the skirt under it

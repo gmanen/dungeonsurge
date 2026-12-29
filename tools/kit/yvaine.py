@@ -32,7 +32,7 @@ PLUM, SHOE, SHOE_DARK, SOLE = "#8f4a86", "#4a3029", "#35221d", "#1f1512"
 
 ROWS = heroes.ROWS
 EAR = np.array([0.0785, CHIN + 0.0875, -0.0095])
-JAW = planes.under_chin(planes.serene, 0.0008, ends=(70, 20), high=0.0210, dark=0.38)
+JAW = planes.under_chin(planes.serene, 0.0008, ends=(70, 20), dark=0.38, climb=0.40)
 build = heroes.fitted(planes.serene, 0.0)
 bare = heroes.bare
 WAIST, HEM = 1.045, 0.105
