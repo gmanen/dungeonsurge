@@ -24,7 +24,9 @@ test("a companion given a body and settings in the editor is valid data, and is 
   expect(bodyIn(next)).toEqual({ base: "male", height: 190, weight: 0.6 });
   const list = (rawContent.companions as Value[]).map((c) => (c.id === id ? next : c));
   expect(validateContent({ ...rawContent, companions: list }).ok).toBe(true);
-  expect(figureOf(rawContent, "companions", next)!.scale).toBeCloseTo(190 / 175);
+  // Somebody of 190 cm stands that much taller than the usual 178 cm.
+  const usual = figureOf(rawContent, "companions", withBody(rawContent, was, "male"))!.scale;
+  expect(figureOf(rawContent, "companions", next)!.scale / usual).toBeCloseTo(190 / 178);
   // As usual again: nothing of it stays in the file.
   expect(bodyIn(withSetting(next, "weight", 0, 0))).toEqual({ base: "male", height: 190 });
 });
