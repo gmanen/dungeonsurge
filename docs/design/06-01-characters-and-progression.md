@@ -44,6 +44,23 @@ Requirements for the tree:
 
 [DECIDED D7] Everything carries over on a job change. Some skills **evolve**: a later job can offer an improved version that replaces the earlier skill, so the character ends up with one skill, not two. Example: Swipe learned as a Warrior evolves into Cleave as a Knight. In data, a skill can name the skill it replaces.
 
+### The first job change
+
+Asked for by Guillaume on 29 December 2026: a simple quest once a character has reached level 10 to 15, up to 15 points in the Adventurer, a choice among the first jobs, and if possible a suggestion from how the player has played. Only the first job change for now.
+
+1. From **level 10** the adventurers' guild pins up "A trade of your own", beside its usual notices. A sign in the city leads there.
+2. The quest: beat what waits at the end of the dungeon, and come back.
+3. Handing it in opens the choice among the jobs that follow the character's own: Warrior, Acolyte, Mage, Thief. Each shows what it is about, the weapons it adds and its skills. The guild suggests one and says why.
+4. The character keeps every skill and point. New points go into either job, up to 15 in each. The choice is for good.
+
+**The suggestion** counts how the player's own character fights in runs: blows at arm's length, shots, spells, wounds mended, blows from the side or the back, blows dodged. Points in some skills count too. What speaks for which job, how much, and in which words is in `jobs.json` (`suits`). Before any fight has been counted, the weapon in hand decides.
+
+With more than five active skills known, the skills page of the adventurer card lets the player choose which five go into a fight (D20).
+
+Guillaume confirmed level 10 and that the choice is permanent (29 December 2026). As built, to confirm: the quest and its words.
+
+[GAP] Second jobs open at level 15 in the workshop, which is early now that a character may put 15 points into the Adventurer and 15 into the first job. Their quests aren't written, so the story doesn't offer them yet.
+
 ## Levels and job points
 
 - XP comes from defeating monsters, disarming traps and opening chests.
@@ -111,7 +128,7 @@ Each first job has a heavy skill of its own (Crushing Blow, Judgment, Spark Line
 
 ## Equipment
 
-[DECIDED D46] The adventurer card has a page for equipment: what is worn, what is on hand, and changing it. Worn gear can only be changed outside the dungeon, except in special cases such as the sword given in the first run.
+[DECIDED D48] The adventurer card has a page for equipment: what is worn, what is on hand, and changing it. Worn gear can only be changed outside the dungeon, except in special cases such as the sword given in the first run.
 
 Gear is looted or crafted by companions, and can be upgraded with dungeon materials. Gear should change how you play, not only raise numbers (pillar 3). [GAP] Equipment slots and item rarity aren't defined.
 

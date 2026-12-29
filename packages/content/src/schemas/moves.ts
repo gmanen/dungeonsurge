@@ -26,11 +26,21 @@ export const MoveShapeSchema = z.discriminatedUnion("type", [
     length: Distance,
     width: Distance,
     through: z.boolean().optional(),
+    /** Several at once, side by side: so many, `degrees` between the outermost two. */
+    fan: z
+      .strictObject({ shots: PositiveInt.min(2), degrees: z.number().positive().max(180) })
+      .optional(),
   }),
   /** One target, wherever it goes. `range` 0: the one who does it. */
   z.strictObject({ type: z.literal("single"), range: Distance }),
   /** Everyone around a place up to `range` away. */
-  z.strictObject({ type: z.literal("spot"), range: Distance, radius: z.number().positive() }),
+  z.strictObject({
+    type: z.literal("spot"),
+    range: Distance,
+    radius: z.number().positive(),
+    /** It falls on so many `places` more, up to `within` around the first. */
+    scatter: z.strictObject({ places: PositiveInt, within: z.number().positive() }).optional(),
+  }),
   /** A rush forwards that strikes everyone it runs into. */
   z.strictObject({ type: z.literal("dash"), length: Distance, width: Distance }),
 ]);
@@ -53,6 +63,7 @@ export const LookSchema = z.strictObject({
     "sweep",
     "bite",
     "lumps",
+    "threads",
   ]),
   /** The pale middle of its effects. */
   core: Color,
@@ -94,6 +105,17 @@ export const MoveSchema = z.strictObject({
   windup: Seconds,
   recover: Seconds,
   cooldown: ScaledSchema.optional(),
+  /**
+   * Plain moves (combat.json) that follow by themselves, one after the other, once this one is over:
+   * a second cut, another rush. Whoever plays by themselves aims each anew; the player's go the same way.
+   * Whatever stops one of them (a stun, a dodge, a heavy blow) ends them all.
+   */
+  then: z.array(Id).min(1).optional(),
+  /**
+   * How long a companion's or a monster's blow turns with its target, as a share of `windup`. Absent: all of it
+   * for companions, `attackers.follow` in combat.json for monsters.
+   */
+  follow: z.number().min(0).max(1).optional(),
   /** Share of the walking speed kept during the move (0: rooted). */
   walk: z.number().min(0).max(1).optional(),
   /** A small step into the blow. */
@@ -147,6 +169,14 @@ export const MoveSchema = z.strictObject({
       targets: PositiveInt,
     })
     .optional(),
+  /** Monsters only: so many others of a kind come to its side, never more than `most` of them standing. */
+  calls: z.strictObject({ monster: Id, count: PositiveInt, most: PositiveInt }).optional(),
+  /**
+   * Monsters only: it goes up out of reach, where nothing strikes it and only its shadow is seen. The shadow
+   * goes after its target until `seconds` have passed or those it called are down; then it comes down
+   * with the move `lands` (combat.json), which strikes all round.
+   */
+  climbs: z.strictObject({ seconds: z.number().positive(), lands: Id }).optional(),
   /** Heals by this share of max HP, more with `stat` (`rules.combat.healPerStat`). */
   heals: ScaledSchema.optional(),
   shot: z.enum(["arrow", "magic"]).optional(),

@@ -18,10 +18,10 @@ import {
   type Ctx,
 } from "./context.ts";
 import { startMove } from "./moves.ts";
-import { reachOf } from "./reach.ts";
+import { harms, reachOf } from "./reach.ts";
 import { hasStatusFlag } from "./statuses.ts";
 import { hasTurn, isNext, limitsOf, mayStrike, swingReach } from "./turns.ts";
-import type { Unit } from "./types.ts";
+import type { Body, Unit } from "./types.ts";
 
 /** Decides, and returns where the monster wants to walk (null: stay). */
 export function playMonster(ctx: Ctx, unit: Unit): Vec | null {
@@ -34,8 +34,11 @@ export function playMonster(ctx: Ctx, unit: Unit): Vec | null {
     body.thinkAt = s.time + content.combat.minds.thinkSeconds;
     body.target = pickTarget(ctx, unit)?.id ?? null;
   }
+  if (isBusy(s, unit, body)) return null;
+  if (body.aloft) return hover(ctx, unit, body.aloft);
+  if (body.next) return goOn(ctx, unit);
   const target = body.target ? s.units[body.target] : undefined;
-  if (!target || isBusy(s, unit, body)) return null;
+  if (!target) return null;
   const { pos } = bodyOf(s, target.id);
   const away = distance(body.pos, pos);
   const clear = !wallBetween(s.arena, body.pos, pos);
@@ -70,6 +73,46 @@ export function playMonster(ctx: Ctx, unit: Unit): Vec | null {
   return circle(ctx, unit, pos, away);
 }
 
+/** The next blow of several that follow one another, as soon as it may fall; none when its target has got away. */
+function goOn(ctx: Ctx, unit: Unit): null {
+  const { s, content } = ctx;
+  const body = bodyOf(s, unit.id);
+  const { moves, target: id, until } = body.next!;
+  const [first, ...rest] = moves;
+  const target = s.units[id];
+  const move = first && moveOf(content, unit, first);
+  const at = target && !target.downed ? bodyOf(s, id).pos : null;
+  // One step too far to be struck is no reason to stop: then it strikes the air.
+  const near = move && at && distance(body.pos, at) <= reachOf(move) + FALLS_SHORT;
+  if (!near || s.time > until || wallBetween(s.arena, body.pos, at)) body.next = null;
+  else if (target && mayStrike(ctx, unit, move, target, true))
+    startMove(ctx, unit, first, { target }, rest);
+  return null;
+}
+const FALLS_SHORT = 1.2;
+
+/** Seconds somebody stays out of reach at least, however soon those it called are down. */
+const LEAST_ALOFT = 1.5;
+/** It comes down once its shadow is this near its target, or after so many seconds wherever it is. */
+const OVERHEAD = 0.7;
+const GIVES_UP = 3;
+
+/** Up out of reach: its shadow goes after its target, and when its time has come it falls. */
+function hover(ctx: Ctx, unit: Unit, aloft: NonNullable<Body["aloft"]>): Vec | null {
+  const { s, content } = ctx;
+  const body = bodyOf(s, unit.id);
+  const target = body.target ? s.units[body.target] : undefined;
+  if (!target) return null;
+  const { pos } = bodyOf(s, target.id);
+  const alone = aloft.called.length > 0 && aloft.called.every((id) => s.units[id]?.downed);
+  const due = s.time >= aloft.until || (alone && s.time >= aloft.since + LEAST_ALOFT);
+  const over = distance(body.pos, pos) <= OVERHEAD || s.time >= aloft.until + GIVES_UP;
+  const lands = moveOf(content, unit, aloft.lands);
+  if (!due || !over || !mayStrike(ctx, unit, lands, target, true)) return pos;
+  startMove(ctx, unit, aloft.lands, { target });
+  return null;
+}
+
 /** Whether a skill may be thrown from here: well within its reach, so that stepping aside takes some doing. */
 const inReach = (move: Move, away: number): boolean =>
   away <= reachOf(move) * (move.shape.type === "circle" ? 0.6 : 0.9);
@@ -78,11 +121,12 @@ const inReach = (move: Move, away: number): boolean =>
 function useSkill(ctx: Ctx, unit: Unit, target: Unit, away: number): boolean {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
-  for (const { id, move } of skillsFor(content, unit, "attack"))
+  for (const { id, move, use } of skillsFor(content, unit, "attack"))
     if (
       isReady(s, body, id) &&
+      (use.wounded === undefined || unit.hp < unit.maxHp * use.wounded) &&
       inReach(move, away) &&
-      (move.side === "allies" || mayStrike(ctx, unit, move, target))
+      (!harms(move) || mayStrike(ctx, unit, move, target))
     ) {
       startMove(ctx, unit, id, { target });
       return true;

@@ -284,7 +284,7 @@ export function takingOff(content: Content, build: CharacterBuild, item: number)
 }
 
 /**
- * Gear is changed in town, not in the dungeon (D46). What people met on the way give is the exception: the
+ * Gear is changed in town, not in the dungeon (D48). What people met on the way give is the exception: the
  * leader has it on at once, and what it takes the place of goes into the pack. Where it cannot be worn, it
  * goes there itself.
  */

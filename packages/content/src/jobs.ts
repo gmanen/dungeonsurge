@@ -24,6 +24,10 @@ export function buildHolder(
   return first && isCompanionJob(first) ? "companion" : "player";
 }
 
+/** Whether a quest leads to a job: whoever hands it in chooses one of those that ask for it. */
+export const isJobQuest = (content: Pick<Content, "jobs">, template: string): boolean =>
+  content.jobs.some((job) => job.requirements.quest === template);
+
 /** Every job above `jobId` in the tree (parents, their parents...), not including itself. */
 export function jobAncestors(content: Pick<Content, "jobs">, jobId: string): Set<string> {
   const byId = new Map(content.jobs.map((j) => [j.id, j]));

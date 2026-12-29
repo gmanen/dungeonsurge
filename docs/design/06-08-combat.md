@@ -35,7 +35,7 @@ Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `ter
 
 Later jobs share the rest of Guillaume's list: halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
 
-**The others act seldom.** Monsters take turns, with every kind of attack (webs, arrows and spells too): at most two blows are on their way to one character and three in all, and they fall on the same character at least 1.1 s apart, which is what a dodge needs to be ready again. Somebody who stands alone faces one blow at a time, 1.5 s apart (Guillaume, 26 Dec 2026: too many spiders attacked at the same time). Whoever has struck steps back and another takes its place; the rest circle. A group does not use the same skill on somebody twice within 6 s. Every enemy blow shows where it will land and stops turning with its target shortly before it falls, so stepping aside works. Shots stop at walls and at the first body in their way, so standing in front of somebody protects them.
+**The others act seldom.** Monsters take turns, with every kind of attack (webs, arrows and spells too): at most two blows are on their way to one character and three in all, and they fall on the same character at least 1.1 s apart, which is what a dodge needs to be ready again. Somebody who stands alone faces one blow at a time, 1.5 s apart (Guillaume, 26 Dec 2026: too many spiders attacked at the same time). Whoever has struck steps back and another takes its place; the rest circle. A group does not use the same skill on somebody twice within 6 s. Every enemy blow shows where it will land. It turns with its target only at first (the first third or so) and then goes where it was aimed, so stepping aside works (Guillaume, 29 Dec 2026: attacks followed the player until just before they fell, which got messy with several monsters). A monster may strike several times in a row, aiming each blow anew; there is always time to dodge between two of them. Shots stop at walls and at the first body in their way, so standing in front of somebody protects them.
 
 **Companions weigh the situation.** A few times a second each companion scores what it could do and does what scores best, with some chance in it:
 
@@ -46,6 +46,25 @@ Later jobs share the rest of Guillaume's list: halberds, fist weapons, axes, cro
 - begin a long spell when it would catch enough enemies and nobody is on the caster;
 - when a big blow is coming: get out of its reach, get behind a shield if that is nearer, or hold the shield if others would have trouble getting out;
 - drop everything and come back when the player's character is far away.
+
+**Each kind of monster has moves of its own** (Guillaume, 29 Dec 2026: more kinds of attack, not every spider needs to crowd in; elites and bosses above all should do more). Which ones, and every number, are Claude's proposal:
+
+| Who | What they do |
+| --- | --- |
+| Rats | Dart past somebody and back again. |
+| Spiders | Some bite and spring at somebody. Spinners keep away and throw webs at a place: little damage, but whoever stands or walks there is slow. Fire burns webs away. |
+| Goblins | Archers loose three arrows with room between them; shield bearers and bruisers rush; bruisers swing twice. |
+| Skeletons | Warriors cut twice; archers draw a long bone that goes through everybody; priests call hands out of the floor in three places. |
+| Elites | A firebrand sends fire over the floor three ways, a captain charges twice, a cold one throws three spears of ice, a leaper leaps three times, a broodmother covers the floor with webs. |
+
+**Bosses change as they are hurt.**
+
+- **The Weaver** leaps three times in a row, throws webs all round somebody and spits venom five ways. Once hurt she climbs to the roof while her young come down. Nothing strikes her there and only her shadow is seen; it follows somebody, stops, and she drops on it, sooner if her young are beaten.
+- **The goblin chief** swings three times in a row and, at half his health, runs through everybody twice. **Grukk** whistles for a rat.
+- **The Gatekeeper** sweeps all round and lunges, makes bones rain in many places and, at half his health, wakes two skeletons.
+- **Hask** stays slow, for new players: two swings, and at half his health a blow that cracks the floor three ways.
+
+All of it keeps to the turns above, shows where it lands, and leaves time to dodge between two blows of a row.
 
 **Companions stay with the player** (Guillaume, 26 Dec 2026). Monsters that strike from afar still back away from whoever comes close, but no companion pursues them for long. Distances are walking steps from the player's character, round the walls. A companion takes on an enemy it can strike from within 6 steps (`takeOn`), lets it go once that would take it more than 8 away (`leash`, both in `combat.json`), and then waits near the player, striking whatever comes in reach. It takes that enemy on again when the enemy comes back or the player moves up. Rushes keep to the same limit; only getting out of a big blow's way may lead a few steps past it.
 

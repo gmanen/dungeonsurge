@@ -134,6 +134,7 @@ export function startRun(
     leaning: null,
     sprinting: false,
     hidden: hiddenIn(content, map),
+    habits: {},
     complete: false,
     outcome: null,
   };

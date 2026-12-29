@@ -40,7 +40,7 @@ export interface Lasting {
 }
 
 /** The kinds that have a drawing of their own, as the shader numbers them; the others are embers in their colours. */
-const DRAWN: Readonly<Record<string, number>> = { tongues: 0, splinters: 1, fork: 2 };
+const DRAWN: Readonly<Record<string, number>> = { tongues: 0, splinters: 1, fork: 2, threads: 4 };
 const PLAIN = 3;
 /** It spreads from the middle, and falls to pieces at the end, in this long. */
 const SPREADS = 0.18;
@@ -298,6 +298,26 @@ export function createGrounds(time: IUniform<number>): Grounds {
           LAY(vTone, step(0.45, live) * ink(crack - 0.062 * wild));
           LAY(vCore, step(0.45, live) * ink(crack - 0.026 * wild));
           spikes = 0.4 * points(along, 0.5, beat) * step(0.5, chance(vec2(floor(along / 0.5), beat + 3.0)));
+        } else if (vWhat.x > 3.5) {
+          // A web: threads from the middle outwards, and rounds that sag between them.
+          float turn = atan(p.y, p.x) / 6.28318 + seed;
+          float n = floor(turn * 13.0), f = fract(turn * 13.0);
+          float from = 0.5 * (chance(vec2(mod(n, 13.0), 1.0)) - 0.5);
+          float to = 1.0 + 0.5 * (chance(vec2(mod(n + 1.0, 13.0), 1.0)) - 0.5);
+          if (f < from) { to = from; from -= 1.0; n -= 1.0; }
+          else if (f > to) { from = to; to += 1.0; n += 1.0; }
+          float k = (f - from) / (to - from);
+          float thread = min(f - from, to - f) * 6.28318 / 13.0 * r;
+          float sag = r / (1.0 - 0.2 * 4.0 * k * (1.0 - k)) + 0.06 * chance(vec2(mod(n, 13.0), 5.0));
+          float round_ = abs(fract(sag / 0.3) - 0.5) * 0.3;
+          // Some rounds are torn.
+          round_ += step(chance(vec2(mod(n, 13.0), floor(sag / 0.3))), 0.16);
+          LAY(vEdge * 0.5, 0.34);
+          LAY(vTone, 0.16 * soft(q * 2.6));
+          LAY(vEdge * 0.3, 0.7 * ink(min(thread, round_) - 0.036));
+          LAY(vTone, ink(round_ - 0.016));
+          LAY(vCore, ink(thread - 0.02));
+          spikes = 0.26 * points(along, 0.42, 1.0);
         } else {
           float crack = plates(q * 1.1, middle, which) / 1.1;
           float lit = soft(q * 0.9 + floor(t * 4.0) * 0.1);

@@ -18,12 +18,23 @@
     }
   },
   "attackers": {
-    "party": { "onOne": 2, "total": 3, "apart": 1.1, "waitDistance": 2.6 },
-    "alone": { "onOne": 1, "total": 1, "apart": 1.5, "waitDistance": 3.2 },
+    "party": {
+      "onOne": 2,
+      "total": 3,
+      "apart": 1.1,
+      "waitDistance": 2.6
+    },
+    "alone": {
+      "onOne": 1,
+      "total": 1,
+      "apart": 1.5,
+      "waitDistance": 3.2
+    },
     "sameSkill": 6,
     "angerSeconds": 4,
     "noticeCasting": 1.4,
-    "aimLock": 0.45
+    "follow": 0.3,
+    "chained": 1.1
   },
   "answers": {
     "every": 7,
@@ -610,6 +621,7 @@
         "width": 0.4
       },
       "power": 0.9,
+      "follow": 0.6,
       "windup": 1.15,
       "recover": 0.6,
       "shot": "arrow",
@@ -633,7 +645,11 @@
     {
       "id": "heavy-club",
       "name": "Heavy club",
-      "shape": { "type": "arc", "reach": 1.6, "degrees": 80 },
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 80
+      },
       "power": 0.9,
       "windup": 1.05,
       "recover": 1.1,
@@ -645,7 +661,11 @@
     {
       "id": "hammer-swing",
       "name": "Hammer swing",
-      "shape": { "type": "arc", "reach": 2.1, "degrees": 130 },
+      "shape": {
+        "type": "arc",
+        "reach": 2.1,
+        "degrees": 130
+      },
       "power": 1.1,
       "windup": 1.15,
       "recover": 0.9,
@@ -709,6 +729,7 @@
         "width": 0.4
       },
       "power": 0.9,
+      "follow": 0.6,
       "windup": 1.2,
       "recover": 0.6,
       "shot": "arrow",
@@ -724,11 +745,257 @@
         "width": 0.45
       },
       "power": 0.9,
+      "follow": 0.6,
       "windup": 1.2,
       "recover": 0.6,
       "shot": "magic",
       "stagger": 0.1,
       "look": "undead"
+    },
+    {
+      "id": "web-dart",
+      "name": "Web dart",
+      "shape": {
+        "type": "line",
+        "length": 6.5,
+        "width": 0.45
+      },
+      "power": 0.6,
+      "windup": 1.15,
+      "recover": 0.6,
+      "follow": 0.6,
+      "shot": "magic",
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 1.5,
+          "potency": 1
+        }
+      ],
+      "look": "web"
+    },
+    {
+      "id": "scurry-back",
+      "name": "Scurry back",
+      "shape": {
+        "type": "dash",
+        "length": 3.2,
+        "width": 0.8
+      },
+      "power": 0.8,
+      "windup": 0.8,
+      "recover": 0.9,
+      "stagger": 0.1,
+      "look": "fangs"
+    },
+    {
+      "id": "back-swing",
+      "name": "Back swing",
+      "shape": {
+        "type": "arc",
+        "reach": 1.7,
+        "degrees": 110
+      },
+      "power": 0.9,
+      "windup": 0.85,
+      "recover": 1,
+      "lunge": 0.3,
+      "stagger": 0.2,
+      "push": 0.3,
+      "look": "worn-steel"
+    },
+    {
+      "id": "bone-back-cut",
+      "name": "Back cut",
+      "shape": {
+        "type": "arc",
+        "reach": 1.7,
+        "degrees": 110
+      },
+      "power": 0.75,
+      "windup": 0.8,
+      "recover": 0.9,
+      "lunge": 0.4,
+      "stagger": 0.15,
+      "push": 0.2,
+      "look": "worn-steel"
+    },
+    {
+      "id": "chiefs-backhand",
+      "name": "Backhand",
+      "shape": {
+        "type": "arc",
+        "reach": 2.1,
+        "degrees": 140
+      },
+      "power": 0.8,
+      "windup": 0.85,
+      "recover": 0.35,
+      "lunge": 0.4,
+      "stagger": 0.25,
+      "push": 0.3,
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    {
+      "id": "chiefs-chop",
+      "name": "Overhead chop",
+      "shape": {
+        "type": "line",
+        "length": 3.2,
+        "width": 1.1,
+        "through": true
+      },
+      "power": 1.3,
+      "windup": 1.05,
+      "recover": 1.5,
+      "stagger": 0.5,
+      "push": 0.5,
+      "heavy": true,
+      "look": "stone"
+    },
+    {
+      "id": "rush-on",
+      "name": "Rush on",
+      "shape": {
+        "type": "dash",
+        "length": 6,
+        "width": 1.2
+      },
+      "power": 0.8,
+      "windup": 0.8,
+      "recover": 1.5,
+      "stagger": 0.4,
+      "push": 0.8,
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    {
+      "id": "pounce-on",
+      "name": "Pounce again",
+      "shape": {
+        "type": "dash",
+        "length": 5.5,
+        "width": 1
+      },
+      "power": 0.7,
+      "windup": 0.85,
+      "recover": 0.35,
+      "stagger": 0.4,
+      "push": 0.8,
+      "heavy": true,
+      "look": "fangs"
+    },
+    {
+      "id": "last-pounce",
+      "name": "Last pounce",
+      "shape": {
+        "type": "dash",
+        "length": 5.5,
+        "width": 1
+      },
+      "power": 0.8,
+      "windup": 0.85,
+      "recover": 1.9,
+      "stagger": 0.4,
+      "push": 0.8,
+      "heavy": true,
+      "look": "fangs"
+    },
+    {
+      "id": "ceiling-drop",
+      "name": "Drop from the ceiling",
+      "shape": {
+        "type": "circle",
+        "radius": 2.6
+      },
+      "power": 2.5,
+      "windup": 1.5,
+      "recover": 1.8,
+      "stagger": 0.5,
+      "push": 1,
+      "heavy": true,
+      "look": "stone"
+    },
+    {
+      "id": "leap-on",
+      "name": "Leap on",
+      "shape": {
+        "type": "dash",
+        "length": 6,
+        "width": 1.1
+      },
+      "power": 1.4,
+      "windup": 0.75,
+      "recover": 0.35,
+      "stagger": 0.3,
+      "push": 0.6,
+      "heavy": true,
+      "look": "fangs"
+    },
+    {
+      "id": "last-leap",
+      "name": "Last leap",
+      "shape": {
+        "type": "dash",
+        "length": 6,
+        "width": 1.1
+      },
+      "power": 1.4,
+      "windup": 0.75,
+      "recover": 1.4,
+      "stagger": 0.3,
+      "push": 0.6,
+      "heavy": true,
+      "look": "fangs"
+    },
+    {
+      "id": "charge-on",
+      "name": "Charge on",
+      "shape": {
+        "type": "dash",
+        "length": 5,
+        "width": 1.1
+      },
+      "power": 1.1,
+      "windup": 0.85,
+      "recover": 1.3,
+      "stagger": 0.3,
+      "push": 0.7,
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    {
+      "id": "grave-lunge",
+      "name": "Lunge",
+      "shape": {
+        "type": "dash",
+        "length": 4,
+        "width": 1
+      },
+      "power": 1.3,
+      "windup": 0.9,
+      "recover": 1.3,
+      "stagger": 0.3,
+      "push": 0.5,
+      "heavy": true,
+      "look": "worn-steel"
+    },
+    {
+      "id": "hammer-back",
+      "name": "Hammer back",
+      "shape": {
+        "type": "arc",
+        "reach": 2.1,
+        "degrees": 130
+      },
+      "power": 1,
+      "windup": 1.1,
+      "recover": 1.3,
+      "stagger": 0.25,
+      "push": 0.4,
+      "heavy": true,
+      "look": "worn-steel"
     }
   ]
 }

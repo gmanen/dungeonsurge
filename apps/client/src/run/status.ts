@@ -179,11 +179,11 @@ export function hiddenUnits(
 ): Set<UnitId> {
   const { fight } = state;
   return new Set(
-    Object.entries(fight?.units ?? {}).flatMap(([id, who]) => {
+    // Those called during the fight belong to no group of the dungeon's.
+    Object.values(fight?.combat.units ?? {}).flatMap(({ id, team, downed: down }) => {
       const pos = fight?.combat.bodies[id]?.pos;
-      if ("member" in who || !pos) return [];
+      if (team === "players" || !pos) return [];
       const key = hexKey(worldToHex(pos));
-      const down = fight?.combat.units[id]?.downed === true;
       return visible.has(key) || (down && explored.has(key)) ? [] : [id];
     }),
   );

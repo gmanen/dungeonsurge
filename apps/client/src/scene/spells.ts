@@ -66,6 +66,7 @@ const PIECES: Readonly<Record<string, readonly [head: Piece, bit: Piece]>> = {
   drops: ["drop", "drop"],
   wisps: ["wisp", "wisp"],
   lumps: ["slab", "slab"],
+  threads: ["drop", "wisp"],
 };
 type Piece = keyof typeof CUT;
 const piecesOf = (shape: string) => PIECES[shape] ?? (["scrap", "scrap"] as const);

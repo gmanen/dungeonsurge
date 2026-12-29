@@ -207,6 +207,7 @@ function fixture(): RunState {
     clouds: [],
     leaning: null,
     sprinting: false,
+    habits: {},
     hidden: 0,
     complete: false,
     outcome: null,

@@ -17,10 +17,19 @@ import { howFar, lineText, questLines } from "../src/quests/lines.ts";
 import { nextLine } from "../src/guild/talk.ts";
 import { the } from "../src/run/log.ts";
 import { createLessons, lessonText } from "../src/run/lessons.ts";
+import { nextSteps } from "../src/run/end.ts";
 import { exploreHint } from "../src/run/text.ts";
 import type { StorageLike } from "../src/setup/library.ts";
 import { atBoard } from "../src/quests/desk.ts";
-import { loadStory, newStory, saveStory, signFor, STORY_KEY, storyAfter } from "../src/story.ts";
+import {
+  callingOf,
+  loadStory,
+  newStory,
+  saveStory,
+  signFor,
+  STORY_KEY,
+  storyAfter,
+} from "../src/story.ts";
 
 const content = loadContent();
 const mina = register(content, { ...blankForm(content), name: "Mina" }, "mina");
@@ -61,6 +70,42 @@ describe("the story from the guild's desk on", () => {
     const storage = box();
     saveStory(storage, { ...after, entered: true });
     expect(signFor(content, loadStory(content, storage)!)).toBeNull();
+  });
+
+  it("at level 10 a sign leads to the quest for a job, and whoever has done it becomes what they choose", () => {
+    const paidFor = atBoard(
+      content,
+      storyAfter(content, atBoard(content, begun, "take", "q1").story, state, summaryOf(state)),
+      "handIn",
+      "q1",
+    ).story;
+    const [me, ...others] = paidFor.party;
+    expect(callingOf(content, paidFor)).toBeUndefined();
+    // Somebody whose story is older than the quest finds it when they come back.
+    const storage = box();
+    saveStory(storage, { ...paidFor, party: [{ ...me!, level: 10 }, ...others] });
+    const grown = loadStory(content, storage)!;
+    const calling = callingOf(content, grown)!;
+    expect(signFor(content, grown)).toEqual({ text: "A new job", board: "adventurers" });
+    const took = atBoard(content, grown, "take", calling.id).story;
+    expect(callingOf(content, took)).toBeUndefined();
+    const done = {
+      ...took,
+      quests: { ...took.quests, taken: took.quests.taken.map((q) => ({ ...q, done: q.count })) },
+    };
+    expect(atBoard(content, done, "handIn", calling.id)).toMatchObject({ ok: false, story: done });
+    const { story, text } = atBoard(content, done, "handIn", calling.id, "acolyte");
+    expect(text).toContain("Mina is an Acolyte from today");
+    expect(story.party[0]).toMatchObject({ jobs: ["adventurer", "acolyte"], skills: me!.skills });
+    expect(story.party.slice(1).map((b) => b.jobs)).toEqual(others.map((b) => b.jobs));
+    expect(nextSteps(summaryOf(state), undefined, [], true)).toContain(
+      "You can learn a new job: the guild's quest board says how.",
+    );
+  });
+
+  it("how the player fought is kept with the story", () => {
+    expect(after.party[0]!.habits?.close).toBeGreaterThan(0);
+    expect(after.party[1]!.habits).toBeUndefined();
   });
 
   it("goes on with the companions met on the way, who stay who they are", () => {

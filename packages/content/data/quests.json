@@ -34,6 +34,33 @@
       }
     },
     {
+      "id": "first-job",
+      "guild": "adventurers",
+      "titles": ["A trade of your own"],
+      "texts": [
+        "You have been an adventurer long enough for us to know your name without looking it up. It is time you learned a trade. Go to the far end of the halls once more, beat what waits there and come back. Then tell us what you want to become."
+      ],
+      "task": "Beat what waits at the end of the dungeon, then choose your job",
+      "goal": {
+        "kind": "boss"
+      },
+      "count": {
+        "min": 1,
+        "max": 1
+      },
+      "weight": 1,
+      "reward": {
+        "gold": {
+          "base": 50,
+          "each": 0
+        },
+        "xp": {
+          "base": 40,
+          "each": 0
+        }
+      }
+    },
+    {
       "id": "locate-treasure-rooms",
       "guild": "adventurers",
       "titles": ["Locate {some}", "Somewhere worth guarding"],
@@ -345,7 +372,9 @@
               "goblin-shieldbearer",
               "goblin-chief",
               "goblin-lookout",
-              "goblin-doorkeeper"
+              "goblin-doorkeeper",
+              "goblin-poacher",
+              "goblin-bruiser"
             ]
           }
         ]
@@ -580,7 +609,7 @@
             "id": "rats",
             "one": "rat",
             "many": "rats",
-            "monsters": ["giant-rat", "cellar-rat"]
+            "monsters": ["giant-rat", "cellar-rat", "lean-rat"]
           }
         ]
       },
@@ -615,7 +644,7 @@
             "id": "spiders",
             "one": "spider",
             "many": "spiders",
-            "monsters": ["cave-spider", "cellar-spider"]
+            "monsters": ["cave-spider", "cellar-spider", "web-spinner", "cellar-spinner"]
           }
         ]
       },
@@ -650,7 +679,7 @@
             "id": "spiders",
             "one": "spider",
             "many": "spiders",
-            "monsters": ["cave-spider", "cellar-spider"]
+            "monsters": ["cave-spider", "cellar-spider", "web-spinner", "cellar-spinner"]
           }
         ]
       },
@@ -846,7 +875,7 @@
             "id": "rats",
             "one": "rat",
             "many": "rats",
-            "monsters": ["giant-rat", "cellar-rat"]
+            "monsters": ["giant-rat", "cellar-rat", "lean-rat"]
           }
         ]
       },

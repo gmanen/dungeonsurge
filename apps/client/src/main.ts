@@ -71,6 +71,7 @@ import { questBoard } from "./quests/board.ts";
 import { atBoard, type Deed } from "./quests/desk.ts";
 import { lineText, questLines } from "./quests/lines.ts";
 import {
+  callingOf,
   everybody,
   loadStory,
   newStory,
@@ -434,8 +435,8 @@ async function boot(
   /** A guild's quest board, near to. What is done there is so at once. */
   function openBoard(host: HTMLElement, guild: string, onClose: () => void): { close(): void } {
     const sheet = openSheet(host, { title: "Quest board", onClose });
-    const does = (deed: Deed) => (quest: string) => {
-      const { story: next, ok, text } = atBoard(content, story!, deed, quest);
+    const does = (deed: Deed) => (quest: string, job?: string) => {
+      const { story: next, ok, text } = atBoard(content, story!, deed, quest, job);
       if (ok) {
         story = next;
         traded({ store: next.store, party: everybody(next) });
@@ -446,7 +447,7 @@ async function boot(
       questBoard({
         content,
         guild,
-        state: () => ({ log: story!.quests, store: story!.store }),
+        state: () => ({ log: story!.quests, store: story!.store, me: story!.party[0]! }),
         onTake: does("take"),
         onDrop: does("drop"),
         onHandIn: does("handIn"),
@@ -628,6 +629,7 @@ async function boot(
       onward: content.territories.find((t) => t.id === onward)?.name,
       pack: run.state.pack,
       supplies: after ? broughtHome(run.state).supplies : undefined,
+      calling: after !== null && !callingOf(content, story!) && !!callingOf(content, after),
       quests: after ? questLines(content, after.quests, { store: after.store }) : undefined,
       scene: () => (rendererReady ??= makeRenderer(content)),
       onCity: after ? () => void goOn(after) : undefined,

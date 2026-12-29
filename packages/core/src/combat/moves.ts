@@ -11,6 +11,7 @@ import {
   type Vec,
 } from "../space.ts";
 import { untilWall, wallBetween } from "./arena.ts";
+import { callIn } from "./arrivals.ts";
 import { lay } from "./combos.ts";
 import {
   bodyOf,
@@ -25,7 +26,7 @@ import {
 import { applyStatus, dealDamage, heal, removeFlagged, removeStatus } from "./effects.ts";
 import { attackDamage, healAmount, sideOf } from "./formulas.ts";
 import { layGround, onGround } from "./ground.ts";
-import { behindShield, reaches } from "./reach.ts";
+import { behindShield, harms, placesOf, reaches, shotAngles } from "./reach.ts";
 import { hasStatusFlag, statusFactor, statusRules } from "./statuses.ts";
 import { linesOf, say } from "./talk.ts";
 import { noteBlow } from "./turns.ts";
@@ -36,6 +37,8 @@ export function startMove(
   unit: Unit,
   id: string,
   aim: { target?: Unit; at?: Vec; angle?: number } = {},
+  /** What follows it by itself. */
+  then?: readonly string[],
 ): void {
   const { s } = ctx;
   const body = bodyOf(s, unit.id);
@@ -49,6 +52,8 @@ export function startMove(
     ...(aim.target ? { target: aim.target.id } : {}),
     ...(at ? { at: { ...at } } : {}),
   };
+  body.next = null;
+  const after = then ?? move.then ?? [];
   body.move = {
     id,
     startedAt: s.time,
@@ -57,6 +62,10 @@ export function startMove(
     struck: false,
     ...towards,
     ...(move.long ? { setbacks: 0 } : {}),
+    ...(after.length > 0 ? { then: [...after] } : {}),
+    ...(move.shape.type === "spot" && move.shape.scatter
+      ? { around: scattered(ctx, move.shape.scatter) }
+      : {}),
   };
   ctx.out.push({ type: "moveStarted", unit: unit.id, move: id, seconds: move.windup, ...towards });
   if (move.long) {
@@ -65,9 +74,32 @@ export function startMove(
   }
 }
 
-/** Gives a move up. One that has not landed costs no cooldown. */
+/** How long a move that follows another by itself waits for its turn. */
+const HOLDS = 1.2;
+
+/** A move is over. What follows it starts at once for the player, the same way; the others look for their moment. */
+function followUp(ctx: Ctx, unit: Unit, { then, target }: MoveState): void {
+  const body = bodyOf(ctx.s, unit.id);
+  body.move = null;
+  const [next, ...rest] = then ?? [];
+  if (!next) return;
+  if (unit.role === "leader") startMove(ctx, unit, next, { angle: body.angle }, rest);
+  else if (target) body.next = { moves: [next, ...rest], target, until: ctx.s.time + HOLDS };
+}
+
+/** Where else a spell falls, from the first place: all round it, no two quite alike. */
+function scattered(ctx: Ctx, { places, within }: { places: number; within: number }): Vec[] {
+  const turn = ctx.rng.next() * Math.PI * 2;
+  return Array.from({ length: places }, (_, i) => {
+    const angle = turn + ((i + ctx.rng.next() * 0.5) / places) * Math.PI * 2;
+    return scale(fromAngle(angle), within * (0.65 + 0.35 * ctx.rng.next()));
+  });
+}
+
+/** Gives a move up, and whatever was to follow it. One that has not landed costs no cooldown. */
 export function stopMove(ctx: Ctx, unit: Unit): void {
   const body = bodyOf(ctx.s, unit.id);
+  body.next = null;
   if (!body.move) return;
   if (!body.move.struck) ctx.out.push({ type: "moveStopped", unit: unit.id, move: body.move.id });
   body.move = null;
@@ -92,17 +124,28 @@ export function advanceMove(ctx: Ctx, unit: Unit): void {
     aimMove(ctx, unit, state, move);
     if (s.time < state.hitsAt) return;
     state.struck = true;
+    if (body.aloft) {
+      body.aloft = null;
+      ctx.out.push({ type: "cameDown", unit: unit.id });
+    }
     if (move.cooldown) body.ready[move.id] = s.time + move.cooldown;
     if (move.long) say(ctx, unit, "release", linesOf(ctx, unit, "release"));
     if (move.side === "allies") help(ctx, unit, state, move);
     else land(ctx, unit, state, move);
+    const called = move.calls ? callIn(ctx, unit, move.calls) : [];
+    if (move.climbs) {
+      const { seconds, lands } = move.climbs;
+      body.aloft = { since: s.time, until: s.time + seconds, lands, called };
+      body.push = null;
+      ctx.out.push({ type: "climbed", unit: unit.id });
+    }
     return;
   }
   if (state.hit) runDash(ctx, unit, state, move);
-  if (s.time >= state.endsAt) body.move = null;
+  if (s.time >= state.endsAt) followUp(ctx, unit, state);
 }
 
-/** Until shortly before it strikes, a companion's or monster's blow follows its target. */
+/** A companion's blow follows its target until it strikes, a monster's only at first. */
 function aimMove(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
@@ -121,9 +164,9 @@ function aimMove(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
     return;
   }
   if (unit.role === "leader" || !state.target) return;
-  const lock = unit.team === "monsters" ? content.combat.attackers.aimLock : 0;
+  const follow = move.follow ?? (unit.team === "monsters" ? content.combat.attackers.follow : 1);
   const target = s.units[state.target];
-  if (left <= lock || !target || target.downed) return;
+  if (left <= move.windup * (1 - follow) || !target || target.downed) return;
   const { pos } = bodyOf(s, target.id);
   body.angle = angleTo(body.pos, pos);
   state.at = { ...pos };
@@ -179,13 +222,13 @@ function land(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
   const body = bodyOf(s, unit.id);
   const { at } = state;
   const meant = s.units[state.target ?? ""];
-  if (unit.team === "monsters" && meant) noteBlow(ctx, meant, move);
+  if (unit.team === "monsters" && meant && harms(move)) noteBlow(ctx, meant, move);
 
   if (move.shape.type === "dash") {
     const length = Math.min(
       move.shape.length,
-      // Somebody with a target stops at it; the player's rush stops where it was aimed.
-      at ? Math.max(0.6, distance(body.pos, at)) : move.shape.length,
+      // A companion stops at its target, the player's rush where it was aimed. A monster runs right through.
+      at && unit.team === "players" ? Math.max(0.6, distance(body.pos, at)) : move.shape.length,
     );
     const seconds = length / ctx.content.combat.dashSpeed;
     shove(ctx, unit, body.angle, length, seconds);
@@ -203,6 +246,7 @@ function land(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
     move: move.id,
     hit: hit.map((h) => h.id),
     ...(at ? { at } : {}),
+    ...(at && state.around ? { also: placesOf(s.arena, at, state.around).slice(1) } : {}),
   });
   // Who stands behind a shield is settled before anybody falls: it holds for the whole blow.
   const origin = move.shape.type === "spot" && at ? at : body.pos;
@@ -218,18 +262,20 @@ function groundPlaces(ctx: Ctx, unit: Unit, state: MoveState, move: Move, hit: U
   const { shape } = move;
   const radius = move.leaves?.radius ?? 1;
   if (shape.type === "circle") return [pos];
-  if (shape.type === "spot") return [state.at ?? pos];
+  if (shape.type === "spot") return placesOf(ctx.s.arena, state.at ?? pos, state.around);
   if (shape.type !== "line" || !shape.through) {
     const [first] = hit;
     if (first) return [bodyOf(ctx.s, first.id).pos];
   }
   const reach = shape.type === "line" ? shape.length : 1;
-  const end = untilWall(ctx.s.arena, pos, add(pos, scale(fromAngle(angle), reach)));
-  if (shape.type !== "line" || !shape.through) return [end];
-  const patches = Math.max(1, Math.floor(distance(pos, end) / (radius * 1.6)));
-  return Array.from({ length: patches }, (_, i) =>
-    add(pos, scale(fromAngle(angle), ((i + 1) * distance(pos, end)) / patches)),
-  );
+  return shotAngles(move, angle).flatMap((way) => {
+    const end = untilWall(ctx.s.arena, pos, add(pos, scale(fromAngle(way), reach)));
+    if (shape.type !== "line" || !shape.through) return [end];
+    const patches = Math.max(1, Math.floor(distance(pos, end) / (radius * 1.6)));
+    return Array.from({ length: patches }, (_, i) =>
+      add(pos, scale(fromAngle(way), ((i + 1) * distance(pos, end)) / patches)),
+    );
+  });
 }
 
 function struckBy(ctx: Ctx, unit: Unit, state: MoveState, move: Move): Unit[] {
@@ -237,13 +283,25 @@ function struckBy(ctx: Ctx, unit: Unit, state: MoveState, move: Move): Unit[] {
   const body = bodyOf(s, unit.id);
   const pos = (u: Unit) => bodyOf(s, u.id).pos;
   const from = move.shape.type === "spot" ? (state.at ?? body.pos) : body.pos;
+  if (state.around) {
+    const places = placesOf(s.arena, from, state.around);
+    return foesOf(s, unit).filter((f) =>
+      places.some(
+        (p) => !wallBetween(s.arena, p, pos(f)) && reaches(content, move, body, pos(f), p),
+      ),
+    );
+  }
   const open = foesOf(s, unit).filter((f) => !wallBetween(s.arena, from, pos(f)));
   if (move.shape.type === "single") return open.filter((f) => f.id === state.target);
   const inReach = open.filter((f) => reaches(content, move, body, pos(f), state.at));
   if (move.shape.type !== "line" || move.shape.through) return inReach;
-  // A shot stops at the first body in its way.
+  // A shot stops at the first body in its way, each of several by itself.
   inReach.sort((a, b) => distance(body.pos, pos(a)) - distance(body.pos, pos(b)));
-  return inReach.slice(0, 1);
+  const { fan: _, ...one } = move.shape;
+  const firsts = shotAngles(move, body.angle).map((angle) =>
+    inReach.find((f) => reaches(content, { ...move, shape: one }, { ...body, angle }, pos(f))),
+  );
+  return inReach.filter((f) => firsts.includes(f));
 }
 
 function runDash(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {

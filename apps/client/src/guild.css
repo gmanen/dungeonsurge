@@ -161,7 +161,7 @@
 }
 
 /* Symbols are laid over their slots elsewhere; here they stand in the line. */
-:is(.guild-form, .guild-card) :is(.pass-symbol, .pass-star, .pass-stamp) .move-symbol {
+:is(.guild-form, .guild-card, .job-paper) :is(.pass-symbol, .pass-star, .pass-stamp) .move-symbol {
   position: static;
   margin: 0;
   stroke: none;
@@ -1141,6 +1141,11 @@
   padding-bottom: calc(14 * var(--u));
 }
 
+/* The page is longer than the frame, which would run through the words. */
+.points-page::after {
+  content: none;
+}
+
 .guild-card .points-left {
   min-height: calc(30 * var(--u));
   margin: calc(12 * var(--u)) calc(22 * var(--u)) calc(4 * var(--u));
@@ -1201,6 +1206,50 @@
 .points-skills li:not(.is-known) .pass-symbol {
   background: #8d8272;
   box-shadow: inset 0 0 0 calc(2 * var(--u)) #b7a98f;
+}
+
+.guild-card .points-use {
+  margin: 0 calc(22 * var(--u)) calc(6 * var(--u));
+  font-size: calc(16 * var(--u));
+  font-weight: 700;
+}
+
+/* The name of a job over its skills. */
+.guild-card .points-skills .points-job {
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: calc(16 * var(--u));
+  border-top: 0;
+}
+
+.play .points-job h3 {
+  margin: 0;
+  color: var(--guild-deep);
+  font-size: calc(22 * var(--u));
+}
+
+.play .points-in-use {
+  min-height: calc(44 * var(--u));
+  margin-top: calc(6 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  border: calc(2 * var(--u)) solid var(--guild-faint);
+  border-image: none;
+  border-radius: calc(5 * var(--u));
+  background: none;
+  color: var(--guild-ink);
+  font-size: calc(16 * var(--u));
+}
+
+.play .points-in-use:hover:not(:disabled) {
+  border-image: none;
+  background: #fff8;
+}
+
+.play .points-in-use.is-on,
+.play .points-in-use.is-on:hover:not(:disabled) {
+  border-color: var(--guild-gold);
+  background: var(--guild-blue);
+  color: #fbf3e2;
 }
 
 .points-change {

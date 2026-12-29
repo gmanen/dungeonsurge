@@ -110,7 +110,7 @@ export function offerOpening(ctx: Ctx): void {
   if (!player || player.downed || s.time < s.openingReadyAt) return;
   const { target: aimed, pos } = bodyOf(s, player.id);
   const target = aimed ? s.units[aimed] : undefined;
-  if (!target || target.downed) return;
+  if (!target || target.downed || bodyOf(s, target.id).aloft) return;
   const place = bodyOf(s, target.id).pos;
   if (distance(place, pos) > Math.max(OPENS_WITHIN.player, weaponReach(ctx, player))) return;
   const wanted = leaderPayoffs(content, s).flatMap((p) => p.statuses);

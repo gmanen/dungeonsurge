@@ -115,6 +115,7 @@ one unit of distance from middle to middle.
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `types.ts`                 | State, bodies, setup, input, events.                                                                                              |
 | `engine.ts`                | Starting a fight, one tick, walking and pushing, waves, the end.                                                                  |
+| `arrivals.ts`              | Units coming in: at the start, with a wave, or called by a monster (`calls`).                                                     |
 | `leader.ts`                | The player's character: the chain of blows, skills, presses kept a moment (`buffer`), the dodge.                                  |
 | `turns.ts`                 | Which monsters may close in, and when the next blow may start.                                                                    |
 | `minds.ts`                 | Companions: a few times a second each scores everything it could do and does what scores best.                                    |
@@ -192,8 +193,34 @@ steps back and another takes its place; the rest circle at `waitDistance`. Someb
 for a companion can still be struck twice in a row. `Body.blows` remembers when
 each move last fell on a character.
 
-A blow keeps turning with its target until `aimLock` seconds before it falls,
-so that stepping aside works.
+A monster's blow turns with its target for the first part of its `windup` only
+(`attackers.follow`, or the move's own `follow`), then goes where it was
+aimed, so that stepping aside works. `Body.next` holds what follows a move by
+itself (`then`): monsters aim each anew and start it when `mayStrike` lets
+them, blows of one row at least `attackers.chained` apart. The data check
+refuses a row that leaves no time for a dodge between two of its blows. The
+player's row goes on the same way without waiting. A stun, a dodge or a heavy
+blow ends it (`stopMove`).
+
+### What only monsters do
+
+- **`calls`** (on a skill's move) brings `count` monsters of a kind to the
+  caller's side, never more than `most` of them at once. `UnitSpec.brood` holds
+  them ready, scaled like their caller. They belong to no group of the
+  dungeon's: they give no XP and no loot, and count for no quest.
+- **`climbs`** takes a monster out of reach for up to `seconds`, or until
+  those it called are down. `Body.aloft` says so; `pos` is then its shadow, which
+  goes after its target. `monsters` and `foesOf` leave it out, `standing` has it,
+  so the fight goes on. It comes down with the move `lands`, a circle in
+  `combat.json`, which waits for its turn like any other blow. The events are
+  `climbed` and `cameDown`.
+- **`scatter`** (on a spot) lets a spell fall on `places` more spots, up to
+  `within` hexes from the first. `MoveState.around` has them from the start, so
+  each has its warning; `placesOf` lists those no wall cuts off.
+- **`use.wounded`**: a monster keeps the skill until it has less than this
+  share of its health.
+- A monster `steady` in `monsters.json` can't be stopped in a `heavy` move, so
+  what a boss must get done (a call, the way to the roof) is heavy.
 
 ### Queries
 
@@ -455,7 +482,7 @@ Leather Cap is Common, so it carries no affix, not 1.").
   rock around them), marks the room surveyed and the others seen, adds one
   to `pack.surveys` and runs `minutes.survey`. Refused when it would do
   nothing.
-- **Gear is not changed in a run** (D46): there is no command for it. The one
+- **Gear is not changed in a run** (D48): there is no command for it. The one
   exception is the gift of people met (`welcome`), which the leader wears at once.
   `wearing` and `takingOff` say what a build becomes with other gear; town commands
   use them. Any problem `validateBuild` finds that the build did not have before
@@ -597,6 +624,11 @@ on each guild's board, what is taken, and the state of the dice).
   notice is drawn, so what was read on the board is what is paid.
 - **`questWords`** fills in the words. A saved quest keeps ids and numbers, never sentences: edited words change at once,
   and a quest whose template is gone is dropped when the story is loaded.
+
+- **Quests that lead to a job** are those a job names in `requirements.quest`. They are never drawn: `withJobQuests` pins
+  one up as soon as `jobsFor` finds a job this character can take, and `handIn` wants the `job` that was chosen. A second
+  job needs only its quest in `quests.json`. What the guild suggests (`suggestJob`) is read from `CharacterBuild.habits`,
+  which `countHabits` (`combat/habits.ts`) counts during a run's fights and `keptBuilds` adds up after it.
 
 A new kind of goal needs an option in `QuestGoalSchema`, and a case in `targetsIn`, `countIn` and `questWords` (and
 `askedThere` in the checks). In the client, `quests/board.ts` is the board, `quests/desk.ts` what is done at it, and

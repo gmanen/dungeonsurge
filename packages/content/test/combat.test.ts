@@ -22,6 +22,33 @@ describe("how fights play, in the data", () => {
     fires((c) => (c.attackers.alone.apart = 0), "somebody alone would face more");
   });
 
+  it("a row of blows that leaves no time to dodge is refused, and one that leads nowhere", () => {
+    const cleave = (c: any) => c.moves.find((m: any) => m.id === "chief-cleave");
+    fires((c) => (cleave(c).then = ["moonwalk"]), 'then names unknown move "moonwalk"');
+    fires((c) => (cleave(c).then = ["blade-1"]), "but a dodge takes");
+    fires((c) => {
+      cleave(c).then = ["heavy-club"];
+      c.moves.find((m: any) => m.id === "heavy-club").then = ["goblin-club"];
+    }, "can't have a `then` of its own");
+    fires((c) => (c.attackers.chained = 0.5), "chained is shorter");
+  });
+
+  it("a call for monsters there are not, one without end, and a climb that lands on nobody are refused", () => {
+    const refused = (change: (skill: (id: string) => any) => void, words: string) =>
+      expect(
+        issuesFor((c: any) => change((id) => c.skills.find((s: any) => s.id === id))).join("\n"),
+      ).toContain(words);
+    refused(
+      (s) => (s("to-the-roof").move.calls.monster = "dragon"),
+      'calls unknown monster "dragon"',
+    );
+    refused((s) => (s("to-the-roof").move.calls.monster = "weaver"), "there would be no end");
+    refused((s) => (s("to-the-roof").move.climbs.lands = "moonwalk"), 'unknown move "moonwalk"');
+    refused((s) => (s("to-the-roof").move.climbs.lands = "rat-bite"), "must strike all round");
+    refused((s) => (s("to-the-roof").job = "warrior"), "only monsters call others or climb");
+    fires((c) => (c.moves[0].calls = { monster: "hatchling", count: 1, most: 1 }), "only a skill");
+  });
+
   it("every move of the game says what kind of magic or blow it is drawn as, and only known ones", () => {
     const { skills, combat } = loadContent();
     const without = [

@@ -72,6 +72,15 @@ export function playCompanion(ctx: Ctx, unit: Unit): Vec | null {
   if (plan && (plan.kind === "evade" || plan.kind === "regroup") && body.move && !body.move.struck)
     stopMove(ctx, unit);
   if (isBusy(s, unit, body)) return null;
+  if (body.next) {
+    const [first, ...rest] = body.next.moves;
+    const target = s.units[body.next.target];
+    body.next = null;
+    if (first && target && !target.downed && plan?.kind !== "evade" && plan?.kind !== "regroup") {
+      startMove(ctx, unit, first, { target }, rest);
+      return null;
+    }
+  }
   if (plan?.kind === "evade" || plan?.kind === "regroup") return walkTo(body.pos, plan.spot, 0.15);
 
   if (followOrder(ctx, unit)) return null;
@@ -109,7 +118,8 @@ function holdShield(ctx: Ctx, unit: Unit, coming: Danger[]): boolean {
 function planIsOver(ctx: Ctx, unit: Unit): boolean {
   const { plan } = bodyOf(ctx.s, unit.id);
   if (!plan) return true;
-  const gone = (id?: string) => id !== undefined && ctx.s.units[id]?.downed;
+  const gone = (id?: string) =>
+    id !== undefined && (ctx.s.units[id]?.downed || ctx.s.bodies[id]?.aloft);
   return Boolean(gone(plan.on) || gone(plan.foe));
 }
 
@@ -494,7 +504,7 @@ function followOrder(ctx: Ctx, unit: Unit): boolean {
   const { order } = body;
   if (!order) return false;
   const target = s.units[order.target];
-  if (!target || target.downed || s.time > order.until) {
+  if (!target || target.downed || bodyOf(s, target.id).aloft || s.time > order.until) {
     body.order = null;
     return false;
   }
