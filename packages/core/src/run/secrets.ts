@@ -12,10 +12,18 @@ import {
   type Prop,
   type Trap,
 } from "@dungeonsurge/content";
-import { hexDistance, hexEquals, hexKey, hexNeighbors, type Hex } from "../hex.ts";
+import {
+  HEX_DIRECTIONS,
+  hexDistance,
+  hexEquals,
+  hexesWithin,
+  hexKey,
+  hexNeighbors,
+  type Hex,
+} from "../hex.ts";
 import { worldToHex } from "../space.ts";
 import { startFight } from "./fight.ts";
-import { seesHex } from "./geometry.ts";
+import { isWalkable, seesHex } from "./geometry.ts";
 import { addCounts } from "./loot.ts";
 import { memberMaxHp, shareOf } from "./party.ts";
 import {
@@ -31,7 +39,7 @@ import {
   type Ctx,
 } from "./shared.ts";
 import { pickWeighted } from "./weighted.ts";
-import type { DungeonMap, PlacedProp, RunMember, RunState } from "./types.ts";
+import type { DungeonMap, PlacedProp, RunInput, RunMember, RunState } from "./types.ts";
 
 const propOf = (content: Content, placed: PlacedProp): Prop | undefined =>
   indexContent(content).props.get(placed.prop);
@@ -93,26 +101,77 @@ function uncover(ctx: Ctx, placed: PlacedProp): boolean {
   return true;
 }
 
+/** How many things of a map nobody has noticed yet. */
+export const hiddenIn = (content: Content, map: DungeonMap): number =>
+  look(content, map).hidden.length;
+
 /**
- * Whoever has something hidden in sight close by may notice it (`explore.notice`): each member has a chance every
- * second, and somebody with an eye for it a better one from farther off. `dt`: the seconds that pass.
+ * Whoever has something hidden in sight close by may notice it, or have a hunch about it, as well as it is hidden
+ * (hiding.json). `dt`: the seconds that pass.
  */
 export function noticeThings(ctx: Ctx, dt: number): void {
   const { content } = ctx;
-  const { notice } = content.rules.run.explore;
+  const levels = indexContent(content).hiding;
   for (const placed of look(content, ctx.s.map).hidden) {
-    const eye = propOf(content, placed)?.hidden?.eye;
-    const member = ctx.s.party.findIndex((m) => {
-      if (m.downed) return false;
-      const { radius, chance } = eye && m.build.craft === eye ? notice.eye : notice;
-      const at = hexOf(m);
-      if (hexDistance(at, placed.hex) > radius) return false;
-      if (!seesHex(content, ctx.s.map, at, placed.hex)) return false;
-      return ctx.rng.chance(1 - (1 - chance) ** dt);
-    });
-    if (member < 0 || !uncover(ctx, placed)) continue;
-    ctx.events.push({ type: "noticed", member, prop: placed.id });
+    const hidden = propOf(content, placed)?.hidden;
+    const level = levels.get(hidden?.level ?? "");
+    if (!hidden || !level) continue;
+    const far = ctx.s.party.map((m) => (m.downed ? Infinity : hexDistance(hexOf(m), placed.hex)));
+    /** The first member with whom it happens, by the chance each has. */
+    const first = (of: (m: RunMember) => { radius: number; chance: number } | undefined) =>
+      ctx.s.party.findIndex((m, i) => {
+        const may = of(m);
+        if (!may || far[i]! > may.radius) return false;
+        if (!seesHex(content, ctx.s.map, hexOf(m), placed.hex)) return false;
+        return ctx.rng.chance(1 - (1 - may.chance) ** dt);
+      });
+    const member = first((m) =>
+      hidden.eye !== undefined && m.build.craft === hidden.eye
+        ? (level.eye ?? level.notice)
+        : level.notice,
+    );
+    if (member >= 0) {
+      if (uncover(ctx, placed)) ctx.events.push({ type: "noticed", member, prop: placed.id });
+      continue;
+    }
+    if (placed.felt || hidden.hunch === undefined) continue;
+    const feels = first(() => level.hunch);
+    if (feels < 0) continue;
+    patchProp(ctx, placed.id, { felt: true });
+    ctx.events.push({ type: "hunch", member: feels, line: by(ctx, hidden.hunch, feels) });
   }
+}
+
+/** The party stops and searches the spot. */
+export function beginSearch(ctx: Ctx): string | null {
+  const { s } = ctx;
+  if (s.searchUntil !== null) return "The party is searching already.";
+  const { seconds } = ctx.content.rules.run.explore.search;
+  s.goal = null;
+  s.searchUntil = round(s.time + seconds);
+  ctx.events.push({ type: "searching", seconds });
+  return null;
+}
+
+/** Once its time is up, a search finds what is hidden around the leader. Walking off ends it. `from`: where they were. */
+export function finishSearch(ctx: Ctx, from: Hex, input: RunInput): void {
+  const { s, content } = ctx;
+  if (s.searchUntil === null) return;
+  const at = hexOf(s.party[0] as RunMember);
+  const walks =
+    Boolean(input.move && Math.hypot(input.move.x, input.move.y) > 0) || s.goal !== null;
+  if (walks || !hexEquals(from, at)) {
+    s.searchUntil = null;
+    return;
+  }
+  if (s.time < s.searchUntil) return;
+  s.searchUntil = null;
+  const { radius } = content.rules.run.explore.search;
+  const found = look(content, s.map).hidden.filter(
+    (p) => hexDistance(p.hex, at) <= radius && seesHex(content, s.map, at, p.hex),
+  );
+  for (const placed of found) uncover(ctx, placed);
+  ctx.events.push({ type: "searched", props: found.map((p) => p.id) });
 }
 
 /** What is worth telling is found once the party sees it. `visible`: the hexes in its sight. */
@@ -181,32 +240,85 @@ const spend = (ctx: Ctx, placed: PlacedProp, prop: string): void => {
   };
 };
 
+/** The hexes a trap hits: all around it, or, for one that strikes in a line, its row up to the next wall. */
+export function trapReach(content: Content, map: DungeonMap, placed: PlacedProp): Hex[] {
+  const trap = trapAt(content, placed);
+  if (!trap) return [];
+  if (trap.line === undefined) return hexesWithin(placed.hex, trap.radius);
+  const out = [placed.hex];
+  // `faces` counts clockwise.
+  const step = HEX_DIRECTIONS[(6 - (placed.faces ?? 1)) % 6] as Hex;
+  for (const way of [1, -1])
+    for (let k = 1; k <= trap.line; k++) {
+      const next = { q: placed.hex.q + step.q * k * way, r: placed.hex.r + step.r * k * way };
+      if (!isWalkable(content, map, next)) break;
+      out.push(next);
+    }
+  return out;
+}
+
+/** What traps have left in the air hurts whoever stands in it, until it is gone. */
+function driftClouds(ctx: Ctx): void {
+  const { s } = ctx;
+  if (s.clouds.length === 0) return;
+  const traps = indexContent(ctx.content).traps;
+  s.clouds = s.clouds.flatMap((c) => {
+    const cloud = traps.get(c.trap)?.cloud;
+    if (!cloud || s.time >= c.until) return [];
+    if (s.time < c.bitesAt) return [c];
+    s.party.forEach((m, i) => {
+      if (hexDistance(hexOf(m), c.at) <= cloud.radius) hurt(ctx, i, cloud.harm);
+    });
+    return [{ ...c, bitesAt: round(c.bitesAt + cloud.every) }];
+  });
+}
+
 /** Traps whose moment has come hurt everybody still close to them. */
 export function springTraps(ctx: Ctx): void {
   const { content, s } = ctx;
+  driftClouds(ctx);
   for (const placed of look(content, s.map).traps) {
     if (placed.goesOffAt === undefined || placed.goesOffAt > s.time) continue;
     const trap = trapAt(content, placed) as Trap;
+    const hit = trapReach(content, s.map, placed);
     spend(ctx, placed, trap.leaves.sprung);
+    if (trap.cloud)
+      s.clouds = [
+        ...s.clouds,
+        {
+          trap: trap.id,
+          at: placed.hex,
+          bitesAt: round(s.time + trap.cloud.every),
+          until: round(s.time + trap.cloud.seconds),
+        },
+      ];
     ctx.events.push({ type: "trapSprung", prop: placed.id, trap: trap.id });
     s.party.forEach((m, i) => {
-      if (hexDistance(hexOf(m), placed.hex) <= trap.radius) hurt(ctx, i, trap.harm);
+      if (hit.some((h) => hexEquals(h, hexOf(m)))) hurt(ctx, i, trap.harm);
     });
   }
 }
 
-/** A fight begins: whatever was about to go off does so in the turmoil, and hits nobody. */
+/** A fight begins: whatever was about to go off does so in the turmoil, and hits nobody. The air clears. */
 export function settleTraps(ctx: Ctx): void {
+  ctx.s.searchUntil = null;
+  ctx.s.clouds = [];
   for (const placed of look(ctx.content, ctx.s.map).traps)
     if (placed.goesOffAt !== undefined)
       spend(ctx, placed, (trapAt(ctx.content, placed) as Trap).leaves.sprung);
 }
 
-/** Whether a hex is about to be hit by a trap that somebody has stepped on. */
+/** Whether a hex is about to be hit by a trap that somebody has stepped on, or lies in what one has left. */
 export function isInDanger(content: Content, state: RunState, hex: Hex): boolean {
-  return look(content, state.map).traps.some(
-    (p) =>
-      p.goesOffAt !== undefined && hexDistance(p.hex, hex) <= (trapAt(content, p)?.radius ?? 0),
+  const { traps } = indexContent(content);
+  return (
+    state.clouds.some((c) => hexDistance(c.at, hex) <= (traps.get(c.trap)?.cloud?.radius ?? -1)) ||
+    look(content, state.map).traps.some(
+      (p) =>
+        p.goesOffAt !== undefined &&
+        (trapReach(content, state.map, p).some((h) => hexEquals(h, hex)) ||
+          hexDistance(p.hex, hex) <= (trapAt(content, p)?.cloud?.radius ?? -1)),
+    )
   );
 }
 

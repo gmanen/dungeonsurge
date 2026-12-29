@@ -7,7 +7,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "\u25b2",
+    "glyph": "▲",
     "color": "#7a6f63"
   },
   {
@@ -18,7 +18,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "\u2234",
+    "glyph": "∴",
     "color": "#6b6359"
   },
   {
@@ -29,7 +29,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "\u25b2",
+    "glyph": "▲",
     "color": "#6f655b"
   },
   {
@@ -39,7 +39,7 @@
     "model": "cave-in",
     "blocksMove": true,
     "blocksSight": true,
-    "glyph": "\u25b2",
+    "glyph": "▲",
     "color": "#5f554b"
   },
   {
@@ -50,7 +50,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["books", "curios"],
-    "glyph": "\u25ac",
+    "glyph": "▬",
     "color": "#8a5a2b"
   },
   {
@@ -60,9 +60,11 @@
     "model": "writing-desk",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["books"],
-    "glyph": "\u25ac",
+    "glyph": "▬",
     "color": "#a8693c"
   },
   {
@@ -103,7 +105,7 @@
     "blocksMove": true,
     "blocksSight": true,
     "interests": ["books"],
-    "glyph": "\u25a4",
+    "glyph": "▤",
     "color": "#6e4320"
   },
   {
@@ -114,7 +116,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["containers"],
-    "glyph": "\u25a0",
+    "glyph": "■",
     "color": "#9c6b3a"
   },
   {
@@ -125,7 +127,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["containers"],
-    "glyph": "\u25cf",
+    "glyph": "●",
     "color": "#7d5230"
   },
   {
@@ -136,7 +138,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["containers", "shiny"],
-    "glyph": "\u25d2",
+    "glyph": "◒",
     "color": "#a08660"
   },
   {
@@ -147,7 +149,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["curios", "stones"],
-    "glyph": "\u2715",
+    "glyph": "✕",
     "color": "#d8d0bc"
   },
   {
@@ -158,7 +160,7 @@
     "blocksMove": true,
     "blocksSight": true,
     "interests": ["curios", "shiny"],
-    "glyph": "\u265c",
+    "glyph": "♜",
     "color": "#9aa0a6"
   },
   {
@@ -168,7 +170,7 @@
     "model": "pillar",
     "blocksMove": true,
     "blocksSight": true,
-    "glyph": "\u25c6",
+    "glyph": "◆",
     "color": "#8d8d8d"
   },
   {
@@ -179,7 +181,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "\u2260",
+    "glyph": "≠",
     "color": "#6b4a30"
   },
   {
@@ -190,7 +192,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["stones", "curios"],
-    "glyph": "\u2550",
+    "glyph": "═",
     "color": "#8d8890"
   },
   {
@@ -201,7 +203,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["shiny", "curios"],
-    "glyph": "\u2020",
+    "glyph": "†",
     "color": "#8a5238"
   },
   {
@@ -223,7 +225,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["books"],
-    "glyph": "\u0393",
+    "glyph": "Γ",
     "color": "#a8693c"
   },
   {
@@ -234,7 +236,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios", "shiny"],
-    "glyph": "\u25ad",
+    "glyph": "▭",
     "color": "#c4b8b4"
   },
   {
@@ -256,7 +258,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["shiny", "stones"],
-    "glyph": "\u25ef",
+    "glyph": "◯",
     "color": "#4a7090"
   },
   {
@@ -267,7 +269,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "\u2592",
+    "glyph": "▒",
     "color": "#b99a54"
   },
   {
@@ -278,7 +280,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "\u2660",
+    "glyph": "♠",
     "color": "#b8503c"
   },
   {
@@ -304,7 +306,7 @@
       "radius": 4
     },
     "interests": ["shiny"],
-    "glyph": "\u2668",
+    "glyph": "♨",
     "color": "#ff9a3c"
   },
   {
@@ -318,7 +320,7 @@
       "radius": 2
     },
     "interests": ["curios"],
-    "glyph": "\u00a1",
+    "glyph": "¡",
     "color": "#ffd27a"
   },
   {
@@ -331,7 +333,7 @@
     "light": {
       "radius": 3
     },
-    "glyph": "\u2020",
+    "glyph": "†",
     "color": "#ffb347"
   },
   {
@@ -345,7 +347,7 @@
       "loot": "chest"
     },
     "interests": ["shiny"],
-    "glyph": "\u25a3",
+    "glyph": "▣",
     "color": "#d4a017"
   },
   {
@@ -359,7 +361,7 @@
       "loot": "crypt-hoard"
     },
     "interests": ["shiny"],
-    "glyph": "\u265b",
+    "glyph": "♛",
     "color": "#ffcc33"
   },
   {
@@ -374,7 +376,7 @@
     "light": {
       "radius": 3
     },
-    "glyph": "\u2663",
+    "glyph": "♣",
     "color": "#e07b39"
   },
   {
@@ -388,7 +390,7 @@
     "light": {
       "radius": 3
     },
-    "glyph": "\u21d1",
+    "glyph": "⇑",
     "color": "#c9c3b5"
   },
   {
@@ -402,7 +404,7 @@
       "radius": 2
     },
     "interests": ["books"],
-    "glyph": "\u0393",
+    "glyph": "Γ",
     "color": "#e6dcc0"
   },
   {
@@ -413,7 +415,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["books"],
-    "glyph": "\u25a7",
+    "glyph": "▧",
     "color": "#6e4320"
   },
   {
@@ -424,7 +426,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["books"],
-    "glyph": "\u2261",
+    "glyph": "≡",
     "color": "#b8a988"
   },
   {
@@ -434,7 +436,7 @@
     "model": "rug",
     "blocksMove": false,
     "blocksSight": false,
-    "glyph": "\u2592",
+    "glyph": "▒",
     "color": "#7a2f2a"
   },
   {
@@ -444,7 +446,7 @@
     "model": "buttress",
     "blocksMove": true,
     "blocksSight": true,
-    "glyph": "\u25c6",
+    "glyph": "◆",
     "color": "#8d8d8d"
   },
   {
@@ -458,7 +460,7 @@
       "radius": 1
     },
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#c4b8b4"
   },
   {
@@ -472,7 +474,7 @@
       "radius": 2
     },
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#ffd27a"
   },
   {
@@ -482,9 +484,11 @@
     "model": "barred-tomb",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#a8d8d0"
   },
   {
@@ -494,9 +498,11 @@
     "model": "burial-arch",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#ffd27a"
   },
   {
@@ -506,9 +512,11 @@
     "model": "candle-recess",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#ffd27a"
   },
   {
@@ -519,7 +527,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["shiny", "stones"],
-    "glyph": "\u25ef",
+    "glyph": "◯",
     "color": "#4a7090"
   },
   {
@@ -530,7 +538,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#8a4a3a"
   },
   {
@@ -541,7 +549,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios", "containers"],
-    "glyph": "\u2248",
+    "glyph": "≈",
     "color": "#a08858"
   },
   {
@@ -551,9 +559,11 @@
     "model": "lost-lantern",
     "blocksMove": false,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios", "containers"],
-    "glyph": "\u00a1",
+    "glyph": "¡",
     "color": "#ffd27a"
   },
   {
@@ -563,9 +573,11 @@
     "model": "webbed-arch",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#a8d8d0"
   },
   {
@@ -586,7 +598,9 @@
     "model": "lit-cocoon",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios"],
     "glyph": "0",
     "color": "#ffb45a"
@@ -598,9 +612,11 @@
     "model": "dug-way",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios", "stones"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#ffd27a"
   },
   {
@@ -611,7 +627,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios", "shiny"],
-    "glyph": "\u2620",
+    "glyph": "☠",
     "color": "#d8d0bc"
   },
   {
@@ -622,7 +638,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["shiny"],
-    "glyph": "\u00b7",
+    "glyph": "·",
     "color": "#ffcc33"
   },
   {
@@ -632,9 +648,11 @@
     "model": "bunk-recess",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#ffb45a"
   },
   {
@@ -656,7 +674,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "\u2261",
+    "glyph": "≡",
     "color": "#a8693c"
   },
   {
@@ -677,9 +695,11 @@
     "model": "saint-recess",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 2 },
+    "light": {
+      "radius": 2
+    },
     "interests": ["curios"],
-    "glyph": "\u2229",
+    "glyph": "∩",
     "color": "#ffd27a"
   },
   {
@@ -703,7 +723,7 @@
     "light": {
       "radius": 3
     },
-    "glyph": "\u25a1",
+    "glyph": "□",
     "color": "#ffd27a"
   },
   {
@@ -718,7 +738,7 @@
       "radius": 3
     },
     "interests": ["curios"],
-    "glyph": "\u2668",
+    "glyph": "♨",
     "color": "#d9581c"
   },
   {
@@ -729,7 +749,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["containers"],
-    "glyph": "\u25a3",
+    "glyph": "▣",
     "color": "#9b6b3f"
   },
   {
@@ -740,7 +760,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios", "shiny"],
-    "glyph": "\u2656",
+    "glyph": "♖",
     "color": "#8a6a3c"
   },
   {
@@ -755,7 +775,7 @@
       "radius": 4
     },
     "interests": ["stones"],
-    "glyph": "\u2668",
+    "glyph": "♨",
     "color": "#ff9a3c"
   },
   {
@@ -766,7 +786,7 @@
     "blocksMove": false,
     "blocksSight": false,
     "interests": ["stones"],
-    "glyph": "\u2248",
+    "glyph": "≈",
     "color": "#27504f"
   },
   {
@@ -780,7 +800,7 @@
       "radius": 2
     },
     "interests": ["curios"],
-    "glyph": "\u2663",
+    "glyph": "♣",
     "color": "#9fe8d2"
   },
   {
@@ -794,7 +814,7 @@
       "radius": 2
     },
     "interests": ["containers"],
-    "glyph": "\u25a3",
+    "glyph": "▣",
     "color": "#8c7a58"
   },
   {
@@ -805,7 +825,7 @@
     "blocksMove": true,
     "blocksSight": false,
     "interests": ["curios"],
-    "glyph": "\u2263",
+    "glyph": "≣",
     "color": "#c4b8a4"
   },
   {
@@ -815,9 +835,11 @@
     "model": "chest",
     "blocksMove": true,
     "blocksSight": false,
-    "chest": { "loot": "guild-chest" },
+    "chest": {
+      "loot": "guild-chest"
+    },
     "interests": ["shiny"],
-    "glyph": "\u25a3",
+    "glyph": "▣",
     "color": "#d4a017"
   },
   {
@@ -831,7 +853,7 @@
       "radius": 2
     },
     "interests": [],
-    "glyph": "\u2020",
+    "glyph": "†",
     "color": "#4c6273"
   },
   {
@@ -841,7 +863,9 @@
     "model": "great-brazier",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 6 },
+    "light": {
+      "radius": 6
+    },
     "interests": [],
     "glyph": "♨",
     "color": "#ff9a3c"
@@ -897,7 +921,9 @@
     "model": "many-candles",
     "blocksMove": true,
     "blocksSight": false,
-    "light": { "radius": 4 },
+    "light": {
+      "radius": 4
+    },
     "interests": ["curios"],
     "glyph": "¡",
     "color": "#ffd27a"
@@ -977,7 +1003,9 @@
     "blocksSight": true,
     "hidden": {
       "becomes": "cracked-wall",
-      "eye": "leatherworker"
+      "eye": "leatherworker",
+      "level": "plain",
+      "hunch": "Cold air touches {name}'s face, and there is no window here."
     },
     "glyph": "#",
     "color": "#a0958e"
@@ -1152,7 +1180,9 @@
     "blocksSight": false,
     "hidden": {
       "becomes": "dart-plate",
-      "eye": "jeweler"
+      "eye": "jeweler",
+      "level": "plain",
+      "hunch": "{name} slows down. Something about this floor is too neat."
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1198,7 +1228,9 @@
     "blocksSight": false,
     "hidden": {
       "becomes": "spike-plate",
-      "eye": "blacksmith"
+      "eye": "blacksmith",
+      "level": "plain",
+      "hunch": "{name} smells rust, and there is no iron to be seen."
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1244,7 +1276,9 @@
     "blocksSight": false,
     "hidden": {
       "becomes": "fire-grate",
-      "eye": "alchemist"
+      "eye": "alchemist",
+      "level": "faint",
+      "hunch": "{name} smells old smoke. Nobody has made a fire here."
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1290,7 +1324,9 @@
     "blocksSight": false,
     "hidden": {
       "becomes": "trip-thread",
-      "eye": "tailor"
+      "eye": "tailor",
+      "level": "faint",
+      "hunch": "{name} looks up. The ceiling has been propped up here, and not to keep it there."
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1496,5 +1532,427 @@
     "event": "goblin-stash",
     "glyph": "¤",
     "color": "#c4933a"
+  },
+  {
+    "id": "dusty-wall",
+    "name": "wall",
+    "description": "Old stone, like all the rest of it.",
+    "model": "dusty-wall",
+    "blocksMove": true,
+    "blocksSight": true,
+    "hidden": {
+      "becomes": "plastered-door",
+      "level": "faint",
+      "eye": "tailor",
+      "hunch": "{name} watches the dust on the floor. It is blown away from a wall, not towards it."
+    },
+    "glyph": "#",
+    "color": "#a0958e"
+  },
+  {
+    "id": "plastered-door",
+    "name": "plastered door",
+    "description": "Somebody nailed boards over a doorway, plastered them, and drew the joints of stones on it with a nail.",
+    "model": "plastered-door",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "secret-passage",
+    "door": {
+      "opens": "plastered-door-open",
+      "label": "Break through the plaster",
+      "line": "{name} kicks once, and boards and plaster give way. There was a doorway here."
+    },
+    "glyph": "%",
+    "color": "#b5a99e"
+  },
+  {
+    "id": "plastered-door-open",
+    "name": "broken boards",
+    "description": "The plaster lies in crumbs. The doorway behind it is open.",
+    "model": "plastered-door-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": ",",
+    "color": "#8a7f75"
+  },
+  {
+    "id": "old-shelves",
+    "name": "set of shelves",
+    "description": "Shelves set into the wall. Nobody has dusted them for years.",
+    "model": "old-shelves",
+    "blocksMove": true,
+    "blocksSight": true,
+    "hidden": {
+      "becomes": "swinging-shelves",
+      "level": "faint",
+      "eye": "alchemist",
+      "hunch": "{name} frowns at the floor. Something heavy has been dragged over it, again and again."
+    },
+    "glyph": "#",
+    "color": "#a0958e"
+  },
+  {
+    "id": "swinging-shelves",
+    "name": "shelves on a hinge",
+    "description": "They scrape a quarter of a circle into the floor. They were not built to stay shut.",
+    "model": "swinging-shelves",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "secret-passage",
+    "door": {
+      "opens": "swinging-shelves-open",
+      "label": "Pull the shelves open",
+      "line": "{name} pulls at the shelves, and the whole of them swings out of the wall."
+    },
+    "glyph": "%",
+    "color": "#8a6238"
+  },
+  {
+    "id": "swinging-shelves-open",
+    "name": "open shelves",
+    "description": "They stand open like a door, and nothing has fallen off them.",
+    "model": "swinging-shelves-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": ",",
+    "color": "#8a6238"
+  },
+  {
+    "id": "even-wall",
+    "name": "wall",
+    "description": "Old stone, like all the rest of it.",
+    "model": "even-wall",
+    "blocksMove": true,
+    "blocksSight": true,
+    "hidden": {
+      "becomes": "turning-wall",
+      "level": "deep",
+      "hunch": "{name} knocks on the stones in passing. One of these walls sounds different."
+    },
+    "glyph": "#",
+    "color": "#a0958e"
+  },
+  {
+    "id": "turning-wall",
+    "name": "wall with a worn stone",
+    "description": "One stone is as smooth as a doorstep. Many hands have pressed it.",
+    "model": "turning-wall",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "secret-passage",
+    "door": {
+      "opens": "turned-wall",
+      "label": "Press the worn stone",
+      "line": "{name} presses the stone. Something heavy shifts, and the wall turns on its middle."
+    },
+    "glyph": "%",
+    "color": "#b5a99e"
+  },
+  {
+    "id": "turned-wall",
+    "name": "turned wall",
+    "description": "The whole wall stands edge on. One can squeeze past it on both sides.",
+    "model": "turned-wall",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": ",",
+    "color": "#8a7f75"
+  },
+  {
+    "id": "scored-slab",
+    "name": "floor slab",
+    "description": "Worn flat, like the others.",
+    "model": "scored-slab",
+    "blocksMove": false,
+    "blocksSight": false,
+    "hidden": {
+      "becomes": "blade-slit",
+      "level": "faint",
+      "eye": "blacksmith",
+      "hunch": "{name} finds a scratch as straight as a ruler across the floor, and stops."
+    },
+    "glyph": ".",
+    "color": "#7d746b"
+  },
+  {
+    "id": "blade-slit",
+    "name": "blade trap",
+    "description": "A slit runs across the floor. Whatever comes out of it goes straight along it.",
+    "model": "blade-slit",
+    "blocksMove": false,
+    "blocksSight": false,
+    "find": "trap",
+    "trap": "floor-blade",
+    "glyph": "^",
+    "color": "#b8a06a"
+  },
+  {
+    "id": "stuck-blade",
+    "name": "stuck blade",
+    "description": "The blade has run into the end of its slit, and stays there.",
+    "model": "stuck-blade",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "dead-blade-slit",
+    "name": "empty slit",
+    "description": "The blade has been taken out. It is only a line in the floor now.",
+    "model": "dead-blade-slit",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "stained-slab",
+    "name": "floor slab",
+    "description": "Worn flat, like the others.",
+    "model": "stained-slab",
+    "blocksMove": false,
+    "blocksSight": false,
+    "hidden": {
+      "becomes": "gas-vent",
+      "level": "deep",
+      "hunch": "{name} coughs. The air is sweet here, and it should not be."
+    },
+    "glyph": ".",
+    "color": "#7d746b"
+  },
+  {
+    "id": "gas-vent",
+    "name": "gas vent",
+    "description": "A slab with a row of pipes under its edge. They are stained green.",
+    "model": "gas-vent",
+    "blocksMove": false,
+    "blocksSight": false,
+    "find": "trap",
+    "trap": "choking-gas",
+    "glyph": "^",
+    "color": "#8fa85a"
+  },
+  {
+    "id": "spent-gas-vent",
+    "name": "empty gas vent",
+    "description": "The pipes hiss a little, and nothing more comes out.",
+    "model": "spent-gas-vent",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "dead-gas-vent",
+    "name": "stopped gas vent",
+    "description": "Wax and rags fill the pipes.",
+    "model": "dead-gas-vent",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "_",
+    "color": "#6b6359"
+  },
+  {
+    "id": "stone-raven",
+    "name": "stone raven",
+    "description": "A raven of stone, as high as a knee, on a block that gives a little when pushed. Its eyes are dull.",
+    "model": "stone-raven",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sleeping-beasts",
+    "glyph": "&",
+    "color": "#a0958e"
+  },
+  {
+    "id": "stone-raven-awake",
+    "name": "stone raven with bright eyes",
+    "description": "The eyes of the raven shine.",
+    "model": "stone-raven-awake",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sleeping-beasts",
+    "glyph": "&",
+    "color": "#e8c15a"
+  },
+  {
+    "id": "stone-hound",
+    "name": "stone hound",
+    "description": "A hound of stone, as high as a knee, on a block that gives a little when pushed. Its eyes are dull.",
+    "model": "stone-hound",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sleeping-beasts",
+    "glyph": "&",
+    "color": "#a0958e"
+  },
+  {
+    "id": "stone-hound-awake",
+    "name": "stone hound with bright eyes",
+    "description": "The eyes of the hound shine.",
+    "model": "stone-hound-awake",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sleeping-beasts",
+    "glyph": "&",
+    "color": "#e8c15a"
+  },
+  {
+    "id": "stone-snake",
+    "name": "stone snake",
+    "description": "A snake of stone, as high as a knee, on a block that gives a little when pushed. Its eyes are dull.",
+    "model": "stone-snake",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sleeping-beasts",
+    "glyph": "&",
+    "color": "#a0958e"
+  },
+  {
+    "id": "stone-snake-awake",
+    "name": "stone snake with bright eyes",
+    "description": "The eyes of the snake shine.",
+    "model": "stone-snake-awake",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sleeping-beasts",
+    "glyph": "&",
+    "color": "#e8c15a"
+  },
+  {
+    "id": "stone-tortoise",
+    "name": "stone tortoise",
+    "description": "A tortoise of stone, as high as a knee, on a block that gives a little when pushed. Its eyes are dull.",
+    "model": "stone-tortoise",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sleeping-beasts",
+    "glyph": "&",
+    "color": "#a0958e"
+  },
+  {
+    "id": "stone-tortoise-awake",
+    "name": "stone tortoise with bright eyes",
+    "description": "The eyes of the tortoise shine.",
+    "model": "stone-tortoise-awake",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sleeping-beasts",
+    "glyph": "&",
+    "color": "#e8c15a"
+  },
+  {
+    "id": "beasts-door",
+    "name": "door with four beasts",
+    "description": "Four beasts are carved into it, all asleep. There is no handle and no keyhole.",
+    "model": "beasts-door",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "riddle-door",
+    "puzzle": "sleeping-beasts",
+    "door": {
+      "opens": "beasts-door-open",
+      "label": "Read the door",
+      "line": "The last pair of eyes lights up, and the door slides into the floor."
+    },
+    "glyph": "+",
+    "color": "#8f7a45"
+  },
+  {
+    "id": "beasts-door-open",
+    "name": "sunken door",
+    "description": "Only its upper edge is still to be seen, level with the floor.",
+    "model": "beasts-door-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": ",",
+    "color": "#8f7a45"
+  },
+  {
+    "id": "cold-bowl",
+    "name": "cold fire bowl",
+    "description": "Oil stands in it, and a chain runs from its foot into the floor.",
+    "model": "cold-bowl",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "chained-fires",
+    "glyph": "o",
+    "color": "#7a6a5a"
+  },
+  {
+    "id": "burning-bowl",
+    "name": "burning fire bowl",
+    "description": "It burns without smoke. The chain at its foot is taut.",
+    "model": "burning-bowl",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "chained-fires",
+    "glyph": "o",
+    "color": "#f0a040"
+  },
+  {
+    "id": "fires-door",
+    "name": "door with a row of flames",
+    "description": "A row of flames is cut into the iron. Behind it, chains run up into the wall.",
+    "model": "fires-door",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "riddle-door",
+    "puzzle": "chained-fires",
+    "door": {
+      "opens": "fires-door-open",
+      "label": "Read the door",
+      "line": "All the bowls burn. The chains pull, and the door rises into the wall."
+    },
+    "glyph": "+",
+    "color": "#c0703a"
+  },
+  {
+    "id": "fires-door-open",
+    "name": "raised door",
+    "description": "It hangs in the wall over the way, on two taut chains.",
+    "model": "fires-door-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": ",",
+    "color": "#c0703a"
+  },
+  {
+    "id": "carved-sign",
+    "name": "carved stone",
+    "description": "Somebody has cut a sign into this stone, with care.",
+    "model": "carved-sign",
+    "blocksMove": true,
+    "blocksSight": false,
+    "puzzle": "sign-dials",
+    "glyph": "i",
+    "color": "#b5a99e"
+  },
+  {
+    "id": "dials-door",
+    "name": "door with dials",
+    "description": "Dials as big as plates sit in the door, with signs around their edges.",
+    "model": "dials-door",
+    "blocksMove": true,
+    "blocksSight": true,
+    "find": "riddle-door",
+    "puzzle": "sign-dials",
+    "door": {
+      "opens": "dials-door-open",
+      "label": "Look at the dials",
+      "line": "Something clicks behind every dial, one after the other, and the door swings open."
+    },
+    "glyph": "+",
+    "color": "#6f8cb0"
+  },
+  {
+    "id": "dials-door-open",
+    "name": "open door with dials",
+    "description": "The dials are locked where they were set.",
+    "model": "dials-door-open",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": ",",
+    "color": "#6f8cb0"
   }
 ]

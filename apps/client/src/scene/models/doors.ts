@@ -8,6 +8,7 @@ import {
   ball,
   box,
   bend,
+  cone,
   gem,
   lumps,
   put,
@@ -403,7 +404,6 @@ const CRACK: ReadonlyArray<readonly [number, number, number]> = [
 const CRACKED: PropModel = {
   walled: true,
   build: (b) => crack(b),
-  doorway: (b) => crack(b),
 };
 function crack(b: SceneryBuilder): void {
   const z = 0.865;
@@ -524,9 +524,279 @@ function broken(b: SceneryBuilder, high: number): void {
   stain(b, [0, 0.012, 0.5], [1, 0, 0], [0, 0, 0.8], "#b9a894");
 }
 
-export const DOORS: Readonly<Record<string, PropModel>> = {
-  /** Nothing is to be seen of it. */
-  "sound-wall": { walled: true, build: () => {} },
+/** A thin wedge of dust or a scrape on the floor before a wall. */
+const FLOOR = 0.014;
+
+/** Clues for sharp eyes, on a wall or before it, where nobody has noticed anything yet. */
+const HAIRLINE: PropModel = {
+  walled: true,
+  build(b) {
+    // One joint a little darker than the rest.
+    b.add("plain", box(0.56, 0.024, 0.006), "#0f0b0c", {
+      at: [-0.12, 1.2, 0.868],
+      turn: [0, 0, 0.05],
+    });
+    b.add("plain", box(0.022, 0.36, 0.006), "#0f0b0c", {
+      at: [0.13, 1.03, 0.868],
+      turn: [0, 0, 0.06],
+    });
+  },
+};
+const SWEPT: PropModel = {
+  walled: true,
+  build(b) {
+    // Dust lies in a bow, as far from the wall as the draught carries it.
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 8 - 0.5) * 2.2;
+      stain(
+        b,
+        [Math.sin(a) * 0.72, FLOOR + i * 0.0006, 0.92 + Math.cos(a) * 0.42],
+        [0.2, 0, 0],
+        [0, 0, 0.09],
+        "#cdbfab",
+      );
+    }
+  },
+};
+const WORN: PropModel = {
+  walled: true,
+  build: (b) =>
+    void b.add("stone", put(ball(1, 14), { scale: [0.17, 0.115, 0.03] }), "#cdc0b0", {
+      at: [0.3, 1.12, 0.862],
+    }),
+};
+
+/** Quarter circles in the floor, where the foot of the shelves goes. */
+function scrapes(b: SceneryBuilder, color: string, deep: number): void {
+  for (const r of [0.62, 1.0, 1.32])
+    for (let i = 0; i < 9; i++) {
+      const a = 0.12 + (i / 8) * 1.1;
+      b.add("plain", box(r * 0.15, 0.004, deep), color, {
+        at: [-0.7 + Math.cos(a) * r, FLOOR, 0.95 + Math.sin(a) * r * 0.62],
+        turn: [0, -a + Math.PI / 2, 0],
+      });
+    }
+}
+
+/** Shelves let into the wall. `out`: how far they have come out of it already. */
+function shelves(b: SceneryBuilder, out: number): void {
+  b.worn("bookcase-0", {
+    at: [0, 0, 0.94 + out * 0.5],
+    turn: [0, -out, 0],
+    scale: [0.92, 0.92, 0.6],
+  });
+}
+
+/** Where the face of a wall is, for what is nailed to it. */
+const AGAINST = 0.87;
+
+/** The slab turns on its middle, as thick as an arm; shut, it stands out of the wall by a finger. */
+const HAND_WORN: PropModel = {
+  walled: true,
+  build(b) {
+    b.worn("turning-wall", { at: [0, 0, 0.73] });
+    // All round the slab the joint is open.
+    for (const x of [-0.78, 0.78])
+      b.add("plain", box(0.05, 2.12, 0.006), "#0b080a", { at: [x, 1.06, 0.87] });
+    b.add("plain", box(1.6, 0.05, 0.006), "#0b080a", { at: [0, 2.12, 0.87] });
+    scrape(b);
+  },
+};
+const scrape = (b: SceneryBuilder): void => {
+  for (const s of [-1, 1])
+    b.add("plain", box(0.5, 0.004, 0.02), "#4a4038", {
+      at: [s * 0.46, FLOOR, 1.02],
+      turn: [0, s * 0.35, 0],
+    });
+};
+
+// --- doors with a puzzle to them ---------------------------------------------------------------------------------
+
+/** A slab of stone with the four beasts on it. Open, it has sunk into the floor but for its rim. */
+const beastsDoor = (b: SceneryBuilder, open: boolean): void =>
+  void b.worn("beast-door", { at: [0, open ? -2.19 : 0, HANGS] });
+
+/** A tongue of fire cut out of a plate. */
+function flameShape(b: SceneryBuilder, [x, y, z]: Triple, size: number, color: string): void {
+  for (const [dx, h, w, lean] of [
+    [0, 1, 0.3, 0],
+    [-0.2, 0.62, 0.2, 0.3],
+    [0.2, 0.7, 0.2, -0.3],
+  ] as const)
+    b.add("iron", put(cone(w * size, h * size, 10), { scale: [1, 1, 0.22] }), color, {
+      at: [x + dx * size, y + (h * size) / 2, z],
+      turn: [0, 0, lean],
+    });
+}
+
+function firesDoor(b: SceneryBuilder, open: boolean): void {
+  // Raised, only its lower edge hangs in the arch.
+  const face = (up: number) => {
+    b.add("iron", box(HALF * 2 - 0.06, open ? 0.3 : SPRING + 0.35, 0.1), "#4d4648", {
+      at: [0, up + (open ? 0.15 : (SPRING + 0.35) / 2), HANGS],
+    });
+    for (const y of open ? [0.06] : [0.12, 1.66])
+      b.add("iron", box(HALF * 2 - 0.08, 0.12, 0.05), LIGHT_IRON, {
+        at: [0, up + y, HANGS + 0.07],
+      });
+  };
+  if (open) {
+    face(SPRING + 0.32);
+    for (const x of [-0.5, 0.5])
+      b.add("iron", tube(0.02, 0.02, 0.5, 6), IRON, { at: [x, SPRING + 0.75, HANGS + 0.08] });
+    return;
+  }
+  face(0);
+  b.add("iron", put(ball(HALF - 0.05, 20), { scale: [1, 0.62, 0.06] }), "#4d4648", {
+    at: [0, SPRING + 0.3, HANGS],
+  });
+  for (const [i, x] of [-0.51, -0.17, 0.17, 0.51].entries())
+    flameShape(b, [x, 0.72 + (i % 2) * 0.02, HANGS + 0.075], 0.42, i % 2 ? "#d98a3c" : "#c9702e");
+  // The chains behind it all.
+  for (const x of [-0.68, 0.68])
+    for (let i = 0; i < 9; i++)
+      b.add(
+        "iron",
+        put(ring(0.05, 0.014, 10), { turn: [0, i % 2 ? Math.PI / 2 : 0.2, 0] }),
+        LIGHT_IRON,
+        {
+          at: [x, 0.35 + i * 0.13, HANGS + 0.11],
+        },
+      );
+}
+
+function dialsDoor(b: SceneryBuilder, open: boolean): void {
+  leaf(b, open, {
+    boards: (i) => (i % 2 ? "#4c5a63" : "#55646d"),
+    more(on) {
+      for (const y of [0.14, 1.78]) strap(on, y, 0.1, "#7d6a42", "#cfae62");
+      for (const [i, y] of [0.5, 0.97, 1.44].entries()) {
+        on(
+          "iron",
+          put(tube(0.215, 0.225, 0.05, 28), { turn: [Math.PI / 2, 0, 0], at: [0, y, 0.06] }),
+          "#8f7a45",
+        );
+        on("iron", put(ring(0.21, 0.018, 28), { at: [0, y, 0.09] }), "#d9b45c");
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 + 0.3 + i;
+          on(
+            "iron",
+            put(ball(0.03, 8), {
+              at: [Math.cos(a) * 0.15, y + Math.sin(a) * 0.15, 0.09],
+              scale: [1, 1, 0.5],
+            }),
+            "#f0dca4",
+          );
+        }
+        // The hand that is turned.
+        on(
+          "iron",
+          put(box(0.045, 0.25, 0.035), { turn: [0, 0, i * 1.9 + 0.4], at: [0, y, 0.105] }),
+          IRON,
+        );
+        on("iron", put(ball(0.045, 10), { at: [0, y, 0.115] }), "#d9b45c");
+      }
+    },
+  });
+}
+
+/** The beasts in the room: on blocks that sink under a hand, and wake. They look at whoever comes. */
+const BEASTS = ["raven", "hound", "snake", "tortoise"] as const;
+const beastOn = (kind: (typeof BEASTS)[number], awake: boolean): PropModel => ({
+  angled: 0,
+  build: (b) => void b.worn(`beast-${kind}${awake ? "-awake" : ""}`),
+});
+
+/** A bowl of oil on a foot, with the chain that runs from it into the floor. */
+const fireBowl = (lit: boolean): PropModel => ({
+  ...(lit && { flames: [{ at: [0, 0.9, 0], size: 0.62 }] }),
+  angled: 0,
+  build: (b) => void b.worn(`fire-bowl-chain${lit ? "-lit" : ""}`),
+});
+
+const CARVED: PropModel = {
+  build(b) {
+    b.add("stone", box(0.9, 0.16, 0.55), DARK_STONE, { at: [0, 0.08, 0] });
+    b.add("stone", box(0.7, 1.05, 0.24), WARM_STONE, { at: [0, 0.66, 0], turn: [-0.08, 0, 0.02] });
+    b.add(
+      "plain",
+      put(tube(0.25, 0.25, 0.012, 26), { turn: [Math.PI / 2 - 0.08, 0, 0] }),
+      "#4a3f3a",
+      {
+        at: [0, 0.78, 0.118],
+      },
+    );
+    b.add("iron", put(ring(0.25, 0.018, 26), { turn: [-0.08, 0, 0] }), "#d9b45c", {
+      at: [0, 0.78, 0.128],
+    });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.3;
+      b.add("iron", put(ball(0.032, 8), { scale: [1, 1, 0.5] }), i === 1 ? "#ffe9a8" : "#a88d50", {
+        at: [Math.cos(a) * 0.17, 0.78 + Math.sin(a) * 0.17, 0.13 - Math.sin(a) * 0.012],
+      });
+    }
+    for (const y of [0.42, 0.34])
+      b.add("plain", box(0.4 - (0.42 - y), 0.02, 0.01), "#4a3f3a", { at: [0, y, 0.15] });
+  },
+};
+
+const MODELS: Readonly<Record<string, PropModel>> = {
+  // --- ways nobody has noticed: next to nothing is to be seen of them ---
+  "sound-wall": HAIRLINE,
+  "dusty-wall": SWEPT,
+  "even-wall": WORN,
+  "old-shelves": {
+    walled: true,
+    build(b) {
+      shelves(b, 0);
+      scrapes(b, "#5a4e44", 0.012);
+    },
+  },
+  // --- the same, noticed, and open ---
+  "plastered-door": {
+    walled: true,
+    build: (b) => void b.worn("boarded-way", { at: [0, 0, AGAINST] }),
+  },
+  "plastered-door-open": doorway(
+    true,
+    (b) => void b.worn("boarded-way-broken", { at: [0, 0, FACE] }),
+  ),
+  "swinging-shelves": {
+    walled: true,
+    build(b) {
+      shelves(b, 0.16);
+      scrapes(b, "#cbbfae", 0.03);
+    },
+  },
+  "swinging-shelves-open": doorway(true, (b) => {
+    b.worn("bookcase-0", {
+      at: [-HALF - 0.05, 0, FACE + 0.72],
+      turn: [0, -1.45, 0],
+      scale: [0.92, 0.92, 0.6],
+    });
+    scrapes(b, "#cbbfae", 0.03);
+  }),
+  "turning-wall": HAND_WORN,
+  "turned-wall": doorway(
+    true,
+    (b) => void b.worn("turning-wall", { at: [0, 0, HANGS], turn: [0, 1.36, 0] }),
+  ),
+  // --- doors with a puzzle to them, and what belongs to it ---
+  "beasts-door": doorway(false, beastsDoor),
+  "beasts-door-open": doorway(true, beastsDoor),
+  "fires-door": doorway(false, firesDoor),
+  "fires-door-open": doorway(true, firesDoor),
+  "dials-door": doorway(false, dialsDoor),
+  "dials-door-open": doorway(true, dialsDoor),
+  ...Object.fromEntries(
+    BEASTS.flatMap((kind) => [
+      [`stone-${kind}`, beastOn(kind, false)],
+      [`stone-${kind}-awake`, beastOn(kind, true)],
+    ]),
+  ),
+  "cold-bowl": fireBowl(false),
+  "burning-bowl": fireBowl(true),
+  "carved-sign": CARVED,
   "cracked-wall": CRACKED,
   "broken-through": { flat: true, build: (b) => broken(b, 3), doorway: broken },
   "iron-bound-door": doorway(false, ironBound),
@@ -540,3 +810,11 @@ export const DOORS: Readonly<Record<string, PropModel>> = {
   "hide-bound-door": doorway(false, hideBound),
   "hide-bound-door-open": doorway(true, hideBound),
 };
+
+/** What is only seen on the face of a wall stands in the way through it like a door does. */
+export const DOORS: Readonly<Record<string, PropModel>> = Object.fromEntries(
+  Object.entries(MODELS).map(([id, model]) => [
+    id,
+    model.walled ? { ...model, doorway: (b: SceneryBuilder) => model.build(b, 0) } : model,
+  ]),
+);

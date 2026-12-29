@@ -1,6 +1,7 @@
 /** What a run brings home. */
 import type { Content } from "@dungeonsurge/content";
 import { levelWith, xpToNext } from "./party.ts";
+import { hiddenIn } from "./secrets.ts";
 import { copyOf } from "./shared.ts";
 import type { RunState, RunSummary } from "./types.ts";
 
@@ -28,6 +29,10 @@ export function runSummary(content: Content, state: RunState): RunSummary {
       };
     }),
     finds: copyOf(state.finds),
+    secrets: {
+      found: state.hidden - hiddenIn(content, state.map),
+      of: state.hidden,
+    },
     roomsVisited: rooms.filter((r) => r.visited).length,
     // What lies behind a shut way counts once somebody has been there: nobody has to know of it.
     roomsTotal: rooms.filter((r) => !r.behind || r.visited).length,

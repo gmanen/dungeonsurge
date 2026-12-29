@@ -13,7 +13,7 @@ import { hexDistance, hexEquals, hexFromKey, hexKey, hexNeighbors, type Hex } fr
 import { notices, startFight } from "./fight.ts";
 import { isBarred } from "./meeting.ts";
 import { carefulGrid, walkGrid } from "./paths.ts";
-import { isInDanger, noticeThings, springTraps, stepOnTraps } from "./secrets.ts";
+import { finishSearch, isInDanger, noticeThings, springTraps, stepOnTraps } from "./secrets.ts";
 import { memberName, propName, roomAt, type Ctx } from "./shared.ts";
 import { seen, sightKey, updateSight } from "./sight.ts";
 import type { PlacedProp, Roam, RunEvent, RunInput, RunMember, RunState } from "./types.ts";
@@ -36,6 +36,7 @@ export function stepExplore(ctx: Ctx, input: RunInput, dt: number): void {
   follow(ctx, grid, dt);
   if (sightKey(ctx.s) !== before) updateSight(ctx);
   noticeThings(ctx, dt);
+  finishSearch(ctx, worldToHex(from.pos), input);
   springTraps(ctx);
   detect(ctx);
 }
@@ -196,7 +197,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
         leaderHex,
         others,
       );
-      if (!next) continue;
+      if (!next || isInDanger(ctx.content, s, next)) continue;
       const own = walkingSpeed(ctx.content, member.build);
       // Never slower than the leader; quicker when left behind.
       const speed = Math.max(own, leaderSpeed) * (steps > followDistance + 2 ? HURRY : 1);
@@ -234,6 +235,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
       s.roam[i] = { ...(s.roam[i] as Roam), to: null, prop: null, idle: null };
       continue;
     }
+    if (isInDanger(ctx.content, s, next)) continue;
     moveMember(
       ctx,
       grid,

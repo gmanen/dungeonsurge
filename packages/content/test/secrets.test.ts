@@ -33,6 +33,47 @@ describe("hidden things and doors", () => {
   });
 });
 
+describe("how well things are hidden", () => {
+  const level = (d: Raw, id: string) => d.hiding.find((h: any) => h.id === id);
+
+  it("always leaves a clue", () => {
+    fires((d) => (prop(d, (p) => p.hidden).hidden.level = "thin-air"), 'unknown level "thin-air"');
+    fires((d) => delete prop(d, (p) => p.hidden).hidden.hunch, "there are no words for it");
+    fires((d) => delete level(d, "deep").hunch, "nothing says it is there");
+    fires((d) => {
+      const p = prop(d, (x) => x.hidden && !level(d, x.hidden.level).eye);
+      p.hidden.eye = "tailor";
+    }, "nobody has an eye for");
+  });
+});
+
+describe("doors with a puzzle", () => {
+  const of = (d: Raw, kind: string) => d.puzzles.find((p: any) => p.rule.kind === kind).rule;
+
+  it("have a door anybody may open, and pieces that belong to them", () => {
+    fires((d) => (d.puzzles[0].door = "cracked-wall"), "a part of this puzzle");
+    fires((d) => (prop(d, (p) => p.puzzle && p.door).door.craft = "tailor"), "anybody may open");
+    fires((d) => (prop(d, (p) => p.puzzle).puzzle = "chess"), 'unknown puzzle "chess"');
+    fires((d) => (of(d, "dials").clue = "unicorn"), 'unknown prop "unicorn"');
+    fires((d) => (prop(d, (p) => p.puzzle && !p.door).interests = ["shiny"]), "another use");
+    fires((d) => (prop(d, (p) => p.puzzle && !p.door).blocksMove = false), "must block the way");
+  });
+
+  it("can be solved by whoever reads what they say", () => {
+    fires(
+      (d) => (d.puzzles.find((p: any) => p.rule.kind === "order").text = "Good luck."),
+      "nobody could know it",
+    );
+    fires((d) => (of(d, "order").count.max = 9), "up to 9 pieces");
+    fires((d) => (of(d, "lights").count = { min: 1, max: 3 }), "at least 2");
+    fires((d) => (of(d, "lights").count = { min: 4, max: 3 }), "is above count.max");
+    fires((d) => {
+      const { piece } = of(d, "lights");
+      piece.lit = piece.prop;
+    }, "looks the same");
+  });
+});
+
 describe("traps", () => {
   it("lie in the floor unseen, and are known for what they are once noticed", () => {
     fires((d) => (d.traps[0].prop = "unicorn"), 'unknown prop "unicorn"');
@@ -82,7 +123,7 @@ describe("what a territory hides", () => {
   it("names real things, enough of them, and counts upwards", () => {
     fires((d) => (secrets(d).traps.count = { min: 3, max: 1 }), "count.min 3 is above");
     fires((d) => (secrets(d).hidden.rooms[0].room = "attic"), 'unknown room "attic"');
-    fires((d) => (secrets(d).hidden.door = "bookcase"), "is no hidden door");
+    fires((d) => (secrets(d).hidden.doors[0].door = "bookcase"), "is no hidden door");
     fires((d) => (secrets(d).locked.rooms[0].door = "bookcase"), "is no door for a craft to open");
     fires((d) => (secrets(d).locked.count = { min: 1, max: 9 }), "up to 9 rooms, but only");
     fires((d) => (secrets(d).traps.kinds[0].trap = "pit"), 'unknown trap "pit"');

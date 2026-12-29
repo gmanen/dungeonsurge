@@ -1,4 +1,4 @@
-import type { DungeonEvent, Prop, Trap } from "../schemas/index.ts";
+import type { DungeonEvent, Prop, Puzzle, Trap } from "../schemas/index.ts";
 import type { Checker } from "./context.ts";
 
 /**
@@ -27,6 +27,8 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
     const where = `props.${p.id}`;
     if (p.find !== undefined && !ids.finds.has(p.find)) err(`${where}: unknown find "${p.find}"`);
     if (p.trap !== undefined && !ids.traps.has(p.trap)) err(`${where}: unknown trap "${p.trap}"`);
+    if (p.puzzle !== undefined && !ids.puzzles.has(p.puzzle))
+      err(`${where}: unknown puzzle "${p.puzzle}"`);
     if (p.event !== undefined && !ids.events.has(p.event))
       err(`${where}: unknown event "${p.event}"`);
     if (p.hidden) {
@@ -35,7 +37,25 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
       if (found && (found.blocksMove !== p.blocksMove || found.blocksSight !== p.blocksSight))
         err(`${where}: "${found.id}" must block the way and the view as it does itself`);
       if (p.hidden.eye) craft(`${where}.hidden.eye`, p.hidden.eye);
-      if (p.find || p.door || p.trap || p.event || p.chest || p.camp || p.interests || p.light)
+      const level = c.hiding.find((h) => h.id === p.hidden?.level);
+      if (!level) err(`${where}.hidden: unknown level "${p.hidden.level}"`);
+      else {
+        if (p.hidden.eye && !level.eye)
+          err(`${where}.hidden: nobody has an eye for what is hidden as well as "${level.id}"`);
+        if (level.hunch && !p.hidden.hunch)
+          err(`${where}.hidden: "${level.id}" gives a hunch, but there are no words for it`);
+      }
+      if (
+        p.find ||
+        p.door ||
+        p.trap ||
+        p.event ||
+        p.puzzle ||
+        p.chest ||
+        p.camp ||
+        p.interests ||
+        p.light
+      )
         err(`${where}: is hidden, so it can be nothing else until somebody notices it`);
     }
     if (p.door) {
@@ -47,6 +67,47 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
       if (p.door.craft) craft(`${where}.door`, p.door.craft);
     }
   }
+
+  // Whoever looks around gets a fair chance: nothing is hidden without a clue.
+  for (const h of c.hiding)
+    if (!h.notice && !h.hunch)
+      err(`hiding.${h.id}: nobody notices it and nobody has a hunch, so nothing says it is there`);
+
+  const checkPuzzle = (z: Puzzle) => {
+    const where = `puzzles.${z.id}`;
+    const { rule } = z;
+    const part = (id: string): Prop | undefined => {
+      const prop = known(where, id);
+      if (prop && prop.puzzle !== z.id)
+        err(`${where}: "${id}" does not say that it is a part of this puzzle`);
+      return prop;
+    };
+    const door = part(z.door);
+    if (door && (!door.door || door.door.craft))
+      err(`${where}: "${z.door}" is no door that anybody may open`);
+    /** Something to walk up to. */
+    const thing = (id: string) => {
+      const prop = part(id);
+      if (prop && !prop.blocksMove) err(`${where}: "${id}" must block the way`);
+      if (prop && (prop.door || prop.hidden || prop.chest || prop.camp || prop.interests))
+        err(`${where}: "${id}" already has another use`);
+    };
+    if (rule.kind === "dials") return thing(rule.clue);
+    const pieces = rule.kind === "order" ? rule.pieces : [rule.piece];
+    for (const { prop, lit } of pieces) {
+      thing(prop);
+      thing(lit);
+      if (prop === lit) err(`${where}: "${prop}" looks the same once it is touched`);
+    }
+    if (rule.count.min < 2) err(`${where}: count.min must be at least 2`);
+    if (rule.count.min > rule.count.max)
+      err(`${where}: count.min ${rule.count.min} is above count.max ${rule.count.max}`);
+    if (rule.kind === "order" && rule.count.max > rule.pieces.length)
+      err(`${where}: up to ${rule.count.max} pieces, but only ${rule.pieces.length} kinds`);
+    if (rule.kind === "order" && !z.text.includes("{order}"))
+      err(`${where}: its text does not say the {order}, so nobody could know it`);
+  };
+  c.puzzles.forEach(checkPuzzle);
 
   const checkTrap = (t: Trap) => {
     const where = `traps.${t.id}`;
@@ -94,7 +155,7 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
     const { secrets } = t;
     if (!secrets) continue;
     const where = `territories.${t.id}.secrets`;
-    for (const kind of ["hidden", "locked", "traps", "events"] as const) {
+    for (const kind of ["hidden", "locked", "puzzles", "traps", "events"] as const) {
       const { min, max } = secrets[kind].count;
       if (min > max) err(`${where}.${kind}: count.min ${min} is above count.max ${max}`);
     }
@@ -104,10 +165,17 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
       else if (found.encounters || found.camp || found.boss)
         err(`${at}: "${id}" has monsters or a camp, which nobody may miss behind a shut way`);
     };
-    const { hidden, locked, traps, events } = secrets;
-    const wall = known(`${where}.hidden`, hidden.door);
-    if (wall && !(wall.hidden && props.get(wall.hidden.becomes)?.door))
-      err(`${where}.hidden: "${wall.id}" is no hidden door`);
+    const { hidden, locked, puzzles, traps, events } = secrets;
+    for (const { door } of hidden.doors) {
+      const wall = known(`${where}.hidden`, door);
+      if (wall && !(wall.hidden && props.get(wall.hidden.becomes)?.door))
+        err(`${where}.hidden: "${wall.id}" is no hidden door`);
+    }
+    for (const { puzzle } of puzzles.kinds)
+      if (!ids.puzzles.has(puzzle)) err(`${where}.puzzles: unknown puzzle "${puzzle}"`);
+    if (puzzles.kinds.length < puzzles.count.max)
+      err(`${where}.puzzles: up to ${puzzles.count.max}, but only ${puzzles.kinds.length} kinds`);
+    for (const r of puzzles.rooms) room(`${where}.puzzles`, r.room);
     for (const r of hidden.rooms) room(`${where}.hidden`, r.room);
     for (const r of locked.rooms) {
       room(`${where}.locked`, r.room);

@@ -37,6 +37,8 @@ export interface ContentIndex {
   readonly rooms: ById<Content["rooms"][number]>;
   readonly finds: ById<Content["finds"][number]>;
   readonly traps: ById<Content["traps"][number]>;
+  readonly hiding: ById<Content["hiding"][number]>;
+  readonly puzzles: ById<Content["puzzles"][number]>;
   readonly events: ById<Content["events"][number]>;
   readonly meetings: ById<Content["meetings"][number]>;
   readonly receptionists: ById<Content["receptionists"][number]>;
@@ -86,6 +88,8 @@ export function indexContent(content: Content): ContentIndex {
       rooms: byId(content.rooms),
       finds: byId(content.finds),
       traps: byId(content.traps),
+      hiding: byId(content.hiding),
+      puzzles: byId(content.puzzles),
       events: byId(content.events),
       meetings: byId(content.meetings),
       receptionists: byId(content.receptionists),

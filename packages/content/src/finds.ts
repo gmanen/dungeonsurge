@@ -27,8 +27,11 @@ export function findsIn(content: Content, territoryId: string): string[] {
     return known?.hidden ? index.props.get(known.hidden.becomes)?.find : known?.find;
   };
   if (secrets) {
-    const { hidden, locked, traps, events } = secrets;
-    oneOf(hidden.count, [seen(hidden.door)]);
+    const { hidden, locked, puzzles, traps, events } = secrets;
+    oneOf(
+      hidden.count,
+      hidden.doors.map((d) => seen(d.door)),
+    );
     oneOf(
       hidden.count,
       hidden.rooms.map((r) => index.rooms.get(r.room)?.find),
@@ -36,6 +39,10 @@ export function findsIn(content: Content, territoryId: string): string[] {
     oneOf(
       locked.count,
       locked.rooms.map((r) => seen(r.door)),
+    );
+    oneOf(
+      puzzles.count,
+      puzzles.kinds.map((k) => seen(index.puzzles.get(k.puzzle)?.door)),
     );
     oneOf(
       traps.count,

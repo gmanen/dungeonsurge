@@ -1,7 +1,32 @@
 [
-  { "id": "treasure-room", "name": "Treasure room", "plural": "Treasure rooms" },
-  { "id": "trap", "name": "Trap", "plural": "Traps" },
-  { "id": "secret-passage", "name": "Secret passage", "plural": "Secret passages" },
-  { "id": "craft-door", "name": "Craftsman's door", "plural": "Craftsmen's doors" },
-  { "id": "event", "name": "Odd encounter", "plural": "Odd encounters" }
+  {
+    "id": "treasure-room",
+    "name": "Treasure room",
+    "plural": "Treasure rooms"
+  },
+  {
+    "id": "trap",
+    "name": "Trap",
+    "plural": "Traps"
+  },
+  {
+    "id": "secret-passage",
+    "name": "Secret passage",
+    "plural": "Secret passages"
+  },
+  {
+    "id": "craft-door",
+    "name": "Craftsman's door",
+    "plural": "Craftsmen's doors"
+  },
+  {
+    "id": "event",
+    "name": "Odd encounter",
+    "plural": "Odd encounters"
+  },
+  {
+    "id": "riddle-door",
+    "name": "Riddle door",
+    "plural": "Riddle doors"
+  }
 ]

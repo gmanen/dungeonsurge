@@ -46,6 +46,7 @@ import type {
   PlacedProp,
   Room,
   RoomId,
+  RunPuzzle,
 } from "../run/types.ts";
 import { pickWeighted } from "../run/weighted.ts";
 import {
@@ -58,7 +59,14 @@ import {
   type Slot,
 } from "./layout.ts";
 import { sturdy } from "./outline.ts";
-import { addEvents, addSecretRooms, addTraps, type Ground } from "./secrets.ts";
+import {
+  addEvents,
+  addPuzzles,
+  addSecretRooms,
+  addTraps,
+  type Ground,
+  type SetPuzzle,
+} from "./secrets.ts";
 import { sceneSpots } from "./scenes.ts";
 import { cellDistance, cellKey, cellNeighbors, cellOfHex, hexOfCell, type Cell } from "./cells.ts";
 
@@ -101,6 +109,13 @@ const STUB = { min: 2, max: 3 };
 /** A room keeps at least this share of its floor when part of it collapses. */
 const COLLAPSE_LEAVES = 0.7;
 
+export interface Dungeon {
+  map: DungeonMap;
+  groups: MonsterGroup[];
+  /** The doors with a puzzle to them, unsolved. */
+  puzzles: RunPuzzle[];
+}
+
 /**
  * A territory's dungeon for one run: see api.ts. Throws when the territory or
  * something it names is missing (content validation prevents that). `crafts`:
@@ -111,7 +126,7 @@ export function generateDungeon(
   territoryId: string,
   rng: Rng,
   crafts: readonly string[] = [],
-): { map: DungeonMap; groups: MonsterGroup[] } {
+): Dungeon {
   const index = indexContent(content);
   const territory = index.territories.get(territoryId);
   if (!territory) throw new Error(`There is no territory called "${territoryId}".`);
@@ -682,7 +697,7 @@ function furnish(
   legs: readonly Leg[],
   mainCount: number,
   hiding?: { secrets: Secrets; dice: Rng },
-): { map: DungeonMap; groups: MonsterGroup[] } {
+): Dungeon {
   const index = indexContent(content);
   const propDef = (id: string) => {
     const def = index.props.get(id);
@@ -967,6 +982,7 @@ function furnish(
     });
   });
 
+  let set: SetPuzzle[] = [];
   // What the dungeon hides. The doors come last of all: until then every room is one that can be reached.
   if (hiding) {
     const { secrets, dice } = hiding;
@@ -980,8 +996,14 @@ function furnish(
       isFloor: (c) => floor.has(c),
       isBare: (c) => floor.has(c) && !propAt.has(c) && !taken.has(c) && !passages.has(c),
       canBlock,
-      put: (prop, c) => put(prop, c),
+      put: (prop, c, faces) => put(prop, c, true, faces),
+      undo(c) {
+        props.pop();
+        propAt.delete(c);
+        if (blocking.delete(c)) blockingFloor--;
+      },
     };
+    set = addPuzzles(dice, index, ground, secrets);
     const events = addEvents(dice, index, ground, secrets);
     addTraps(dice, index, ground, secrets);
     for (const { at, room, ambush } of events) {
@@ -1013,6 +1035,16 @@ function furnish(
     put(door, at, false);
     behind.set(to, { door: propAt.get(at)?.id as string, from: `r${from}` });
   }
+
+  const idAt = (c: Cell) => propAt.get(c)?.id as string;
+  const puzzles = set.map(({ puzzle, passage, pieces, answer, at }): RunPuzzle => ({
+    puzzle,
+    door: idAt(passage.cells[0] as Cell),
+    pieces: pieces.map(idAt),
+    answer,
+    at,
+    solved: false,
+  }));
 
   // The map.
   const links = new Map<number, Set<number>>();
@@ -1050,7 +1082,7 @@ function furnish(
     legs: legs.map((l) => ({ ...l })),
     end: `r${mainCount}`,
   };
-  return { map, groups };
+  return { map, groups, puzzles };
 }
 
 /** The free hex closest to `target`, preferring the room's; the room's middle as a last resort. */
