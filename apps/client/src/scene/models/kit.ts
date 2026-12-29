@@ -30,6 +30,8 @@ export type KitWear = KitArmor | (typeof KIT_TOWN)[number] | (typeof KIT_ALONE)[
 
 /** Clothes in a file of their own that come in one version only. The mannequin's are for trying bodies out. */
 export const KIT_ALONE = ["mannequin", "uniform"] as const;
+/** The clothes that bring the skin of the whole body along, up to the jaw: the neck that comes with a head stays hidden below it. */
+export const WHOLE_SKIN = "outfit:mannequin";
 const alone = (armor: KitWear): boolean => (KIT_ALONE as readonly string[]).includes(armor);
 
 /** The heads in the file (`tools/kit/crowd.py`), of people met in the street: the name of the face brings ears and hair of its own. */

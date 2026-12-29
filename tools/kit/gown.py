@@ -12,7 +12,8 @@ import legwear
 import pleats
 import relief
 import starter
-from body import hand, on_torso, ring, sleeve
+from body import on_torso, ring, sleeve
+from flesh import hand
 from drawn import tone, under, wedge
 from mesh import TAU, curve, smooth, spline, unit
 from outfits import D, legs, stitches, weave
@@ -98,7 +99,7 @@ SLEEVE = [([(0.28, 0.10), (0.33, 0.34), (0.30, 0.60)], 0.010), ([(0.70, 0.08), (
 def arms(s):
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
-    hand(s.part, skin)
+    hand(s.part, skin, nails=s.patch(24, 24, (2, 212)))
     lin = s.patch(320, 240, LINEN)
     weave(lin, 41, 0.008)
     relief.creased(lin, [[(0.1, 0.35), (0.4, 0.45), (0.7, 0.36)], [(0.4, 0.68), (0.7, 0.74), (0.95, 0.66)]], 7, 1.0, 0.70)

@@ -6,6 +6,10 @@ export interface Going {
   go(p: Vector3, joint: boolean): void;
   /** How much further the head goes than the collar does. */
   juts: readonly [down: number, ahead: number];
+  /** How many times as thick the neck is, 1 if not said. */
+  neck?: number;
+  /** The same right below the jaw. */
+  throat?: number;
 }
 
 /** Where the arms lie, stretched out, and where they begin. */

@@ -2,14 +2,7 @@
   {
     "id": "female",
     "name": "Female",
-    "shape": {
-      "weight": 0,
-      "muscle": -0.45,
-      "shoulders": -0.47,
-      "waist": -0.71,
-      "hips": 0.42,
-      "bust": 0.55
-    },
+    "head": 0.98,
     "height": {
       "usual": 168,
       "min": 165,
@@ -45,14 +38,7 @@
   {
     "id": "male",
     "name": "Male",
-    "shape": {
-      "weight": 0,
-      "muscle": 0,
-      "shoulders": 0,
-      "waist": 0,
-      "hips": 0,
-      "bust": 0
-    },
+    "head": 1,
     "height": {
       "usual": 178,
       "min": 174,

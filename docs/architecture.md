@@ -901,6 +901,14 @@ the client needs to know something about the rules, add a query to `core`.
     Whoever has a body wears shared clothes, also somebody with a head of their own (`who`). Clothes for it are made on the
     usual body, with 5 mm between layers where cloth bends; one that comes in a single version is a name in `KIT_ALONE`.
     Not good yet: plate stretches like cloth, and so do patterns. Reshaping costs time once, while a character loads.
+    The shapes are measured from an anatomical body (`models/skins.ts`). `tools/kit/anatomy.py` puts a few bodies together from
+    MakeHuman's shapes for muscle and fat (CC0, not kept here) and writes only their outlines, `skins.json`; the settings blend
+    those, and clothes keep their distance from the skin.
+    The bare body (`clothes/mannequin.glb`) is one skin from the neck to the fingers and toes, so that nothing shows at the
+    joints: `tools/kit/skin.py` makes it from the same source (`skin.npz`), `mannequin.py` dresses it, and `flesh.py` cuts bare
+    hands out of it for the clothes. It covers the neck that every head brings along, which `rebuild` in `builds.ts` makes
+    slimmer under it (`WHOLE_SKIN` in `kit.ts`).
+    The shoulders of the shared body lie lower under the chin than real ones: `NECK` in `skins.ts` brings the head down to them.
     To try them out: `npx vite -c vite.bodies.config.ts` in `apps/client`, then `/bodies.html`; `bodies/shots.mjs` takes pictures.
   - `models/worn.ts`: props shaped in Blender (crates, barrels, chest, table,
     books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in

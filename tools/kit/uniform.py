@@ -11,7 +11,8 @@ import numpy as np
 
 import legwear
 import relief
-from body import _leg, angles, hand, leg, leg_point, leg_x, on_leg, on_torso, sleeve, torso, trunk
+from body import _leg, angles, leg, leg_point, leg_x, on_leg, on_torso, sleeve, torso, trunk
+from flesh import hand
 from drawn import tone, under, wedge
 from mesh import TAU, smooth, spline, unit
 from outfits import D, hip_weights, stitches, weave
@@ -81,8 +82,7 @@ def sleeves(s, colour=CREAM, thread=CREAM_LOW, shade=CREAM_SHADE):
     """Full, gathered over the elbow into a cuff; the forearms are bare, for there is ink about."""
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.08 * v)
-    hand(s.part, skin)
-    sleeve(s.part, np.linspace(0.455, 0.626, 10), 0.0, skin, cap=False)
+    hand(s.part, skin, start=0.455, nails=s.patch(24, 24, (2, 212)))
     s.part.mirror(m)
     way = [([(0.28, 0.06), (0.32, 0.26), (0.29, 0.46)], 0.009), ([(0.70, 0.05), (0.66, 0.24), (0.71, 0.42)], 0.009), ([(0.20, 0.56), (0.40, 0.63), (0.58, 0.57)], 0.010), ([(0.52, 0.74), (0.68, 0.69), (0.84, 0.75)], 0.009),
            ([(0.36, 1.0), (0.39, 0.88), (0.33, 0.76)], 0.010), ([(0.12, 1.0), (0.15, 0.86), (0.10, 0.72)], 0.010), ([(0.90, 1.0), (0.86, 0.86), (0.91, 0.74)], 0.010), ([(0.62, 1.0), (0.60, 0.90), (0.66, 0.80)], 0.009)]
