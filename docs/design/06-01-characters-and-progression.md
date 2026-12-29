@@ -128,6 +128,8 @@ Each first job has a heavy skill of its own (Crushing Blow, Judgment, Spark Line
 
 ## Equipment
 
+[DECIDED D48] The adventurer card has a page for equipment: what is worn, what is on hand, and changing it. Worn gear can only be changed outside the dungeon, except in special cases such as the sword given in the first run.
+
 Gear is looted or crafted by companions, and can be upgraded with dungeon materials. Gear should change how you play, not only raise numbers (pillar 3). [GAP] Equipment slots and item rarity aren't defined.
 
 [DECIDED D11] Starting point for slots and rarity, all defined in data so slots and rarity levels can be added, removed or renamed:

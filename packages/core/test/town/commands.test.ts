@@ -117,6 +117,18 @@ describe("dressing from the store", () => {
     expect(after.party[wearer]!.equipment).toHaveLength(party[wearer]!.equipment.length - 1);
   });
 
+  it("of two rings, the one to go can be chosen", () => {
+    const ring = (affix: string) => ({ item: "copper-ring", rarity: "uncommon", affixes: [affix] });
+    const [first, second, third] = content.affixes
+      .filter((a) => a.slots.includes("ring"))
+      .map((a) => ring(a.id));
+    const me = { ...party[0]!, equipment: [first!, second!] };
+    const state = { store: { ...emptyStore(content), items: [third!] }, party: [me] };
+    const after = done(state, { type: "equip", item: 0, member: 0, replace: 1 });
+    expect(after.party[0]!.equipment).toEqual([first, third]);
+    expect(after.store.items).toEqual([second]);
+  });
+
   it("gear can be broken down for materials, but not what there is only one of", () => {
     const { store } = done(town({ items: [helm] }), { type: "disassemble", item: 0 });
     expect(store.items).toEqual([]);

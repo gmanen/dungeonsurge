@@ -29,6 +29,8 @@ import {
   type RunState,
   type RunSummary,
   withJobQuests,
+  wieldProblem,
+  withItem,
   withoutPacked,
 } from "@dungeonsurge/core";
 import { questLine } from "./quests/lines.ts";
@@ -226,6 +228,38 @@ function knownStore(content: Content, raw: unknown): TownStore {
   };
 }
 
+/**
+ * From before jobs said who fights with what (D45): a weapon that none of somebody's jobs allows waits in the
+ * store, or they could not go into the dungeon any more. Nobody is left with bare hands for it: they take one
+ * from the store that goes with the rest of what they wear, or the one they once began with.
+ */
+function fitWeapons(
+  content: Content,
+  build: CharacterBuild,
+  store: TownStore,
+): { build: CharacterBuild; store: TownStore } {
+  const { items, companions } = indexContent(content);
+  const unfit = ({ item }: ItemInstance): boolean => {
+    const base = items.get(item);
+    return base !== undefined && wieldProblem(content, build, base) !== null;
+  };
+  const aside = build.equipment.filter(unfit);
+  if (aside.length === 0) return { build, store };
+  const rest = { ...build, equipment: build.equipment.filter((worn) => !unfit(worn)) };
+  const all = { ...store, items: [...store.items, ...aside] };
+  const { equipment: first } = companions.get(build.id) ?? content.registration;
+  for (const one of [...store.items, ...first]) {
+    if (!items.get(one.item)?.attack) continue;
+    const edit = withItem(content, rest, one);
+    if (!edit.ok || !rest.equipment.every((worn) => edit.build.equipment.includes(worn))) continue;
+    return {
+      build: edit.build,
+      store: { ...all, items: all.items.filter((item) => item !== one) },
+    };
+  }
+  return { build: rest, store: all };
+}
+
 /** The quests of an earlier visit, without those the game no longer knows. */
 function knownQuests(content: Content, raw: unknown, territory: string, level: number): QuestLog {
   const parsed = QuestLogSchema.safeParse(raw);
@@ -257,12 +291,20 @@ export function loadStory(content: Content, storage: StorageLike | null): Story 
       : content.registration.territory;
     const others = CharacterBuildSchema.array().min(1).safeParse(raw?.others);
     const difficulty = indexContent(content).difficulties.get(raw?.difficulty ?? "")?.id;
+    let store = knownStore(content, raw?.store);
+    const whole = (old: CharacterBuild): CharacterBuild => {
+      const fit = fitWeapons(content, known(content, old), store);
+      store = fit.store;
+      return fit.build;
+    };
+    const goes = party.data.map(whole);
+    const stay = others.success ? others.data.map(whole) : null;
     return withCalling(content, {
-      party: party.data.map((build) => known(content, build)),
+      party: goes,
       territory,
-      ...(others.success && { others: others.data.map((build) => known(content, build)) }),
+      ...(stay && { others: stay }),
       ...(difficulty !== undefined && { difficulty }),
-      store: knownStore(content, raw?.store),
+      store,
       quests: knownQuests(content, raw?.quests, territory, party.data[0]!.level),
       ...(raw?.entered === true && { entered: true }),
     });

@@ -21,6 +21,7 @@ import {
 import {
   createRng,
   broughtHome,
+  applyTownCommand,
   packedFor,
   pickReceptionist,
   usualDifficulty,
@@ -63,6 +64,7 @@ import { BUILD } from "./feedback/build.ts";
 import { createNotes, pageNotes, type Notes } from "./feedback/notes.ts";
 import { openEditor } from "./editor/screen.ts";
 import { DESK_FILES } from "./guild/desk.ts";
+import type { CardGear } from "./guild/equipment.ts";
 import { openGuildScreen, type GuildScreen } from "./guild/screen.ts";
 import { loadTownModels } from "./scene/town.ts";
 import { questBoard } from "./quests/board.ts";
@@ -410,6 +412,26 @@ async function boot(
     townScreen?.dress(party);
   }
 
+  /** What the player's character has on hand in town: the store. */
+  const myGear: CardGear = {
+    items: () => story?.store.items ?? [],
+    place: "in your store",
+    empty: "Nothing yet. Gear you bring out of the dungeon or buy from a quartermaster waits here.",
+    change(change) {
+      const now = { store: story!.store, party: everybody(story!) };
+      const result = applyTownCommand(
+        content,
+        now,
+        change.type === "equip"
+          ? { ...change, member: 0 }
+          : { type: "unequip", member: 0, item: change.worn },
+      );
+      if (!result.ok) return result;
+      traded(result);
+      return { ok: true, build: result.party[0]! };
+    },
+  };
+
   /** A guild's quest board, near to. What is done there is so at once. */
   function openBoard(host: HTMLElement, guild: string, onClose: () => void): { close(): void } {
     const sheet = openSheet(host, { title: "Quest board", onClose });
@@ -453,6 +475,7 @@ async function boot(
         light,
         from,
         onBuild: story ? learned : undefined,
+        gear: story ? myGear : undefined,
         onOpen: story
           ? (page, host, done, face) =>
               page.panel === "quests"

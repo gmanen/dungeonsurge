@@ -313,8 +313,6 @@ export type RunCommand =
   | { type: "turnDial"; prop: string; dial: number }
   /** `member`: who drinks a heal (party index). Survey kits survey the room the leader stands in. */
   | { type: "useSupply"; supply: string; member?: number }
-  | { type: "equip"; item: number; member: number }
-  | { type: "unequip"; member: number; item: number }
   | { type: "disassemble"; item: number }
   /** The people met in the room the leader stands in come along: their talk is over. */
   | { type: "welcome" }
@@ -397,7 +395,6 @@ export type RunEvent =
   | { type: "rested"; minutes: number }
   | { type: "surveyed"; room: RoomId; rooms: RoomId[] }
   | { type: "equipped"; member: number; item: ItemInstance; replaced: ItemInstance[] }
-  | { type: "unequipped"; member: number; item: ItemInstance }
   | { type: "disassembled"; item: ItemInstance; materials: Record<string, number> }
   | { type: "runComplete"; room: RoomId }
   | { type: "runEnded"; outcome: RunOutcome };

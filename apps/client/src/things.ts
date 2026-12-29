@@ -234,14 +234,18 @@ export function putOn(
   content: Content,
   build: CharacterBuild,
   item: ItemInstance,
+  options: { replace?: number } = {},
 ): { text: string; refused: string | null } {
-  const edit = wearing(content, build, item);
+  const edit = wearing(content, build, item, options);
   if (!edit.ok) return { text: edit.error, refused: edit.error };
   const gone = build.equipment.filter((worn) => !edit.build.equipment.includes(worn));
   const place = gone.length > 0 ? `instead of ${itemsText(content, gone)}` : "has room for it";
   const change = gearChange(content, build, edit.build);
   return { text: change ? `${place}: ${change}` : place, refused: null };
 }
+
+/** Said in the dungeon wherever gear is looked at (D48). */
+export const GEAR_WAITS = "Gear is changed in the city.";
 
 /** The question over those who could wear a thing: each of them is a button. */
 export const whoWears = (party: number): string =>
