@@ -3,10 +3,10 @@
     "id": "burning-ground",
     "name": "Burning ground",
     "look": "fire",
-    "description": "Sets enemies who stand on it on fire. Melts frozen ground.",
+    "description": "Sets enemies who stand on it on fire. Melts frozen ground and burns webs.",
     "status": "burning",
     "seconds": 2,
-    "cancels": ["frozen-ground"]
+    "cancels": ["frozen-ground", "webbed-ground"]
   },
   {
     "id": "frozen-ground",
@@ -25,5 +25,13 @@
     "status": "stunned",
     "seconds": 1.5,
     "consumed": true
+  },
+  {
+    "id": "webbed-ground",
+    "name": "Webbed ground",
+    "look": "web",
+    "description": "Slows enemies who walk through it. Fire burns it away.",
+    "status": "slow",
+    "seconds": 0.6
   }
 ]

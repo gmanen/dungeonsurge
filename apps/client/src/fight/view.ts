@@ -270,6 +270,7 @@ export function createFightView(options: FightViewOptions): FightView {
     return Object.values(fight.state.units).flatMap((u) => {
       const at = positions.get(u.id);
       if (!at || u.team === "players" || u.downed || unseen?.has(u.id)) return [];
+      if (fight.state.bodies[u.id]?.aloft) return [];
       return [{ at, size: monsters.get(u.sourceId)?.figure.scale ?? 1 }];
     });
   }
@@ -571,6 +572,7 @@ export function createFightView(options: FightViewOptions): FightView {
     blows.set(e.unit, blow);
     const big = move.power >= content.combat.minds.bigBlow;
     const area = shape.type === "spot" || shape.type === "circle";
+    const loud = big || move.heavy === true;
     if (move.bursts && e.at) {
       const { radius } = move.bursts;
       renderer.blast(toPixels(e.at), from, radius * UNIT, move.look, friendly && quiet, flight);
@@ -580,10 +582,12 @@ export function createFightView(options: FightViewOptions): FightView {
       for (const at of [e.at, ...wallEnds(shape.length * 0.7, body, e.at)])
         renderer.blast(toPixels(at), from, shape.width * UNIT, move.look, true);
     } else if (shape.type === "spot" && move.repeats && e.at) comeDown(move, e.at);
-    else if (area && move.power > 0 && (big || move.heavy)) {
+    // What a monster throws at a place is seen to land there, however little it hurts.
+    else if (area && move.power > 0 && (loud || (shape.type === "spot" && !friendly))) {
       const at = shape.type === "spot" && e.at ? toPixels(e.at) : from;
-      renderer.blast(at, from, shape.radius * UNIT, move.look, friendly && quiet);
-      shake = Math.max(shake, big ? 1 : 0.35);
+      for (const place of [at, ...(e.also ?? []).map(toPixels)])
+        renderer.blast(place, from, shape.radius * UNIT, move.look, !loud || (friendly && quiet));
+      if (loud) shake = Math.max(shake, big ? 1 : 0.35);
       blow.wait = AREA_WAIT;
     } else if (move.heavy && e.hit.length > 0 && e.unit === leaderId) shake = Math.max(shake, 0.35);
     if (move.heavy && e.hit.includes(leaderId)) shake = Math.max(shake, 0.6);

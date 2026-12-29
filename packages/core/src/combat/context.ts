@@ -135,9 +135,14 @@ export const leader = (s: CombatState): Unit | undefined =>
 export const standing = (s: CombatState, team?: TeamId): Unit[] =>
   Object.values(s.units).filter((u) => !u.downed && (team === undefined || u.team === team));
 export const characters = (s: CombatState): Unit[] => standing(s, "players");
-export const monsters = (s: CombatState): Unit[] => standing(s, "monsters");
+/** Not up out of everybody's reach (`climbs`). */
+const inReach = (s: CombatState, id: UnitId): boolean => !s.bodies[id]?.aloft;
+/** The monsters that can be struck. One that is aloft still stands: `standing` has them all. */
+export const monsters = (s: CombatState): Unit[] =>
+  standing(s, "monsters").filter((u) => inReach(s, u.id));
+/** The enemies of somebody that can be struck. */
 export const foesOf = (s: CombatState, unit: Pick<Unit, "team">): Unit[] =>
-  standing(s, unit.team === "players" ? "monsters" : "players");
+  unit.team === "players" ? monsters(s) : characters(s);
 
 /** The enemies that are after somebody. */
 export const hunters = (s: CombatState, id: UnitId): Unit[] =>
@@ -180,7 +185,7 @@ export interface Danger {
 }
 
 export const dangers = (content: Content, s: CombatState, team: TeamId): Danger[] =>
-  foesOf(s, { team }).flatMap((by) => {
+  standing(s, team === "players" ? "monsters" : "players").flatMap((by) => {
     const body = bodyOf(s, by.id);
     if (!body.move || body.move.struck) return [];
     const move = moveOf(content, by, body.move.id);

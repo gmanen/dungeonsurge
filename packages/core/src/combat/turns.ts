@@ -6,8 +6,17 @@
 import type { Combat, Move } from "@dungeonsurge/content";
 import { angleTo, distance } from "../space.ts";
 import { wallBetween } from "./arena.ts";
-import { bodyOf, characters, isBusy, monsters, moveOf, type Ctx, type View } from "./context.ts";
-import { reaches, reachOf } from "./reach.ts";
+import {
+  bodyOf,
+  characters,
+  isBusy,
+  monsters,
+  moveOf,
+  standing,
+  type Ctx,
+  type View,
+} from "./context.ts";
+import { harms, reaches, reachOf } from "./reach.ts";
 import { hasStatusFlag } from "./statuses.ts";
 import type { Unit } from "./types.ts";
 
@@ -35,6 +44,12 @@ function caughtBy(ctx: View, unit: Unit, move: Move, target: Unit): Unit[] {
   const { pos } = bodyOf(s, unit.id);
   const at = bodyOf(s, target.id).pos;
   const from = { pos, angle: angleTo(pos, at) };
+  // One that falls on several places may strike anywhere among them.
+  const { shape } = move;
+  if (shape.type === "spot" && shape.scatter) {
+    const { radius, scatter } = shape;
+    move = { ...move, shape: { ...shape, radius: radius + scatter.within } };
+  }
   return characters(s).filter(
     (c) => c.id === target.id || reaches(content, move, from, bodyOf(s, c.id).pos, at),
   );
@@ -43,11 +58,11 @@ function caughtBy(ctx: View, unit: Unit, move: Move, target: Unit): Unit[] {
 /** The blows on their way: who strikes, when it falls, and on whom. */
 function comingBlows(ctx: View) {
   const { s, content } = ctx;
-  return monsters(s).flatMap((by) => {
+  return standing(s, "monsters").flatMap((by) => {
     const { move: state } = bodyOf(s, by.id);
     if (!state || state.struck) return [];
     const move = moveOf(content, by, state.id);
-    if (move.side === "allies") return [];
+    if (!harms(move)) return [];
     const target = s.units[state.target ?? ""];
     const on = target && !target.downed ? caughtBy(ctx, by, move, target) : [];
     return [{ id: state.id, hitsAt: state.hitsAt, on }];

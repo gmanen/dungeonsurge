@@ -81,8 +81,8 @@ export function foeToStrike(
   let least = Infinity;
   for (const unit of Object.values(state.units)) {
     const at = state.bodies[unit.id]?.pos;
-    if (!at || unit.team === state.units[from]?.team || unit.downed || hidden?.has(unit.id))
-      continue;
+    const gone = unit.downed || state.bodies[unit.id]?.aloft || hidden?.has(unit.id);
+    if (!at || unit.team === state.units[from]?.team || gone) continue;
     const x = at.x - me.x;
     const y = at.y - me.y;
     const far = Math.hypot(x, y);

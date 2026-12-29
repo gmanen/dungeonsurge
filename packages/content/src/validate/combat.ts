@@ -40,6 +40,21 @@ export function checkMove({ c, err, ids }: CheckContext, where: string, move: Mo
     err(`${where}: only what falls on a spot repeats`);
   if (move.side === "allies" && !["single", "circle"].includes(move.shape.type))
     err(`${where}: what helps allies is aimed at one of them ("single") or all near ("circle")`);
+  const { calls, climbs } = move;
+  if (calls) {
+    const called = c.monsters.find((m) => m.id === calls.monster);
+    if (!called) err(`${where}: calls unknown monster "${calls.monster}"`);
+    else if (called.skills.some((id) => c.skills.find((s) => s.id === id)?.move?.calls))
+      err(
+        `${where}: calls "${calls.monster}", which calls others itself: there would be no end to them`,
+      );
+  }
+  if (climbs) {
+    const lands = c.combat.moves.find((m) => m.id === climbs.lands);
+    if (!lands) err(`${where}: comes down with unknown move "${climbs.lands}" (combat.json moves)`);
+    else if (lands.shape.type !== "circle")
+      err(`${where}: comes down with "${climbs.lands}", which must strike all round ("circle")`);
+  }
   if (move.heals !== undefined && move.side !== "allies")
     err(`${where}: heals, so it needs \`"side": "allies"\``);
 }
@@ -58,9 +73,15 @@ export const checkCombat: Checker = (ctx) => {
   for (const m of combat.moves) {
     if (ids.skills.has(m.id)) err(`combat.moves.${m.id}: a skill has the same id`);
     checkMove(ctx, `combat.moves.${m.id}`, m);
+    if (m.climbs || m.calls) err(`combat.moves.${m.id}: only a skill calls others or climbs`);
     for (const id of m.then ?? []) used.add(id);
   }
-  for (const s of c.skills) for (const id of s.move?.then ?? []) used.add(id);
+  for (const { id, job, move } of c.skills) {
+    for (const next of move?.then ?? []) used.add(next);
+    if (move?.climbs) used.add(move.climbs.lands);
+    if (job !== undefined && (move?.climbs || move?.calls))
+      err(`skills.${id}: only monsters call others or climb`);
+  }
 
   if (combat.minds.takeOn > combat.minds.leash)
     err("combat.minds: takeOn is farther than the leash, so companions would turn back at once");

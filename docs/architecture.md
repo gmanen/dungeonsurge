@@ -115,6 +115,7 @@ one unit of distance from middle to middle.
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `types.ts`                 | State, bodies, setup, input, events.                                                                                              |
 | `engine.ts`                | Starting a fight, one tick, walking and pushing, waves, the end.                                                                  |
+| `arrivals.ts`              | Units coming in: at the start, with a wave, or called by a monster (`calls`).                                                     |
 | `leader.ts`                | The player's character: the chain of blows, skills, presses kept a moment (`buffer`), the dodge.                                  |
 | `turns.ts`                 | Which monsters may close in, and when the next blow may start.                                                                    |
 | `minds.ts`                 | Companions: a few times a second each scores everything it could do and does what scores best.                                    |
@@ -213,6 +214,26 @@ them, blows of one row at least `attackers.chained` apart. The data check
 refuses a row that leaves no time for a dodge between two of its blows. The
 player's row goes on the same way without waiting. A stun, a dodge or a heavy
 blow ends it (`stopMove`).
+
+### What only monsters do
+
+- **`calls`** (on a skill's move) brings `count` monsters of a kind to the
+  caller's side, never more than `most` of them at once. `UnitSpec.brood` holds
+  them ready, scaled like their caller. They belong to no group of the
+  dungeon's: they give no XP and no loot, and count for no quest.
+- **`climbs`** takes a monster out of reach for up to `seconds`, or until
+  those it called are down. `Body.aloft` says so; `pos` is then its shadow, which
+  goes after its target. `monsters` and `foesOf` leave it out, `standing` has it,
+  so the fight goes on. It comes down with the move `lands`, a circle in
+  `combat.json`, which waits for its turn like any other blow. The events are
+  `climbed` and `cameDown`.
+- **`scatter`** (on a spot) lets a spell fall on `places` more spots, up to
+  `within` hexes from the first. `MoveState.around` has them from the start, so
+  each has its warning; `placesOf` lists those no wall cuts off.
+- **`use.wounded`**: a monster keeps the skill until it has less than this
+  share of its health.
+- A monster `steady` in `monsters.json` can't be stopped in a `heavy` move, so
+  what a boss must get done (a call, the way to the roof) is heavy.
 
 ### Queries
 

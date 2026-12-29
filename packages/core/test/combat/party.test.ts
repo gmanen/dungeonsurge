@@ -38,6 +38,11 @@ describe("monsters take turns", () => {
   });
 
   /** When blows fell on the player, in a real encounter that never ends, and how many were on their way at once. */
+  const chained = new Set(
+    [...content.combat.moves, ...content.skills.flatMap((s) => s.move ?? [])].flatMap(
+      (m) => m.then ?? [],
+    ),
+  );
   const storm = (encounter: string, party: ReturnType<typeof partyBuilds>, seconds = 20) => {
     let s = createCombat(content, encounterSetup(content, { encounter, party, seed: 3 }));
     for (const u of Object.values(s.units)) if (u.team === "players") u.hp = u.maxHp = 1e6;
@@ -54,8 +59,15 @@ describe("monsters take turns", () => {
       );
       most = Math.max(most, coming.length);
     }
-    const gaps = fell.slice(1).map((f, i) => f.at - fell[i]!.at);
-    return { fell, most, closest: Math.min(...gaps), longest: Math.max(...gaps) };
+    const gaps = fell.slice(1).map((f, i) => ({ move: f.move, gap: f.at - fell[i]!.at }));
+    const least = (of: typeof gaps) => Math.min(...of.map((g) => g.gap));
+    return {
+      fell,
+      most,
+      closest: least(gaps),
+      /** Without those that belong to a row of blows of one monster. */
+      apart: least(gaps.filter((g) => !chained.has(g.move))),
+    };
   };
   const [brakk] = partyBuilds(content, "starter");
 
@@ -63,9 +75,9 @@ describe("monsters take turns", () => {
     "somebody alone meets one blow at a time in %s, webs, arrows and volleys included, with time to dodge each",
     (encounter) => {
       const { alone } = content.combat.attackers;
-      const { most, closest, fell } = storm(encounter, [brakk!]);
+      const { most, closest, apart, fell } = storm(encounter, [brakk!]);
       expect(most).toBe(alone.onOne);
-      expect(closest).toBeGreaterThan(alone.apart - 0.05);
+      expect(apart).toBeGreaterThan(alone.apart - 0.05);
       const { dodge } = content.combat.player;
       expect(closest).toBeGreaterThan(dodge.seconds + dodge.cooldown);
       // They are still a threat.

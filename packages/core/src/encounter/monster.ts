@@ -26,6 +26,7 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
   );
   const { move, damage, stat } = monster.attack;
   const boss = elite?.boss ?? monster.boss;
+  const called = known.flatMap((id) => index.skills.get(id)?.move?.calls?.monster ?? []);
   return {
     name: elite?.name ?? monster.name,
     kind: "monster",
@@ -45,6 +46,9 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
     passives,
     onHit: [],
     ...(boss && { boss }),
+    ...(called.length > 0 && {
+      brood: Object.fromEntries(called.map((id) => [id, monsterUnitSpec(content, id)])),
+    }),
     tags: [...monster.tags, ...(elite ? [ELITE_TAG] : [])],
   };
 }

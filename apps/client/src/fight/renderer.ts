@@ -75,18 +75,26 @@ const eliteOf = (content: Content, unit: Unit): boolean | Look =>
   unit.tags.includes("elite") &&
   (eliteLook(content, unit.sourceId, Object.keys(unit.skills)) ?? true);
 
-/** The monsters among these units. */
+const called = (units: readonly Pick<Unit, "brood">[]): string[] => [
+  ...new Set(units.flatMap((u) => Object.keys(u.brood ?? {}))),
+];
+
+/** The monsters among these units, and those they can call. */
 export function monsterLooks(content: Content, units: readonly Unit[]): MonsterLook[] {
   const monsters = units.filter((u) => u.kind === "monster");
   const turns = packTurns(
     monsters.map((u) => u.sourceId),
     "",
   );
-  return monsters.map((u, i) => ({
-    id: u.sourceId,
-    elite: eliteOf(content, u),
-    turn: turns[i]!,
-  }));
+  return [
+    ...monsters.map((u, i) => ({
+      id: u.sourceId,
+      elite: eliteOf(content, u),
+      turn: turns[i]!,
+    })),
+    // Those they can call must be ready too.
+    ...called(monsters).map((id) => ({ id, elite: false, turn: 0 })),
+  ];
 }
 
 /** Which look of its kind a monster of a fight outside a run has: they come in the order they were named. */
@@ -250,6 +258,10 @@ interface Token {
 }
 
 const HIDDEN_FADE = 0.42;
+/** Up to the roof and down from it: how long it takes to be out of sight, in seconds, and how high that is (hexes). */
+const CLIMBS = 0.45;
+const FALLS = 0.28;
+const ROOF = 7;
 const size = WORLD_HEX;
 /** HUD levels: bars, then what the screens add, then numbers on top. */
 const LEVEL = { bars: 1, floaters: 6 } as const;
@@ -373,6 +385,31 @@ export async function createFightRenderer(content: Content): Promise<FightRender
         );
   }
 
+  /** How far up it is, for one that climbed out of reach: 1 is out of sight. Null for everybody else. */
+  function heightOf({ combat }: FightModel, unit: Unit): number | null {
+    const body = combat.bodies[unit.id];
+    if (!body?.aloft) return null;
+    const rises = (combat.time - body.aloft.since) / CLIMBS;
+    if (rises < 1) return Math.max(0, rises) ** 2;
+    if (body.move?.id !== body.aloft.lands) return 1;
+    return Math.min(1, Math.max(0, (body.move.hitsAt - combat.time) / FALLS));
+  }
+
+  /** All that is seen of one up there: its shadow, darker the sooner it comes down, with a rim that shows on a dark floor. */
+  function drawShadow(m: FightModel, unit: Unit, token: Token, at: Point, up: number): void {
+    const body = m.combat.bodies[unit.id]!;
+    const { since, until, lands } = body.aloft!;
+    const near = body.move?.id === lands ? 1 : (m.combat.time - since) / (until - since);
+    const soon = Math.max(0, Math.min(1, near));
+    const r = size * token.spec.scale * (0.75 + 0.25 * soon) * (0.6 + 0.4 * up);
+    // It sways a little, as something that crawls.
+    const sway = Math.sin(m.combat.time * 7) * size * 0.05 * up;
+    const middle = { x: at.x + sway, y: at.y };
+    for (const share of [1, 0.82, 0.6])
+      rings.disc(middle, r * share, { color: 0x050308, alpha: 0.24 + 0.2 * soon });
+    rings.ring(middle, r * 1.04, 3, { color: 0xffd9cf, alpha: 0.45 + 0.45 * soon });
+  }
+
   /** Puts a unit's figure in the scene for this frame, and its rings under it. */
   function drawUnit(m: FightModel, unit: Unit): void {
     const placed = positions.get(unit.id);
@@ -386,6 +423,14 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       return;
     }
     const down = unit.downed && !arriving.has(unit.id);
+    const up = down ? null : heightOf(m, unit);
+    if (up !== null) {
+      drawShadow(m, unit, token, placed, up);
+      if (up >= 1) {
+        token.figure = null;
+        return;
+      }
+    }
     token.figure = stage.figure(m.figures?.get(unit.id) ?? `unit:${unit.id}`, token.spec, {
       ...placed,
       windup: windups.get(unit.id) ?? null,
@@ -393,8 +438,9 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       down,
       stunned: hasStatusFlag(unit, "stun"),
       fade: hasStatusFlag(unit, "hidden") && !unit.downed ? HIDDEN_FADE : 1,
+      ...(up !== null && { high: up * ROOF * size }),
     });
-    if (down) return;
+    if (down || up !== null) return;
     const long = windups.get(unit.id)?.long;
     const palm = long && token.figure.magic(hand);
     if (long && palm) {

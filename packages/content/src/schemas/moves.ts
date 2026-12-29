@@ -34,7 +34,13 @@ export const MoveShapeSchema = z.discriminatedUnion("type", [
   /** One target, wherever it goes. `range` 0: the one who does it. */
   z.strictObject({ type: z.literal("single"), range: Distance }),
   /** Everyone around a place up to `range` away. */
-  z.strictObject({ type: z.literal("spot"), range: Distance, radius: z.number().positive() }),
+  z.strictObject({
+    type: z.literal("spot"),
+    range: Distance,
+    radius: z.number().positive(),
+    /** It falls on so many `places` more, up to `within` around the first. */
+    scatter: z.strictObject({ places: PositiveInt, within: z.number().positive() }).optional(),
+  }),
   /** Everyone on a stretch of ground `length` long across the way, up to `range` away. */
   z.strictObject({
     type: z.literal("wall"),
@@ -64,6 +70,7 @@ export const LookSchema = z.strictObject({
     "sweep",
     "bite",
     "lumps",
+    "threads",
   ]),
   /** The pale middle of its effects. */
   core: Color,
@@ -186,6 +193,14 @@ export const MoveSchema = z.strictObject({
       targets: PositiveInt,
     })
     .optional(),
+  /** Monsters only: so many others of a kind come to its side, never more than `most` of them standing. */
+  calls: z.strictObject({ monster: Id, count: PositiveInt, most: PositiveInt }).optional(),
+  /**
+   * Monsters only: it goes up out of reach, where nothing strikes it and only its shadow is seen. The shadow
+   * goes after its target until `seconds` have passed or those it called are down; then it comes down
+   * with the move `lands` (combat.json), which strikes all round.
+   */
+  climbs: z.strictObject({ seconds: z.number().positive(), lands: Id }).optional(),
   /** Heals by this share of max HP, more with `stat` (`rules.combat.healPerStat`). */
   heals: ScaledSchema.optional(),
   shot: z.enum(["arrow", "magic"]).optional(),

@@ -4,7 +4,14 @@
  * companion made, and who says what.
  */
 import type { Content } from "@dungeonsurge/content";
-import { moveOf, type CombatState, type Unit, type UnitId } from "@dungeonsurge/core";
+import {
+  harms,
+  moveOf,
+  placesOf,
+  type CombatState,
+  type Unit,
+  type UnitId,
+} from "@dungeonsurge/core";
 import type { Point } from "../layout.ts";
 import { toPixels, UNIT } from "../scene/iso.ts";
 import { THEME } from "../theme.ts";
@@ -138,25 +145,29 @@ export function createFightOverlay(renderer: FightRenderer) {
         const target = f.positions.get(move.target ?? "");
         const spot = move.at ? toPixels(move.at) : (target ?? null);
         const hostile = unit.team === "monsters";
-        // Meant for its own side (a war cry, mending): nobody need step out of it.
-        const help = hostile && rules.side === "allies";
+        // Meant for its own side (a war cry, mending, a call): nobody need step out of it.
+        const help = hostile && !harms(rules);
         const color = help ? HELP : hostile ? DANGER : SPELL;
         const big = rules.power >= f.content.combat.minds.bigBlow;
         if (hostile || rules.long)
-          warnings.draw(unit.id, {
-            content: f.content,
-            arena: f.state.arena,
-            move: rules,
-            at,
-            spot,
-            t,
-            left: move.hitsAt - time,
-            whole,
-            color,
-            hostile,
-            help,
-            big,
-          });
+          // One that falls on several places warns of each.
+          (move.at && move.around ? placesOf(f.state.arena, move.at, move.around) : [null]).forEach(
+            (place, i) =>
+              warnings.draw(`${unit.id}#${i}`, {
+                content: f.content,
+                arena: f.state.arena,
+                move: rules,
+                at,
+                spot: place ? toPixels(place) : spot,
+                t,
+                left: move.hitsAt - time,
+                whole,
+                color,
+                hostile,
+                help,
+                big,
+              }),
+          );
 
         // Something long or big has its name and a bar over whoever does it.
         if (!rules.long && !help && !(hostile && big)) continue;
