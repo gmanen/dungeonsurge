@@ -46,3 +46,4 @@
 | D42 | Outside fights in the dungeon, walking is a bit slower, and holding Space sprints. The player chooses: go slowly and miss nothing, or go fast and risk a trap. In a fight Space stays the dodge. | 29 Dec 2026 |
 | D43 | Hard gets a longer dungeon with several rest sites, and elites besides the boss. To be judged by playing. | 29 Dec 2026 |
 | D44 | After playing: no searching for hidden things, because stopping every few steps to search is no fun. Secret doors and traps are hinted at by the surroundings instead: not obviously, but there is always some indication, and a place that feels perfect for a trap sometimes has one. A closed secret door can't be walked through and looks like wall. | 29 Dec 2026 |
+| D45 | The first job change is a simple quest offered at level 10 to 15. The player chooses among the first jobs, ideally with a suggestion from how they have played. The Adventurer takes up to 15 points. Second jobs wait. | 29 Dec 2026 |

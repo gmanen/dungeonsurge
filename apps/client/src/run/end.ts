@@ -47,6 +47,8 @@ export interface RunEndOptions {
   supplies?: Readonly<Record<string, number>> | undefined;
   /** The taken quests as they stand after this run. */
   quests?: readonly QuestLine[] | undefined;
+  /** The guild has a new job to offer from now on. */
+  calling?: boolean | undefined;
   /** The page's 3D scene, for the picture of the party. The screen works without it. */
   scene(): Promise<FightRenderer>;
   /** Another run with the same party and a new seed. */
@@ -98,6 +100,7 @@ export function nextSteps(
   summary: RunSummary,
   onward?: string,
   quests: readonly QuestLine[] = [],
+  calling = false,
 ): string[] {
   const risen = summary.party.filter((member) => member.levelsGained > 0);
   const names = andList(risen.map((member) => member.name));
@@ -110,6 +113,7 @@ export function nextSteps(
     ...[...new Set(quests.flatMap((q) => (q.done ? [q.guild] : [])))].map(
       (guild) => `A quest is done: hand it in at the board of the ${guild}.`,
     ),
+    ...(calling ? ["You can learn a new job: the guild's quest board says how."] : []),
     ...(onward ? [`The dungeon's door leads on, to a new place: ${onward}.`] : []),
   ];
 }
@@ -180,7 +184,9 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
     : "";
   const nothing = items.length + materials.length + pack.surveys === 0 && !supplies;
   const worn = newGear(options.before, options.party);
-  const steps = options.onCity ? nextSteps(summary, options.onward, options.quests) : [];
+  const steps = options.onCity
+    ? nextSteps(summary, options.onward, options.quests, options.calling)
+    : [];
 
   const button = (name: string, text: string, about: string, click: () => void) =>
     h(

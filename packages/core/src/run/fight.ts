@@ -8,6 +8,7 @@ import { buildUnitSpec } from "../character/build.ts";
 import { autoInput, type Hands } from "../combat/auto.ts";
 import { leader, standing } from "../combat/context.ts";
 import { createCombat, joinCombat, stepCombat } from "../combat/engine.ts";
+import { countHabits } from "../combat/habits.ts";
 import type { CombatState, Placement, Unit, WavePlacement } from "../combat/types.ts";
 import { ELITE_TAG, monsterUnitSpec } from "../encounter/monster.ts";
 import type { HexKey, WalkGrid } from "../grid.ts";
@@ -150,7 +151,10 @@ export function stepFight(
   const hands = autoLeader === true ? {} : autoLeader;
   const played = hands ? autoInput(content, fight.combat, ctx.rng, hands) : input.fight;
   const step = stepCombat(content, fight.combat, played ?? {}, options.ticks);
-  if (step.events.length > 0) ctx.events.push({ type: "fight", events: step.events });
+  if (step.events.length > 0) {
+    ctx.events.push({ type: "fight", events: step.events });
+    s.habits = countHabits(content, s.habits, step.state, step.events);
+  }
   const combat = step.state;
   carryWounds(ctx, fight, combat);
 

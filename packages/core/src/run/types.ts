@@ -16,6 +16,7 @@
  * `Vec`s from space.ts (hexToWorld). Fights use the same.
  */
 import type { CharacterBuild, EliteSpec, ItemInstance } from "@dungeonsurge/content";
+import type { Habits } from "../combat/habits.ts";
 import type { CombatEvent, CombatInput, CombatState, Pressure, UnitId } from "../combat/types.ts";
 import type { HexKey } from "../grid.ts";
 import type { Hex } from "../hex.ts";
@@ -284,6 +285,8 @@ export interface RunState {
   leaning: { prop: string; since: number } | null;
   /** How many hidden things there were as the run began. */
   hidden: number;
+  /** How the leader has fought on this run. */
+  habits: Habits;
   /** The boss room's fight has been won. */
   complete: boolean;
   outcome: RunOutcome | null;

@@ -1,6 +1,27 @@
 import { z } from "zod";
 import { FigureColorsSchema, Id, NonNegInt, PositiveInt, StatMap } from "./common.ts";
 
+/**
+ * What is counted of how the player fights, in runs (core's `combat/habits.ts`): blows that land at arm's length, shots,
+ * spells, wounds mended, blows from the side or the back, blows dodged.
+ */
+export const HabitSchema = z.enum(["close", "shot", "spell", "help", "behind", "dodge"]);
+export type Habit = z.infer<typeof HabitSchema>;
+
+const Sign = {
+  /** How much it speaks for the job, beside the other signs. */
+  worth: z.number().positive(),
+  /** What the guild says of it when this is why it suggests the job: a sentence about the player. */
+  because: z.string().min(1),
+};
+/** Something about a character that speaks for a job. */
+export const JobSignSchema = z.union([
+  /** How often they do it, for each blow they land. */
+  z.strictObject({ habit: HabitSchema, ...Sign }),
+  /** The share of the points of their level that is in this skill. */
+  z.strictObject({ skill: Id, ...Sign }),
+]);
+
 export const JobSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
@@ -10,7 +31,10 @@ export const JobSchema = z.strictObject({
   tier: NonNegInt,
   /** Parent job ids. Empty only for the root job. More than one = hybrid job (open question). */
   parents: z.array(Id),
-  /** Character level needed to take the job, and its job change quest (not checked in the M1 sandbox). */
+  /**
+   * Character level needed to take the job, and its job change quest (quests.json; the workshop asks for none). In the story
+   * a job whose quest is not written yet cannot be taken.
+   */
   requirements: z.strictObject({
     level: PositiveInt,
     quest: Id.optional(),
@@ -19,6 +43,8 @@ export const JobSchema = z.strictObject({
   maxPoints: PositiveInt.optional(),
   /** One-line description of the job's signature mechanic (GDD 6.8). */
   signature: z.string().min(1),
+  /** Whom the guild suggests the job to, when there are several to choose from. */
+  suits: z.array(JobSignSchema).min(1).optional(),
   /**
    * Per-job stat pattern (Q14 option): the entry with `points: n` is gained
    * when the nth point is spent in this job. Pattern repeats after the last entry.

@@ -2,7 +2,7 @@ import { isCompanionJob, jobAncestors } from "../jobs.ts";
 import type { Checker } from "./context.ts";
 
 /** Job tree: one root, known parents, tiers and level requirements increase, no loops. Companion jobs stand outside it. */
-export const checkJobs: Checker = ({ c, err, checkStatMap }) => {
+export const checkJobs: Checker = ({ c, err, ids, checkStatMap }) => {
   const jobs = new Map(c.jobs.map((j) => [j.id, j]));
 
   const roots = c.jobs.filter((j) => j.parents.length === 0 && !isCompanionJob(j));
@@ -38,6 +38,9 @@ export const checkJobs: Checker = ({ c, err, checkStatMap }) => {
         );
       }
     }
+    for (const sign of job.suits ?? [])
+      if ("skill" in sign && !ids.skills.has(sign.skill))
+        err(`jobs.${job.id}.suits: unknown skill "${sign.skill}"`);
     if (job.hidden && !job.unlock) err(`jobs.${job.id}: hidden jobs need an unlock condition`);
     job.statBonuses.forEach((b, i) => checkStatMap(`jobs.${job.id}.statBonuses[${i}]`, b.stats));
     if (job.maxPoints !== undefined) {
