@@ -49,62 +49,6 @@
     "leash": 8,
     "takeOn": 6
   },
-  "styles": [
-    {
-      "id": "sword",
-      "name": "Sword",
-      "chain": ["blade-1", "blade-2", "blade-3"],
-      "strike": "sword-strike"
-    },
-    {
-      "id": "dagger",
-      "name": "Dagger",
-      "chain": ["dagger-1", "dagger-2", "dagger-3"],
-      "strike": "dagger-strike"
-    },
-    {
-      "id": "heavy",
-      "name": "Heavy weapon",
-      "chain": ["heavy-1", "heavy-2"],
-      "strike": "heavy-strike"
-    },
-    {
-      "id": "spear",
-      "name": "Spear",
-      "chain": ["spear-1", "spear-2", "spear-3"],
-      "strike": "spear-strike"
-    },
-    {
-      "id": "mace",
-      "name": "Mace",
-      "chain": ["mace-1", "mace-2", "mace-3"],
-      "strike": "mace-strike"
-    },
-    {
-      "id": "staff",
-      "name": "Staff",
-      "chain": ["staff-1", "staff-2", "staff-3"],
-      "strike": "staff-strike"
-    },
-    {
-      "id": "wand",
-      "name": "Wand",
-      "chain": ["wand-1", "wand-2", "wand-3"],
-      "strike": "wand-strike"
-    },
-    {
-      "id": "bow",
-      "name": "Bow",
-      "chain": ["bow-1", "bow-2", "bow-3"],
-      "strike": "bow-strike"
-    },
-    {
-      "id": "fists",
-      "name": "Bare hands",
-      "chain": ["fists-1", "fists-2"],
-      "strike": "fists-1"
-    }
-  ],
   "moves": [
     {
       "id": "blade-1",
@@ -420,7 +364,7 @@
       "look": "steel"
     },
     {
-      "id": "staff-1",
+      "id": "fire-1",
       "name": "Spark",
       "shape": {
         "type": "line",
@@ -433,10 +377,10 @@
       "walk": 0.55,
       "stagger": 0.1,
       "shot": "magic",
-      "look": "arcane"
+      "look": "fire"
     },
     {
-      "id": "staff-2",
+      "id": "fire-2",
       "name": "Second spark",
       "shape": {
         "type": "line",
@@ -449,10 +393,10 @@
       "walk": 0.55,
       "stagger": 0.1,
       "shot": "magic",
-      "look": "arcane"
+      "look": "fire"
     },
     {
-      "id": "staff-3",
+      "id": "fire-3",
       "name": "Burst",
       "shape": {
         "type": "line",
@@ -467,10 +411,10 @@
       "push": 0.4,
       "shot": "magic",
       "heavy": true,
-      "look": "arcane"
+      "look": "fire"
     },
     {
-      "id": "staff-strike",
+      "id": "fire-strike",
       "name": "Spark",
       "shape": {
         "type": "single",
@@ -481,10 +425,10 @@
       "recover": 0.45,
       "shot": "magic",
       "stagger": 0.1,
-      "look": "arcane"
+      "look": "fire"
     },
     {
-      "id": "wand-1",
+      "id": "arcane-1",
       "name": "Dart",
       "shape": {
         "type": "line",
@@ -500,7 +444,7 @@
       "look": "arcane"
     },
     {
-      "id": "wand-2",
+      "id": "arcane-2",
       "name": "Second dart",
       "shape": {
         "type": "line",
@@ -516,7 +460,7 @@
       "look": "arcane"
     },
     {
-      "id": "wand-3",
+      "id": "arcane-3",
       "name": "Bright dart",
       "shape": {
         "type": "line",
@@ -534,7 +478,7 @@
       "look": "arcane"
     },
     {
-      "id": "wand-strike",
+      "id": "arcane-strike",
       "name": "Dart",
       "shape": {
         "type": "single",

@@ -12,6 +12,7 @@
       "level": 1
     },
     "maxPoints": 5,
+    "weapons": ["sword", "bow", "fire-staff"],
     "signature": "None: a generalist starting job.",
     "statBonuses": []
   },
@@ -29,6 +30,7 @@
       "quest": "job-change-warrior"
     },
     "maxPoints": 15,
+    "weapons": ["greatsword", "spear"],
     "signature": "In the thick of it: heavy blows that throw enemies back, and Charge to open them.",
     "statBonuses": [
       {
@@ -65,6 +67,7 @@
       "quest": "job-change-acolyte"
     },
     "maxPoints": 15,
+    "weapons": ["mace"],
     "signature": "Light: heals and blessings for the party, holy strikes that slow and weaken.",
     "statBonuses": [
       {
@@ -102,6 +105,7 @@
       "quest": "job-change-mage"
     },
     "maxPoints": 15,
+    "weapons": ["arcane-staff"],
     "signature": "Elemental ground: spells leave burning, frozen or charged ground.",
     "statBonuses": [
       {
@@ -138,6 +142,7 @@
       "quest": "job-change-thief"
     },
     "maxPoints": 15,
+    "weapons": ["dagger"],
     "signature": "Flanking: blows on the flank and the back deal more.",
     "statBonuses": [
       {
@@ -176,6 +181,7 @@
       "quest": "job-change-knight"
     },
     "maxPoints": 20,
+    "weapons": ["hammer"],
     "signature": "Guard zones: allies close to the Knight take less damage.",
     "statBonuses": [
       {
@@ -214,6 +220,7 @@
       "quest": "job-change-master-at-arms"
     },
     "maxPoints": 20,
+    "weapons": [],
     "signature": "To be designed.",
     "statBonuses": [
       {
@@ -252,6 +259,7 @@
       "quest": "job-change-priest"
     },
     "maxPoints": 20,
+    "weapons": [],
     "signature": "To be designed.",
     "statBonuses": [
       {
@@ -289,6 +297,7 @@
       "quest": "job-change-monk"
     },
     "maxPoints": 20,
+    "weapons": [],
     "signature": "To be designed.",
     "statBonuses": [
       {
@@ -328,6 +337,7 @@
       "quest": "job-change-wizard"
     },
     "maxPoints": 20,
+    "weapons": [],
     "signature": "To be designed.",
     "statBonuses": [
       {
@@ -365,6 +375,7 @@
       "quest": "job-change-sage"
     },
     "maxPoints": 20,
+    "weapons": [],
     "signature": "To be designed.",
     "statBonuses": [
       {
@@ -404,6 +415,7 @@
       "quest": "job-change-assassin"
     },
     "maxPoints": 20,
+    "weapons": [],
     "signature": "To be designed.",
     "statBonuses": [
       {
@@ -441,6 +453,7 @@
       "quest": "job-change-rogue"
     },
     "maxPoints": 20,
+    "weapons": [],
     "signature": "To be designed.",
     "statBonuses": [
       {
@@ -479,6 +492,7 @@
     "holder": "companion",
     "versionOf": "knight",
     "role": "Melee protector",
+    "weapons": ["sword"],
     "signature": "Shield Wall: shelters everyone behind it from big blows.",
     "statBonuses": [
       {
@@ -518,6 +532,7 @@
     "holder": "companion",
     "versionOf": "rogue",
     "role": "Ranged cover",
+    "weapons": ["bow"],
     "signature": "Covering fire: answers from range whatever threatens the leader, and picks off what the leader wounds.",
     "statBonuses": [
       {
@@ -556,6 +571,7 @@
     "holder": "companion",
     "versionOf": "priest",
     "role": "Healer and cleanser",
+    "weapons": ["mace", "arcane-staff"],
     "signature": "Vigil: heals and cleanses whoever is in trouble.",
     "statBonuses": [
       {
@@ -594,6 +610,7 @@
     "holder": "companion",
     "versionOf": "wizard",
     "role": "Ranged damage on states and ground",
+    "weapons": ["fire-staff", "arcane-staff"],
     "signature": "Resonance: sets off the ground and the ailments the leader leaves on enemies.",
     "statBonuses": [
       {

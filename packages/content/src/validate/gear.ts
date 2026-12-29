@@ -43,6 +43,9 @@ export const checkGear: Checker = ({ c, err, ids, checkStatMap }) => {
     if (item.attack && !ids.stats.has(item.attack.stat)) {
       err(`${where}: unknown attack stat "${item.attack.stat}"`);
     }
+    if (item.attack && !ids.weapons.has(item.attack.type)) {
+      err(`${where}: unknown type of weapon "${item.attack.type}" (weapons.json)`);
+    }
     checkStatMap(where, item.stats);
     for (const g of item.grantsSkills ?? []) {
       const s = skills.get(g);

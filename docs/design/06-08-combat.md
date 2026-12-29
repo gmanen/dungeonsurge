@@ -20,7 +20,20 @@ Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `ter
 
 **The player acts at once.** Free movement, no hexes. Holding the attack button strings blows together (a hit lands about 0.1 s after the press). Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
 
-**The weapon decides the blows.** Sword, dagger, two-handed sword or hammer, spear, mace, staff, wand, bow and bare hands each have their own chain: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
+**The weapon decides the blows** (D45). Each type of weapon (`weapons.json`) has its own: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
+
+**Who fights with what** (`weapons` in `jobs.json`). Guillaume chose the Adventurer's three types and asked for one or two more per job; the split over the other jobs is Claude's proposal. Whoever takes a job keeps the types of the jobs before it.
+
+| Job | Types it adds | Still to come |
+| --- | --- | --- |
+| Adventurer | One-handed sword (with or without a shield), bow, fire staff | |
+| Warrior | Two-handed sword, spear | |
+| Acolyte | One-handed mace | Holy staff |
+| Mage | Wand and arcane staff | Ice staff |
+| Thief | Daggers | Throwing knives |
+| Knight | Two-handed hammer | |
+
+Later jobs share the rest of Guillaume's list: halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
 
 **The others act seldom.** Monsters take turns, with every kind of attack (webs, arrows and spells too): at most two blows are on their way to one character and three in all, and they fall on the same character at least 1.1 s apart, which is what a dodge needs to be ready again. Somebody who stands alone faces one blow at a time, 1.5 s apart (Guillaume, 26 Dec 2026: too many spiders attacked at the same time). Whoever has struck steps back and another takes its place; the rest circle. A group does not use the same skill on somebody twice within 6 s. Every enemy blow shows where it will land. It turns with its target only at first (the first third or so) and then goes where it was aimed, so stepping aside works (Guillaume, 29 Dec 2026: attacks followed the player until just before they fell, which got messy with several monsters). A monster may strike several times in a row, aiming each blow anew; there is always time to dodge between two of them. Shots stop at walls and at the first body in their way, so standing in front of somebody protects them.
 

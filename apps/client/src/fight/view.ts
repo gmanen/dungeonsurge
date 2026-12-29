@@ -373,7 +373,7 @@ export function createFightView(options: FightViewOptions): FightView {
     const move = moveOf(content, unit, e.move);
     // The player's blow shows from its first moment; the others are seen winding up.
     if (e.unit === leaderId) {
-      const nth = Math.max(...content.combat.styles.map((s) => s.chain.indexOf(e.move)));
+      const nth = Math.max(...content.weapons.map((w) => w.basic.indexOf(e.move)));
       renderer.gesture(
         e.unit,
         move.brace ? "block" : bearingOf(content, e.move, move),

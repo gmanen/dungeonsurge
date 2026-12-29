@@ -12,7 +12,7 @@ import { BodyBaseSchema } from "./bodies.ts";
 import { z } from "zod";
 import { RaritySchema, SlotSchema, StatSchema } from "./basics.ts";
 import { CharacterBuildSchema, PartySchema } from "./builds.ts";
-import { CombatSchema } from "./combat.ts";
+import { CombatSchema, WeaponTypeSchema } from "./combat.ts";
 import { CompanionSchema } from "./companions.ts";
 import { AffixSchema, ItemSchema } from "./gear.ts";
 import { JobSchema } from "./jobs.ts";
@@ -75,6 +75,7 @@ export const ContentSchema = z.strictObject({
   bodies: z.array(BodyBaseSchema).min(1),
   affixes: z.array(AffixSchema),
   items: z.array(ItemSchema),
+  weapons: z.array(WeaponTypeSchema).min(1),
   monsters: z.array(MonsterSchema),
   arenas: z.array(ArenaSchema),
   elites: z.array(EliteKindSchema),

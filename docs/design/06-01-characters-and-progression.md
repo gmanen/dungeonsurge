@@ -115,7 +115,7 @@ Gear is looted or crafted by companions, and can be upgraded with dungeon materi
 
 [DECIDED D11] Starting point for slots and rarity, all defined in data so slots and rarity levels can be added, removed or renamed:
 
-- **Slots:** main hand, off hand, head, body, hands, legs, feet, neck, 2 rings. Some items cover several slots (a robe covers body and legs; a two-handed weapon takes main hand and off hand).
+- **Slots:** main hand, off hand, head, body, hands, legs, feet, neck, 2 rings. Some items cover several slots (a robe covers body and legs; a two-handed weapon takes main hand and off hand). Which weapons somebody may fight with depends on their jobs (D45, 6.8).
 - **Rarity:** common (white), uncommon (green), rare (blue), epic (purple), legendary (orange).
 
 [GAP] Weapon and shield slots (main hand, off hand, two-handed) are now included (main hand, off hand, two-handed weapons use both). Weapon type sets a character's basic actions (6.8). [GAP] What rarity changes: number of material bonuses, special effects, upgrade potential? How rarity relates to crafting quality (6.3).
