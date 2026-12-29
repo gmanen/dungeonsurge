@@ -21,7 +21,7 @@ import type { PlacedProp, Roam, RunEvent, RunInput, RunMember, RunState } from "
 /** Longest stretch a body moves in one go, so it never jumps over a hex (as in fights). */
 const SUBSTEP = 0.1;
 const EPS = 1e-6;
-/** How much faster than usual a companion walks who is left behind, or in danger. */
+/** How much faster than usual a companion goes who is left behind. */
 const HURRY = 1.5;
 
 /** `dt`: the seconds that pass. */
@@ -30,12 +30,14 @@ export function stepExplore(ctx: Ctx, input: RunInput, dt: number): void {
   const before = sightKey(ctx.s);
   const grid = walkGrid(content, ctx.s.map);
   const from = ctx.s.party[0] as RunMember;
-  walkLeader(ctx, grid, input, dt);
+  const pace = input.sprint ? sprintingSpeed : walkingSpeed;
+  walkLeader(ctx, grid, input, pace(content, from.build) * dt);
   holdBack(ctx, from);
+  ctx.s.sprinting = input.sprint === true && ctx.s.party[0]?.pos !== from.pos;
   stepOnTraps(ctx, worldToHex(from.pos));
   follow(ctx, grid, dt);
   if (sightKey(ctx.s) !== before) updateSight(ctx);
-  noticeThings(ctx, dt);
+  if (!ctx.s.sprinting) noticeThings(ctx, dt);
   finishSearch(ctx, worldToHex(from.pos), input);
   springTraps(ctx);
   detect(ctx);
@@ -66,6 +68,12 @@ export function walkingSpeed(content: Content, build: CharacterBuild): number {
     speeds.set(build, speed);
   }
   return speed;
+}
+
+/** Hexes a second a character sprints at while exploring. */
+export function sprintingSpeed(content: Content, build: CharacterBuild): number {
+  const { walkFactor, sprintFactor } = content.rules.run.explore;
+  return (walkingSpeed(content, build) / walkFactor) * sprintFactor;
 }
 
 /** Moves a point by `length` along `dir` without entering rock or blocking props, sliding along walls. */
@@ -113,15 +121,15 @@ const towards = (pos: Vec, to: Hex): Vec => {
   return { x: c.x - pos.x, y: c.y - pos.y };
 };
 
-function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, dt: number): void {
+/** `length`: how far the leader gets in this step. */
+function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, length: number): void {
   const s = ctx.s;
   const leader = s.party[0] as RunMember;
   if (input.goTo !== undefined) s.goal = input.goTo === null ? null : { ...input.goTo };
-  const speed = walkingSpeed(ctx.content, leader.build);
   const move = input.move && Math.hypot(input.move.x, input.move.y) > EPS ? input.move : null;
   if (move) {
     s.goal = null;
-    moveMember(ctx, grid, 0, move, speed * dt);
+    moveMember(ctx, grid, 0, move, length);
     return;
   }
   const goal = s.goal;
@@ -132,11 +140,11 @@ function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, dt: number): void
     const at = hexEquals(here, goal) ? goal : here;
     const way = towards(leader.pos, at);
     const left = Math.hypot(way.x, way.y);
-    if (left <= speed * dt + EPS) {
+    if (left <= length + EPS) {
       s.party[0] = { ...leader, pos: hexToWorld(at) };
       s.goal = null;
     } else {
-      moveMember(ctx, grid, 0, way, speed * dt);
+      moveMember(ctx, grid, 0, way, length);
     }
     return;
   }
@@ -145,7 +153,7 @@ function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, dt: number): void
     s.goal = null;
     return;
   }
-  moveMember(ctx, grid, 0, towards(leader.pos, next), speed * dt);
+  moveMember(ctx, grid, 0, towards(leader.pos, next), length);
 }
 
 /**
@@ -157,6 +165,7 @@ function walkLeader(ctx: Ctx, grid: WalkGrid, input: RunInput, dt: number): void
  * the spot is a prop it likes, which it toys with once (`ambient`). Many
  * rests are spent on something to do (idles.json): it sits down, stretches,
  * warms its hands at a fire; it gets up at once when the leader leaves.
+ * While the leader sprints nobody wanders: they run along behind.
  */
 function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
   const s = ctx.s;
@@ -164,7 +173,8 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
   const leader = s.party[0] as RunMember;
   const leaderHex = worldToHex(leader.pos);
   const leaderRoom = roomAt(s.map, leaderHex);
-  const leaderSpeed = walkingSpeed(ctx.content, leader.build);
+  const pace = s.sprinting ? sprintingSpeed : walkingSpeed;
+  const leaderSpeed = pace(ctx.content, leader.build);
   for (let i = 1; i < s.party.length; i++) {
     const member = s.party[i] as RunMember;
     if (member.downed) continue;
@@ -178,7 +188,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
       const next = out && nextStep(grid, here, out);
       s.roam[i] = { ...roam, to: null, prop: null, idle: null, restUntil: 0, busyUntil: 0 };
       if (next) {
-        const speed = Math.max(walkingSpeed(ctx.content, member.build), leaderSpeed) * HURRY;
+        const speed = Math.max(sprintingSpeed(ctx.content, member.build), leaderSpeed);
         moveMember(ctx, grid, i, towards(member.pos, next), speed * dt);
       }
       continue;
@@ -186,7 +196,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
     if (s.time < roam.busyUntil) continue;
 
     const inRoom = leaderRoom !== undefined && roomAt(s.map, here) === leaderRoom;
-    if (!inRoom || steps < 0 || steps > rules.radius + 1) {
+    if (!inRoom || s.sprinting || steps < 0 || steps > rules.radius + 1) {
       // Trail the leader.
       if (roam.to || roam.idle)
         s.roam[i] = { ...roam, to: null, prop: null, idle: null, restUntil: 0 };
@@ -198,7 +208,7 @@ function follow(ctx: Ctx, grid: WalkGrid, dt: number): void {
         others,
       );
       if (!next || isInDanger(ctx.content, s, next)) continue;
-      const own = walkingSpeed(ctx.content, member.build);
+      const own = pace(ctx.content, member.build);
       // Never slower than the leader; quicker when left behind.
       const speed = Math.max(own, leaderSpeed) * (steps > followDistance + 2 ? HURRY : 1);
       moveMember(ctx, grid, i, towards(member.pos, next), speed * dt);

@@ -360,13 +360,16 @@ is `Story.others`.
    `goal`), else towards `goal` (`input.goTo` sets or clears it) one hex at a
    time along the shortest way (`nextStep`); a goal on a blocking prop (a
    chest) stops next to it. Speed (`walkingSpeed`): the leader's speed in a
-   fight times `explore.walkFactor`. Bodies
+   fight times `explore.walkFactor`, or `sprintFactor` with `input.sprint`
+   (`sprintingSpeed`). `state.sprinting` is true while the leader really moves
+   at a sprint: nobody notices anything hidden then. Bodies
    move in steps of 0.1 hex and never enter rock or a blocking prop; they
    slide along walls.
 2. **Companions follow**: one more than `followDistance` walking steps from
    the leader, a companion walks the shortest way towards it, preferring
    hexes nobody stands on, at the faster of its own and the leader's speed
-   (half again when more than two steps behind).
+   (half again when more than two steps behind). While the leader sprints they
+   all run behind it, in rooms too.
 3. **Time**: `time` and `minutes` (`minutesPerSecond`) run, in fights too.
 4. **Sight**, when someone changed hex: what `visibleHexes` gives joins
    `explored` (sorted), rooms with a hex in sight are seen, the room the
@@ -1094,7 +1097,10 @@ the client needs to know something about the rules, add a query to `core`.
     is said, out from under it.
   - _Exploring_ (`run/explore.ts`). Walking keys send `move` and
     `goTo: null`; a left click on an explored floor hex sends `goTo` once
-    (`clickRefusal` says why not). Esc or P pauses.
+    (`clickRefusal` says why not). Space held, or the Sprint button on a touch
+    screen (`run/sprint.ts`), adds `sprint`. A fight shares the keys that are
+    down, so whoever runs into one keeps moving, and a held Space is no dodge:
+    only a fresh press is. Esc or P pauses.
   - _Fights in place_. When `state.fight` is set, the world screen creates the
     fight view (`createFightView`) over the dungeon, with `runFight(session)` as its
     source: the run stays the truth. Monsters where the party cannot see are

@@ -24,6 +24,8 @@ export const WALK_KEYS: Readonly<Record<string, Vec>> = {
 export const isWalkKey = (code: string): boolean => code in WALK_KEYS;
 export const isPauseKey = (code: string): boolean => code === "Escape" || code === "KeyP";
 export const DODGE_CODE = "Space";
+/** Held while exploring: the same key, which only dodges in a fight. */
+export const SPRINT_CODE = DODGE_CODE;
 /** Uses what one stands beside, in the town and while exploring. */
 export const USE_CODE = "KeyE";
 /** Searches the spot one stands on for what is hidden, while exploring. */
