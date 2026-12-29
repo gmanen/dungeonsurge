@@ -1,5 +1,6 @@
 /** What a weapon does by itself: a tap, the button held, and its own trick. */
 import { describe, expect, it } from "vitest";
+import type { Content } from "@dungeonsurge/content";
 import type { CombatEvent } from "../../src/index.ts";
 import {
   begin,
@@ -13,12 +14,21 @@ import {
   type Place,
   type Scene,
 } from "./helpers.ts";
+import { content } from "../helpers.ts";
 
 const east = { x: 1, y: 0 };
 const foe = "goblin-shieldbearer";
 const boss = "goblin-chief";
 const armed = (leader: string, monsters: Array<[string, Place]>): Scene =>
   scene({ brakk: [0, 0], monsters }, { leader });
+/** The preset `leader` with another weapon in hand, and nothing in the other. */
+const swapped = (leader: string, item: string, monsters: Array<[string, Place]>): Scene => {
+  const presets = content.presets.map((b) =>
+    b.id === leader ? { ...b, equipment: [{ item, rarity: "common", affixes: [] }] } : b,
+  );
+  return scene({ brakk: [0, 0], monsters }, { leader, content: { ...content, presets } });
+};
+const has = (sc: Scene, id: string) => unit(sc, id).statuses.map((x) => x.status);
 const started = (events: CombatEvent[]) => of(events, "moveStarted").map((e) => e.move);
 const hurt = (events: CombatEvent[]) => [...new Set(of(events, "damaged").map((e) => e.unit))];
 const lost = (events: CombatEvent[], id: string) =>
@@ -46,9 +56,9 @@ describe("the attack button", () => {
   });
 
   it("held for a weapon without a heavy attack strings the basic ones together", () => {
-    const sc = armed("warrior-spear", [[boss, [1.3, 0]]]);
+    const sc = armed("knight-cleaver", [[boss, [1.3, 0]]]);
     const moves = started(play(sc, 1.5, { attack: true, aim: east }));
-    expect(moves.slice(0, 3)).toEqual(unit(sc, "brakk").chain);
+    expect(moves.slice(0, 2)).toEqual(unit(sc, "brakk").chain);
   });
 
   it("a dodge gives up a heavy attack that has not landed", () => {
@@ -191,6 +201,97 @@ describe("the ice staff", () => {
     const sc = armed("mage-frost", [[foe, [-1.5, 0]]]);
     expect(hurt(play(sc, 0.4, { special: true, aim: east }))).toEqual(["m1"]);
     expect(sc.state.grounds).toMatchObject([{ ground: "frozen-ground" }]);
+  });
+});
+
+describe("the spear", () => {
+  it("the long thrust goes through a row, further than any other blow", () => {
+    const sc = armed("warrior-spear", [
+      [foe, [1.5, 0]],
+      [foe, [3, 0]],
+    ]);
+    expect(hurt(play(sc, 0.8, { attack: true, aim: east }))).toEqual(["m1", "m2"]);
+  });
+
+  it("the whirl throws back whoever stands round, on every side", () => {
+    const sc = armed("warrior-spear", [
+      [boss, [1.2, 0]],
+      [boss, [-1.2, 0]],
+    ]);
+    expect(hurt(play(sc, 1, { special: true, aim: east }))).toEqual(["m1", "m2"]);
+    expect(body(sc, "m1").pos.x).toBeGreaterThan(2);
+    expect(body(sc, "m2").pos.x).toBeLessThan(-2);
+  });
+});
+
+describe("the mace", () => {
+  it("the heavy blow leaves an enemy open to all others", () => {
+    const sc = armed("acolyte-shield", [[boss, [1.2, 0]]]);
+    play(sc, 0.8, { attack: true, aim: east });
+    expect(has(sc, "m1")).toContain("exposed");
+  });
+
+  it("the slam stuns everybody round for a moment", () => {
+    const sc = armed("acolyte-shield", [
+      [foe, [1.2, 0]],
+      [foe, [-1.2, 0]],
+    ]);
+    play(sc, 0.5, { special: true, aim: east });
+    for (const id of ["m1", "m2"]) expect(has(sc, id)).toContain("stunned");
+  });
+});
+
+describe("the daggers", () => {
+  it("held, three quick stabs follow each other, and the last one leaves a wound", () => {
+    const sc = armed("thief-daggers", [[boss, [1.1, 0]]]);
+    const events = play(sc, 0.45, { attack: true, aim: east });
+    events.push(...play(sc, 0.6, { aim: east }));
+    expect(of(events, "moveStruck").map((e) => e.hit)).toEqual([["m1"], ["m1"], ["m1"]]);
+    expect(has(sc, "m1")).toContain("bleed");
+  });
+
+  it("slipping past ends behind the enemy, who bleeds", () => {
+    const sc = armed("thief-daggers", [[foe, [1.2, 0]]]);
+    play(sc, 0.6, { special: true, aim: east });
+    expect(body(sc, "brakk").pos.x).toBeGreaterThan(body(sc, "m1").pos.x);
+    expect(has(sc, "m1")).toContain("bleed");
+  });
+});
+
+describe("the holy staff", () => {
+  it("the lance of light goes through everybody and leaves them weak", () => {
+    const sc = swapped("acolyte-healer", "holy-staff", [
+      [foe, [2, 0]],
+      [foe, [5, 0]],
+    ]);
+    expect(hurt(play(sc, 0.95, { attack: true, aim: east }))).toEqual(["m1", "m2"]);
+    expect(has(sc, "m2")).toContain("weak");
+  });
+
+  it("the circle heals whoever of the party stands near, and nobody else", () => {
+    const sc = swapped("acolyte-healer", "holy-staff", [[boss, [2, 0]]]);
+    unit(sc, "brakk").hp = 5;
+    unit(sc, "m1").hp = 5;
+    play(sc, 0.5, { special: true, aim: east });
+    expect(unit(sc, "brakk").hp).toBeGreaterThan(5);
+    expect(unit(sc, "m1").hp).toBe(5);
+  });
+});
+
+describe("throwing knives", () => {
+  it("a handful spreads out: each knife stops at the first enemy in its way", () => {
+    const sc = swapped("thief-daggers", "throwing-knives", [
+      [foe, [3, 0]],
+      [foe, [2.7, 1.25]],
+      [foe, [4.5, 0]],
+    ]);
+    expect(hurt(play(sc, 0.8, { attack: true, aim: east })).sort()).toEqual(["m1", "m2"]);
+  });
+
+  it("the pinning knife holds an enemy where they stand", () => {
+    const sc = swapped("thief-daggers", "throwing-knives", [[foe, [4, 0]]]);
+    play(sc, 0.4, { special: true, aim: east });
+    expect(has(sc, "m1")).toContain("root");
   });
 });
 

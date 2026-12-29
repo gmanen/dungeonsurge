@@ -29,7 +29,8 @@ describe("what a body does for a move", () => {
     expect(bearing("firebolt")).toBe("cast");
     expect(bearing("frost-nova")).toBe("cast");
     expect(bearing("smite")).toBe("strike");
-    for (const { id } of content.combat.moves) expect(bearing(id), id).toBe("strike");
+    for (const { id, side } of content.combat.moves)
+      expect(bearing(id), id).toBe(side === "allies" ? "bless" : "strike");
   });
 
   it("a war cry is shouted, a challenge too, and sand is thrown", () => {

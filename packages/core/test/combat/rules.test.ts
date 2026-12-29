@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { distance, hexToWorld } from "../../src/index.ts";
 import { content, contentWith } from "../helpers.ts";
-import { begin, body, of, play, scene, suffer, unit, type Scene } from "./helpers.ts";
+import { begin, body, of, play, scene, suffer, tap, unit, type Scene } from "./helpers.ts";
 
 const east = { x: 9, y: 0 };
 /** What the first blow on `who` took from it. */
@@ -98,7 +98,7 @@ describe("statuses", () => {
     play(sc, 1, { skill: "hide" });
     expect(body(sc, "m1").target).toBe("p2");
     body(sc, "m1").pos = { x: 1.2, y: 0 };
-    const events = play(sc, 0.4, { attack: true, aim: { x: 1.2, y: 0 } });
+    const events = tap(sc, 0.4, { x: 1.2, y: 0 });
     expect(of(events, "statusExpired").map((e) => e.status)).toContain("hidden");
   });
 
@@ -125,7 +125,7 @@ describe("blades and coatings", () => {
     const charges = () =>
       unit(sc, "brakk").statuses.find((x) => x.status === "poisoned-blade")?.charges;
     const before = charges() ?? 0;
-    play(sc, 0.12, { attack: true, aim: east });
+    tap(sc, 0.2, east);
     expect(unit(sc, "m1").statuses.map((x) => x.status)).toContain("poison");
     expect(charges()).toBe(before - 1);
   });

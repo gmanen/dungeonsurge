@@ -203,7 +203,8 @@ export const MoveSchema = z.strictObject({
   climbs: z.strictObject({ seconds: z.number().positive(), lands: Id }).optional(),
   /** Heals by this share of max HP, more with `stat` (`rules.combat.healPerStat`). */
   heals: ScaledSchema.optional(),
-  shot: z.enum(["arrow", "magic"]).optional(),
+  /** What flies: an arrow, magic, or a thing thrown by hand (drawn as its `look`). */
+  shot: z.enum(["arrow", "magic", "thrown"]).optional(),
   magic: z.boolean().optional(),
   /** The kind of magic or blow it is drawn as (looks.json). It changes no rule. Absent: steel, for a plain blow. */
   look: Id.optional(),

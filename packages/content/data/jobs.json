@@ -79,7 +79,7 @@
       "quest": "first-job"
     },
     "maxPoints": 15,
-    "weapons": ["mace"],
+    "weapons": ["mace", "holy-staff"],
     "signature": "Light: heals and blessings for the party, holy strikes that slow and weaken.",
     "suits": [
       {
@@ -173,7 +173,7 @@
       "quest": "first-job"
     },
     "maxPoints": 15,
-    "weapons": ["dagger"],
+    "weapons": ["dagger", "throwing-knives"],
     "signature": "Flanking: blows on the flank and the back deal more.",
     "suits": [
       {

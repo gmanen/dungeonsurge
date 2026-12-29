@@ -548,7 +548,7 @@ const SHOUT: Blow = {
 const BLOWS: Readonly<Record<string, readonly Blow[]>> = {
   slash: [CUT, BACK_CUT, STAB, CROSS_DOWN, CROSS_BACK],
   heavy: [BROAD, OVERHEAD],
-  thrust: [THRUST, THRUST, SHAFT_SWEEP],
+  thrust: [THRUST, THRUST, SHAFT_SWEEP, THRUST, SHAFT_SWEEP],
   magic: [THROW],
   cast: [CAST],
   bless: [BLESS],

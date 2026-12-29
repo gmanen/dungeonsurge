@@ -29,6 +29,9 @@ const SPELL = 0xffa040;
 
 /** The player's drawn blow swings this long before it lands, so that weapon and wound meet (seconds). */
 export const SWINGS = 0.11;
+/** Whether a move is a swing of the weapon, round its user too, and not something sent out. */
+export const swings = ({ shape, shot, magic, power }: ReturnType<typeof moveOf>): boolean =>
+  shape.type === "arc" || (shape.type === "circle" && !shot && !magic && power > 0);
 
 export interface Speech {
   unit: UnitId;
@@ -124,8 +127,8 @@ export function createFightOverlay(renderer: FightRenderer) {
           whole <= 0 ? 1 : Math.max(0, Math.min(1, (time - move.startedAt + before) / whole));
         const bearing = bearingOf(f.content, move.id, rules);
         // Its weapon is on the way already: see `SWINGS`.
-        const swings = own && rules.shape.type === "arc" && move.hitsAt - time <= SWINGS;
-        if (!own || (f.drawn.has(move.id) && !swings))
+        const lands = own && swings(rules) && move.hitsAt - time <= SWINGS;
+        if (!own || (f.drawn.has(move.id) && !lands))
           windups.set(unit.id, {
             spell: bearing === "strike" ? null : bearing,
             t,
