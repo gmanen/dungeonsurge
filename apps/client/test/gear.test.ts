@@ -36,7 +36,7 @@ describe("the equipment page", () => {
   });
 
   it("offers for a place only what goes there, with what it would change", () => {
-    const items = [plain("leather-cap"), plain("dagger"), plain("iron-helm")];
+    const items = [plain("leather-cap"), plain("shortbow"), plain("iron-helm")];
     expect(handRows(content, mina, items, null)).toHaveLength(3);
     const rows = handRows(content, mina, items, place("main-hand-0"));
     expect(rows).toMatchObject([{ at: 1, many: 1, refused: false }]);
@@ -54,6 +54,12 @@ describe("the equipment page", () => {
     ]);
     expect(rows.at(-1)).toMatchObject({ refused: true });
     expect(rows.at(-1)!.text).toMatch(/\.$/);
+  });
+
+  it("says of a weapon that their job does not use why it stays on hand", () => {
+    const [row] = handRows(content, mina, [plain("greatsword")], null);
+    expect(row).toMatchObject({ refused: true });
+    expect(row!.text).toContain("Warrior");
   });
 
   it("a ring goes where the player tapped", () => {

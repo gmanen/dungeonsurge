@@ -111,13 +111,13 @@ Each first job has a heavy skill of its own (Crushing Blow, Judgment, Spark Line
 
 ## Equipment
 
-[DECIDED D45] The adventurer card has a page for equipment: what is worn, what is on hand, and changing it. Worn gear can only be changed outside the dungeon, except in special cases such as the sword given in the first run.
+[DECIDED D46] The adventurer card has a page for equipment: what is worn, what is on hand, and changing it. Worn gear can only be changed outside the dungeon, except in special cases such as the sword given in the first run.
 
 Gear is looted or crafted by companions, and can be upgraded with dungeon materials. Gear should change how you play, not only raise numbers (pillar 3). [GAP] Equipment slots and item rarity aren't defined.
 
 [DECIDED D11] Starting point for slots and rarity, all defined in data so slots and rarity levels can be added, removed or renamed:
 
-- **Slots:** main hand, off hand, head, body, hands, legs, feet, neck, 2 rings. Some items cover several slots (a robe covers body and legs; a two-handed weapon takes main hand and off hand).
+- **Slots:** main hand, off hand, head, body, hands, legs, feet, neck, 2 rings. Some items cover several slots (a robe covers body and legs; a two-handed weapon takes main hand and off hand). Which weapons somebody may fight with depends on their jobs (D45, 6.8).
 - **Rarity:** common (white), uncommon (green), rare (blue), epic (purple), legendary (orange).
 
 [GAP] Weapon and shield slots (main hand, off hand, two-handed) are now included (main hand, off hand, two-handed weapons use both). Weapon type sets a character's basic actions (6.8). [GAP] What rarity changes: number of material bonuses, special effects, upgrade potential? How rarity relates to crafting quality (6.3).

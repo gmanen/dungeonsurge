@@ -13,7 +13,6 @@ import {
   indexContent,
   jobStatBonuses,
   rootJob,
-  type AttackStyle,
   type CharacterBuild,
   type Content,
   type Item,
@@ -35,6 +34,7 @@ import {
   slotUse,
   spentPoints,
   totalPoints,
+  wieldProblem,
 } from "./rules.ts";
 
 /** Points a build has spent in each job: the sum of the levels of that job's skills (D9). */
@@ -182,10 +182,15 @@ function loadoutIssues(content: Content, build: CharacterBuild): string[] {
   return issues;
 }
 
-/** D11, D12, D19: each item is well formed, and no slot holds more than it has room for. */
+/** D11, D12, D19: each item is well formed, a job of theirs allows each weapon, and no slot holds more than it has room for. */
 function equipmentIssues(content: Content, build: CharacterBuild): string[] {
   const index = indexContent(content);
   const issues = build.equipment.flatMap((instance) => itemProblems(content, instance));
+  for (const instance of build.equipment) {
+    const item = index.items.get(instance.item);
+    const problem = item && wieldProblem(content, build, item);
+    if (problem) issues.push(problem);
+  }
 
   const use = slotUse(content, build.equipment);
   for (const slot of content.slots) {
@@ -291,7 +296,7 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
 
   const pieces = equippedPieces(content, build);
   const weapon = pieces.find((piece) => piece.item.attack !== undefined);
-  const { style, damage, stat, reach = 0 } = weapon?.item.attack ?? content.rules.combat.unarmed;
+  const { type, damage, stat, reach = 0 } = weapon?.item.attack ?? content.rules.combat.unarmed;
   const attack = { damage, stat, reach };
   let armor = 0;
   const onHit: OnHitEffect[] = [];
@@ -313,7 +318,8 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
 
   const skills = knownSkills(content, build);
   const passives = passivesOf(content, skills);
-  const { chain, strike } = attackStyle(content, style);
+  const fighting = index.weapons.get(type);
+  if (!fighting) throw new Error(`unknown type of weapon "${type}"`);
   const companion = buildHolder(content, build) === "companion";
   return {
     name: build.name,
@@ -325,8 +331,8 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
     armor,
     speed: (companion && companionSpeed(content, build)) || walkSpeed(content, stats),
     attack,
-    chain: [...chain],
-    strike,
+    chain: [...fighting.basic],
+    strike: fighting.strike,
     skills,
     loadout: fightLoadout(content, build, skills),
     passives,
@@ -334,12 +340,6 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
     role: companion ? "companion" : "leader",
     tags: [...build.jobs],
   };
-}
-
-function attackStyle(content: Content, id: string): AttackStyle {
-  const style = content.combat.styles.find((s) => s.id === id);
-  if (!style) throw new Error(`unknown attack style "${id}"`);
-  return style;
 }
 
 /** Companions walk at their own pace, or at that of the first companion of their job in the data. */

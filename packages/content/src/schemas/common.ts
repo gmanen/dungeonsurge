@@ -16,14 +16,14 @@ export const ScalingSchema = z.strictObject({ base: z.number(), perLevel: z.numb
 /** A number of a skill: the same at every level, or one that grows with the skill's level. */
 export const ScaledSchema = z.union([z.number(), ScalingSchema]);
 
-/** A basic attack: what a weapon (or a monster's claws) does. */
+/** What a weapon (or a bare hand) strikes with. */
 export const AttackSchema = z.strictObject({
-  /** How it is swung or shot: an entry of `styles` in combat.json. */
-  style: Id,
+  /** The type of weapon, whose attacks it makes: an id of weapons.json. */
+  type: Id,
   damage: PositiveInt,
   /** Stat that scales this attack. */
   stat: Id,
-  /** Hexes it reaches further than its style does. */
+  /** Hexes it reaches further than others of its type. */
   reach: z.number().optional(),
 });
 

@@ -5,6 +5,7 @@ import jobs from "../data/jobs.json" with { type: "json" };
 import skills from "../data/skills.json" with { type: "json" };
 import affixes from "../data/affixes.json" with { type: "json" };
 import items from "../data/items.json" with { type: "json" };
+import weapons from "../data/weapons.json" with { type: "json" };
 import monsters from "../data/monsters.json" with { type: "json" };
 import combat from "../data/combat.json" with { type: "json" };
 import sounds from "../data/sounds.json" with { type: "json" };
@@ -77,6 +78,7 @@ export const rawContent = {
   bodies,
   affixes,
   items,
+  weapons,
   monsters,
   arenas,
   elites,

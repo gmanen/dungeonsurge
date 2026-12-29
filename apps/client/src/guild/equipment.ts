@@ -73,6 +73,7 @@ export function equipmentPage(
   function about(item: ItemInstance, many = 1): Child {
     const label = itemLabel(content, item);
     const base = index.items.get(item.item);
+    const type = index.weapons.get(base?.attack?.type ?? "");
     const plain = (index.rarities.get(item.rarity)?.affixCount ?? 0) === 0;
     return [
       h(
@@ -81,6 +82,7 @@ export function equipmentPage(
         many > 1 ? `${label.name} × ${many}` : label.name,
       ),
       !plain && h("small", null, label.rarity),
+      type && h("p", null, `${type.name}. ${type.about}`),
       base && h("p", null, itemFacts(content, base).join(" · ")),
       label.details.map((detail) => h("p", null, detail)),
     ];
