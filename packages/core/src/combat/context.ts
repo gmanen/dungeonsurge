@@ -64,6 +64,7 @@ function reaching(move: Move, more: number): Move {
       return { ...move, shape: { ...shape, length: shape.length + more } };
     case "single":
     case "spot":
+    case "wall":
       return { ...move, shape: { ...shape, range: shape.range + more } };
     case "circle":
       return { ...move, shape: { ...shape, radius: shape.radius + more } };

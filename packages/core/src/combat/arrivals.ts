@@ -98,6 +98,8 @@ function newBody(
     target: null,
     chain: 0,
     chainUntil: 0,
+    press: null,
+    pressed: null,
     buffer: null,
     plan: null,
     order: null,

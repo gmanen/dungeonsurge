@@ -2,23 +2,38 @@
   {
     "id": "sword",
     "name": "One-handed sword",
-    "about": "Quick cuts, with a hand free for a shield.",
+    "about": "Quick cuts, and a parry that leaves whoever struck you reeling.",
     "basic": ["blade-1", "blade-2", "blade-3"],
+    "heavy": "blade-heavy",
+    "special": "parry",
     "strike": "sword-strike"
   },
   {
     "id": "bow",
     "name": "Bow",
-    "about": "Arrows from afar, that stop at the first body in their way.",
+    "about": "Arrows from afar. A drawn one goes through a whole row.",
     "basic": ["bow-1", "bow-2", "bow-3"],
+    "heavy": "bow-heavy",
+    "special": "bow-rain",
     "strike": "bow-strike"
   },
   {
     "id": "fire-staff",
     "name": "Fire staff",
-    "about": "Bolts of fire from afar.",
+    "about": "Bolts of fire from afar, and flames that stay on the ground.",
     "basic": ["fire-1", "fire-2", "fire-3"],
+    "heavy": "fire-heavy",
+    "special": "fire-wall",
     "strike": "fire-strike"
+  },
+  {
+    "id": "ice-staff",
+    "name": "Ice staff",
+    "about": "Shards of ice from afar. Whatever they strike slows down.",
+    "basic": ["ice-1", "ice-2", "ice-3"],
+    "heavy": "ice-heavy",
+    "special": "ice-burst",
+    "strike": "ice-strike"
   },
   {
     "id": "greatsword",
@@ -30,7 +45,7 @@
   {
     "id": "spear",
     "name": "Spear",
-    "about": "Thrusts that keep enemies at a distance, and a wide sweep.",
+    "about": "Thrusts that keep enemies at a distance, with a hand free for a shield.",
     "basic": ["spear-1", "spear-2", "spear-3"],
     "strike": "spear-strike"
   },

@@ -291,9 +291,9 @@ describe("loadout (D20)", () => {
 });
 
 describe("gear slots (D11)", () => {
-  it("a two-handed spear and a shield cannot both be equipped", () => {
-    expect(issues({ equipment: [item("spear"), item("wooden-shield")] })).toEqual([
-      "Tess cannot equip Spear and Wooden Shield together: there is room for 1 in the Off hand slot.",
+  it("a two-handed bow and a shield cannot both be equipped", () => {
+    expect(issues({ equipment: [item("shortbow"), item("wooden-shield")] })).toEqual([
+      "Tess cannot equip Shortbow and Wooden Shield together: there is room for 1 in the Off hand slot.",
     ]);
   });
 
@@ -429,7 +429,7 @@ describe("a build with several problems", () => {
       level: 3,
       skills: { swipe: 6, heal: 1 },
       loadout: ["charge"],
-      equipment: [item("spear"), item("wooden-shield", "uncommon")],
+      equipment: [item("shortbow"), item("wooden-shield", "uncommon")],
     });
     expect(found).toEqual([
       "Tess has spent 7 skill points, but a level 3 character has only 3.",
@@ -438,7 +438,7 @@ describe("a build with several problems", () => {
       "Heal belongs to the Acolyte job, which Tess does not hold.",
       "Tess has not learned Charge.",
       "Wooden Shield is Uncommon, so it carries exactly 1 affix, not 0.",
-      "Tess cannot equip Spear and Wooden Shield together: there is room for 1 in the Off hand slot.",
+      "Tess cannot equip Shortbow and Wooden Shield together: there is room for 1 in the Off hand slot.",
     ]);
   });
 });

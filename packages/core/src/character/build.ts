@@ -18,6 +18,7 @@ import {
   type Item,
   type ItemInstance,
   type OnHitEffect,
+  type WeaponType,
 } from "@dungeonsurge/content";
 import { passivesOf } from "../combat/context.ts";
 import { maxHp, walkSpeed } from "../combat/formulas.ts";
@@ -332,6 +333,7 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
     speed: (companion && companionSpeed(content, build)) || walkSpeed(content, stats),
     attack,
     chain: [...fighting.basic],
+    ...(companion ? {} : attacksOf(fighting)),
     strike: fighting.strike,
     skills,
     loadout: fightLoadout(content, build, skills),
@@ -341,6 +343,12 @@ export function buildUnitSpec(content: Content, build: CharacterBuild): UnitSpec
     tags: [...build.jobs],
   };
 }
+
+/** What only the player does with a weapon: companions strike seldom, with its single blow. */
+const attacksOf = ({ heavy, special }: WeaponType): Pick<UnitSpec, "heavy" | "special"> => ({
+  ...(heavy !== undefined ? { heavy } : {}),
+  ...(special !== undefined ? { special } : {}),
+});
 
 /** Companions walk at their own pace, or at that of the first companion of their job in the data. */
 function companionSpeed(content: Content, build: CharacterBuild): number | undefined {

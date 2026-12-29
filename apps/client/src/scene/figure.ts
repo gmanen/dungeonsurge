@@ -519,6 +519,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   }
   const shield = held.some((h) => h.shield);
   const orb = held.some((h) => h.floats && h.hand === "L");
+  // With a shield on the other arm a spear is held in one hand.
+  both &&= !shield && !orb;
   const strike: StrikeStyle = style ?? "claw";
   const rests = both && strike === "heavy" && held.some((h) => h.headUp);
   const holds = { style: strike, both, shield, orb, rests };

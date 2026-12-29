@@ -134,6 +134,16 @@ export function play(sc: Scene, seconds: number, input: CombatInput = {}): Comba
   return step.events;
 }
 
+/** Taps the attack button towards `aim`, then lets `seconds` go by. */
+export const tap = (
+  sc: Scene,
+  seconds: number,
+  aim: CombatInput["aim"] & object,
+): CombatEvent[] => [
+  ...play(sc, sc.content.combat.tickSeconds, { attack: true, aim }),
+  ...play(sc, seconds, { aim }),
+];
+
 /** The body of a unit, by id or short name. */
 export const body = (sc: Scene, who: string) => {
   const b = sc.state.bodies[sc.ids[who] ?? who];

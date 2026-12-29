@@ -24,7 +24,7 @@
     "id": "glass-cannons",
     "name": "Glass cannons",
     "description": "Rurik Charges in and leaves enemies Weak and Bleeding: Finch, Odo and Quill finish them, while Finch marks and cripples and Quill chills his next target for Swipe, Crushing Blow and Charge.",
-    "leader": "warrior-greatsword",
+    "leader": "warrior-glass-cannon",
     "companions": ["finch", "odo", "quill"]
   },
   {
