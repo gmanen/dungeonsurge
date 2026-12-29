@@ -736,8 +736,11 @@ describe("any sequence of accepted changes", () => {
     return { item: base.id, rarity: rarity.id, affixes };
   };
 
+  /** What monsters alone can do is tried too, but not so often that nothing else is. */
+  const learnable = (c: Content) => c.skills.filter((s) => s.job !== undefined);
+
   const randomChange = (rng: Rng, c: Content, build: CharacterBuild): BuildEdit => {
-    const skill = () => rng.pick(c.skills).id;
+    const skill = () => rng.pick(rng.chance(0.2) ? c.skills : learnable(c)).id;
     switch (rng.int(0, 11)) {
       case 0:
         return withLevel(c, build, rng.int(1, 30));

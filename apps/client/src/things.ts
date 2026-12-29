@@ -244,7 +244,7 @@ export function putOn(
   return { text: change ? `${place}: ${change}` : place, refused: null };
 }
 
-/** Said in the dungeon wherever gear is looked at (D47). */
+/** Said in the dungeon wherever gear is looked at (D48). */
 export const GEAR_WAITS = "Gear is changed in the city.";
 
 /** The question over those who could wear a thing: each of them is a button. */

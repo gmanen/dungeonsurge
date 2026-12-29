@@ -118,7 +118,8 @@ function holdShield(ctx: Ctx, unit: Unit, coming: Danger[]): boolean {
 function planIsOver(ctx: Ctx, unit: Unit): boolean {
   const { plan } = bodyOf(ctx.s, unit.id);
   if (!plan) return true;
-  const gone = (id?: string) => id !== undefined && ctx.s.units[id]?.downed;
+  const gone = (id?: string) =>
+    id !== undefined && (ctx.s.units[id]?.downed || ctx.s.bodies[id]?.aloft);
   return Boolean(gone(plan.on) || gone(plan.foe));
 }
 
@@ -503,7 +504,7 @@ function followOrder(ctx: Ctx, unit: Unit): boolean {
   const { order } = body;
   if (!order) return false;
   const target = s.units[order.target];
-  if (!target || target.downed || s.time > order.until) {
+  if (!target || target.downed || bodyOf(s, target.id).aloft || s.time > order.until) {
     body.order = null;
     return false;
   }
