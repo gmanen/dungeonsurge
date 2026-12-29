@@ -36,7 +36,6 @@ export function createSprintButton(): SprintButton {
   element.addEventListener("pointerup", onEnd);
   element.addEventListener("pointercancel", onEnd);
   element.addEventListener("lostpointercapture", onEnd);
-  element.addEventListener("contextmenu", (e) => e.preventDefault());
 
   return { element, held: () => finger !== null, release };
 }

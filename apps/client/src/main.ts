@@ -32,6 +32,7 @@ import { cityAhead, deskAhead, dungeonAhead } from "./ahead.ts";
 import { createMixer } from "./audio/mixer.ts";
 import { loadSoundSettings } from "./audio/settings.ts";
 import { inNoHurry } from "./files.ts";
+import { keepMenuShut } from "./fight/input.ts";
 import { createFightRenderer, type FightRenderer } from "./fight/renderer.ts";
 import { openFightScreen, type FightScreen } from "./fight/screen.ts";
 import type { RunHook, TestHook } from "./hook.ts";
@@ -796,6 +797,7 @@ async function boot(
 
 const root = document.getElementById("app");
 if (root) {
+  keepMenuShut(window);
   const drafts = createDraftStore(browserStorage());
   const notes = createNotes(() => ({
     build: BUILD,

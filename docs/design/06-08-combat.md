@@ -18,7 +18,7 @@ The criterion has not changed (Guillaume): the combat must make two things **imp
 
 Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `terrains.json`, `monsters.json`, `rules.json`). The values are Claude's proposal, for playtesting.
 
-**The player acts at once.** Free movement, no hexes. Each click is a blow, and blows in a row make a combo (a hit lands about 0.1 s after the press). Holding the button is a heavy attack, the right button the weapon's special one. Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
+**The player acts at once.** Free movement, no hexes. Each click is a blow, and blows in a row make a combo (a hit lands about 0.1 s after the press). Holding the button is a heavy attack, the right button (or F) the weapon's special one. Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
 
 **The weapon decides the blows** (D45). Each type of weapon (`weapons.json`) has its own: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
 

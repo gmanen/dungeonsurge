@@ -56,7 +56,6 @@ export function createStick(): Stick {
   element.addEventListener("pointerup", onEnd);
   element.addEventListener("pointercancel", onEnd);
   element.addEventListener("lostpointercapture", onEnd);
-  element.addEventListener("contextmenu", (e) => e.preventDefault());
 
   return { element, way: () => way, release };
 }

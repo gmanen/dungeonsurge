@@ -40,7 +40,7 @@ export function lessonText(lesson: Lesson, touch: boolean, skill: FirstSkill): s
     case "special": {
       const { name, parries } = skill.special ?? { name: "your weapon's trick", parries: false };
       return [
-        touch ? `Tap ${name}` : `Right click for ${name}`,
+        touch ? `Tap ${name}` : `Right click or press F for ${name}`,
         parries ? " just before a blow lands: it does nothing, and whoever struck it reels." : ".",
       ].join("");
     }
