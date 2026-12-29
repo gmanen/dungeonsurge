@@ -19,7 +19,7 @@ GOLD, GOLD_DARK = "#d9ab4a", "#a87a2c"
 
 ROWS = heroes.ROWS
 EAR = np.array([0.0785, CHIN + 0.0870, -0.0090])
-JAW = planes.under_chin(planes.exact, 0.0010, ends=(46, 14))
+JAW = planes.under_chin(planes.exact, 0.0011, ends=(70, 20), climb=0.40)
 build = heroes.fitted(planes.exact, 0.0)  # onto the neck that the shared clothes are made for
 bare = heroes.bare
 KNOT = (170, 6.5)  # where the tail is held: a little to her left

@@ -47,7 +47,7 @@ def _wide(y):
 U = planes.U
 hairline = curve([0, 14, 32, 52, 68, 82, 98, 114, 140, 180], [0.176, 0.176, 0.170, 0.158, 0.138, 0.114, 0.108, 0.064, 0.034, 0.026])
 EAR = np.array([0.0785, CHIN + 0.0860, -0.0090])
-JAW = planes.under_chin(planes.tender, 0.0010)
+JAW = planes.under_chin(planes.tender, 0.0010, runs_out=40, ends=(84, 40))
 ROWS = [0, 0.0007, 0.0018, 0.0034, 0.0056, 0.0084, 0.0116, 0.0145]  # of the chin
 surface, build, bare = planes.wearer(planes.tender, _wide, LEG, UP, hairline, breast=1.33)
 
