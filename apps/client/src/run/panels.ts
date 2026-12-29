@@ -5,18 +5,12 @@
  * are off, with a sentence.
  */
 import { indexContent, type Content, type ItemInstance, type Supply } from "@dungeonsurge/content";
-import {
-  memberMaxHp,
-  salvageOf,
-  wearing,
-  type RunCommand,
-  type RunState,
-} from "@dungeonsurge/core";
+import { memberMaxHp, salvageOf, type RunCommand, type RunState } from "@dungeonsurge/core";
 import { h, replace, type Child } from "../dom.ts";
-import { aboutItem, drawThing, itemFace } from "../things.ts";
+import { aboutItem, drawThing, itemFace, putOn, whoWears } from "../things.ts";
 import { memberName } from "./log.ts";
 import { hpText, injuryText, packLocked } from "./status.ts";
-import { itemLabel, itemsText, materialLines, materialsText, surveysText } from "./text.ts";
+import { itemLabel, materialLines, materialsText, surveysText } from "./text.ts";
 
 export interface RunPanels {
   party: HTMLElement;
@@ -37,6 +31,9 @@ export function createRunPanels(
   const party = h("section", { class: "panel run-party" });
   const supplies = h("section", { class: "panel run-supplies" });
   const pack = h("section", { class: "panel run-pack" });
+  /** Where newcomers go in, falling costs nothing. */
+  const gentle = (state: RunState): boolean =>
+    index.territories.get(state.territory)?.newcomers === true;
   let last: RunState | null = null;
   /** What was drawn last: the panels are rebuilt only when it changes. */
   let shownKey = "";
@@ -234,20 +231,11 @@ export function createRunPanels(
 
   /** What becomes of a member who puts it on: what it takes the place of, or why it can't. */
   function wearLine(state: RunState, item: number, member: number, off: string | null) {
-    const { build } = state.party[member]!;
-    const edit = wearing(content, build, state.pack.items[item]!);
-    const gone = edit.ok
-      ? build.equipment.filter((worn) => !edit.build.equipment.includes(worn))
-      : [];
-    const what = !edit.ok
-      ? edit.error
-      : gone.length > 0
-        ? `instead of ${itemsText(content, gone)}`
-        : "has room for it";
+    const { text, refused } = putOn(content, state.party[member]!.build, state.pack.items[item]!);
     return action(
-      who(state, member, what),
+      who(state, member, text),
       { type: "equip", item, member },
-      { off: off ?? (edit.ok ? null : edit.error), data: "wear", class: "whom-button" },
+      { off: off ?? refused, data: "wear", class: "whom-button" },
     );
   }
 
@@ -259,7 +247,13 @@ export function createRunPanels(
     replace(
       pack,
       h("h3", null, "Pack"),
-      h("p", { class: "muted small" }, "Lost if your character goes down, kept if you leave."),
+      h(
+        "p",
+        { class: "muted small" },
+        gentle(state)
+          ? "Yours whatever happens: nothing is lost on a first run."
+          : "Lost if your character goes down, kept if you leave.",
+      ),
       items.length > 0 &&
         h(
           "div",
@@ -272,6 +266,7 @@ export function createRunPanels(
         aboutItem(
           content,
           item,
+          h("p", { class: "thing-question" }, whoWears(state.party.length)),
           forWhom(state, (member) => wearLine(state, shown, member, locked)),
           !index.items.get(item.item)?.unique &&
             action(
