@@ -620,9 +620,11 @@ def key_pattern(p, u0, u1, v0, v1, colour, n, line=0.004):
 
 
 def bare_hands(s):
+    import flesh
+
     skin = s.patch(120, 120, (SKIN, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
     m = s.part.mark()
-    hand(s.part, skin)
+    flesh.hand(s.part, skin, nails=s.patch(24, 24, (SKIN, 212)))
     s.part.mirror(m)
 
 

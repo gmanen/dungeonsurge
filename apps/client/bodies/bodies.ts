@@ -22,7 +22,7 @@ import type { FigureSpec } from "../src/scene/appearance.ts";
 import { createFigure, type Figure } from "../src/scene/figure.ts";
 import { activityOf, type Activity } from "../src/scene/idles.ts";
 import { createShaft } from "../src/scene/lamplight.ts";
-import { bodyOf, headOf } from "../src/scene/models/bodies.ts";
+import { bodyOf } from "../src/scene/models/bodies.ts";
 import { thrift } from "../src/scene/models/joined.ts";
 import type { KitWear } from "../src/scene/models/kit.ts";
 import { createFogField } from "../src/scene/shade.ts";
@@ -80,7 +80,7 @@ function specOf(p: Person): FigureSpec {
       stance: p.stance ?? "ready",
       armor: p.armor,
       fine: p.fine ?? false,
-      ...(p.asMade ? {} : { shape: body.shape, head: headOf(body.shape, body.scale) }),
+      ...(p.asMade ? {} : { shape: body.shape, head: body.shape.head }),
       colors,
     },
   };
@@ -192,7 +192,7 @@ requestAnimationFrame(frame);
 
 // --- the panel ------------------------------------------------------------------------
 
-const person: Person = { body: { ...FEMALE }, armor: "leather" };
+const person: Person = { body: { ...FEMALE }, armor: "mannequin" };
 /** The same outfit on six bodies. */
 export const SIX: Body[] = [
   { ...FEMALE, height: 165, weight: -0.3 },
@@ -244,7 +244,13 @@ const refresh = (): void =>
     lineUp
       ? lineUp.map((body) => {
           const { armor, fine, gear, stance } = person;
-          return { armor, fine: fine ?? false, gear: gear ?? [], stance: stance ?? "ready", body };
+          return {
+            armor,
+            fine: fine ?? false,
+            gear: gear ?? [],
+            stance: stance ?? "ready",
+            body,
+          };
         })
       : [person],
   );
@@ -258,6 +264,7 @@ const WEARS: Array<[string, KitWear, boolean, string[]]> = [
   ["Fine robe", "cloth", true, []],
   ["Plate", "plate", false, ["short-sword"]],
   ["Fine plate", "plate", true, ["short-sword"]],
+  ["Guild uniform", "uniform", false, []],
 ];
 const MOVES: Array<[string, Act]> = [
   ["Stand", "stand"],
@@ -338,7 +345,7 @@ function draw(): void {
     h(
       "p",
       { class: "note" },
-      "Try out bodies, clothes and movements. The sliders end where the limits of the game are. Drag the figure to turn it. Nothing here changes the game.",
+      "The bodies characters can have, as they are in the game. Drag to turn them.",
     ),
     ...row(
       "Show",

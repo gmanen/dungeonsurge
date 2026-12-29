@@ -14,7 +14,8 @@ import legwear
 import pleats
 import relief
 import starter
-from body import hand, on_torso, ring, sleeve, trunk
+from body import on_torso, ring, sleeve, trunk
+from flesh import hand
 from drawn import tone, under, wedge
 from mesh import TAU, curve, smooth, spline
 from outfits import D, stitches, weave
@@ -133,7 +134,7 @@ def sleeves(s):
     """Blue wool to the bracers, and the hands."""
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
-    hand(s.part, skin)
+    hand(s.part, skin, nails=s.patch(24, 24, (2, 212)))
     way = [([(0.28, 0.10), (0.33, 0.34), (0.30, 0.60)], 0.010), ([(0.70, 0.08), (0.65, 0.30), (0.71, 0.54)], 0.010), ([(0.18, 0.58), (0.40, 0.67), (0.58, 0.60)], 0.011), ([(0.50, 0.76), (0.68, 0.70), (0.86, 0.77)], 0.010), ([(0.36, 0.99), (0.40, 0.88), (0.33, 0.78)], 0.009), ([(0.12, 0.99), (0.15, 0.84), (0.10, 0.70)], 0.010)]
     x = np.linspace(0.150, 0.482, 25)
     long = x[-1] - x[0]

@@ -14,7 +14,8 @@ import legwear
 import pleats
 import relief
 import starter
-from body import hand, on_torso, ring, sleeve, trunk
+from body import on_torso, ring, sleeve, trunk
+from flesh import hand
 from drawn import tone, under, wedge
 from hunt import SAPPHIRE, SILVER, SILVER_LOW, leaf
 from mesh import TAU, curve, smooth, spline, unit
@@ -193,7 +194,7 @@ def girdle(s):
 def arms(s):
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
-    hand(s.part, skin)
+    hand(s.part, skin, nails=s.patch(24, 24, (2, 212)))
     lin = s.patch(320, 300, IVORY)
     weave(lin, 41, 0.008)
     relief.creased(lin, [[(0.1, 0.20), (0.4, 0.28), (0.7, 0.21)], [(0.4, 0.45), (0.7, 0.52), (0.95, 0.44)], [(0.15, 0.60), (0.45, 0.66), (0.7, 0.60)]], 7, 1.0, 0.70)

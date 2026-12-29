@@ -1,51 +1,97 @@
 """TRIAL: the bare base body, as a plain mannequin in a vest and shorts, for looking at the settings of `bodies.ts` in the client.
 
     python3 tools/kit/build.py clothes mannequin
+
+One skin from the neck to the fingers and toes (`skin.py` makes it). The vest and the shorts are the same skin again, a little
+further out; at their edges they dip below it, so nothing can poke through, whatever the body and the pose.
 """
+
+from pathlib import Path
 
 import numpy as np
 
-from body import ANKLE, angles, boot_point, hand, leg, sleeve, trouser, trunk
-from mesh import smooth
-from outfits import hip_weights, stitches, weave
-from body import shell
+from mesh import smooth, weld_normals
 
 VEST, EDGE = "#8f97a3", "#6d7480"
+SKIN = np.load(Path(__file__).with_name("skin.npz"))
+BONES = [str(b) for b in SKIN["names"]]
+P, FACES, PULLS, NAIL = SKIN["points"].astype(float), SKIN["faces"].astype(int), SKIN["weights"] / 255, SKIN["nail"]
+MIDDLE = P[:, 0] == 0
+
+
+N = len(P)
+TWIN = np.where(MIDDLE, np.arange(N), np.arange(N) + N)
+BOTH = np.concatenate([FACES, TWIN[FACES][:, ::-1]])
+# Points in the middle are there once, and go with both sides alike.
+SHARES = {b: np.concatenate([k, k]) for b, k in zip(BONES, PULLS.T) if not b.startswith("left")}
+for b, k in zip(BONES, PULLS.T):
+    if b.startswith("left"):
+        SHARES[b] = np.concatenate([k, k * 0])
+        SHARES["right" + b[4:]] = np.concatenate([k * MIDDLE, k])
+
+
+def layer(part, patch, u, out=0.0, shows=None, line=1.0, points=P, v=0.5):
+    """The skin, `out` metres further out; `u`: where on the patch each point is; `shows`: which triangles of the left half."""
+    whole = lambda k: np.tile(np.broadcast_to(k, (N,)), 2)
+    p = np.concatenate([points, points * [-1, 1, 1]])
+    normals = weld_normals(p, BOTH)
+    p = p + normals * whole(out)[:, None]
+    p[whole(MIDDLE), 0] = 0
+    faces = BOTH if shows is None else BOTH[np.tile(shows, 2)]
+    used = np.unique(faces)
+    st = np.stack([np.clip(whole(u), 0.02, 0.98), whole(v)], 1)[used]
+    pulls = {b: k[used] for b, k in SHARES.items()}
+    part.chunks.append([p[used], normals[used], (patch, st), np.searchsorted(used, faces), lambda _: pulls, whole(line)[used]])
+
+
+def snapped(p, inside):
+    """Moves the points nearest to the edge of a piece of clothing onto it, so that it runs along the net without teeth."""
+    e = np.unique(np.sort(np.concatenate([FACES[:, [0, 1]], FACES[:, [1, 2]], FACES[:, [2, 0]]]), 1), axis=0)
+    p = p.copy()
+    for _ in range(3):
+        d = inside(p)
+        a, b = e[(d[e[:, 0]] > 0) != (d[e[:, 1]] > 0)].T
+        t = d[a] / (d[a] - d[b])
+        who, to, far = np.where(t < 0.5, a, b), p[a] + (p[b] - p[a]) * t[:, None], np.minimum(t, 1 - t)
+        far = np.where(MIDDLE[who] & (np.abs(to[:, 0]) > 1e-9), 9, far)
+        order = np.argsort(-far)
+        order = order[far[order] < 1]
+        p[who[order]] = to[order]
+    return p
+
+
+def vest(p):
+    """How far each point is inside the edge of the vest: the neck, the armholes, the hem."""
+    x, y, z = p.T
+    top = np.sqrt(x**2 + (y - 1.445) ** 2 + (z - 0.022) ** 2) - 0.098
+    hole = (np.hypot((x - 0.185) / 0.062, (y - 1.325) / 0.088) - 1) * 0.07
+    return np.minimum(np.minimum(np.where(y > 1.43, -1, top), np.where(x > 0.185, -1, hole)), y - 0.955)
+
+
+def shorts(p):
+    return np.minimum(p[:, 1] - 0.72, 1.0 - p[:, 1])
 
 
 def outfit(s):
-    skin = lambda w, h: s.patch(w, h, (2, 200)).shade(lambda u, v: 1.02 - 0.05 * v)
-    # --- skin: arms, hands, legs, feet ---
-    m = s.part.mark()
-    hand(s.part, skin(120, 120))
-    sleeve(s.part, np.linspace(0.150, 0.626, 30), 0.0, skin(300, 400), cols=33)
-    trouser(s.part, np.linspace(0.92, 0.13, 46), 0.0, skin(300, 480), cols=33)
-    y = np.array([0.15, 0.125, 0.10, 0.08, 0.065, 0.05, 0.035, 0.02, 0.008, 0.0])
-    aa, yy = np.meshgrid(angles(29), y)
-    foot = boot_point(aa, yy, np.full_like(aa, -0.003))
-    foot = np.concatenate([foot, np.repeat(foot[-1].mean(0)[None, None], 29, 1)])
-    s.part.grid(foot, skin(200, 120), leg, away=(ANKLE[0], 0.05, 0.02))
-    s.part.mirror(m)
-    shell(s.part, np.linspace(1.425, 1.28, 14), 0.0005, skin(300, 120), cols=49)
-    # --- a vest and shorts ---
-    v = s.patch(700, 460, VEST)
-    weave(v, 3, 0.01)
-    v.rect(0, 0.0, 1, 0.022, EDGE)
-    low = np.linspace(0, 1, 34)
-    a = angles(65)
-    aa, tt = np.meshgrid(a, low)
-    # Cut out round the neck.
-    top = 1.392 - 0.052 * np.exp(-((aa / 0.55) ** 2)) - 0.012 * np.exp(-(((np.abs(aa) - np.pi) / 0.6) ** 2))
-    from body import torso
-
-    p = torso(aa, top + (0.965 - top) * tt, 0.0045 + 0.002 * smooth(0.9, 1.0, tt))
-    s.part.sheet(p, 0.003, v, trunk, away=np.stack([low * 0, p[..., 1].mean(1), low * 0], 1), lining_patch=s.plain(EDGE))
-    c = s.patch(400, 240, EDGE)
-    weave(c, 5, 0.01)
-    shell(s.part, np.linspace(1.0, 0.842, 12), 0.0035, c, weights=hip_weights, cols=49)
-    m = s.part.mark()
-    d = s.patch(300, 240, EDGE)
-    weave(d, 6, 0.01)
-    trouser(s.part, np.linspace(0.93, 0.72, 14), np.linspace(0.0035, 0.006, 14), d, cols=33)
-    trouser(s.part, [0.72, 0.721, 0.74], [0.006, 0.001, -0.002], s.plain(EDGE), cols=33)
-    s.part.mirror(m)
+    p = snapped(snapped(P, vest), shorts)
+    x, y, z = p.T
+    v, h = vest(p), shorts(p)
+    covered = np.maximum(v, np.where(y < 0.99, h, -1))
+    # Thin lines where things are small: fingers and toes.
+    line = np.where((x > 0.70) | ((y < 0.05) & (z > 0.09)), 0.45, 1.0)
+    # The shadow of the head on the neck is soft, or the neck would look cut off where it begins.
+    skin = s.patch(200, 120, (2, 200)).shade(lambda u, v: (1.0 + 0.10 * smooth(0.45, 0.6, u)) * (1 - 0.13 * smooth(0.1, 0.9, v)))
+    dark = 0.04 + 0.92 * smooth(1.425, 1.475, y - 0.02 * smooth(0.02, -0.05, z))
+    layer(s.part, skin, NAIL * 0.9 + 0.05, shows=(covered[FACES] < 0.02).any(1), line=line, points=p, v=dark)
+    for d, colour, thick in ((h, EDGE, 0.0045), (v, VEST, 0.0065)):
+        patch = s.patch(400, 24, colour)
+        patch.rect(0, 0, 0.16, 1, EDGE)
+        layer(
+            s.part,
+            patch,
+            d / 0.05,
+            thick * smooth(-0.001, 0.010, d) + 0.0006,
+            (d[FACES] > -1e-6).all(1),
+            line=np.where((x < 0.05) & (y < 0.92), 0.0, 1.0),
+            points=p,
+        )

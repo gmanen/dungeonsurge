@@ -1,6 +1,6 @@
 /**
- * The bodies that characters can have. Everybody shares one body, and clothes are made for that one. A base says how a woman or a man
- * differs from it, and how far each setting may go. What a setting does to the shape is in the client's `scene/models/bodies.ts`.
+ * The bodies that characters can have: a base for women and one for men, and how far each setting may go. Clothes are made for one
+ * body and follow all of them. What a setting does to the shape is in the client's `scene/models/skins.ts`.
  */
 import { z } from "zod";
 import { Id } from "./common.ts";
@@ -21,7 +21,7 @@ const each = <T extends z.ZodType>(one: T) =>
     waist: one,
     /** Width of the hips. */
     hips: one,
-    /** Size of the bust: 0 is flat. */
+    /** Size of the bust. */
     bust: one,
   });
 
@@ -31,8 +31,8 @@ const Range = z.strictObject({ min: z.number(), max: z.number() });
 export const BodyBaseSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
-  /** How this base differs from the body the clothes are made for. Added to what a character is given. */
-  shape: each(z.number().min(-3).max(3)),
+  /** How large the head is beside that of the usual body. */
+  head: z.number().min(0.9).max(1.1),
   /** Height in centimetres. */
   height: z.strictObject({
     usual: z.number(),
