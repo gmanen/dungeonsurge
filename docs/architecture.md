@@ -808,6 +808,11 @@ the client needs to know something about the rules, add a query to `core`.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
   - `shade.ts` puts the fog of war in every material.
+  - `verge.ts`: the thin line along everything one can't walk through, in a run. It follows
+    `isWalkable` (`waysOf` in `run/world.ts`), with the corners the walls are built to. Only floor the
+    party has seen has it, fainter where it is only remembered. A shut way, noticed or not, counts as
+    rock, so the line runs past it; what stands on the floor gets its line once it is seen itself. A
+    hidden trap is plain floor. `test/verge.test.ts` holds it to that for every hidden door.
   - `cel.ts`: the cel shading of characters with painted textures and of what
     they hold: settings for each kind of surface (`CEL`), metal, outlines. How
     to use it: [the character guide](art/anime-characters.md).
