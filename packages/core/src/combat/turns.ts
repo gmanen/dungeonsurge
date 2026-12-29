@@ -10,6 +10,7 @@ import {
   bodyOf,
   characters,
   isBusy,
+  isHeap,
   monsters,
   moveOf,
   standing,
@@ -120,7 +121,7 @@ export function isNext(ctx: View, unit: Unit, target: Unit): boolean {
 }
 
 /** Having waited longer than this counts for no more: one that cannot get through must not hold up the rest. */
-const PATIENCE = 4;
+const PATIENCE = 8;
 
 /** Whether it is among the few that may close in on `target`: those who could strike soonest. The others circle. */
 export function hasTurn(ctx: Ctx, unit: Unit, target: Unit): boolean {
@@ -128,10 +129,14 @@ export function hasTurn(ctx: Ctx, unit: Unit, target: Unit): boolean {
   const { pos } = bodyOf(s, target.id);
   const { onOne, waitDistance } = limitsOf(ctx);
   const soon = (m: Unit): number => {
+    const further = m.manner?.waits?.further ?? 0;
     const body = bodyOf(s, m.id);
     const strike = moveOf(content, m, m.strike);
     const gap = distance(body.pos, pos) - swingReach(strike);
-    if (body.target !== target.id || strike.shot || gap > waitDistance) return Infinity;
+    if (body.target !== target.id || strike.shot || gap > waitDistance + Math.max(0, further))
+      return Infinity;
+    if (isHeap(body) || body.backUntil > s.time || (body.flight?.until ?? 0) > s.time)
+      return Infinity;
     if (hasStatusFlag(m, "stun") || hasStatusFlag(m, "root")) return Infinity;
     if (wallBetween(s.arena, body.pos, pos)) return Infinity;
     return Math.max(body.nextAt - s.time, -PATIENCE) + Math.max(0, gap) / m.speed;

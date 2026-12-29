@@ -46,6 +46,7 @@ The data files, each under the same key in `Content`:
 | `weapons.json`      | The types of weapon (D45) and the attacks each has.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `monsters.json`     | Monster kinds: stats, attack, skills, how they fight, their look, and `variants` of it for the others in a pack. `boss`: the one a dungeon leads up to, with the skill it shows as it comes in (`entrance`).                                                                                                                                                                                                                                                                                      |
 | `arenas.json`       | What the place of a single fight is made of: `floor`, `tall`, `arches` in the back walls, a `fire`, what `blocks` the way, the `corners`.                                                                                                                                                                                                                                                                                                                                                         |
+| `families.json`     | Families of monsters and how each fights (`manner`). See "Families of monsters".                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `encounters.json`   | Fights: the `arena` and its size, where the player's party and the monsters start, `waves` that come later (when few are left `standing`, or the first of them is `hurt` so much), elites (D14; `boss` as in `monsters.json`), recommended party level.                                                                                                                                                                                                                                           |
 | `presets.json`      | Ready-made builds for the player's character.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `companions.json`   | The people who can come along, one entry each: look, `personality`, fighting style, build, what is `special` about them, voice `lines` and `bonds`.                                                                                                                                                                                                                                                                                                                                               |
@@ -240,6 +241,28 @@ blow ends it (`stopMove`).
   share of its health.
 - A monster `steady` in `monsters.json` can't be stopped in a `heavy` move, so
   what a boss must get done (a call, the way to the roof) is heavy.
+
+### Families of monsters
+
+`families.json` says how each family fights, whatever skills its kinds have
+(`manner`, all of it optional): how they wait (`waits`), get out of reach after
+a blow (`fallsBack`), stand behind their own (`ranks`), run when one falls
+(`routs`), whom they rather go for (`preysOn`), what the fall of one does to the
+others (`avenges`), and getting up again (`rises`). Nothing in code names a
+family, and all of it stays within the turns to strike.
+
+- `monsterUnitSpec` takes the dungeon's level: what has a higher `from`, or is
+  in a higher step of the monster's `later`, is left out. In a run that is
+  `scale.level`, or the territory's; in a single fight `recommendedLevel`.
+- `UnitSpec.manner` holds what is left. A boss has an empty one.
+- `Body.fallen` is a heap (`heaps.ts`): it stands for the rules, can be struck
+  and broken, does nothing, and takes no statuses. When only heaps are left they
+  are all downed. Events: `fellApart`, `roseAgain`; `downed` comes only when it
+  is over, so XP and quests count it once.
+- `Body.flight` and `Body.backUntil`: running, and getting out of reach. The
+  event is `routed`.
+- `pull` on a move drags whoever it strikes towards the striker; a shield stops
+  it, as it stops a push.
 
 ### Queries
 
@@ -1057,7 +1080,8 @@ the client needs to know something about the rules, add a query to `core`.
   tabs. "Skills", in a story's city: to spend skill points, the companions' too (`guild/spend.ts`, pure, and
   `guild/points.ts`). "Equipment" (`guild/gear.ts`, pure, and `guild/equipment.ts`): every slot of the data
   with what the player's character wears there, and the gear on hand, all of it or what fits the slot tapped,
-  each with what it would change or why it can't be worn. In the city that is the store and it can be changed
+  each with what it would change or why it can't be worn. A weapon unfolds to
+  its basic, heavy and special attacks (`weaponMoveText`). In the city that is the store and it can be changed
   (`CardGear.change`, town commands); in a run it is the pack, to look at only.
   `main.ts` keeps every change in the story at once.
 - **Pages over the city** (`town/sheet.ts`: the empty frame, `openSheet`). In a story's city, using what

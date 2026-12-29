@@ -1,3 +1,4 @@
+import { skillsOf } from "../families.ts";
 import type { MoveData, Status } from "../schemas/index.ts";
 import type { CheckContext, Checker } from "./context.ts";
 
@@ -44,7 +45,7 @@ export function checkMove({ c, err, ids }: CheckContext, where: string, move: Mo
   if (calls) {
     const called = c.monsters.find((m) => m.id === calls.monster);
     if (!called) err(`${where}: calls unknown monster "${calls.monster}"`);
-    else if (called.skills.some((id) => c.skills.find((s) => s.id === id)?.move?.calls))
+    else if (skillsOf(called).some((id) => c.skills.find((s) => s.id === id)?.move?.calls))
       err(
         `${where}: calls "${calls.monster}", which calls others itself: there would be no end to them`,
       );
@@ -110,6 +111,7 @@ export const checkCombat: Checker = (ctx) => {
   checkChained(ctx);
   if (!ids.stats.has(c.rules.combat.unarmed.stat))
     err(`rules.combat.unarmed: unknown stat "${c.rules.combat.unarmed.stat}"`);
+  for (const f of c.families) if (f.manner.rises?.blow) used.add(f.manner.rises.blow.move);
   for (const m of c.monsters) attack(`monsters.${m.id}.attack`, m.attack.move);
   for (const id of attacks) if (!used.has(id)) err(`combat.moves.${id}: nobody uses it`);
 
@@ -129,7 +131,7 @@ function checkChained({ c, err }: CheckContext): void {
   if (attackers.chained < dodge)
     err(`combat.attackers: chained is shorter than the ${dodge} s a dodge takes to be ready again`);
   const theirs = new Set([
-    ...c.monsters.flatMap((m) => [m.attack.move, ...m.skills]),
+    ...c.monsters.flatMap((m) => [m.attack.move, ...skillsOf(m)]),
     ...c.elites.flatMap((e) => e.extraSkills),
     ...c.encounters.flatMap((e) =>
       [e, ...(e.waves ?? [])].flatMap((w) => w.monsters.flatMap((m) => m.elite?.extraSkills ?? [])),

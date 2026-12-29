@@ -1,3 +1,4 @@
+import { skillsOf } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
   createCombat,
@@ -36,7 +37,7 @@ describe("monsters", () => {
       speed: monster.speed,
       armor: monster.armor ?? 0,
     });
-    expect(Object.keys(unit.skills)).toEqual(monster.skills);
+    expect(Object.keys(unit.skills)).toEqual(skillsOf(monster));
     expect(unit.tags).toEqual(monster.tags);
   });
 

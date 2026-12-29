@@ -75,6 +75,17 @@ A test holds the Adventurer's skills to within 10% of it. The first jobs' skills
 
 **Each kind of monster has moves of its own** (Guillaume, 29 Dec 2026: more kinds of attack, not every spider needs to crowd in; elites and bosses above all should do more). Which ones, and every number, are Claude's proposal:
 
+**Each family fights in its own way** (D49). The difference is there from the first levels; harder tricks come in with the level of the dungeon, which on hard is higher than the player's. What each does and all the numbers are Claude's proposal (`families.json`, and `later` in `monsters.json`).
+
+| Family | How they fight from the start | What comes in later |
+| --- | --- | --- |
+| Rats, a swarm | Bite and dart out of reach, always on the move. | 4: when one falls, those near go wild for a moment; lean rats dart through people. 9: lean rats squeal for another; giant rats' bite festers and weakens. |
+| Goblins, a troop | Shields stand in front, archers behind them. When one falls the others run for a moment, once each, unless a boss or an elite of theirs stands; when that one falls, all run. | 4: bruisers rush with the shield. 5: archers throw iron spikes on the floor. 9: three pots of powder at once. |
+| Spiders, hunters | Keep further away, scuttle and freeze, make for somebody's back, and go for whoever is slowed or held. | 5: spinners drag somebody out of the party with a thread. 9: hurt ones run up the wall and drop, one at a time. |
+| Skeletons, relentless | Come on slowly, stand still while they wait, and are only thrown off by heavy blows. Struck down they are a heap that gets up after 4 s, once, unless it is broken or nobody of theirs stands. A priest mends a heap at once. | 4: double cuts and long bones. 8: they get up with a blow all round. |
+
+Bosses keep to ways of their own. In the first run only rats and goblins are met.
+
 | Who | What they do |
 | --- | --- |
 | Rats | Dart past somebody and back again. |

@@ -4138,5 +4138,194 @@
         ]
       }
     ]
+  },
+  {
+    "id": "squeal",
+    "name": "Squeal",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Squeals until another rat comes running.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 9
+      },
+      "power": 0,
+      "windup": 1.2,
+      "recover": 0.5,
+      "cooldown": 22,
+      "calls": {
+        "monster": "cellar-rat",
+        "count": 1,
+        "most": 3
+      },
+      "look": "fangs"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 6
+  },
+  {
+    "id": "caltrops",
+    "name": "Iron Spikes",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Throws a handful of iron spikes on the floor. Whoever walks there bleeds.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 6.5,
+        "radius": 1.5
+      },
+      "power": 0.2,
+      "windup": 1.2,
+      "recover": 0.6,
+      "cooldown": 14,
+      "leaves": {
+        "ground": "spiked-ground",
+        "radius": 1.5,
+        "seconds": 8,
+        "potency": 1
+      },
+      "look": "worn-steel"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 4
+  },
+  {
+    "id": "powder-pots",
+    "name": "Powder Pots",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Throws three pots of powder that go off all at once: there is room between them.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 7,
+        "radius": 1.3,
+        "scatter": {
+          "places": 2,
+          "within": 3
+        }
+      },
+      "power": 0.7,
+      "windup": 1.7,
+      "recover": 0.8,
+      "cooldown": 20,
+      "stagger": 0.3,
+      "push": 0.8,
+      "heavy": true,
+      "look": "fire"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 6
+  },
+  {
+    "id": "reel-in",
+    "name": "Reel In",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Shoots a thread at somebody and drags them in, away from their friends.",
+    "move": {
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.5
+      },
+      "power": 0.3,
+      "windup": 1.2,
+      "recover": 0.8,
+      "cooldown": 13,
+      "shot": "magic",
+      "heavy": true,
+      "pull": 3,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 1.5,
+          "potency": 1
+        }
+      ],
+      "look": "web"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 5
+  },
+  {
+    "id": "from-above",
+    "name": "From Above",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Runs up the wall into the dark, and drops on whoever its shadow has caught.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 9
+      },
+      "power": 0,
+      "windup": 0.8,
+      "recover": 0.4,
+      "cooldown": 24,
+      "climbs": {
+        "seconds": 3,
+        "lands": "spider-drop"
+      },
+      "look": "fangs"
+    },
+    "use": {
+      "when": "attack",
+      "wounded": 0.8
+    },
+    "after": 4
+  },
+  {
+    "id": "foul-bite",
+    "name": "Foul Bite",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Rears up and bites deep. The wound festers, and whoever has it strikes weakly.",
+    "move": {
+      "shape": {
+        "type": "arc",
+        "reach": 1.5,
+        "degrees": 70
+      },
+      "power": 0.9,
+      "windup": 1.1,
+      "recover": 1,
+      "cooldown": 10,
+      "lunge": 0.4,
+      "stagger": 0.1,
+      "applies": [
+        {
+          "status": "poison",
+          "seconds": 4,
+          "potency": 1
+        },
+        {
+          "status": "weak",
+          "seconds": 4,
+          "potency": 1
+        }
+      ],
+      "look": "fangs"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 3
   }
 ]

@@ -10,7 +10,14 @@
  *   always give the same fight.
  * - Places are world points (space.ts), times are seconds, distances hexes.
  */
-import type { Boss, CompanionLine, OnHitEffect, Passive, StatusFlag } from "@dungeonsurge/content";
+import type {
+  Boss,
+  CompanionLine,
+  Manner,
+  OnHitEffect,
+  Passive,
+  StatusFlag,
+} from "@dungeonsurge/content";
 import type { HexKey } from "../grid.ts";
 import type { Vec } from "../space.ts";
 
@@ -60,6 +67,9 @@ export interface UnitSpec {
   role?: "leader" | "companion";
   /** The one the dungeon leads up to (monsters.json): for the display alone. */
   boss?: Boss;
+  /** Monsters: their family (families.json), and how it fights in a dungeon of this level. */
+  family?: string;
+  manner?: Manner;
   tags: string[];
 }
 
@@ -182,6 +192,13 @@ export interface Body {
   next: { moves: string[]; target: UnitId; until: number } | null;
   /** Up out of reach since then: nothing strikes it, and `pos` is its shadow. It comes down with the move `lands`. */
   aloft: { since: number; until: number; lands: string; called: UnitId[] } | null;
+  /** Monsters that get up again: a heap on the floor since then, until it is time. Broken, it is gone for good. */
+  fallen: { since: number; until: number } | null;
+  /** It got up once already. */
+  rose: boolean;
+  /** Monsters: getting out of reach after a blow, until then; and running for it, once in a fight. */
+  backUntil: number;
+  flight: { until: number } | null;
   staggerUntil: number;
   dodge: { x: number; y: number; until: number } | null;
   dodgeReadyAt: number;
@@ -317,6 +334,11 @@ export type CombatEvent =
   | { type: "paidOff"; unit: UnitId; skill: string; on: UnitId; statuses: string[] }
   | { type: "groundLaid"; ground: string; at: Vec; radius: number }
   | { type: "downed"; unit: UnitId }
+  /** Struck down for the first time, it is a heap that will get up again, and it did. */
+  | { type: "fellApart"; unit: UnitId }
+  | { type: "roseAgain"; unit: UnitId }
+  /** One of theirs fell, or whoever led them: these run for it. */
+  | { type: "routed"; units: UnitId[] }
   | { type: "combatEnded"; winner: TeamId }
   /** `by`: who called them. */
   | { type: "waveArrived"; units: UnitId[]; by?: UnitId }

@@ -160,12 +160,12 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
     ...(encounter.waves ?? []).flatMap((wave) => wave.monsters),
   ];
 
-  function monsterLines(monsters: readonly EncounterMonster[]): Child[] {
+  function monsterLines(monsters: readonly EncounterMonster[], level?: number): Child[] {
     const groups = new Map<string, { text: string; title: string; elite: boolean; n: number }>();
     for (const placed of monsters) {
       let line: { text: string; title: string; elite: boolean };
       try {
-        const spec = monsterUnitSpec(content, placed.monster, placed.elite);
+        const spec = monsterUnitSpec(content, placed.monster, placed.elite, level);
         const base = index.monsters.get(placed.monster)?.name ?? titleCase(placed.monster);
         const skills = spec.loadout.map((id) => skillName(content, id));
         line = {
@@ -240,7 +240,11 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
             // The full list for the chosen encounter; a count for the others keeps the column short.
             selected
               ? [
-                  h("ul", { class: "monster-list" }, monsterLines(encounter.monsters)),
+                  h(
+                    "ul",
+                    { class: "monster-list" },
+                    monsterLines(encounter.monsters, encounter.recommendedLevel),
+                  ),
                   (encounter.waves ?? []).map((wave) => [
                     h(
                       "div",
@@ -251,7 +255,11 @@ export function openSetupScreen(options: SetupScreenOptions): { close(): void } 
                           ? `Once ${wave.standing} or fewer are left, more come:`
                           : "Once they are all down, more come:",
                     ),
-                    h("ul", { class: "monster-list" }, monsterLines(wave.monsters)),
+                    h(
+                      "ul",
+                      { class: "monster-list" },
+                      monsterLines(wave.monsters, encounter.recommendedLevel),
+                    ),
                   ]),
                 ]
               : h(
