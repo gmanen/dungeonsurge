@@ -251,6 +251,91 @@
       "look": "steel"
     },
     {
+      "id": "dagger-heavy",
+      "name": "Flurry",
+      "shape": {
+        "type": "arc",
+        "reach": 1.5,
+        "degrees": 80
+      },
+      "power": 0.55,
+      "windup": 0.32,
+      "recover": 0.1,
+      "then": ["dagger-flurry-2", "dagger-flurry-3"],
+      "walk": 0.4,
+      "stagger": 0.2,
+      "lunge": 0.35,
+      "heavy": true,
+      "behind": 1.5,
+      "look": "steel"
+    },
+    {
+      "id": "dagger-flurry-2",
+      "name": "Flurry",
+      "shape": {
+        "type": "arc",
+        "reach": 1.5,
+        "degrees": 80
+      },
+      "power": 0.55,
+      "windup": 0.08,
+      "recover": 0.1,
+      "walk": 0.4,
+      "stagger": 0.2,
+      "lunge": 0.15,
+      "heavy": true,
+      "behind": 1.5,
+      "look": "steel"
+    },
+    {
+      "id": "dagger-flurry-3",
+      "name": "Flurry",
+      "shape": {
+        "type": "arc",
+        "reach": 1.6,
+        "degrees": 80
+      },
+      "power": 0.75,
+      "windup": 0.1,
+      "recover": 0.3,
+      "walk": 0.3,
+      "stagger": 0.35,
+      "push": 0.3,
+      "lunge": 0.2,
+      "heavy": true,
+      "behind": 1.5,
+      "applies": [
+        {
+          "status": "bleed",
+          "seconds": 4,
+          "potency": 0.5
+        }
+      ],
+      "look": "steel"
+    },
+    {
+      "id": "dagger-slip",
+      "name": "Slip past",
+      "shape": {
+        "type": "dash",
+        "length": 3.2,
+        "width": 0.7
+      },
+      "power": 0.6,
+      "windup": 0.05,
+      "recover": 0.15,
+      "cooldown": 6,
+      "stagger": 0.4,
+      "applies": [
+        {
+          "status": "bleed",
+          "seconds": 4,
+          "potency": 0.5
+        }
+      ],
+      "look": "steel"
+    },
+    {
       "id": "dagger-strike",
       "name": "Stab",
       "shape": {
@@ -262,6 +347,119 @@
       "windup": 0.3,
       "recover": 0.35,
       "stagger": 0.12,
+      "look": "steel"
+    },
+    {
+      "id": "knife-1",
+      "name": "Knife",
+      "shape": {
+        "type": "line",
+        "length": 6,
+        "width": 0.35
+      },
+      "power": 0.5,
+      "windup": 0.1,
+      "recover": 0.14,
+      "walk": 0.75,
+      "stagger": 0.1,
+      "shot": "thrown",
+      "look": "steel"
+    },
+    {
+      "id": "knife-2",
+      "name": "Second knife",
+      "shape": {
+        "type": "line",
+        "length": 6,
+        "width": 0.35
+      },
+      "power": 0.5,
+      "windup": 0.1,
+      "recover": 0.14,
+      "walk": 0.75,
+      "stagger": 0.1,
+      "shot": "thrown",
+      "look": "steel"
+    },
+    {
+      "id": "knife-3",
+      "name": "Two knives",
+      "shape": {
+        "type": "line",
+        "length": 6,
+        "width": 0.35,
+        "fan": {
+          "shots": 2,
+          "degrees": 10
+        }
+      },
+      "power": 0.85,
+      "windup": 0.16,
+      "recover": 0.24,
+      "walk": 0.55,
+      "stagger": 0.2,
+      "shot": "thrown",
+      "look": "steel"
+    },
+    {
+      "id": "knife-heavy",
+      "name": "Handful of knives",
+      "shape": {
+        "type": "line",
+        "length": 5,
+        "width": 0.35,
+        "fan": {
+          "shots": 5,
+          "degrees": 50
+        }
+      },
+      "power": 1.3,
+      "windup": 0.45,
+      "recover": 0.3,
+      "walk": 0.45,
+      "stagger": 0.3,
+      "push": 0.2,
+      "shot": "thrown",
+      "heavy": true,
+      "look": "steel"
+    },
+    {
+      "id": "knife-pin",
+      "name": "Pinning knife",
+      "shape": {
+        "type": "line",
+        "length": 6.5,
+        "width": 0.45
+      },
+      "power": 0.9,
+      "windup": 0.18,
+      "recover": 0.25,
+      "cooldown": 8,
+      "walk": 0.5,
+      "stagger": 0.2,
+      "shot": "thrown",
+      "heavy": true,
+      "applies": [
+        {
+          "status": "root",
+          "seconds": 2,
+          "potency": 1
+        }
+      ],
+      "look": "steel"
+    },
+    {
+      "id": "knife-strike",
+      "name": "Knife",
+      "shape": {
+        "type": "single",
+        "range": 5.5
+      },
+      "power": 0.55,
+      "windup": 0.4,
+      "recover": 0.35,
+      "shot": "thrown",
+      "stagger": 0.1,
       "look": "steel"
     },
     {
@@ -368,6 +566,48 @@
       "look": "steel"
     },
     {
+      "id": "spear-heavy",
+      "name": "Long thrust",
+      "shape": {
+        "type": "arc",
+        "reach": 3.4,
+        "degrees": 24
+      },
+      "power": 1.8,
+      "windup": 0.45,
+      "recover": 0.4,
+      "walk": 0.25,
+      "stagger": 0.4,
+      "push": 0.9,
+      "lunge": 0.5,
+      "heavy": true,
+      "applies": [
+        {
+          "status": "bleed",
+          "seconds": 4,
+          "potency": 0.5
+        }
+      ],
+      "look": "steel"
+    },
+    {
+      "id": "spear-whirl",
+      "name": "Whirl",
+      "shape": {
+        "type": "circle",
+        "radius": 2.4
+      },
+      "power": 0.9,
+      "windup": 0.2,
+      "recover": 0.35,
+      "cooldown": 8,
+      "walk": 0.3,
+      "stagger": 0.5,
+      "push": 1.6,
+      "heavy": true,
+      "look": "steel"
+    },
+    {
       "id": "spear-strike",
       "name": "Thrust",
       "shape": {
@@ -432,6 +672,54 @@
       "lunge": 0.3,
       "heavy": true,
       "look": "steel"
+    },
+    {
+      "id": "mace-heavy",
+      "name": "Bone breaker",
+      "shape": {
+        "type": "arc",
+        "reach": 1.8,
+        "degrees": 80
+      },
+      "power": 1.9,
+      "windup": 0.5,
+      "recover": 0.4,
+      "walk": 0.25,
+      "stagger": 0.6,
+      "push": 0.6,
+      "lunge": 0.4,
+      "heavy": true,
+      "applies": [
+        {
+          "status": "exposed",
+          "seconds": 4,
+          "potency": 0.2
+        }
+      ],
+      "look": "steel"
+    },
+    {
+      "id": "mace-slam",
+      "name": "Ground slam",
+      "shape": {
+        "type": "circle",
+        "radius": 2
+      },
+      "power": 0.7,
+      "windup": 0.35,
+      "recover": 0.4,
+      "cooldown": 10,
+      "walk": 0.1,
+      "stagger": 0.5,
+      "heavy": true,
+      "applies": [
+        {
+          "status": "stunned",
+          "seconds": 1,
+          "potency": 1
+        }
+      ],
+      "look": "stone"
     },
     {
       "id": "mace-strike",
@@ -715,6 +1003,112 @@
         }
       ],
       "look": "frost"
+    },
+    {
+      "id": "holy-1",
+      "name": "Glint",
+      "shape": {
+        "type": "line",
+        "length": 6.5,
+        "width": 0.4
+      },
+      "power": 0.7,
+      "windup": 0.14,
+      "recover": 0.22,
+      "walk": 0.55,
+      "stagger": 0.1,
+      "shot": "magic",
+      "look": "holy"
+    },
+    {
+      "id": "holy-2",
+      "name": "Second glint",
+      "shape": {
+        "type": "line",
+        "length": 6.5,
+        "width": 0.4
+      },
+      "power": 0.7,
+      "windup": 0.14,
+      "recover": 0.22,
+      "walk": 0.55,
+      "stagger": 0.1,
+      "shot": "magic",
+      "look": "holy"
+    },
+    {
+      "id": "holy-3",
+      "name": "Flash",
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.6
+      },
+      "power": 1.1,
+      "windup": 0.22,
+      "recover": 0.32,
+      "walk": 0.35,
+      "stagger": 0.3,
+      "push": 0.4,
+      "shot": "magic",
+      "heavy": true,
+      "look": "holy"
+    },
+    {
+      "id": "holy-heavy",
+      "name": "Lance of light",
+      "shape": {
+        "type": "line",
+        "length": 7,
+        "width": 0.7,
+        "through": true
+      },
+      "power": 1.4,
+      "windup": 0.6,
+      "recover": 0.4,
+      "walk": 0.3,
+      "stagger": 0.4,
+      "heavy": true,
+      "applies": [
+        {
+          "status": "weak",
+          "seconds": 4,
+          "potency": 1
+        }
+      ],
+      "look": "holy",
+      "shot": "magic"
+    },
+    {
+      "id": "holy-circle",
+      "name": "Circle of mercy",
+      "side": "allies",
+      "shape": {
+        "type": "circle",
+        "radius": 3.5
+      },
+      "power": 0,
+      "windup": 0.35,
+      "recover": 0.3,
+      "cooldown": 14,
+      "walk": 0.4,
+      "heals": 0.14,
+      "stat": "spi",
+      "look": "holy"
+    },
+    {
+      "id": "holy-strike",
+      "name": "Glint",
+      "shape": {
+        "type": "single",
+        "range": 6.5
+      },
+      "power": 0.75,
+      "windup": 0.55,
+      "recover": 0.45,
+      "shot": "magic",
+      "stagger": 0.1,
+      "look": "holy"
     },
     {
       "id": "arcane-1",

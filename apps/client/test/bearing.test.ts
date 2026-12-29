@@ -19,17 +19,19 @@ describe("what a body does for a move", () => {
       expect(["bless", "shout"], id).toContain(bearingOf(content, id, move));
   });
 
-  it("whatever hurts without magic is struck, or thrown by hand", () => {
+  it("whatever hurts without magic is struck, but a skill thrown by hand leaves the free hand", () => {
+    const plain = new Set(content.combat.moves.map((m) => m.id));
     for (const { id, move } of moves)
       if (move.power > 0 && !move.magic && move.shot !== "magic")
-        expect(bearing(id), id).toBe(move.shot === "thrown" ? "cast" : "strike");
+        expect(bearing(id), id).toBe(move.shot === "thrown" && !plain.has(id) ? "cast" : "strike");
   });
 
   it("magic is cast, but for the plain attacks of a wand and what is struck with the weapon", () => {
     expect(bearing("firebolt")).toBe("cast");
     expect(bearing("frost-nova")).toBe("cast");
     expect(bearing("smite")).toBe("strike");
-    for (const { id } of content.combat.moves) expect(bearing(id), id).toBe("strike");
+    for (const { id, side } of content.combat.moves)
+      expect(bearing(id), id).toBe(side === "allies" ? "bless" : "strike");
   });
 
   it("a war cry is shouted, a challenge too, and sand is thrown", () => {

@@ -180,13 +180,78 @@
       "hit": "great-hit"
     },
     {
+      "move": "dagger-heavy",
+      "strike": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "dagger-flurry-2",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "dagger-flurry-3",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "dagger-slip",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "knife-1",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "knife-2",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "knife-3",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "knife-heavy",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "knife-pin",
+      "start": "slash",
+      "hit": "slash-hit"
+    },
+    {
       "move": "spear-3",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "spear-heavy",
+      "strike": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "spear-whirl",
       "start": "great-slash",
       "hit": "great-hit"
     },
     {
       "move": "mace-3",
       "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "mace-heavy",
+      "strike": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "mace-slam",
+      "strike": "great-hit",
       "hit": "great-hit"
     },
     {

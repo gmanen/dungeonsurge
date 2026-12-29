@@ -36,6 +36,15 @@
     "strike": "ice-strike"
   },
   {
+    "id": "holy-staff",
+    "name": "Holy staff",
+    "about": "Bolts of light from afar, and a circle that heals whoever stands near.",
+    "basic": ["holy-1", "holy-2", "holy-3"],
+    "heavy": "holy-heavy",
+    "special": "holy-circle",
+    "strike": "holy-strike"
+  },
+  {
     "id": "greatsword",
     "name": "Two-handed sword",
     "about": "Broad, heavy swings that throw enemies back.",
@@ -47,6 +56,8 @@
     "name": "Spear",
     "about": "Thrusts that keep enemies at a distance, with a hand free for a shield.",
     "basic": ["spear-1", "spear-2", "spear-3"],
+    "heavy": "spear-heavy",
+    "special": "spear-whirl",
     "strike": "spear-strike"
   },
   {
@@ -61,6 +72,8 @@
     "name": "One-handed mace",
     "about": "Heavy blows, with a hand free for a shield.",
     "basic": ["mace-1", "mace-2", "mace-3"],
+    "heavy": "mace-heavy",
+    "special": "mace-slam",
     "strike": "mace-strike"
   },
   {
@@ -75,7 +88,18 @@
     "name": "Daggers",
     "about": "Very quick stabs, up close.",
     "basic": ["dagger-1", "dagger-2", "dagger-3"],
+    "heavy": "dagger-heavy",
+    "special": "dagger-slip",
     "strike": "dagger-strike"
+  },
+  {
+    "id": "throwing-knives",
+    "name": "Throwing knives",
+    "about": "Quick knives from a few steps away, thrown while walking.",
+    "basic": ["knife-1", "knife-2", "knife-3"],
+    "heavy": "knife-heavy",
+    "special": "knife-pin",
+    "strike": "knife-strike"
   },
   {
     "id": "fists",

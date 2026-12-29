@@ -52,6 +52,25 @@
     ]
   },
   {
+    "id": "throwing-knives",
+    "name": "Throwing Knives",
+    "kind": "weapon",
+    "symbol": "dagger",
+    "model": "dagger",
+    "occupies": ["main-hand"],
+    "attack": {
+      "type": "throwing-knives",
+      "damage": 4,
+      "stat": "dex"
+    },
+    "salvage": [
+      {
+        "material": "iron-scrap",
+        "count": 2
+      }
+    ]
+  },
+  {
     "id": "mace",
     "name": "Mace",
     "kind": "weapon",
@@ -252,6 +271,25 @@
       "type": "ice-staff",
       "damage": 4,
       "stat": "int"
+    },
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "id": "holy-staff",
+    "name": "Dawn Staff",
+    "kind": "weapon",
+    "symbol": "staff",
+    "model": "staff",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": {
+      "type": "holy-staff",
+      "damage": 4,
+      "stat": "spi"
     },
     "salvage": [
       {

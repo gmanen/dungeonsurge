@@ -38,7 +38,7 @@ import {
   skillSlotOf,
   walkDirection,
 } from "./input.ts";
-import { createFightOverlay, SWINGS, type Speech } from "./overlay.ts";
+import { createFightOverlay, swings, SWINGS, type Speech } from "./overlay.ts";
 import { createShouts, late } from "./shout.ts";
 import type { MemberCard } from "./cards.ts";
 import type { FightRenderer, Placed, StruckWith } from "./renderer.ts";
@@ -200,10 +200,11 @@ export function createFightView(options: FightViewOptions): FightView {
   });
   const opening = h("div", { class: "fight-opening", attrs: { hidden: true } });
   const { special } = me;
-  /** What the weapon does, in the order of its drawn blows: the basic ones, then the heavy one and what follows it. */
+  /** What the weapon does, in the order of its drawn blows: the basic ones, then the heavy one and what follows it, then the special one. */
   const plain = [
     ...me.chain,
     ...(me.heavy ? [me.heavy, ...(moveOf(content, me, me.heavy).then ?? [])] : []),
+    ...(special ? [special] : []),
   ];
   const drawn = new Set(
     [me.heavy, special].flatMap((id) =>
@@ -480,7 +481,7 @@ export function createFightView(options: FightViewOptions): FightView {
     const move = state.bodies[leaderId]?.move;
     if (!move || move.struck || move.startedAt === swung || !drawn.has(move.id)) return;
     const rules = moveOf(content, me!, move.id);
-    if (rules.shape.type !== "arc" || move.hitsAt - state.time > SWINGS) return;
+    if (!swings(rules) || move.hitsAt - state.time > SWINGS) return;
     swung = move.startedAt;
     renderer.gesture(
       leaderId,
@@ -499,7 +500,7 @@ export function createFightView(options: FightViewOptions): FightView {
     const { shape } = move;
     const friendly = unit.team === "players";
     const from = toPixels(body.pos);
-    if ((e.unit !== leaderId && !move.brace) || (drawn.has(e.move) && shape.type !== "arc")) {
+    if ((e.unit !== leaderId && !move.brace) || (drawn.has(e.move) && !swings(move))) {
       const nth = e.unit === leaderId ? plain.indexOf(e.move) : -1;
       renderer.gesture(
         e.unit,
@@ -559,20 +560,23 @@ export function createFightView(options: FightViewOptions): FightView {
         const small = !skills.has(e.move);
         // A thing thrown by hand is no larger than a fist or two.
         const thrown = move.shot === "thrown";
+        const knife = thrown && shapeOf(move.look) === "sweep";
         const size =
-          (thrown
-            ? 0.5
-            : move.heavy
-              ? drawn.has(e.move) && !several
-                ? 2.6
-                : 1.2
-              : small
-                ? 0.72
-                : 1) * (quiet ? 0.85 : 1);
+          (knife
+            ? 0.95
+            : thrown
+              ? 0.5
+              : move.heavy
+                ? drawn.has(e.move) && !several
+                  ? 2.6
+                  : 1.2
+                : small
+                  ? 0.72
+                  : 1) * (quiet ? 0.85 : 1);
         if (end)
           flight = renderer.shoot(e.unit, toPixels(end), {
             look: move.look,
-            arrow: move.shot === "arrow",
+            arrow: move.shot === "arrow" || knife,
             size,
             hit,
             through: beam ? e.hit : undefined,

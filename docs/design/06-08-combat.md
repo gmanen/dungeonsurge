@@ -27,9 +27,14 @@ Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `ter
 | Sword and shield | A cut, a back cut, a lunge | Two crossing cuts that leave a bleeding wound | Parry: a blow or shot in the next 0.35 s does nothing; whoever struck from close by is stunned for 1 s, an elite or a boss for 0.5 s |
 | Bow | An arrow | A drawn arrow, larger, through everybody in its way | Arrows rain on the place pointed at, five times |
 | Fire staff | A bolt of fire | A fireball that goes off on the first body in its way | A wall of fire across the way that keeps burning |
+| Holy staff | A bolt of light | A lance of light through everybody that leaves them Weak | A circle that heals the party members near by |
+| Spear | Two thrusts, a sweep | A long thrust, further than any other blow, through a row; it leaves a bleeding wound | A whirl that throws back everybody round |
+| Mace | A blow, a back blow, a crushing swing | One hard blow that leaves the enemy Exposed | A slam on the ground that stuns everybody round for 1 s |
+| Daggers | Two stabs, a twist | Three quick stabs, stronger from the side and from behind | A rush past the enemy, to their back, that leaves them bleeding |
+| Throwing knives | A knife, a second, then two at once | Five knives spread out | A knife that pins an enemy where they stand for 2 s |
 | Ice staff | An icicle that slows | Five shards side by side, through everybody | Ice bursts out all round and the ground stays frozen |
 
-The attacks are Guillaume's; the numbers, and what can be parried, are Claude's proposal: blows, rushes, arrows and bolts can, what falls on a place or bursts all round cannot. The other types have only their combo so far, and holding the button strings it together. On a phone Strike is tapped or held, and the special attack has a button right above it.
+The attacks of the sword, the bow, the fire staff and the ice staff are Guillaume's, the others are Claude's proposal. The numbers, and what can be parried, are Claude's proposal: blows, rushes, arrows and bolts can, what falls on a place or bursts all round cannot. The other types have only their combo so far, and holding the button strings it together. On a phone Strike is tapped or held, and the special attack has a button right above it.
 
 **Who fights with what** (`weapons` in `jobs.json`). Guillaume chose the types of the Adventurer and of the first jobs (29 Dec 2026); the split over the second jobs is Claude's proposal, but for the flail, which Guillaume wants on one of them. Whoever takes a job keeps the types of the jobs before it.
 
@@ -37,9 +42,9 @@ The attacks are Guillaume's; the numbers, and what can be parried, are Claude's 
 | --- | --- | --- |
 | Adventurer | One-handed sword (with or without a shield), bow, fire staff | |
 | Warrior | Spear (with or without a shield) | |
-| Acolyte | One-handed mace | Holy staff |
+| Acolyte | One-handed mace, holy staff | |
 | Mage | Ice staff | |
-| Thief | Daggers | Throwing knives |
+| Thief | Daggers, throwing knives | |
 | Knight | Two-handed hammer | |
 | Master at Arms | Two-handed sword | |
 | Wizard | Wand and arcane staff, for more complex attacks than fire and ice | |

@@ -12,9 +12,9 @@ type Move = ReturnType<typeof moveOf>;
 export type Bearing = "strike" | Spell;
 
 export function bearingOf(content: Content, id: string, move: Move): Bearing {
-  // Plain attacks are struck, with a wand too.
-  if (content.combat.moves.some((m) => m.id === id)) return "strike";
   const own = move.side === "allies";
+  // Plain attacks are struck, with a wand too, unless they are for one's own side.
+  if (!own && content.combat.moves.some((m) => m.id === id)) return "strike";
   if (move.power === 0) {
     const sweeps = content.looks.find((l) => l.id === move.look)?.shape === "sweep";
     // Without any magic in it, what reaches further than one friend is shouted (a war cry, a challenge).
