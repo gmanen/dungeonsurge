@@ -839,6 +839,32 @@
 /* --- skills to learn, on the other side of the card ------------------------------------ */
 
 /* Everybody whose points are the player's to spend. */
+/* What the names of statuses mean, under skills that use them. */
+.skill-words {
+  margin: calc(8 * var(--u)) 0 0;
+  color: var(--guild-faint);
+  font-size: calc(14 * var(--u));
+  line-height: 1.3;
+}
+
+.skill-words dt {
+  display: inline;
+  font-weight: 700;
+}
+
+.skill-words dt::after {
+  content: ": ";
+}
+
+.skill-words dd {
+  display: inline;
+  margin: 0;
+}
+
+.points-page .skill-words {
+  margin: calc(8 * var(--u)) calc(22 * var(--u)) 0;
+}
+
 .points-people {
   display: flex;
   flex-wrap: wrap;

@@ -1,6 +1,12 @@
 import { loadContent, type Content, type Skill } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
-import { cooldownText, describeStatusRules, skillTooltip, useText } from "../src/skillText.ts";
+import {
+  cooldownText,
+  describeStatusRules,
+  skillTooltip,
+  useText,
+  wordsIn,
+} from "../src/skillText.ts";
 
 const content = loadContent();
 
@@ -207,5 +213,13 @@ describe("when a companion or a monster uses a skill (D23)", () => {
     expect(theirs.length).toBeGreaterThan(0);
     for (const skill of theirs)
       expect(useText(content, skill), skill.id).toMatch(/^(When|As) .*\.$/);
+  });
+});
+
+describe("words nobody knows yet", () => {
+  it("are explained once each, and only where a text uses them", () => {
+    const texts = ["More damage to an Exposed or Marked enemy.", "An Exposed one falls sooner."];
+    expect(wordsIn(content, texts).map(({ name }) => name)).toEqual(["Marked", "Exposed"]);
+    expect(wordsIn(content, ["A weakness is not a status."])).toEqual([]);
   });
 });

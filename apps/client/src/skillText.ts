@@ -34,6 +34,17 @@ const names = (content: Content, statuses: readonly string[]): string[] =>
 
 // --- statuses ---------------------------------------------------------------------
 
+/** The statuses these texts name, each once, with what it means: for whoever reads the words for the first time. */
+export function wordsIn(
+  content: Content,
+  texts: readonly string[],
+): Array<{ name: string; means: string }> {
+  const said = texts.join(" ");
+  return content.statuses
+    .filter(({ name }) => new RegExp(`\\b${name}\\b`).test(said))
+    .map(({ name, description }) => ({ name, means: description }));
+}
+
 /** What a status does to its bearer at a potency, from its rules: "deals 25% less damage". */
 export function describeStatusRules(content: Content, statusId: string, potency: number): string[] {
   const status = indexContent(content).statuses.get(statusId);
