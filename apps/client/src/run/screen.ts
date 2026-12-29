@@ -99,6 +99,7 @@ import {
 } from "./status.ts";
 import { burning, easeShot, lying, shotOf, standing, type Shot } from "./shots.ts";
 import { createTalk } from "./talk.ts";
+import { createLine } from "./line.ts";
 import { createLessonNote, createLessons } from "./lessons.ts";
 import { clockText, escapeHint, exploreHint, restText } from "./text.ts";
 import { memberKey } from "./keys.ts";
@@ -141,9 +142,8 @@ export interface WorldScreen {
 /** How long a banner ("Spotted by a lone rat!") stays. */
 const BANNER_MS = 2800;
 const NOTICE_MS = 3200;
-/** How long the name of a room stays, and the last line of the log. */
+/** How long the name of a room stays. */
 const ROOM_SECONDS = 3;
-const LINE_MS = 4000;
 /** Seconds the dark takes to lift from whoever wakes. */
 /** Between the leader and whoever they fight, if somebody is there. */
 const halfway = (at: Point, foe: Point | undefined): Point =>
@@ -273,7 +273,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
   /** Seconds the party still sits, and what it sits around (world pixels). */
   let restLeft = 0;
   let restAt: Point | null = null;
-  let line: { text: string; until: number } | null = null;
+  const line = createLine();
 
   /** The people to be met in this run, if there are any. */
   const meeting = indexContent(content).meetings.get(session.state.meeting?.id ?? "");
@@ -599,7 +599,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     if (!page || choice || view || scene) return;
     browse(false);
     talk.hush();
-    line = null;
+    line.hush();
     roomLeft = 0;
     element.classList.add("is-in-talk");
     const { name } = page;
@@ -671,7 +671,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     click = undefined;
     talk.hush();
     restLeft = 0;
-    line = null;
+    line.hush();
     roomLeft = 0;
     // Everybody is where they were going.
     last = { before: session.state.party.map((m) => m.pos), ticks: 1 };
@@ -815,7 +815,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     finds.clear();
     talk.hush();
     restLeft = 0;
-    line = null;
+    line.hush();
     notice = null;
     // Its name would be old by the time the fight is over.
     roomLeft = 0;
@@ -884,7 +884,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     fallVeil.classList.add("is-lifting");
     setText(fallWords, "");
     // What was said about it in the dark has not been read.
-    if (line) line.until = performance.now() + LINE_MS;
+    line.again(performance.now());
   }
 
   function closeFight(): void {
@@ -987,7 +987,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           if (browsing) break;
           restLeft = RESTING;
           talk.hush();
-          line = null;
+          line.hush();
           roomLeft = 0;
           restAt = used && hexToPixel(used, WORLD_HEX);
           setText(restWords, restText(event.minutes));
@@ -1162,8 +1162,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     for (const said of log) {
       if (said.id <= shownLog) continue;
       logList.appendChild(h("div", { class: `log-line run-${said.type}` }, said.text));
-      if (!SHOWN_OTHERWISE.has(said.type))
-        line = { text: said.text, until: performance.now() + LINE_MS };
+      if (!SHOWN_OTHERWISE.has(said.type)) line.hear(said.type, said.text, performance.now());
     }
     shownLog = newest;
     while (logList.childElementCount > log.length) logList.firstElementChild?.remove();
@@ -1447,9 +1446,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     quests.step(seconds, !free || roomLeft > 0 || scene !== null || !logPanel.hidden);
     if (free) roomLeft -= seconds;
     renderNotice();
-    const said =
-      !fall && line && performance.now() < line.until && logPanel.hidden ? line.text : "";
-    setText(lastLine, said);
+    setText(lastLine, !fall && logPanel.hidden ? line.at(performance.now()) : "");
     people.forEach((build, i) => {
       const look = JSON.stringify((state.party[i]?.build ?? build).equipment);
       if (cards[i]?.face(renderer.stage, memberKey(i), look)) panels.faces();

@@ -15,6 +15,8 @@ export interface Saying {
   replies?: readonly Reply[] | undefined;
   /** Something else has to be done before it goes on: a tap does not. */
   waits?: boolean;
+  /** All of it at once: the words were read already, and only the answers are new. */
+  known?: boolean;
   /** Whoever speaks, where they are not in the picture. */
   face?: HTMLElement | null;
 }
@@ -60,10 +62,10 @@ export function createTalkBox(
   let waits = false;
   const quiet = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-  function tell(text: string): void {
+  function tell(text: string, known: boolean): void {
     window.clearInterval(clock);
     whole = text;
-    told = quiet ? text.length : 0;
+    told = quiet || known ? text.length : 0;
     // The rest is there from the start, unseen, so that the box does not grow while they speak.
     const seen = h("span");
     const unseen = h("span", { class: "is-unsaid" });
@@ -76,7 +78,7 @@ export function createTalkBox(
       if (told >= whole.length) window.clearInterval(clock);
     };
     show();
-    if (quiet) return;
+    if (told >= whole.length) return;
     clock = window.setInterval(() => {
       told = Math.min(whole.length, told + 2);
       show();
@@ -90,7 +92,7 @@ export function createTalkBox(
       who.textContent = what.name;
       face.replaceChildren(...(what.face ? [what.face] : []));
       element.classList.toggle("has-face", Boolean(what.face));
-      tell(what.text);
+      tell(what.text, what.known ?? false);
       replace(
         replies,
         what.replies?.map((reply, i) => {
