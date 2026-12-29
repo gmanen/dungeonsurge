@@ -72,7 +72,7 @@ export function jobChoice(
             h(
               "li",
               { title: skill.description },
-              h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill))),
+              h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill, content))),
               skill.name,
             ),
           ),

@@ -173,7 +173,7 @@ export function buildSummary(
       return h(
         "li",
         { title: spec ? skillTooltip(content, spec, id).join("\n") : skill?.description },
-        h("span", { class: "slot-face" }, skill && drawSymbol(skillSymbol(skill))),
+        h("span", { class: "slot-face" }, skill && drawSymbol(skillSymbol(skill, content))),
         h("span", null, skillName(content, id)),
       );
     }),

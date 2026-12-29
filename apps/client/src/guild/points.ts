@@ -1,5 +1,5 @@
 /** The other side of the adventurer card: skills to learn, and the points to learn them with. */
-import type { CharacterBuild, Content } from "@dungeonsurge/content";
+import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
 import { h, replace } from "../dom.ts";
 import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
 import { count, possessive } from "../text.ts";
@@ -81,7 +81,7 @@ export function pointsPage(
     h(
       "li",
       { class: level > 0 ? "is-known" : "", attrs: { "data-skill": skill.id } },
-      h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill))),
+      h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill, content))),
       h(
         "div",
         null,
@@ -131,10 +131,16 @@ export function pointsPage(
     replace(inUse, `${build.loadout.length} of ${limit} skills chosen for fights.`);
     // The job taken last first: that is where the new skills are.
     const jobs = pointsSummary(content, build).perJob.reverse();
+    // Then the types of weapon, the one in hand before the others.
+    const { items, weapons } = indexContent(content);
+    const inHand = new Set(build.equipment.map(({ item }) => items.get(item)?.attack?.type));
+    const types = [...new Set(rows.flatMap(({ skill }) => skill.weapon ?? []))].sort(
+      (a, b) => Number(inHand.has(b)) - Number(inHand.has(a)),
+    );
     replace(
       list,
       jobs.map(({ job, spent, max }) => [
-        jobs.length > 1 &&
+        (jobs.length > 1 || types.length > 0) &&
           h(
             "li",
             { class: "points-job" },
@@ -143,6 +149,23 @@ export function pointsPage(
           ),
         rows.filter(({ skill }) => skill.job === job.id).map((r) => row(r, using?.get(r.skill.id))),
       ]),
+      types.map((type) => {
+        const own = rows.filter(({ skill }) => skill.weapon === type);
+        const spent = own.reduce((sum, { level }) => sum + level, 0);
+        return [
+          h(
+            "li",
+            { class: "points-job", attrs: { "data-weapon": type } },
+            h("h3", null, weapons.get(type)?.name ?? type),
+            h(
+              "small",
+              null,
+              inHand.has(type) ? `${count(spent, "point")}, in hand` : count(spent, "point"),
+            ),
+          ),
+          own.map((r) => row(r, undefined)),
+        ];
+      }),
     );
   }
   const page = h(

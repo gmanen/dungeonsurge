@@ -103,15 +103,20 @@ export function jobProblem(
  * its prerequisites (D10) and, for an evolved skill, its base (D7).
  */
 export function skillProblems(content: Content, build: CharacterBuild, skill: Skill): string[] {
-  const { jobs, skills } = indexContent(content);
+  const { jobs, skills, weapons } = indexContent(content);
+  const problems: string[] = [];
   const job = skill.job === undefined ? undefined : jobs.get(skill.job);
-  if (!job) return [`${skill.name} cannot be learned with skill points.`];
-  if (skill.innate) {
+  const weapon = weapons.get(skill.weapon ?? "");
+  if (weapon && !wieldableTypes(content, build).has(weapon.id))
+    problems.push(
+      `${skill.name} is learned with one type of weapon, ${weapon.name}, which none of ${build.name}'s jobs fights with.`,
+    );
+  if (!job && !weapon) return [`${skill.name} cannot be learned with skill points.`];
+  if (job && skill.innate) {
     return [`${skill.name} comes with the ${job.name} job; no points can be spent on it.`];
   }
 
-  const problems: string[] = [];
-  if (!build.jobs.includes(job.id)) {
+  if (job && !build.jobs.includes(job.id)) {
     problems.push(
       `${skill.name} belongs to the ${job.name} job, which ${build.name} does not hold.`,
     );

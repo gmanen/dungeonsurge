@@ -223,7 +223,7 @@ export function formSheet(part: FormPart, options: FormOptions): HTMLElement {
               },
             },
           },
-          h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill))),
+          h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill, content))),
           h("b", null, skill.name),
           h("span", null, skill.description),
         );

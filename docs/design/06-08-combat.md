@@ -51,6 +51,8 @@ The attacks of the sword, the bow, the fire staff and the ice staff are Guillaum
 
 Later jobs share the rest of Guillaume's list: flails, halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
 
+**Mastery of a weapon** (D45). Each type of weapon has a small tree of its own (skills in `skills.json` with a `weapon` instead of a `job`), paid for with the same points as the jobs' trees. What is in it is Claude's proposal: one mastery for the basic attacks, then one for the heavy and one for the special attack (three levels each), and at the end one that adds something new (one level, and it needs two levels in both). Points in a weapon do not count for a job, neither for its limit nor for the stats it brings. They work only with that weapon in hand, and only the types of weapon somebody's jobs allow can be learned. The two-handed sword, the hammer and the arcane staff have no tree yet, as they have no heavy and special attack.
+
 **How hard a skill hits.** Damage is consistent for what a skill does (Guillaume, 29 Dec 2026): one that strikes a single enemy hits harder than one that strikes several. The numbers are Claude's proposal. At level 1, as a multiple of a weapon hit:
 
 - one enemy: 1, and 0.15 more for each second of cooldown (5 seconds: 1.75);

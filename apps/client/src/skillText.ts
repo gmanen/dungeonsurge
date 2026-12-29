@@ -4,16 +4,17 @@
  * is read from the data, so what the tooltip says is what the fight does.
  */
 import {
-  attackMove,
   indexContent,
+  skillMastery,
   skillMove,
   skillPassives,
   type Content,
+  type Mastery,
   type Move,
   type Passive,
   type Skill,
 } from "@dungeonsurge/content";
-import { damageAfterArmor, passivesOf, type UnitSpec } from "@dungeonsurge/core";
+import { damageAfterArmor, moveOf, passivesOf, type UnitSpec } from "@dungeonsurge/core";
 import { hexes, seconds, statName, statusName, terrainName } from "./describe.ts";
 import { andList, count, orList, percent, signed, withArticle } from "./text.ts";
 
@@ -231,6 +232,47 @@ function describePassive(rule: Passive): string {
   }
 }
 
+/** Which attack of its weapon a mastery changes. */
+const MASTERED: Record<Mastery["of"], string> = {
+  basic: "Basic attacks",
+  last: "Last blow of a combo",
+  heavy: "Heavy attack",
+  special: "Special attack",
+};
+
+/** What a mastery changes: "Heavy attack: 8% more damage, statuses last 1 second longer." */
+function describeMastery(content: Content, user: SkillUser, rule: Mastery): string[] {
+  const { shots, times, push, bursts } = rule;
+  const changes = [
+    rule.power && moreOrLess(rule.power, "damage"),
+    rule.behind && `${moreOrLess(rule.behind, "damage")} from the flank or from behind`,
+    rule.heals && `heals ${percent(rule.heals)} more of max health`,
+    rule.reach && `reaches ${percent(rule.reach)} further`,
+    rule.quicker && `lands ${percent(rule.quicker)} sooner`,
+    rule.sooner && `ready again ${seconds(rule.sooner)} sooner`,
+    rule.parries && `holds ${seconds(rule.parries)} longer`,
+    rule.lasts && `what it leaves on enemies lasts ${seconds(rule.lasts)} longer`,
+    rule.ground && `the ground it leaves lasts ${seconds(rule.ground)} longer`,
+    bursts && `bursts ${hexes(bursts)} wider`,
+    push && `throws back ${hexes(push)} further`,
+    shots && `${count(shots, "more shot")} at once`,
+    times && `falls ${count(times, "more time")}`,
+  ].filter((x) => typeof x === "string");
+  const verb = rule.of === "special" && rule.applies?.some((a) => helps(content, a.status));
+  return [
+    ...(changes.length > 0 ? [`${MASTERED[rule.of]}: ${changes.join(", ")}.`] : []),
+    ...(rule.applies ?? []).map(
+      (a) => `${MASTERED[rule.of]}: ${lower(leavesStatus(content, verb ? "Gives" : "Leaves", a))}`,
+    ),
+    ...(rule.leaves
+      ? [`${MASTERED[rule.of]}: ${lower(leavesGround(content, user, rule.leaves))}`]
+      : []),
+  ];
+}
+const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
+const helps = (content: Content, status: string): boolean =>
+  indexContent(content).statuses.get(status)?.polarity === "buff";
+
 // --- when companions and monsters use a skill (D23) ----------------------------------
 
 /**
@@ -294,6 +336,9 @@ export function skillFacts(content: Content, user: SkillUser, skillId: string): 
   return [
     ...(move ? describeMove(content, { skills: levels }, move) : []),
     ...skillPassives(content, skill, levels).map(describePassive),
+    ...skillMastery(skill, levels).flatMap((rule) =>
+      describeMastery(content, { skills: levels }, rule),
+    ),
   ];
 }
 
@@ -316,11 +361,12 @@ export function skillTooltip(content: Content, user: SkillUser, skillId: string)
   return [skill.description, ...(use ? [use] : []), ...skillFacts(content, user, skillId)];
 }
 
-/** What a move of a weapon does, for whoever fights with it: its name first. */
+/** What a move of a weapon does, for whoever fights with it and as they have mastered it: its name first. */
 export function weaponMoveText(content: Content, user: SkillUser, id: string): string[] {
   const move = content.combat.moves.find((m) => m.id === id);
   if (!move) return ["Not in the game data."];
-  const told = describeMove(content, user, attackMove(move));
+  const attack = { damage: 0, stat: "", reach: 0 };
+  const told = describeMove(content, user, moveOf(content, { ...user, attack }, id));
   const after = move.then?.length ?? 0;
   return [
     move.name,

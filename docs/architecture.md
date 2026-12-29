@@ -154,6 +154,12 @@ basic blow, and the time the tap took counts as windup, so nothing lands later
 for it; held longer it is the heavy one, again and again. With a type that has
 no `heavy`, holding strings the basic blows together.
 
+**Masteries** are skills with a `weapon` in place of a `job`, and `mastery`: a
+list of what they change (`power`, `reach`, `shots`, `applies`...) and in which
+attack (`of`: `basic`, `last`, `heavy`, `special`). `mastered` in
+`content/src/scaling.ts` works a change into a move, and `moveOf` in core does
+so for whoever has learned it, so nothing else needs to know of them.
+
 What a move can do besides striking, for weapons and skills alike: `parry`
 (blows do nothing for a moment and whoever struck from close by gets a status;
 what falls on the ground or bursts all round, `canParry`, goes through),

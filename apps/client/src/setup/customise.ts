@@ -272,7 +272,7 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
     return h(
       "span",
       { class: "slot-face", attrs: { "aria-hidden": "true" } },
-      skill && drawSymbol(skillSymbol(skill)),
+      skill && drawSymbol(skillSymbol(skill, content)),
       key !== undefined && h("kbd", null, key),
     );
   }
@@ -785,6 +785,22 @@ export function customisePanel(options: CustomiseOptions): HTMLElement {
           rows.length > 0
             ? rows.map(skillRow)
             : h("p", { class: "muted small" }, "This job has no skills in the game data yet."),
+        );
+      }),
+      // The types of weapon their jobs allow, each with its masteries.
+      [...new Set(all.flatMap((o) => o.skill.weapon ?? []))].map((type) => {
+        const rows = all.filter((o) => o.skill.weapon === type);
+        const spent = rows.reduce((sum, { level }) => sum + level, 0);
+        return h(
+          "div",
+          { class: "tree", attrs: { "data-weapon": type } },
+          h(
+            "div",
+            { class: "tree-head" },
+            h("h3", null, index.weapons.get(type)?.name ?? type),
+            h("span", { class: "muted small" }, count(spent, "point")),
+          ),
+          rows.map(skillRow),
         );
       }),
     );

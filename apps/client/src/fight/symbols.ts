@@ -3,7 +3,13 @@
  * (a sweep, a rush, a bolt), read from the move itself: a new skill has its
  * symbol without anybody drawing one.
  */
-import type { MoveData, Skill } from "@dungeonsurge/content";
+import {
+  indexContent,
+  masteredMoves,
+  type Content,
+  type MoveData,
+  type Skill,
+} from "@dungeonsurge/content";
 
 export type MoveSymbol =
   | "shield"
@@ -53,9 +59,14 @@ export function symbolOf(move: MoveData): MoveSymbol {
   }
 }
 
-/** The symbol of a skill in a tree or a list: its move's, or one for what is always at work. */
-export const skillSymbol = (skill: Pick<Skill, "move">): MoveSymbol =>
-  skill.move ? symbolOf(skill.move) : "always";
+/** The symbol of a skill in a tree or a list: its move's, that of the attack it masters, or one for what is always at work. */
+export function skillSymbol(skill: Skill, content: Content): MoveSymbol {
+  const weapon = indexContent(content).weapons.get(skill.weapon ?? "");
+  const [rule] = skill.mastery ?? [];
+  const [attack] = weapon && rule ? masteredMoves(content, weapon, rule.of) : [];
+  const move = skill.move ?? content.combat.moves.find((m) => m.id === attack);
+  return move ? symbolOf(move) : "always";
+}
 
 /** Filled shapes with pointed ends, on a square of 48. */
 const DRAWINGS: Record<MoveSymbol, readonly string[]> = {

@@ -323,7 +323,8 @@ describe("skill points", () => {
     // The options of a job not held explain the same thing.
     expect(skillOptions(content, tess, "acolyte").every((o) => !o.canAdd)).toBe(true);
     // By default the options cover the jobs held, the job's innate signature included.
-    expect(skillOptions(content, tess).map((o) => o.skill.id)).toEqual([
+    const own = skillOptions(content, tess).filter((o) => o.skill.job !== undefined);
+    expect(own.map((o) => o.skill.id)).toEqual([
       "first-aid",
       "shoulder-barge",
       "stone-throw",

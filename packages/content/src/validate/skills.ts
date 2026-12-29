@@ -1,5 +1,6 @@
 import { isCompanionJob, jobAncestors } from "../jobs.ts";
 import type { Skill } from "../schemas/index.ts";
+import { masteredMoves } from "../scaling.ts";
 import { checkMove } from "./combat.ts";
 import type { CheckContext, Checker } from "./context.ts";
 
@@ -25,7 +26,7 @@ export const checkSkills: Checker = (ctx) => {
         continue;
       }
       if (pre.skill === skill.id) err(`${where}: requires itself`);
-      if (req.job !== skill.job) {
+      if (req.job !== skill.job || req.weapon !== skill.weapon) {
         err(`${where}: prerequisite "${pre.skill}" is in another job tree (D10)`);
       }
       if (pre.level > req.maxLevel) {
@@ -89,6 +90,7 @@ function checkSkillRules(ctx: CheckContext, skill: Skill): void {
   if (skill.kind === "passive" && (move || use || skill.after !== undefined))
     err(`${where}: passive skills have no move, use or after`);
   if (move) checkMove(ctx, where, move);
+  checkMastery(ctx, skill);
 
   const holder = c.jobs.find((j) => j.id === skill.job);
   const played = holder !== undefined && !isCompanionJob(holder);
@@ -141,5 +143,51 @@ function checkStatuses({ c, err, ids }: CheckContext): void {
     if (!ids.statuses.has(t.status)) err(`${where}: gives unknown status "${t.status}"`);
     for (const id of t.cancels ?? [])
       if (!ids.terrains.has(id)) err(`${where}: cancels unknown ground "${id}"`);
+  }
+}
+
+/** A mastery belongs to one type of weapon, and each thing it changes is there to be changed. */
+function checkMastery(ctx: CheckContext, skill: Skill): void {
+  const { c, err, ids } = ctx;
+  const where = `skills.${skill.id}`;
+  if ((skill.weapon === undefined) !== (skill.mastery === undefined))
+    err(`${where}: a mastery has both a \`weapon\` and a \`mastery\``);
+  if (skill.weapon === undefined || !skill.mastery) return;
+  if (skill.job !== undefined || skill.kind !== "passive" || skill.innate || skill.passive)
+    err(`${where}: a mastery is passive, belongs to no job and only changes its weapon's attacks`);
+  const weapon = c.weapons.find((w) => w.id === skill.weapon);
+  if (!weapon) return err(`${where}: unknown type of weapon "${skill.weapon}" (weapons.json)`);
+
+  for (const rule of skill.mastery) {
+    const its = masteredMoves(c, weapon, rule.of);
+    const moves = c.combat.moves.filter((m) => its.includes(m.id));
+    if (moves.length === 0) err(`${where}: "${weapon.id}" has no ${rule.of} attack`);
+    for (const other of c.weapons)
+      if (
+        other !== weapon &&
+        [...other.basic, other.heavy, other.special].some((id) => its.includes(id ?? ""))
+      )
+        err(
+          `${where}: "${other.id}" has the same ${rule.of} attack, and would be mastered with it`,
+        );
+    for (const a of rule.applies ?? [])
+      if (!ids.statuses.has(a.status)) err(`${where}: unknown status "${a.status}"`);
+    if (rule.leaves && !ids.terrains.has(rule.leaves.ground))
+      err(`${where}: unknown ground "${rule.leaves.ground}"`);
+    const needs: Array<[keyof typeof rule, (m: (typeof moves)[number]) => unknown]> = [
+      ["power", (m) => m.power !== 0],
+      ["quicker", (m) => m.windup > 0],
+      ["sooner", (m) => m.cooldown],
+      ["lasts", (m) => m.applies ?? m.parry],
+      ["ground", (m) => m.leaves],
+      ["parries", (m) => m.parry],
+      ["bursts", (m) => m.bursts],
+      ["shots", (m) => m.shape.type === "line" && m.shot],
+      ["times", (m) => m.repeats],
+      ["heals", (m) => m.heals],
+    ];
+    for (const [what, has] of needs)
+      if (rule[what] !== undefined && !moves.some(has))
+        err(`${where}: changes "${what}", which the ${rule.of} attack of "${weapon.id}" has not`);
   }
 }

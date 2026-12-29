@@ -1,5 +1,13 @@
 import { indexContent } from "./lookup.ts";
-import type { AttackMove, Content, PassiveRule, Scaling, Skill } from "./schemas/index.ts";
+import type {
+  AttackMove,
+  Content,
+  MasteryRule,
+  PassiveRule,
+  Scaling,
+  Skill,
+  WeaponType,
+} from "./schemas/index.ts";
 
 /** Value of a level-scaled number: base + perLevel * (level - 1). Level 0 = not learned. */
 export function scaledValue(scaling: Scaling, level: number): number {
@@ -19,6 +27,7 @@ export type AtLevel<T> = T extends Scaling
 /** A move ready to be played: a skill's at its user's level, or a plain attack. */
 export type Move = AtLevel<AttackMove>;
 export type Passive = AtLevel<PassiveRule>;
+export type Mastery = AtLevel<MasteryRule>;
 
 const isScaling = (x: unknown): x is Scaling =>
   typeof x === "object" && x !== null && "base" in x && "perLevel" in x;
@@ -99,3 +108,90 @@ export const skillPassives = (
 
 /** Plain attacks have no level: their numbers are the first level's. */
 export const attackMove = (move: AttackMove): Move => atLevel(move, 1, []) as Move;
+
+/** What a mastery changes at the levels learned. */
+export const skillMastery = (skill: Skill, levels: Readonly<Record<string, number>>): Mastery[] =>
+  atLevel(skill.mastery ?? [], levels[skill.id] ?? 0, []) as Mastery[];
+
+/** The attacks of a weapon that a mastery changes, by id: the heavy one with the blows that follow it. */
+export function masteredMoves(
+  content: Content,
+  weapon: WeaponType,
+  of: MasteryRule["of"],
+): string[] {
+  switch (of) {
+    case "basic":
+      return weapon.basic;
+    case "last":
+      return weapon.basic.slice(-1);
+    case "special":
+      return weapon.special === undefined ? [] : [weapon.special];
+    case "heavy": {
+      const heavy = content.combat.moves.find((m) => m.id === weapon.heavy);
+      return heavy ? [heavy.id, ...(heavy.then ?? [])] : [];
+    }
+  }
+}
+
+const more = (value: number, share = 0): number => Math.round(value * (1 + share) * 1e6) / 1e6;
+const plus = (value: number, added = 0): number => Math.round((value + added) * 1e6) / 1e6;
+
+function longer(shape: Move["shape"], share: number): Move["shape"] {
+  switch (shape.type) {
+    case "arc":
+      return { ...shape, reach: more(shape.reach, share) };
+    case "line":
+    case "dash":
+    case "wall":
+      return { ...shape, length: more(shape.length, share) };
+    case "circle":
+    case "spot":
+      return { ...shape, radius: more(shape.radius, share) };
+    case "single":
+      return { ...shape, range: more(shape.range, share) };
+  }
+}
+
+/** Shots that were alone fly this far apart (degrees). */
+const APART = 9;
+
+/** An attack as somebody strikes it who has this mastery. */
+export function mastered(move: Move, by: Mastery): Move {
+  const out: Move = {
+    ...move,
+    power: more(move.power, by.power),
+    windup: more(move.windup, -(by.quicker ?? 0)),
+  };
+  if (by.reach) out.shape = longer(move.shape, by.reach);
+  if (by.shots && out.shape.type === "line") {
+    const { fan } = out.shape;
+    const shots = (fan?.shots ?? 1) + by.shots;
+    const apart = fan ? fan.degrees / (fan.shots - 1) : APART;
+    out.shape = { ...out.shape, fan: { shots, degrees: apart * (shots - 1) } };
+  }
+  if (move.cooldown !== undefined) out.cooldown = plus(move.cooldown, -(by.sooner ?? 0));
+  if (by.push) out.push = plus(move.push ?? 0, by.push);
+  if (move.heals !== undefined) out.heals = plus(move.heals, by.heals);
+  if (by.behind) out.behind = plus(move.behind ?? 1, by.behind);
+  if (move.bursts) out.bursts = { radius: plus(move.bursts.radius, by.bursts) };
+  if (move.repeats) out.repeats = { ...move.repeats, times: move.repeats.times + (by.times ?? 0) };
+  if (move.leaves) out.leaves = { ...move.leaves, seconds: plus(move.leaves.seconds, by.ground) };
+  if (move.parry) {
+    const { seconds, leaves } = move.parry;
+    out.parry = {
+      seconds: plus(seconds, by.parries),
+      leaves: {
+        ...leaves,
+        seconds: plus(leaves.seconds, by.lasts),
+        strong: plus(leaves.strong, (by.lasts ?? 0) / 2),
+      },
+    };
+  }
+  const applies = [
+    ...(move.applies ?? []).map((a) => ({ ...a, seconds: plus(a.seconds, by.lasts) })),
+    ...(by.applies ?? []),
+  ];
+  if (applies.length > 0) out.applies = applies;
+  if (by.leaves) out.leaves = by.leaves;
+  return out;
+}
