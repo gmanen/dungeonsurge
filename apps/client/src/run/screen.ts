@@ -71,6 +71,7 @@ import {
   easeLean,
   followCamera,
   towardsBoss,
+  keepNear,
   leanTowards,
   ZOOM_START,
   zoomCamera,
@@ -1379,6 +1380,8 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
         view?.otherFoes(),
       );
     camera = followCamera(camera, { x: middle.x + give.x, y: middle.y + give.y }, seconds);
+    if (view && !scene && isSmall({ width, height }))
+      camera = keepNear(camera, at, { width, height, zoom: own });
     const jolt = view?.jolt() ?? { x: 0, y: 0 };
     const coming = view?.coming() ?? null;
     element.classList.toggle("is-boss-coming", coming !== null);

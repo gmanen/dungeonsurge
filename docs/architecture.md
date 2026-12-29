@@ -1075,6 +1075,8 @@ the client needs to know something about the rules, add a query to `core`.
     On a small screen (`isSmall`) a fight is also seen from closer (`closerBy`, at most `CLOSER`),
     only as far as every enemy in it keeps room around it. There the lean counts the enemies alone, and the leader
     weighs most in giving way (`SMALL`), so archers far off come into the picture too.
+    Whatever draws the view away, there the leader stays within `KEEP_ROOM` of the middle (`keepNear`), so somebody who runs
+    from a fight sees where to.
     The renderer's `setCamera` sets the view centre and zoom.
   - _Bosses_ (`fight/boss.ts`, `fight/entrance.ts`). Whoever has `boss` in the data
     (a monster in `monsters.json`, or an elite in `encounters.json`) comes in before the
