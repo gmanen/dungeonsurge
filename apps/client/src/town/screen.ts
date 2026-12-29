@@ -115,6 +115,8 @@ const PAGE_FACE = 96;
  */
 const APART = 0.4;
 const SOON = 32;
+/** On their way they see further than that on a wide screen (38), and a model takes a moment to come. */
+const SOON_ON_THE_WAY = 48;
 const distance = (a: Spot, b: Spot): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** So near to the party a tap means the ground, whatever stands before it. */
 const BESIDE = 3;
@@ -621,7 +623,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     if (first && ![...early.values()].some((since) => since < APART)) {
       const next = nearestOf(first.at, folk, (who, i) => !seen[i] && !met.has(who.id));
       const walks = pressed || way.length > 0;
-      if (next && (!walks || distance(next.at, first.at) < SOON)) {
+      if (next && (!walks || distance(next.at, first.at) < SOON_ON_THE_WAY)) {
         met.add(next.id);
         early.set(next.id, 0);
       }
@@ -648,6 +650,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         free: true,
         down: false,
         doing: answers ? answers.doing : (town.folk[i]?.doing ?? null),
+        whole: true,
       });
       if (words?.by === who.id) say(who.id, who.at, figure.height);
       if (answers) return;
