@@ -1,7 +1,7 @@
 import { loadContent, meetingBuilds, type CharacterBuild } from "@dungeonsurge/content";
 import { blankForm, register, validateBuild } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
-import { pointsLeft, skillRows, spendPoint } from "../src/guild/spend.ts";
+import { pointsLeft, skillRows, skillsInUse, spendPoint, useSkill } from "../src/guild/spend.ts";
 
 const content = loadContent();
 const [first, second] = content.registration.skills.map((s) => s.skill);
@@ -97,5 +97,31 @@ describe("spending points on the adventurer card", () => {
     const idle = structuredClone(content);
     delete idle.skills.find((s) => s.id === "keen-eye")!.passive;
     expect(skillRows(idle, mina).map((r) => r.skill.id)).not.toContain("keen-eye");
+  });
+
+  it("with more skills than there is room for, the player chooses which go into a fight", () => {
+    const all = content.registration.skills.map((s) => s.skill);
+    const limit = all.length - 1;
+    const small = { ...content, rules: { ...content.rules, loadoutLimit: limit } };
+    const many = {
+      ...mina,
+      level: 9,
+      skills: Object.fromEntries(all.map((id) => [id, 1])),
+      loadout: all.slice(0, limit),
+    };
+    const left = all[limit]!;
+    expect(skillsInUse(small, many)?.get(left)).toBe(false);
+    // First one out, then the other in.
+    expect(useSkill(small, many, left, true).ok).toBe(false);
+    const out = useSkill(small, many, all[0]!, false);
+    const both = out.ok && useSkill(small, out.build, left, true);
+    expect(both && both.ok && both.build.loadout).toEqual([...all.slice(1, limit), left]);
+    expect(validateBuild(small, many)).toEqual([]);
+  });
+
+  it("nothing is asked while all skills have room", () => {
+    expect(skillsInUse(content, mina)).toBeNull();
+    for (const met of meetingBuilds(content, content.meetings[0]!))
+      expect(skillsInUse(content, met)).toBeNull();
   });
 });

@@ -20,6 +20,7 @@ import {
   emptyStore,
   gain,
   isTogether,
+  jobsFor,
   newQuests,
   pinBoards,
   questsAfter,
@@ -27,6 +28,7 @@ import {
   questWords,
   type RunState,
   type RunSummary,
+  withJobQuests,
   withoutPacked,
 } from "@dungeonsurge/core";
 import { questLine } from "./quests/lines.ts";
@@ -81,10 +83,22 @@ export const newStory = (content: Content, build: CharacterBuild, seed: number):
   }),
 });
 
+/** The story, with the quest for a new job on its board once the player's character is ready for one. */
+export const withCalling = (content: Content, story: Story): Story => ({
+  ...story,
+  quests: withJobQuests(content, story.quests, story.party[0]!, story.territory),
+});
+
+/** The quest for a new job that waits on a board. */
+export const callingOf = (content: Content, { quests, party }: Story): Quest | undefined =>
+  Object.values(quests.boards)
+    .flat()
+    .find((q) => jobsFor(content, party[0]!, q.template).length > 0);
+
 /**
  * Where the sign in the city leads: a newcomer to the first quest, then through the dungeon's door until
- * the first run is done; whoever has done what a guild asked for, back to its board; and once to the door
- * when it leads somewhere new. Null when nobody needs it.
+ * the first run is done; whoever has done what a guild asked for, back to its board; whoever can learn a
+ * new job, to the quest for it; and once to the door when it leads somewhere new. Null when nobody needs it.
  */
 export function signFor(content: Content, story: Story): TownSign | null {
   const { boards, taken, begun } = story.quests;
@@ -92,6 +106,9 @@ export function signFor(content: Content, story: Story): TownSign | null {
   const done = taken.find((q) => questLine(content, q, { store: story.store })?.done);
   const handsIn = done && guildOf(done);
   if (handsIn) return { text: "Hand in your quest", board: handsIn };
+  const calling = callingOf(content, story);
+  const calls = calling && guildOf(calling);
+  if (calls) return { text: "A new job", board: calls };
   const first = begun ? undefined : Object.values(boards).flat()[0];
   const asks = first && guildOf(first);
   if (asks && !story.entered) return { text: "Quest board", board: asks };
@@ -153,14 +170,14 @@ export function storyAfter(
       quests,
       entered: true,
     };
-  return {
+  return withCalling(content, {
     ...kept,
     party,
     territory,
     store,
     quests,
     ...(territory === state.territory && { entered: true }),
-  };
+  });
 }
 
 /** The store with what the run brought. A gift of people who are yet to be met again is theirs until then. */
@@ -240,7 +257,7 @@ export function loadStory(content: Content, storage: StorageLike | null): Story 
       : content.registration.territory;
     const others = CharacterBuildSchema.array().min(1).safeParse(raw?.others);
     const difficulty = indexContent(content).difficulties.get(raw?.difficulty ?? "")?.id;
-    return {
+    return withCalling(content, {
       party: party.data.map((build) => known(content, build)),
       territory,
       ...(others.success && { others: others.data.map((build) => known(content, build)) }),
@@ -248,7 +265,7 @@ export function loadStory(content: Content, storage: StorageLike | null): Story 
       store: knownStore(content, raw?.store),
       quests: knownQuests(content, raw?.quests, territory, party.data[0]!.level),
       ...(raw?.entered === true && { entered: true }),
-    };
+    });
   } catch {
     return null;
   }
