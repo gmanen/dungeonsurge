@@ -196,6 +196,8 @@ export function createVerge(): Verge {
       const color = new BufferAttribute(colors, 4);
       color.setUsage(DynamicDrawUsage);
       geometry.setAttribute("color", color);
+      // The new line has no colour yet, also where nothing changes.
+      moving = true;
       want();
     },
     setKnown(now) {

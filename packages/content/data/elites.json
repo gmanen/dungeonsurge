@@ -1,0 +1,47 @@
+[
+  {
+    "id": "firebrand",
+    "about": "Throws burning pitch: the floor runs out, so go for it first or keep moving.",
+    "monsters": ["goblin-lookout", "goblin-scout", "goblin-doorkeeper", "goblin-shieldbearer"],
+    "names": ["Tarpot the Firebrand", "Old Cinder", "Singe-Fingers"],
+    "extraSkills": ["fire-pot"],
+    "toughness": 1.8
+  },
+  {
+    "id": "captain",
+    "about": "Its orders make everyone round it hit harder and take less. Fell it, or draw the others away.",
+    "monsters": [
+      "goblin-doorkeeper",
+      "goblin-shieldbearer",
+      "goblin-lookout",
+      "goblin-scout",
+      "skeleton-warrior",
+      "loose-bones"
+    ],
+    "names": ["Captain Nail", "Captain Rust", "Captain Half-Ear"],
+    "extraSkills": ["hold-the-line", "war-cry"],
+    "toughness": 2
+  },
+  {
+    "id": "grave-cold",
+    "about": "Freezes the floor all around it: strike and step out before the cold breaks out.",
+    "monsters": [
+      "skeleton-warrior",
+      "skeleton-archer",
+      "loose-bones",
+      "crooked-archer",
+      "bone-priest"
+    ],
+    "names": ["Winterbones", "The Cold Guest", "Rime-Skull"],
+    "extraSkills": ["grave-cold"],
+    "toughness": 2
+  },
+  {
+    "id": "leaper",
+    "about": "Never stays put: it leaps through the whole party, over and over. Step aside, strike while it lands.",
+    "monsters": ["cellar-rat", "giant-rat", "cellar-spider", "cave-spider"],
+    "names": ["Longtooth", "Quickshanks", "The Larder Queen"],
+    "extraSkills": ["long-leap"],
+    "toughness": 2.6
+  }
+]

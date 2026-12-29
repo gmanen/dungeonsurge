@@ -13,7 +13,10 @@ const NoticeSchema = z.strictObject({
   chance: z.number().positive().max(1),
 });
 
-/** How well something is hidden. Searching beside it (rules.json `explore.search`), and a survey, always find it. */
+/**
+ * How well something is hidden from the party. What the place itself shows of it (`signs`) is there for the player at
+ * any level: leaning against a hidden door (rules.json `explore.lean`) always finds it, and so does a survey.
+ */
 export const HidingSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
@@ -21,8 +24,25 @@ export const HidingSchema = z.strictObject({
   notice: NoticeSchema.optional(),
   /** A companion of the craft with an eye for it may. */
   eye: NoticeSchema.optional(),
-  /** Somebody may feel, once, that something is odd here (`hunch` of the prop), but not where: time to search. */
+  /** A companion may stop at one of its signs, once, and say what is odd about it (`hunch` of the prop). */
   hunch: NoticeSchema.optional(),
+});
+
+/** What stands or lies near a hidden thing and gives it away to whoever wonders: tracks, soot, a flame that leans. */
+export const SignsSchema = z.strictObject({
+  /** How many there are. At least one always finds its place, or the thing is hidden somewhere else. */
+  count: z.strictObject({ min: PositiveInt, max: PositiveInt }),
+  props: z
+    .array(
+      z.strictObject({
+        /** Something flat that nobody can use (props.json). It is laid so that it points at the hidden thing. */
+        prop: Id,
+        /** At most so many hexes away; 1 is right beside it. */
+        within: z.number().int().min(1).max(3),
+        weight: z.number().positive(),
+      }),
+    )
+    .min(1),
 });
 
 /** Something nobody takes for what it is until a member of the party notices it. */
@@ -33,7 +53,9 @@ export const HiddenSchema = z.strictObject({
   level: Id,
   /** The craft with an eye for it (crafts.json). */
   eye: Id.optional(),
-  /** The clue: what {name} feels near it. It must not say where it is. */
+  /** What the place shows of it. */
+  signs: SignsSchema,
+  /** What {name} says at one of its signs. It must not say what is hidden, or where. */
   hunch: z.string().min(1).optional(),
 });
 
@@ -49,12 +71,27 @@ export const DoorSchema = z.strictObject({
   line: z.string().min(1),
 });
 
+/**
+ * Where somebody would think of a trap: at a `doorway`, in a `corridor`, before a `treasure`, across a `long-row` of
+ * floor, in a `gap` between two things one can't walk through, or at the end of a way that leads nowhere (`dead-end`).
+ */
+export const PlaceSchema = z.enum([
+  "doorway",
+  "corridor",
+  "treasure",
+  "long-row",
+  "gap",
+  "dead-end",
+]);
+
 /** A trap in the floor: the player's character sets it off by stepping on it, and has a moment to get away. */
 export const TrapSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
   /** The prop that lies there while nobody has noticed it (props.json, with `hidden`): what that becomes is the trap. */
   prop: Id,
+  /** The places it is made for, and how often it is in each. */
+  places: z.array(z.strictObject({ place: PlaceSchema, weight: z.number().positive() })).min(1),
   /** Seconds from the step to the harm. */
   delay: z.number().positive(),
   /** Whoever is this close by then is hurt, in hexes. */
@@ -209,6 +246,8 @@ export const SecretsSchema = z.strictObject({
   traps: z.strictObject({
     count: Count,
     kinds: z.array(z.strictObject({ trap: Id, weight: Weight })).min(1),
+    /** Places with the signs of a trap where there is none, or no longer: signs make one careful, not certain. */
+    harmless: Count,
   }),
   events: z.strictObject({
     count: Count,
@@ -228,6 +267,8 @@ export const SecretsSchema = z.strictObject({
 export type Hiding = z.infer<typeof HidingSchema>;
 export type Puzzle = z.infer<typeof PuzzleSchema>;
 export type PuzzleRule = Puzzle["rule"];
+export type Signs = z.infer<typeof SignsSchema>;
+export type TrapPlace = z.infer<typeof PlaceSchema>;
 export type Trap = z.infer<typeof TrapSchema>;
 export type DungeonEvent = z.infer<typeof EventSchema>;
 export type EventEffect = z.infer<typeof EffectSchema>;

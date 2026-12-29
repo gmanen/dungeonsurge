@@ -42,6 +42,7 @@ import { RELICS } from "./relics.ts";
 import { REMAINS } from "./remains.ts";
 import { STAIRS_UP } from "./stairs.ts";
 import { STORIES } from "./stories.ts";
+import { SIGNS } from "./signs.ts";
 import { TRAPS } from "./traps.ts";
 import {
   CLOTH,
@@ -176,6 +177,7 @@ export const PROP_MODELS: Readonly<Record<string, PropModel>> = {
   ...CELLARS,
   ...DOORS,
   ...TRAPS,
+  ...SIGNS,
   debris: {
     variants: 3,
     build(b, variant) {

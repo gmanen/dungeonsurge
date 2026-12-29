@@ -14,7 +14,13 @@ import {
   type Hex,
 } from "@dungeonsurge/core";
 import { hexToPixel, pixelToHex } from "../src/layout.ts";
-import { characterFigure, jobColors, monsterFigure, packTurns } from "../src/scene/appearance.ts";
+import {
+  characterFigure,
+  eliteLook,
+  jobColors,
+  monsterFigure,
+  packTurns,
+} from "../src/scene/appearance.ts";
 import { folkFigure } from "../src/town/folk.ts";
 import { createShaft, paintLamps } from "../src/scene/lamplight.ts";
 import {
@@ -670,6 +676,12 @@ describe("looks", () => {
 
   it("an elite is bigger than its kin", () => {
     const id = content.monsters[0]!.id;
+    // One that is known by something of its own wears its colour.
+    const kind = content.elites[0]!;
+    const look = eliteLook(content, kind.monsters[0]!, kind.extraSkills)!;
+    expect(monsterFigure(content, kind.monsters[0]!, look).colors.main).not.toBe(
+      monsterFigure(content, kind.monsters[0]!, true).colors.main,
+    );
     expect(monsterFigure(content, id, true).scale).toBeGreaterThan(
       monsterFigure(content, id, false).scale,
     );

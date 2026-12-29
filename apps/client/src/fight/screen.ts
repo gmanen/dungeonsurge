@@ -199,7 +199,10 @@ export function openFightScreen(options: FightScreenOptions): FightScreen {
   renderer.mount(host);
   void renderer.prepare(
     party,
-    monsterLooks([...Object.values(units), ...reserve.flatMap((w) => w.units.map((u) => u.unit))]),
+    monsterLooks(content, [
+      ...Object.values(units),
+      ...reserve.flatMap((w) => w.units.map((u) => u.unit)),
+    ]),
   );
 
   return {

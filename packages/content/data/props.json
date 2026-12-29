@@ -1004,8 +1004,26 @@
     "hidden": {
       "becomes": "cracked-wall",
       "eye": "leatherworker",
-      "level": "plain",
-      "hunch": "Cold air touches {name}'s face, and there is no window here."
+      "level": "walled",
+      "hunch": "{name} watches a candle flame. It leans, and there is no window here.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "leaning-flame",
+            "within": 2,
+            "weight": 3
+          },
+          {
+            "prop": "trodden-floor",
+            "within": 1,
+            "weight": 2
+          }
+        ]
+      }
     },
     "glyph": "#",
     "color": "#a0958e"
@@ -1182,7 +1200,25 @@
       "becomes": "dart-plate",
       "eye": "jeweler",
       "level": "plain",
-      "hunch": "{name} slows down. Something about this floor is too neat."
+      "hunch": "{name} picks a needle out of a joint in the floor, sniffs at it, and puts it down again.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "old-needles",
+            "within": 2,
+            "weight": 8
+          },
+          {
+            "prop": "bones",
+            "within": 2,
+            "weight": 1
+          }
+        ]
+      }
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1230,7 +1266,25 @@
       "becomes": "spike-plate",
       "eye": "blacksmith",
       "level": "plain",
-      "hunch": "{name} smells rust, and there is no iron to be seen."
+      "hunch": "{name} rubs at a brown stain with one boot. It is not mud.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "rust-stains",
+            "within": 2,
+            "weight": 8
+          },
+          {
+            "prop": "bones",
+            "within": 2,
+            "weight": 1
+          }
+        ]
+      }
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1278,7 +1332,25 @@
       "becomes": "fire-grate",
       "eye": "alchemist",
       "level": "faint",
-      "hunch": "{name} smells old smoke. Nobody has made a fire here."
+      "hunch": "{name} looks at the soot on the floor. Nobody would light a fire here.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "scorched-floor",
+            "within": 2,
+            "weight": 8
+          },
+          {
+            "prop": "bones",
+            "within": 2,
+            "weight": 1
+          }
+        ]
+      }
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1326,7 +1398,25 @@
       "becomes": "trip-thread",
       "eye": "tailor",
       "level": "faint",
-      "hunch": "{name} looks up. The ceiling has been propped up here, and not to keep it there."
+      "hunch": "{name} looks at the stones on the floor, then up at where they came from.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "ceiling-stones",
+            "within": 2,
+            "weight": 8
+          },
+          {
+            "prop": "rubble",
+            "within": 2,
+            "weight": 1
+          }
+        ]
+      }
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1542,9 +1632,27 @@
     "blocksSight": true,
     "hidden": {
       "becomes": "plastered-door",
-      "level": "faint",
+      "level": "walled",
       "eye": "tailor",
-      "hunch": "{name} watches the dust on the floor. It is blown away from a wall, not towards it."
+      "hunch": "{name} looks at the tracks in the dust. They go one way only.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 1
+        },
+        "props": [
+          {
+            "prop": "footprints",
+            "within": 1,
+            "weight": 3
+          },
+          {
+            "prop": "trodden-floor",
+            "within": 1,
+            "weight": 1
+          }
+        ]
+      }
     },
     "glyph": "#",
     "color": "#a0958e"
@@ -1584,9 +1692,27 @@
     "blocksSight": true,
     "hidden": {
       "becomes": "swinging-shelves",
-      "level": "faint",
+      "level": "walled",
       "eye": "alchemist",
-      "hunch": "{name} frowns at the floor. Something heavy has been dragged over it, again and again."
+      "hunch": "{name} wonders who comes down here to read.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "lost-coins",
+            "within": 2,
+            "weight": 2
+          },
+          {
+            "prop": "footprints",
+            "within": 1,
+            "weight": 2
+          }
+        ]
+      }
     },
     "glyph": "#",
     "color": "#a0958e"
@@ -1626,8 +1752,31 @@
     "blocksSight": true,
     "hidden": {
       "becomes": "turning-wall",
-      "level": "deep",
-      "hunch": "{name} knocks on the stones in passing. One of these walls sounds different."
+      "level": "walled-deep",
+      "hunch": "{name} follows the worn stones with one foot. A lot of walking, for a corner with nothing in it.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "trodden-floor",
+            "within": 1,
+            "weight": 3
+          },
+          {
+            "prop": "leaning-flame",
+            "within": 3,
+            "weight": 1
+          },
+          {
+            "prop": "lost-coins",
+            "within": 2,
+            "weight": 1
+          }
+        ]
+      }
     },
     "glyph": "#",
     "color": "#a0958e"
@@ -1669,7 +1818,25 @@
       "becomes": "blade-slit",
       "level": "faint",
       "eye": "blacksmith",
-      "hunch": "{name} finds a scratch as straight as a ruler across the floor, and stops."
+      "hunch": "{name} finds a scratch across the floor, as straight as a ruler.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "scratched-floor",
+            "within": 2,
+            "weight": 8
+          },
+          {
+            "prop": "bones",
+            "within": 2,
+            "weight": 1
+          }
+        ]
+      }
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1716,7 +1883,25 @@
     "hidden": {
       "becomes": "gas-vent",
       "level": "deep",
-      "hunch": "{name} coughs. The air is sweet here, and it should not be."
+      "hunch": "{name} counts the dead rats. Not a bite on any of them.",
+      "signs": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "props": [
+          {
+            "prop": "dead-rats",
+            "within": 2,
+            "weight": 8
+          },
+          {
+            "prop": "bones",
+            "within": 2,
+            "weight": 1
+          }
+        ]
+      }
     },
     "glyph": ".",
     "color": "#7d746b"
@@ -1752,6 +1937,109 @@
     "blocksSight": false,
     "glyph": "_",
     "color": "#6b6359"
+  },
+  {
+    "id": "leaning-flame",
+    "name": "candle",
+    "description": "It burns with a slant, as if somebody were breathing on it.",
+    "model": "leaning-flame",
+    "blocksMove": false,
+    "blocksSight": false,
+    "light": {
+      "radius": 1
+    },
+    "glyph": "¡",
+    "color": "#ffd27a"
+  },
+  {
+    "id": "trodden-floor",
+    "name": "worn stones",
+    "description": "Many feet have gone this way, for a long time.",
+    "model": "trodden-floor",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "·",
+    "color": "#9a8f84"
+  },
+  {
+    "id": "footprints",
+    "name": "footprints",
+    "description": "Boots, in the dust. They lead one way.",
+    "model": "footprints",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "·",
+    "color": "#9a8f84"
+  },
+  {
+    "id": "lost-coins",
+    "name": "a few coins",
+    "description": "Dropped by somebody who had their hands full.",
+    "model": "lost-coins",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "·",
+    "color": "#d9b45c"
+  },
+  {
+    "id": "old-needles",
+    "name": "needles",
+    "description": "Thin as hairs, and rusty. Some of them have gone deep into the joints.",
+    "model": "old-needles",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "·",
+    "color": "#a7a29c"
+  },
+  {
+    "id": "rust-stains",
+    "name": "brown stains",
+    "description": "Old, and trodden into the stone.",
+    "model": "rust-stains",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "·",
+    "color": "#7a4a2c"
+  },
+  {
+    "id": "scorched-floor",
+    "name": "scorched floor",
+    "description": "The stone is black, and cracked from the heat.",
+    "model": "scorched-floor",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "·",
+    "color": "#3a302c"
+  },
+  {
+    "id": "ceiling-stones",
+    "name": "fallen stones",
+    "description": "They came from right above.",
+    "model": "ceiling-stones",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "∴",
+    "color": "#8d8278"
+  },
+  {
+    "id": "scratched-floor",
+    "name": "scratch in the floor",
+    "description": "As straight as a ruler.",
+    "model": "scratched-floor",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "·",
+    "color": "#8d8278"
+  },
+  {
+    "id": "dead-rats",
+    "name": "dead rats",
+    "description": "They just lie there.",
+    "model": "dead-rats",
+    "blocksMove": false,
+    "blocksSight": false,
+    "glyph": "·",
+    "color": "#6b5d52"
   },
   {
     "id": "stone-raven",

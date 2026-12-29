@@ -7,7 +7,9 @@ import {
   indexContent,
   type CharacterBuild,
   type Content,
+  type EliteSpec,
   type FigureColors,
+  type Look,
 } from "@dungeonsurge/content";
 import { bodyOf, headOf } from "./models/bodies.ts";
 import type { CreatureLook, KitArmor, KitLook } from "./models/kit.ts";
@@ -167,8 +169,42 @@ export function characterFigure(content: Content, build: CharacterBuild): Person
   };
 }
 
-/** An elite is the same monster, bigger. */
-const ELITE_SCALE = 1.18;
+/** An elite is the same monster, bigger, and coloured by what only it can do. */
+const ELITE_SCALE = 1.25;
+/** How far its clothes and its skin turn to that colour. */
+const ELITE_TINT = { cloth: 0.6, skin: 0.35 };
+
+/** The kind of magic or blow an elite is known by: that of the first skill it has and its kind has not. */
+export function eliteLook(
+  content: Content,
+  monster: string,
+  skills: readonly string[],
+): Look | undefined {
+  const index = indexContent(content);
+  const usual = index.monsters.get(monster)?.skills ?? [];
+  const look = skills
+    .filter((id) => !usual.includes(id))
+    .flatMap((id) => index.skills.get(id)?.move?.look ?? [])[0];
+  return content.looks.find((l) => l.id === look);
+}
+
+/** The same for a monster who waits in a dungeon: false if it is no elite. */
+export const eliteIn = (
+  content: Content,
+  { monster, elite }: { monster: string; elite?: EliteSpec },
+): boolean | Look => !!elite && (eliteLook(content, monster, elite.extraSkills) ?? true);
+
+/** `share` of the way from one colour ("#rrggbb") to another. */
+const towards = (from: string, to: string, share: number): string =>
+  "#" +
+  [1, 3, 5]
+    .map((at) => {
+      const [a, b] = [from, to].map((c) => parseInt(c.slice(at, at + 2), 16)) as [number, number];
+      return Math.round(a + (b - a) * share)
+        .toString(16)
+        .padStart(2, "0");
+    })
+    .join("");
 
 /**
  * Which look of its kind each monster of a pack has: they take turns, so that
@@ -184,12 +220,25 @@ export function packTurns(kinds: readonly string[], pack: string): number[] {
   });
 }
 
-/** `turn`: which of its kind's looks it has, counted round. */
-export function monsterFigure(content: Content, id: string, elite: boolean, turn = 0): FigureSpec {
+/** `elite`: that it is one, or better what it is known by. `turn`: which of its kind's looks it has, counted round. */
+export function monsterFigure(
+  content: Content,
+  id: string,
+  elite: boolean | Look,
+  turn = 0,
+): FigureSpec {
   const kind = indexContent(content).monsters.get(id)?.figure;
   if (!kind) return { body: "human", scale: 1, skin: "#c98e64", colors: PLAIN, gear: [] };
   const { variants = [], ...usual } = kind;
-  const figure = { ...usual, ...variants[(turn % (variants.length + 1)) - 1] };
+  const own = { ...usual, ...variants[(turn % (variants.length + 1)) - 1] };
+  const figure =
+    typeof elite === "object"
+      ? {
+          ...own,
+          skin: towards(own.skin, elite.color, ELITE_TINT.skin),
+          colors: { ...own.colors, main: towards(own.colors.main, elite.color, ELITE_TINT.cloth) },
+        }
+      : own;
   const { model, ...rest } = figure;
   const [file, wears] = model?.split(":") ?? [];
   return {

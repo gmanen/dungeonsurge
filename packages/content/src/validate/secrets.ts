@@ -1,4 +1,5 @@
 import type { DungeonEvent, Prop, Puzzle, Trap } from "../schemas/index.ts";
+import { isGameplay } from "../schemas/index.ts";
 import type { Checker } from "./context.ts";
 
 /**
@@ -37,6 +38,16 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
       if (found && (found.blocksMove !== p.blocksMove || found.blocksSight !== p.blocksSight))
         err(`${where}: "${found.id}" must block the way and the view as it does itself`);
       if (p.hidden.eye) craft(`${where}.hidden.eye`, p.hidden.eye);
+      const { count, props: signs } = p.hidden.signs;
+      if (count.min > count.max)
+        err(`${where}.hidden.signs: count.min ${count.min} is above count.max ${count.max}`);
+      for (const { prop: id } of signs) {
+        const sign = known(`${where}.hidden.signs`, id);
+        if (sign?.blocksMove || sign?.blocksSight)
+          err(`${where}.hidden.signs: "${id}" must lie flat, so that nothing is in the way`);
+        if (sign && (sign.hidden || isGameplay(sign)))
+          err(`${where}.hidden.signs: "${id}" already has another use`);
+      }
       const level = c.hiding.find((h) => h.id === p.hidden?.level);
       if (!level) err(`${where}.hidden: unknown level "${p.hidden.level}"`);
       else {
@@ -44,6 +55,10 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
           err(`${where}.hidden: nobody has an eye for what is hidden as well as "${level.id}"`);
         if (level.hunch && !p.hidden.hunch)
           err(`${where}.hidden: "${level.id}" gives a hunch, but there are no words for it`);
+        if (!p.blocksMove && !level.notice)
+          err(
+            `${where}.hidden: nobody could see what is hidden as "${level.id}" before stepping on it`,
+          );
       }
       if (
         p.find ||
@@ -67,11 +82,6 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
       if (p.door.craft) craft(`${where}.door`, p.door.craft);
     }
   }
-
-  // Whoever looks around gets a fair chance: nothing is hidden without a clue.
-  for (const h of c.hiding)
-    if (!h.notice && !h.hunch)
-      err(`hiding.${h.id}: nobody notices it and nobody has a hunch, so nothing says it is there`);
 
   const checkPuzzle = (z: Puzzle) => {
     const where = `puzzles.${z.id}`;
@@ -166,6 +176,10 @@ export const checkSecrets: Checker = ({ c, err, ids }) => {
         err(`${at}: "${id}" has monsters or a camp, which nobody may miss behind a shut way`);
     };
     const { hidden, locked, puzzles, traps, events } = secrets;
+    if (traps.harmless.min > traps.harmless.max)
+      err(
+        `${where}.traps: harmless.min ${traps.harmless.min} is above harmless.max ${traps.harmless.max}`,
+      );
     for (const { door } of hidden.doors) {
       const wall = known(`${where}.hidden`, door);
       if (wall && !(wall.hidden && props.get(wall.hidden.becomes)?.door))

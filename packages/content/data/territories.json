@@ -223,7 +223,11 @@
             "trap": "choking-gas",
             "weight": 2
           }
-        ]
+        ],
+        "harmless": {
+          "min": 1,
+          "max": 2
+        }
       },
       "events": {
         "count": {
@@ -546,7 +550,11 @@
             "trap": "choking-gas",
             "weight": 1
           }
-        ]
+        ],
+        "harmless": {
+          "min": 0,
+          "max": 1
+        }
       },
       "events": {
         "count": {

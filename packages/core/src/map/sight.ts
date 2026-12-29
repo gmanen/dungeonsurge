@@ -100,9 +100,10 @@ export function visibleHexes(content: Content, state: RunState): Set<HexKey> {
   for (const c of seen) {
     if (!floor.floor.has(c)) continue;
     out.add(keyOfCell(floor, c));
-    // It is taken for a piece of the wall: nothing beside it is seen for its sake.
+    // A hidden way is taken for a piece of the wall: seen with the floor in front of it, and nothing beside it for its sake.
     if (props.disguised.has(c)) continue;
-    for (const n of cellNeighbors(c)) if (floor.wallSet.has(n)) out.add(keyOfCell(floor, n));
+    for (const n of cellNeighbors(c))
+      if (floor.wallSet.has(n) || props.disguised.has(n)) out.add(keyOfCell(floor, n));
   }
   // A member standing next to rock sees that rock even with no floor beyond it.
   for (const c of seen) if (floor.wallSet.has(c)) out.add(keyOfCell(floor, c));

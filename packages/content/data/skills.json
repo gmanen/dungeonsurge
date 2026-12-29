@@ -47,7 +47,10 @@
       "recover": 0.22,
       "stagger": 0.7,
       "push": 0.9,
-      "payoff": { "statuses": ["exposed", "marked"], "power": 1.6 },
+      "payoff": {
+        "statuses": ["exposed", "marked"],
+        "power": 1.6
+      },
       "cooldown": 7,
       "heavy": true,
       "look": "steel"
@@ -75,7 +78,10 @@
       "recover": 0.2,
       "walk": 0.4,
       "stagger": 0.4,
-      "payoff": { "statuses": ["marked"], "power": 1.6 },
+      "payoff": {
+        "statuses": ["marked"],
+        "power": 1.6
+      },
       "cooldown": 4,
       "shot": "arrow",
       "look": "steel"
@@ -2209,7 +2215,11 @@
     "prerequisites": [],
     "description": "Draws in its legs, then leaps through everybody in a line.",
     "move": {
-      "shape": { "type": "dash", "length": 5, "width": 1 },
+      "shape": {
+        "type": "dash",
+        "length": 5,
+        "width": 1
+      },
       "power": 1.2,
       "windup": 1.3,
       "recover": 1.5,
@@ -2219,7 +2229,138 @@
       "heavy": true,
       "look": "fangs"
     },
-    "use": { "when": "attack" },
+    "use": {
+      "when": "attack"
+    },
     "after": 3
+  },
+  {
+    "id": "fire-pot",
+    "name": "Fire Pot",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Throws a pot of burning pitch at a place. The floor there stays on fire.",
+    "move": {
+      "shape": {
+        "type": "spot",
+        "range": 7,
+        "radius": 1.6
+      },
+      "power": 0.8,
+      "windup": 1.4,
+      "recover": 0.7,
+      "cooldown": 7,
+      "stagger": 0.2,
+      "heavy": true,
+      "leaves": {
+        "ground": "burning-ground",
+        "radius": 1.6,
+        "seconds": 7,
+        "potency": 1
+      },
+      "look": "fire"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 2
+  },
+  {
+    "id": "grave-cold",
+    "name": "Grave Cold",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Cold breaks out all around it. The floor freezes, and whoever walks there is slow.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 4
+      },
+      "power": 1.2,
+      "windup": 1.6,
+      "recover": 0.8,
+      "cooldown": 9,
+      "stagger": 0.2,
+      "heavy": true,
+      "magic": true,
+      "applies": [
+        {
+          "status": "slow",
+          "seconds": 3,
+          "potency": 1
+        }
+      ],
+      "leaves": {
+        "ground": "frozen-ground",
+        "radius": 4,
+        "seconds": 8,
+        "potency": 1
+      },
+      "look": "frost"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 2
+  },
+  {
+    "id": "hold-the-line",
+    "name": "Hold the Line",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Barks an order: everyone round it closes up and takes much less damage for a while.",
+    "move": {
+      "shape": {
+        "type": "circle",
+        "radius": 5
+      },
+      "power": 0,
+      "windup": 1,
+      "recover": 0.4,
+      "side": "allies",
+      "cooldown": 12,
+      "applies": [
+        {
+          "status": "warded",
+          "seconds": 6,
+          "potency": 0.45
+        }
+      ],
+      "look": "holy"
+    },
+    "use": {
+      "when": "fighting"
+    },
+    "after": 2
+  },
+  {
+    "id": "long-leap",
+    "name": "Long Leap",
+    "kind": "active",
+    "maxLevel": 1,
+    "prerequisites": [],
+    "description": "Crouches, then leaps through everybody in a line, again and again.",
+    "move": {
+      "shape": {
+        "type": "dash",
+        "length": 6,
+        "width": 1.1
+      },
+      "power": 1.7,
+      "windup": 0.95,
+      "recover": 0.9,
+      "cooldown": 4.5,
+      "stagger": 0.4,
+      "push": 0.8,
+      "heavy": true,
+      "look": "fangs"
+    },
+    "use": {
+      "when": "attack"
+    },
+    "after": 1.5
   }
 ]
