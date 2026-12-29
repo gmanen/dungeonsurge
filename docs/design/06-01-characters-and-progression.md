@@ -57,7 +57,7 @@ Asked for by Guillaume on 29 December 2026: a simple quest once a character has 
 
 With more than five active skills known, the skills page of the adventurer card lets the player choose which five go into a fight (D20).
 
-As built, to confirm: level 10, the quest and its words, and that the choice cannot be taken back.
+Guillaume confirmed level 10 and that the choice is permanent (29 December 2026). As built, to confirm: the quest and its words.
 
 [GAP] Second jobs open at level 15 in the workshop, which is early now that a character may put 15 points into the Adventurer and 15 into the first job. Their quests aren't written, so the story doesn't offer them yet.
 
