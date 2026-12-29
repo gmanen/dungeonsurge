@@ -235,6 +235,23 @@ describe("skeletons", () => {
     expect(of(play(sc, 0.3), "downed").map((e) => e.unit)).toEqual(["m1"]);
   });
 
+  it("companions leave a heap to the player, and go for whoever still stands", () => {
+    const sc = scene({
+      brakk: [-3, 3],
+      companions: { dorn: [-1.2, 0], finch: [-4, 2] },
+      monsters: [
+        ["loose-bones", [0, 0]],
+        ["loose-bones", [-4, 0]],
+      ],
+    });
+    for (const id of ["m1", "m2"]) unit(sc, id).hp = unit(sc, id).maxHp = 1e5;
+    for (const who of ["dorn", "finch"]) body(sc, who).nextAt = 0;
+    body(sc, "m1").fallen = { since: 0, until: 1e6 };
+    const struck = of(play(sc, 8), "damaged").map((e) => e.unit);
+    expect(struck).toContain("m2");
+    expect(struck).not.toContain("m1");
+  });
+
   it("a broken heap stays down", () => {
     const sc = crypt();
     kill(sc, "m1");

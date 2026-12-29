@@ -70,7 +70,7 @@
       },
       "rises": {
         "seconds": 4,
-        "heap": 0.15,
+        "heap": 0.35,
         "health": 0.4,
         "blow": {
           "from": 8,

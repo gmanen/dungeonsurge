@@ -20,7 +20,7 @@ import {
   isReady,
   leader,
   longCast,
-  monsters,
+  threats,
   moveOf,
   plainAttack,
   skillsFor,
@@ -32,7 +32,7 @@ import { goesTooFar, rushesTooFar, stepsFromPlayer } from "./leash.ts";
 import { bestSpot, startMove, stopMove } from "./moves.ts";
 import { behindShield, reachOf } from "./reach.ts";
 import { linesOf, maySay, say } from "./talk.ts";
-import type { Plan, Unit } from "./types.ts";
+import type { Body, Plan, Unit } from "./types.ts";
 
 interface Choice {
   plan: Plan;
@@ -119,7 +119,8 @@ function planIsOver(ctx: Ctx, unit: Unit): boolean {
   const { plan } = bodyOf(ctx.s, unit.id);
   if (!plan) return true;
   const gone = (id?: string) =>
-    id !== undefined && (ctx.s.units[id]?.downed || ctx.s.bodies[id]?.aloft);
+    id !== undefined &&
+    (ctx.s.units[id]?.downed || ctx.s.bodies[id]?.aloft || ctx.s.bodies[id]?.fallen);
   return Boolean(gone(plan.on) || gone(plan.foe));
 }
 
@@ -159,7 +160,7 @@ function think(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): void {
   const cleared =
     before?.kind === "fight" &&
     best.plan.kind === "support" &&
-    monsters(s).every((m) => distance(bodyOf(s, m.id).pos, body.pos) > minds.secondFront);
+    threats(s).every((m) => distance(bodyOf(s, m.id).pos, body.pos) > minds.secondFront);
   const about = s.units[best.plan.on];
   const line = cleared && linesOf(ctx, unit, "done", about) ? "done" : best.line;
   if (line && maySay(ctx, unit, line, best.urgent))
@@ -179,7 +180,7 @@ function keepUp(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
   const enough = body.plan?.kind === "follow" ? leash / 2 : leash;
   const plan: Plan = { kind: "follow", on: player.id };
   if (stepsFromPlayer(ctx, body.pos) > enough) return [{ plan, score: 3 }];
-  return monsters(s).some((foe) => mayTakeOn(ctx, unit, rules, foe)) ? [] : [{ plan, score: 0 }];
+  return threats(s).some((foe) => mayTakeOn(ctx, unit, rules, foe)) ? [] : [{ plan, score: 0 }];
 }
 
 /**
@@ -326,7 +327,7 @@ function coverCaster(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
       rules.weights.cover * (0.75 + 0.35 * Math.min(3, after.length)) -
       others * 0.35 -
       distance(body.pos, pos) / 20;
-    const foe = nearest(ctx, pos, after) ?? nearest(ctx, pos, monsters(s));
+    const foe = nearest(ctx, pos, after) ?? nearest(ctx, pos, threats(s));
     if (!foe) return [];
     const from = bodyOf(s, foe.id).pos;
     const spot = isFront(rules) ? towards(pos, from, 1.3) : beside(ctx, unit, pos, from);
@@ -418,7 +419,7 @@ function fightSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
   const { minds } = content.combat;
   const player = leader(s);
   const body = bodyOf(s, unit.id);
-  const foes = monsters(s);
+  const foes = threats(s);
   const near = foes.filter((foe) => mayTakeOn(ctx, unit, rules, foe));
   return near.map((foe): Choice => {
     const { pos } = bodyOf(s, foe.id);
@@ -497,6 +498,9 @@ function nearest(ctx: Ctx, to: Vec, units: Unit[]): Unit | undefined {
   return best?.unit;
 }
 
+/** Up out of reach, or a heap: nobody to strike at. */
+const isGone = ({ aloft, fallen }: Body): boolean => Boolean(aloft || fallen);
+
 /** Lands the one blow it promised: an answer to the player, or an opening for them. True when it struck. */
 function followOrder(ctx: Ctx, unit: Unit): boolean {
   const { s, content } = ctx;
@@ -504,7 +508,7 @@ function followOrder(ctx: Ctx, unit: Unit): boolean {
   const { order } = body;
   if (!order) return false;
   const target = s.units[order.target];
-  if (!target || target.downed || bodyOf(s, target.id).aloft || s.time > order.until) {
+  if (!target || target.downed || isGone(bodyOf(s, target.id)) || s.time > order.until) {
     body.order = null;
     return false;
   }
@@ -594,7 +598,7 @@ function strikeable(
 ): Unit | undefined {
   const { s } = ctx;
   const { pos } = bodyOf(s, unit.id);
-  const near = monsters(s).filter((m) => {
+  const near = threats(s).filter((m) => {
     const p = bodyOf(s, m.id).pos;
     return (
       fits(m) &&
@@ -629,7 +633,7 @@ function whereTo(ctx: Ctx, unit: Unit, rules: Companion, plan: Plan): Vec | null
   if (isFront(rules)) return away > rules.distance ? pos : null;
 
   // From afar: keep the distance, step back from whoever comes close, stay near the ally helped.
-  const close = nearest(ctx, body.pos, monsters(s));
+  const close = nearest(ctx, body.pos, threats(s));
   if (close) {
     const from = bodyOf(s, close.id).pos;
     if (distance(from, body.pos) < Math.min(2.2, rules.distance * 0.5)) {
