@@ -7,7 +7,7 @@
     "model": "sword",
     "occupies": ["main-hand"],
     "attack": {
-      "style": "sword",
+      "type": "sword",
       "damage": 6,
       "stat": "str"
     },
@@ -27,7 +27,7 @@
     "occupies": ["main-hand"],
     "unique": true,
     "attack": {
-      "style": "sword",
+      "type": "sword",
       "damage": 6,
       "stat": "str"
     }
@@ -40,7 +40,7 @@
     "model": "dagger",
     "occupies": ["main-hand"],
     "attack": {
-      "style": "dagger",
+      "type": "dagger",
       "damage": 4,
       "stat": "dex"
     },
@@ -59,7 +59,7 @@
     "model": "mace",
     "occupies": ["main-hand"],
     "attack": {
-      "style": "mace",
+      "type": "mace",
       "damage": 5,
       "stat": "str"
     },
@@ -82,7 +82,7 @@
     "model": "wand",
     "occupies": ["main-hand"],
     "attack": {
-      "style": "wand",
+      "type": "arcane-staff",
       "damage": 3,
       "stat": "int"
     },
@@ -101,7 +101,7 @@
     "model": "spear",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "style": "spear",
+      "type": "spear",
       "damage": 7,
       "stat": "str"
     },
@@ -124,7 +124,7 @@
     "model": "greatsword",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "style": "heavy",
+      "type": "greatsword",
       "damage": 10,
       "stat": "str"
     },
@@ -143,7 +143,7 @@
     "model": "hammer",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "style": "heavy",
+      "type": "hammer",
       "damage": 12,
       "stat": "str"
     },
@@ -169,7 +169,7 @@
     "model": "shortbow",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "style": "bow",
+      "type": "bow",
       "damage": 5,
       "stat": "dex"
     },
@@ -188,7 +188,7 @@
     "model": "longbow",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "style": "bow",
+      "type": "bow",
       "damage": 6,
       "stat": "dex",
       "reach": 1
@@ -211,7 +211,7 @@
     "model": "staff",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
-      "style": "staff",
+      "type": "arcane-staff",
       "damage": 4,
       "stat": "int"
     },
@@ -222,6 +222,26 @@
       }
     ]
   },
+  {
+    "id": "fire-staff",
+    "name": "Ember Staff",
+    "kind": "weapon",
+    "symbol": "staff",
+    "model": "staff",
+    "occupies": ["main-hand", "off-hand"],
+    "attack": {
+      "type": "fire-staff",
+      "damage": 4,
+      "stat": "int"
+    },
+    "salvage": [
+      {
+        "material": "timber",
+        "count": 3
+      }
+    ]
+  },
+
   {
     "id": "wooden-shield",
     "name": "Wooden Shield",

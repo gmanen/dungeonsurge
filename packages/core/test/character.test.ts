@@ -78,10 +78,10 @@ describe("weapons set the basic attack", () => {
   it("fights unarmed without a weapon", () => {
     const build = preset("mage-fire");
     build.equipment = [];
-    const { style, ...unarmed } = content.rules.combat.unarmed;
+    const { type, ...unarmed } = content.rules.combat.unarmed;
     const unit = buildUnitSpec(content, build);
     expect(unit.attack).toMatchObject(unarmed);
-    expect(unit.chain).toEqual(content.combat.styles.find((x) => x.id === style)?.chain);
+    expect(unit.chain).toEqual(content.weapons.find((w) => w.id === type)?.basic);
   });
 
   it("a spear hits two hexes away, a longbow six, a wand four with intelligence", () => {
@@ -90,7 +90,7 @@ describe("weapons set the basic attack", () => {
       buildUnitSpec(content, { ...build, equipment: [item(weapon)] });
     expect(fightWith("spear")).toMatchObject({ strike: "spear-strike", attack: { stat: "str" } });
     expect(fightWith("longbow")).toMatchObject({ strike: "bow-strike", attack: { stat: "dex" } });
-    expect(fightWith("wand")).toMatchObject({ strike: "wand-strike", attack: { stat: "int" } });
+    expect(fightWith("wand")).toMatchObject({ strike: "arcane-strike", attack: { stat: "int" } });
   });
 
   it("a Long spear reaches farther", () => {
@@ -114,7 +114,7 @@ describe("weapons set the basic attack", () => {
         kind: "weapon",
         symbol: "dagger",
         occupies: ["off-hand"],
-        attack: { style: "dagger", damage: 3, stat: "dex" },
+        attack: { type: "dagger", damage: 3, stat: "dex" },
         stats: { agi: 1 },
       });
       c.affixes.find((a) => a.id === "barbed")!.slots.push("off-hand");

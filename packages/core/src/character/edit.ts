@@ -40,6 +40,8 @@ import {
   slotUse,
   spentPoints,
   totalPoints,
+  wieldableTypes,
+  wieldProblem,
 } from "./rules.ts";
 
 /** The result of a change: the new build, or why the change is refused, in words for the player. */
@@ -173,6 +175,16 @@ function dropJobBlocker(content: Content, build: CharacterBuild, job: Job): stri
     if (!other.parents.some((p) => earlier.includes(p))) {
       return `${other.name} builds on ${job.name}; drop ${other.name} first.`;
     }
+  }
+  // A weapon in hand that only this job allows.
+  const others = wieldableTypes(content, {
+    ...build,
+    jobs: build.jobs.filter((j) => j !== job.id),
+  });
+  for (const { item: id } of build.equipment) {
+    const item = indexContent(content).items.get(id);
+    if (item?.attack && job.weapons.includes(item.attack.type) && !others.has(item.attack.type))
+      return `Only ${job.name} lets ${build.name} fight with the ${item.name}; put it away first.`;
   }
   // An evolved skill of another job that stands on one of this job's skills (D7).
   for (const skillId of Object.keys(build.skills)) {
@@ -487,7 +499,7 @@ export function affixOptions(content: Content, itemId: string): Affix[] {
  * With `replace`, the item at that position in `build.equipment` is swapped
  * out first: use it to pick which ring goes, or to change an equipped item's
  * rarity and affixes. Refused if the item itself is not well formed (see
- * `validateItemInstance`).
+ * `validateItemInstance`), or is a weapon none of the character's jobs allows.
  */
 export function withItem(
   content: Content,
@@ -500,6 +512,8 @@ export function withItem(
   if (problem) return refuse(problem);
   const item = index.items.get(instance.item);
   if (!item) return refuse(`Unknown item "${instance.item}".`);
+  const unfit = wieldProblem(content, build, item);
+  if (unfit) return refuse(unfit);
 
   const equipment = [...build.equipment];
   let position = equipment.length;
