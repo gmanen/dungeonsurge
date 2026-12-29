@@ -234,7 +234,134 @@ describe("traps and odd encounters", () => {
   });
 });
 
+describe("what gives hidden things away", () => {
+  /** The signs of a hidden thing that lie near it. */
+  const signsOf = (map: DungeonMap, at: Hex, prop: string) =>
+    map.props.filter((p) =>
+      index.props
+        .get(prop)!
+        .hidden!.signs.props.some((s) => s.prop === p.prop && hexDistance(p.hex, at) <= s.within),
+    );
+
+  it("lies near every hidden door and every trap, on open floor", () => {
+    for (const { it: dungeon, where } of dungeons) {
+      const { map } = dungeon;
+      for (const { prop, hex } of map.props) {
+        if (!index.props.get(prop)?.hidden) continue;
+        const signs = signsOf(map, hex, prop);
+        expect(signs.length, `${where}: ${prop} at ${hexKey(hex)}`).toBeGreaterThan(0);
+        for (const sign of signs) expect(isWalkable(content, map, sign.hex), where).toBe(true);
+      }
+    }
+  });
+
+  it("is turned towards it, or lies along the row in which a blade strikes", () => {
+    let turnedTo = 0;
+    for (const { it: dungeon } of dungeons)
+      for (const { prop, hex, faces } of dungeon.map.props) {
+        if (!index.props.get(prop)?.hidden) continue;
+        const line = trapOf(prop)?.line !== undefined;
+        for (const sign of signsOf(dungeon.map, hex, prop)) {
+          if (sign.faces === undefined || hexDistance(sign.hex, hex) !== 1) continue;
+          if (line) expect(sign.faces).toBe(faces);
+          else {
+            // `faces` counts clockwise from the east.
+            const [q, r] = [
+              [1, 0],
+              [0, 1],
+              [-1, 1],
+              [-1, 0],
+              [0, -1],
+              [1, -1],
+            ][sign.faces] as [number, number];
+            const to = { q: sign.hex.q + q, r: sign.hex.r + r };
+            if (hexKey(to) === hexKey(hex)) turnedTo++;
+          }
+        }
+      }
+    expect(turnedTo).toBeGreaterThan(200);
+  });
+
+  it("lies here and there where there is no trap, so that it makes one careful and not certain", () => {
+    const signs = new Set(
+      content.traps.flatMap((t) => index.props.get(t.prop)!.hidden!.signs.props.map((s) => s.prop)),
+    );
+    // Those that lie nowhere else.
+    for (const room of [...content.scenes.flatMap((s) => s.pieces.map((p) => p.prop))])
+      signs.delete(room);
+    let harmless = 0;
+    for (const { it: dungeon } of dungeons) {
+      const traps = dungeon.map.props.filter((p) => trapOf(p.prop));
+      for (const p of dungeon.map.props)
+        if (
+          signs.has(p.prop) &&
+          p.faces !== undefined &&
+          traps.every((t) => hexDistance(t.hex, p.hex) > 3)
+        )
+          harmless++;
+    }
+    expect(harmless).toBeGreaterThan(dungeons.length / 2);
+  });
+});
+
+describe("where a trap lies", () => {
+  it("is one of the places it is made for", () => {
+    for (const { it: dungeon, where } of dungeons) {
+      const { map } = dungeon;
+      const doors = new Set(Object.values(map.rooms).flatMap((r) => r.behind?.door ?? []));
+      const shut = new Set(map.props.filter((p) => doors.has(p.id)).map((p) => hexKey(p.hex)));
+      // The doors are hung last of all.
+      const open = (h: Hex) => isWalkable(content, map, h) || shut.has(hexKey(h));
+      const inRoom = (h: Hex) => Object.values(map.rooms).some((r) => r.hexes.includes(hexKey(h)));
+      const ways = [
+        [1, 0],
+        [0, 1],
+        [-1, 1],
+      ] as const;
+      const by = (h: Hex, [q, r]: readonly [number, number], n: number) => ({
+        q: h.q + q * n,
+        r: h.r + r * n,
+      });
+      const fits: Record<string, (h: Hex) => boolean> = {
+        doorway: (h) =>
+          hexNeighbors(h).some((n) => open(n) && inRoom(n) !== inRoom(h)) || !inRoom(h),
+        corridor: (h) => !inRoom(h),
+        treasure: (h) =>
+          map.props.some((p) => index.props.get(p.prop)?.chest && hexDistance(p.hex, h) <= 2),
+        "long-row": (h) =>
+          ways.some((way) => {
+            let n = 1;
+            for (const to of [1, -1]) for (let k = to; open(by(h, way, k)); k += to) n++;
+            return n >= 6;
+          }),
+        gap: (h) => ways.some((way) => !open(by(h, way, 1)) && !open(by(h, way, -1))),
+      };
+      for (const { prop, hex } of map.props) {
+        const trap = trapOf(prop);
+        if (!trap) continue;
+        const known = trap.places.filter((p) => fits[p.place]);
+        // Whether a way leads nowhere is the generator's to know.
+        if (known.length < trap.places.length) continue;
+        expect(
+          known.some((p) => fits[p.place]!(hex)),
+          `${where}: ${trap.id} at ${hexKey(hex)}`,
+        ).toBe(true);
+      }
+    }
+  });
+});
+
 describe("a way nobody has noticed", () => {
+  it("is seen together with the floor in front of it, like any wall", () => {
+    const wall = WITH_SECRETS[0]!.secrets!.hidden.doors[0]!.door;
+    const { torchRadius } = content.rules.run.explore;
+    // At the very edge of the light, where the floor before it is seen and its own hex is not lit.
+    const floor = Array.from({ length: torchRadius + 1 }, (_, q) => ({ q, r: 0 }));
+    const door = { q: torchRadius + 1, r: 0 };
+    const map = handMap([...floor, door], [{ prop: wall, hex: door }]);
+    expect(visibleHexes(content, exploring(map, [{ q: 0, r: 0 }])).has(hexKey(door))).toBe(true);
+  });
+
   it("looks like the wall it is in: nothing beside it shows for its sake", () => {
     const wall = WITH_SECRETS[0]!.secrets!.hidden.doors[0]!.door;
     const door = { q: 0, r: -3 };

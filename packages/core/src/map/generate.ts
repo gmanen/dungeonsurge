@@ -64,6 +64,7 @@ import {
   addEvents,
   addPuzzles,
   addSecretRooms,
+  addDoorSigns,
   addTraps,
   type Ground,
   type SetPuzzle,
@@ -1019,6 +1020,8 @@ function furnish(
       homes: new Set(groups.flatMap((g) => g.monsters.map((m) => cellOfHex(m.home)))),
       isFloor: (c) => floor.has(c),
       isBare: (c) => floor.has(c) && !propAt.has(c) && !taken.has(c) && !passages.has(c),
+      isOpen: (c) => floor.has(c) && !blocking.has(c),
+      chests: props.filter((p) => propDef(p.prop).chest).map((p) => cellOfHex(p.hex)),
       canBlock,
       put: (prop, c, faces) => put(prop, c, true, faces),
       undo(c) {
@@ -1028,6 +1031,7 @@ function furnish(
       },
     };
     set = addPuzzles(dice, index, ground, secrets);
+    addDoorSigns(dice, index, ground);
     const events = addEvents(dice, index, ground, secrets);
     addTraps(dice, index, ground, secrets);
     for (const { at, room, ambush } of events) {

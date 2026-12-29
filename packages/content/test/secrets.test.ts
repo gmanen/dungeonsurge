@@ -39,11 +39,29 @@ describe("how well things are hidden", () => {
   it("always leaves a clue", () => {
     fires((d) => (prop(d, (p) => p.hidden).hidden.level = "thin-air"), 'unknown level "thin-air"');
     fires((d) => delete prop(d, (p) => p.hidden).hidden.hunch, "there are no words for it");
-    fires((d) => delete level(d, "deep").hunch, "nothing says it is there");
+    const flat = (p: any) => p.hidden && !p.blocksMove;
+    fires(
+      (d) => delete level(d, prop(d, flat).hidden.level).notice,
+      "nobody could see what is hidden",
+    );
     fires((d) => {
       const p = prop(d, (x) => x.hidden && !level(d, x.hidden.level).eye);
       p.hidden.eye = "tailor";
     }, "nobody has an eye for");
+  });
+});
+
+describe("the signs of hidden things", () => {
+  const signs = (d: Raw) => prop(d, (p) => p.hidden).hidden.signs;
+
+  it("are flat things of no other use", () => {
+    fires((d) => (signs(d).props[0].prop = "unicorn"), 'unknown prop "unicorn"');
+    fires((d) => (signs(d).props[0].prop = "bookcase"), "must lie flat");
+    fires((d) => {
+      signs(d).props[0].prop = prop(d, (p) => p.hidden && !p.blocksMove).id;
+    }, "already has another use");
+    fires((d) => (signs(d).count = { min: 3, max: 2 }), "is above count.max");
+    fires((d) => (secrets(d).traps.harmless = { min: 3, max: 2 }), "is above harmless.max");
   });
 });
 

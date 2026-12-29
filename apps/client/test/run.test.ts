@@ -53,7 +53,7 @@ import {
 import type { RunCore } from "../src/run/core.ts";
 import { newGear, nextSteps, runEndTitle } from "../src/run/end.ts";
 import { bestFirst } from "../src/things.ts";
-import { clickRefusal, exploreInput } from "../src/run/explore.ts";
+import { clickRefusal, exploreInput, wallTapped } from "../src/run/explore.ts";
 import {
   darkness,
   EDGE_LEVEL,
@@ -84,7 +84,8 @@ import {
   whereText,
 } from "../src/run/status.ts";
 import { clockText, escapeHint, itemLabel, legsPolyline, legsText } from "../src/run/text.ts";
-import { AWAY, screenToGround, toPixels, UNIT, worldToView } from "../src/scene/iso.ts";
+import { hexToPixel } from "../src/layout.ts";
+import { AWAY, screenToGround, toPixels, UNIT, worldToView, WORLD_HEX } from "../src/scene/iso.ts";
 import {
   figureKeys,
   figureTurns,
@@ -204,8 +205,8 @@ function fixture(): RunState {
     finds: [],
     puzzles: [],
     clouds: [],
+    leaning: null,
     sprinting: false,
-    searchUntil: null,
     hidden: 0,
     complete: false,
     outcome: null,
@@ -496,6 +497,18 @@ describe("exploring input", () => {
     expect(exploreInput(["KeyW", "KeyS"], undefined)).toEqual({});
   });
 
+  it("a tap on a wall means the wall in front of that ground, hidden way or not", () => {
+    // Floor for r of 0 and more, a wall behind it.
+    const walkable = (h: Hex) => h.r >= 0;
+    const explored = new Set(["0,0", "-1,0", "1,0"]);
+    const spot = (h: Hex) => hexToPixel(h, WORLD_HEX);
+    expect(wallTapped(explored, walkable, spot(hex(1, -1)))).toEqual(hex(1, -1));
+    expect(wallTapped(explored, walkable, spot(hex(2, -2)))).toEqual(hex(1, -1));
+    // Too far behind it, or nobody has been there.
+    expect(wallTapped(explored, walkable, spot(hex(5, -5)))).toBeNull();
+    expect(wallTapped(new Set(), walkable, spot(hex(1, -1)))).toBeNull();
+  });
+
   it("Space held, or the button, sprints whichever way one goes; alone it goes nowhere", () => {
     expect(exploreInput(["KeyW", "Space"], undefined)).toEqual({
       move: AWAY,
@@ -537,8 +550,6 @@ const CONTRACT: Record<RunEvent["type"], true> = {
   found: true,
   noticed: true,
   hunch: true,
-  searching: true,
-  searched: true,
   puzzleTouched: true,
   trapStepped: true,
   trapSprung: true,
@@ -606,9 +617,6 @@ describe("the run log", () => {
     { type: "found", kind: content.finds[0]!.id, at: hex(1, 0) },
     { type: "noticed", member: 1, prop: "p-plain" },
     { type: "hunch", member: 1, line: "Odo stops." },
-    { type: "searching", seconds: 1 },
-    { type: "searched", props: ["p-plain"] },
-    { type: "searched", props: [] },
     { type: "puzzleTouched", prop: "p-plain", line: "Its eyes light up.", back: false },
     { type: "trapStepped", prop: "p-plain", trap: content.traps[0]!.id, seconds: 1, radius: 1 },
     { type: "trapSprung", prop: "p-plain", trap: content.traps[0]!.id },

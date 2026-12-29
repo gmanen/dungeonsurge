@@ -1,38 +1,66 @@
 [
   {
     "id": "plain",
-    "name": "In plain sight, for those who look",
+    "name": "A careful walker often sees it in time",
     "notice": {
-      "radius": 4,
-      "chance": 0.2
+      "radius": 3,
+      "chance": 0.1
     },
     "eye": {
-      "radius": 5,
+      "radius": 4,
       "chance": 0.4
     },
     "hunch": {
       "radius": 4,
-      "chance": 0.3
+      "chance": 0.05
     }
   },
   {
     "id": "faint",
-    "name": "Only somebody of the trade sees it",
+    "name": "Seen in time now and then, mostly by somebody of the trade",
+    "notice": {
+      "radius": 2,
+      "chance": 0.05
+    },
     "eye": {
       "radius": 4,
-      "chance": 0.15
+      "chance": 0.25
     },
     "hunch": {
       "radius": 4,
-      "chance": 0.25
+      "chance": 0.06
     }
   },
   {
     "id": "deep",
-    "name": "Nobody sees it without searching",
+    "name": "Hardly ever seen in time",
+    "notice": {
+      "radius": 1,
+      "chance": 0.05
+    },
     "hunch": {
       "radius": 3,
-      "chance": 0.12
+      "chance": 0.08
+    }
+  },
+  {
+    "id": "walled",
+    "name": "Nobody sees it but somebody of the trade, up close",
+    "eye": {
+      "radius": 3,
+      "chance": 0.1
+    },
+    "hunch": {
+      "radius": 4,
+      "chance": 0.05
+    }
+  },
+  {
+    "id": "walled-deep",
+    "name": "Nobody sees it at all: one has to put a hand to the wall",
+    "hunch": {
+      "radius": 3,
+      "chance": 0.05
     }
   }
 ]
