@@ -59,9 +59,12 @@ export const deskAhead = ({ appearance }: Receptionist): void =>
   ]);
 
 /** The city, with the people in it. */
-export function cityAhead(): void {
+export function cityAhead({ bodies }: Content): void {
   const town = loadCity();
-  fetchAhead([...townFiles(town.files), ...figureFiles(town.folk.map(folkFigure))]);
+  fetchAhead([
+    ...townFiles(town.files),
+    ...figureFiles(town.folk.map((who) => folkFigure(who, bodies))),
+  ]);
 }
 
 /**

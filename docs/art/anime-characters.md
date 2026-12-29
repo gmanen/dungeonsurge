@@ -952,6 +952,11 @@ than a palm, two materials with a join that would really hold, and one trace of 
   From the front the cheeks narrow smoothly to a small rounded point. Older men get a wider jaw, not a larger chin.
 - In soft light from the front a chin has the same tone as the neck and melts into it, because the outline runs dry there.
   Give a remade head `JAW = planes.under_chin(<its planes>)`: a line along the edge of the face, and shade under it.
+- **Look at every new head from three quarters, from both sides, at rest, smiling and sad.** The front and the profile
+  can both be right while the edge from cheek to chin falls in between them, which gives a young face jowls. It comes
+  from a head that is too narrow between chin and mouth (`out` at heights 2 to 6 in `planes.py`), too flat ahead there
+  (`front`), or too pointed in section (`round` below 1.9). The edge should run from ear to chin in one slightly
+  rounded line.
 - The jaw climbs from the chin to the ear. A jaw that runs level makes the lower face a box, most of all in three-quarter
   view. It starts to climb a little behind the tip of the chin, or the chin becomes a beak. `heads.py` does it for all heads.
 - From the front the tip of the chin is round, about as wide as the middle of the mouth, and the edge bends evenly from there
