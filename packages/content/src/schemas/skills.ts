@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Color, Id, PositiveInt, ScaledSchema, StatusSymbol } from "./common.ts";
-import { MoveSchema, Seconds } from "./moves.ts";
+import { AppliedStatusSchema, LaidGroundSchema, MoveSchema, Seconds } from "./moves.ts";
 
 /** "physical" is reduced by armor; "magic" and "pure" are not. */
 export const DamageKindSchema = z.enum(["physical", "magic", "pure"]);
@@ -57,11 +57,43 @@ export const PassiveRuleSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("notice"), bonus: ScaledSchema }),
 ]);
 
+/** What a mastery changes: every blow of the combo, only its last one, the heavy attack (with what follows it) or the special one. */
+export const MasteredSchema = z.enum(["basic", "last", "heavy", "special"]);
+
+/** How a point in a type of weapon changes its attacks. Shares are on top of what the attack does (0.1 = +10%). */
+export const MasteryRuleSchema = z.strictObject({
+  of: MasteredSchema,
+  /** A share more damage, reach (or radius), and a share less time before it lands. */
+  power: ScaledSchema.optional(),
+  reach: ScaledSchema.optional(),
+  quicker: ScaledSchema.optional(),
+  /** Seconds sooner that it is ready again. */
+  sooner: ScaledSchema.optional(),
+  /** Seconds longer: the statuses it leaves (a parry's too), the ground it leaves, the moment a parry holds. */
+  lasts: ScaledSchema.optional(),
+  ground: ScaledSchema.optional(),
+  parries: ScaledSchema.optional(),
+  /** Hexes more: how far it throws back, and how far a shot bursts. */
+  push: ScaledSchema.optional(),
+  bursts: ScaledSchema.optional(),
+  /** So many shots more at once, and so many times more on the same place. */
+  shots: ScaledSchema.optional(),
+  times: ScaledSchema.optional(),
+  /** A larger share of health healed, and more damage from behind. */
+  heals: ScaledSchema.optional(),
+  behind: ScaledSchema.optional(),
+  /** Statuses and ground it leaves from now on. */
+  applies: z.array(AppliedStatusSchema).min(1).optional(),
+  leaves: LaidGroundSchema.optional(),
+});
+
 export const SkillSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
   /** Owning job. Omitted for skills granted by gear or used by monsters. */
   job: Id.optional(),
+  /** The type of weapon (weapons.json) it is a mastery of, in place of a job: learned with the same points (D45). */
+  weapon: Id.optional(),
   /** Active: used in a fight, it has a `move`. Passive: always at work. */
   kind: z.enum(["active", "passive"]),
   /** D10: typically 1 or about 5. */
@@ -84,6 +116,8 @@ export const SkillSchema = z.strictObject({
   after: Seconds.optional(),
   /** Passive skills: what it does all the time. */
   passive: z.array(PassiveRuleSchema).min(1).optional(),
+  /** Masteries: how they change the attacks of their weapon. */
+  mastery: z.array(MasteryRuleSchema).min(1).optional(),
 });
 
 /**
@@ -158,6 +192,7 @@ export const TerrainSchema = z.strictObject({
 export type DamageKind = z.infer<typeof DamageKindSchema>;
 export type SkillUse = z.infer<typeof SkillUseSchema>;
 export type PassiveRule = z.infer<typeof PassiveRuleSchema>;
+export type MasteryRule = z.infer<typeof MasteryRuleSchema>;
 export type Skill = z.infer<typeof SkillSchema>;
 export type StatusFlag = z.infer<typeof StatusFlagSchema>;
 export type StatusRule = z.infer<typeof StatusRuleSchema>;

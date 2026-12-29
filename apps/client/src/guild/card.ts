@@ -125,7 +125,7 @@ export function adventurerCard(
           return h(
             "li",
             { title: skill.description },
-            h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill))),
+            h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill, content))),
             h("span", null, name),
             h("small", null, String(level)),
           );

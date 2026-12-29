@@ -3,6 +3,9 @@ import {
   attackMove,
   companionLike,
   indexContent,
+  mastered,
+  masteredMoves,
+  skillMastery,
   skillMove,
   skillPassives,
   type Companion,
@@ -32,7 +35,7 @@ const moves = new WeakMap<Content, Map<string, Move>>();
 
 /**
  * What `id` does when `unit` uses it: a skill at the unit's level, or a plain
- * attack from combat.json with the reach of the unit's weapon.
+ * attack from combat.json with the reach of the unit's weapon, as it has mastered it.
  */
 export function moveOf(content: Content, unit: Pick<Unit, "skills" | "attack">, id: string): Move {
   let known = moves.get(content);
@@ -41,6 +44,8 @@ export function moveOf(content: Content, unit: Pick<Unit, "skills" | "attack">, 
   const skill = skills.get(id);
   let key = skill ? id : `${id}+${unit.attack.reach}`;
   for (let s = skill; s; s = skills.get(s.evolves ?? "")) key += `/${unit.skills[s.id] ?? 0}`;
+  const masteries = skill ? [] : masteriesOf(content, id).filter((m) => unit.skills[m.id]);
+  for (const m of masteries) key += `/${m.id}${unit.skills[m.id]}`;
   let move = known.get(key);
   if (!move) {
     const attack = content.combat.moves.find((m) => m.id === id);
@@ -48,9 +53,35 @@ export function moveOf(content: Content, unit: Pick<Unit, "skills" | "attack">, 
       ? skillMove(content, skill, { ...unit.skills, [id]: Math.max(1, unit.skills[id] ?? 0) })
       : attack && reaching(attackMove(attack), unit.attack.reach);
     if (!move) throw new Error(`"${id}" is not a move`);
+    const index = indexContent(content);
+    for (const m of masteries)
+      for (const rule of skillMastery(m, unit.skills)) {
+        const weapon = index.weapons.get(m.weapon ?? "");
+        if (weapon && masteredMoves(content, weapon, rule.of).includes(id))
+          move = mastered(move, rule);
+      }
     known.set(key, move);
   }
   return move;
+}
+
+const masteries = new WeakMap<Content, Map<string, Skill[]>>();
+
+/** The masteries that change a plain attack. */
+function masteriesOf(content: Content, move: string): Skill[] {
+  let known = masteries.get(content);
+  if (!known) {
+    masteries.set(content, (known = new Map()));
+    const { weapons } = indexContent(content);
+    for (const skill of content.skills) {
+      const weapon = weapons.get(skill.weapon ?? "");
+      const its = (skill.mastery ?? []).flatMap((r) =>
+        weapon ? masteredMoves(content, weapon, r.of) : [],
+      );
+      for (const id of new Set(its)) known.set(id, [...(known.get(id) ?? []), skill]);
+    }
+  }
+  return known.get(move) ?? [];
 }
 
 /** A plain attack with a longer (or shorter) weapon. */

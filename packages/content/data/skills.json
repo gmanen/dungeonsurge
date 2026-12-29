@@ -3249,6 +3249,897 @@
     "after": 6
   },
   {
+    "id": "mastery-sword-edge",
+    "name": "Keen Edge",
+    "weapon": "sword",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "The cuts and the lunge of the sword hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-sword-cross",
+    "name": "Deep Crossing",
+    "weapon": "sword",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-sword-edge",
+        "level": 1
+      }
+    ],
+    "description": "The crossing cuts hurt more, and the wound bleeds longer.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        },
+        "lasts": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-sword-guard",
+    "name": "Patient Guard",
+    "weapon": "sword",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-sword-edge",
+        "level": 1
+      }
+    ],
+    "description": "A parry holds longer, and whoever it stops reels longer.",
+    "mastery": [
+      {
+        "of": "special",
+        "parries": {
+          "base": 0.05,
+          "perLevel": 0.05
+        },
+        "lasts": {
+          "base": 0.25,
+          "perLevel": 0.25
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-sword-opening",
+    "name": "Through the Guard",
+    "weapon": "sword",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-sword-cross",
+        "level": 2
+      },
+      {
+        "skill": "mastery-sword-guard",
+        "level": 2
+      }
+    ],
+    "description": "The lunge at the end of a combo leaves the enemy open to everybody's blows.",
+    "mastery": [
+      {
+        "of": "last",
+        "applies": [
+          {
+            "status": "exposed",
+            "seconds": 3,
+            "potency": 0.2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mastery-bow-hand",
+    "name": "Steady Hand",
+    "weapon": "bow",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Quick arrows hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-bow-draw",
+    "name": "Strong Draw",
+    "weapon": "bow",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-bow-hand",
+        "level": 1
+      }
+    ],
+    "description": "The bow is drawn faster for a piercing shot, which hurts more.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "quicker": {
+          "base": 0.1,
+          "perLevel": 0.1
+        },
+        "power": {
+          "base": 0.06,
+          "perLevel": 0.06
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-bow-rain",
+    "name": "Dark Sky",
+    "weapon": "bow",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-bow-hand",
+        "level": 1
+      }
+    ],
+    "description": "Arrows rain down for longer.",
+    "mastery": [
+      {
+        "of": "special",
+        "times": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-bow-split",
+    "name": "Three on the String",
+    "weapon": "bow",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-bow-draw",
+        "level": 2
+      },
+      {
+        "skill": "mastery-bow-rain",
+        "level": 2
+      }
+    ],
+    "description": "The last shot of a combo sends out three arrows side by side.",
+    "mastery": [
+      {
+        "of": "last",
+        "shots": 2
+      }
+    ]
+  },
+  {
+    "id": "mastery-fire-staff-sparks",
+    "name": "Hotter Sparks",
+    "weapon": "fire-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Sparks hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-fire-staff-ball",
+    "name": "Greater Fireball",
+    "weapon": "fire-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-fire-staff-sparks",
+        "level": 1
+      }
+    ],
+    "description": "The fireball bursts wider and hurts more.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "bursts": {
+          "base": 0.2,
+          "perLevel": 0.2
+        },
+        "power": {
+          "base": 0.06,
+          "perLevel": 0.06
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-fire-staff-wall",
+    "name": "Slow Embers",
+    "weapon": "fire-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-fire-staff-sparks",
+        "level": 1
+      }
+    ],
+    "description": "The wall of fire burns longer and is ready again sooner.",
+    "mastery": [
+      {
+        "of": "special",
+        "ground": {
+          "base": 1,
+          "perLevel": 1
+        },
+        "sooner": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-fire-staff-scorch",
+    "name": "Scorched Earth",
+    "weapon": "fire-staff",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-fire-staff-ball",
+        "level": 2
+      },
+      {
+        "skill": "mastery-fire-staff-wall",
+        "level": 2
+      }
+    ],
+    "description": "The fireball leaves the ground burning where it bursts.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "leaves": {
+          "ground": "burning-ground",
+          "radius": 1.2,
+          "seconds": 3,
+          "potency": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-ice-staff-icicles",
+    "name": "Sharper Ice",
+    "weapon": "ice-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Icicles hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-ice-staff-hail",
+    "name": "Thicker Hail",
+    "weapon": "ice-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-ice-staff-icicles",
+        "level": 1
+      }
+    ],
+    "description": "The hail has one more shard for each level.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "shots": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-ice-staff-winter",
+    "name": "Long Winter",
+    "weapon": "ice-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-ice-staff-icicles",
+        "level": 1
+      }
+    ],
+    "description": "The ice burst reaches further, and its ice stays longer.",
+    "mastery": [
+      {
+        "of": "special",
+        "reach": {
+          "base": 0.08,
+          "perLevel": 0.08
+        },
+        "ground": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-ice-staff-grip",
+    "name": "Grip of Ice",
+    "weapon": "ice-staff",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-ice-staff-hail",
+        "level": 2
+      },
+      {
+        "skill": "mastery-ice-staff-winter",
+        "level": 2
+      }
+    ],
+    "description": "The ice burst freezes enemies' feet to the ground.",
+    "mastery": [
+      {
+        "of": "special",
+        "applies": [
+          {
+            "status": "root",
+            "seconds": 1.2,
+            "potency": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mastery-holy-staff-glint",
+    "name": "Brighter Glints",
+    "weapon": "holy-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Bolts of light hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-holy-staff-lance",
+    "name": "Blinding Lance",
+    "weapon": "holy-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-holy-staff-glint",
+        "level": 1
+      }
+    ],
+    "description": "The lance of light hurts more and leaves enemies Weak for longer.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "power": {
+          "base": 0.06,
+          "perLevel": 0.06
+        },
+        "lasts": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-holy-staff-mercy",
+    "name": "Wider Mercy",
+    "weapon": "holy-staff",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-holy-staff-glint",
+        "level": 1
+      }
+    ],
+    "description": "The circle of mercy heals more and reaches further.",
+    "mastery": [
+      {
+        "of": "special",
+        "heals": {
+          "base": 0.02,
+          "perLevel": 0.02
+        },
+        "reach": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-holy-staff-blessing",
+    "name": "Lasting Grace",
+    "weapon": "holy-staff",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-holy-staff-lance",
+        "level": 2
+      },
+      {
+        "skill": "mastery-holy-staff-mercy",
+        "level": 2
+      }
+    ],
+    "description": "Whoever the circle of mercy heals strikes harder for a while.",
+    "mastery": [
+      {
+        "of": "special",
+        "applies": [
+          {
+            "status": "blessed",
+            "seconds": 5,
+            "potency": 0.15
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mastery-spear-thrust",
+    "name": "Sure Thrusts",
+    "weapon": "spear",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Thrusts and the sweep hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-spear-long",
+    "name": "Longer Reach",
+    "weapon": "spear",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-spear-thrust",
+        "level": 1
+      }
+    ],
+    "description": "The long thrust goes further and hurts more.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "reach": {
+          "base": 0.06,
+          "perLevel": 0.06
+        },
+        "power": {
+          "base": 0.06,
+          "perLevel": 0.06
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-spear-whirl",
+    "name": "Wide Whirl",
+    "weapon": "spear",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-spear-thrust",
+        "level": 1
+      }
+    ],
+    "description": "The whirl reaches further and throws enemies back further.",
+    "mastery": [
+      {
+        "of": "special",
+        "reach": {
+          "base": 0.07,
+          "perLevel": 0.07
+        },
+        "push": {
+          "base": 0.2,
+          "perLevel": 0.2
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-spear-hamstring",
+    "name": "Low Sweep",
+    "weapon": "spear",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-spear-long",
+        "level": 2
+      },
+      {
+        "skill": "mastery-spear-whirl",
+        "level": 2
+      }
+    ],
+    "description": "The sweep at the end of a combo slows whoever it strikes.",
+    "mastery": [
+      {
+        "of": "last",
+        "applies": [
+          {
+            "status": "slow",
+            "seconds": 2.5,
+            "potency": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mastery-mace-weight",
+    "name": "Heavy Hand",
+    "weapon": "mace",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Blows of the mace hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-mace-break",
+    "name": "Broken Armor",
+    "weapon": "mace",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-mace-weight",
+        "level": 1
+      }
+    ],
+    "description": "The bone breaker hurts more and leaves an enemy Exposed for longer.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "power": {
+          "base": 0.06,
+          "perLevel": 0.06
+        },
+        "lasts": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-mace-quake",
+    "name": "Aftershock",
+    "weapon": "mace",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-mace-weight",
+        "level": 1
+      }
+    ],
+    "description": "The slam reaches further and stuns for longer.",
+    "mastery": [
+      {
+        "of": "special",
+        "reach": {
+          "base": 0.08,
+          "perLevel": 0.08
+        },
+        "lasts": {
+          "base": 0.15,
+          "perLevel": 0.15
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-mace-daze",
+    "name": "Ringing Ears",
+    "weapon": "mace",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-mace-break",
+        "level": 2
+      },
+      {
+        "skill": "mastery-mace-quake",
+        "level": 2
+      }
+    ],
+    "description": "The crushing swing at the end of a combo leaves enemies Weak.",
+    "mastery": [
+      {
+        "of": "last",
+        "applies": [
+          {
+            "status": "weak",
+            "seconds": 4,
+            "potency": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mastery-dagger-point",
+    "name": "Fine Point",
+    "weapon": "dagger",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Stabs hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-dagger-flurry",
+    "name": "Heart Seeker",
+    "weapon": "dagger",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-dagger-point",
+        "level": 1
+      }
+    ],
+    "description": "The flurry hurts more still from the side and from behind.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "behind": {
+          "base": 0.12,
+          "perLevel": 0.12
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-dagger-slip",
+    "name": "Light Feet",
+    "weapon": "dagger",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-dagger-point",
+        "level": 1
+      }
+    ],
+    "description": "Slipping past an enemy is ready again sooner.",
+    "mastery": [
+      {
+        "of": "special",
+        "sooner": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-dagger-venom",
+    "name": "Dipped Blades",
+    "weapon": "dagger",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-dagger-flurry",
+        "level": 2
+      },
+      {
+        "skill": "mastery-dagger-slip",
+        "level": 2
+      }
+    ],
+    "description": "The twist at the end of a combo poisons.",
+    "mastery": [
+      {
+        "of": "last",
+        "applies": [
+          {
+            "status": "poison",
+            "seconds": 4,
+            "potency": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mastery-throwing-knives-balance",
+    "name": "Balanced Knives",
+    "weapon": "throwing-knives",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [],
+    "description": "Knives hurt more.",
+    "mastery": [
+      {
+        "of": "basic",
+        "power": {
+          "base": 0.08,
+          "perLevel": 0.08
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-throwing-knives-hand",
+    "name": "Full Hands",
+    "weapon": "throwing-knives",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-throwing-knives-balance",
+        "level": 1
+      }
+    ],
+    "description": "One more knife in the handful for each level.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "shots": {
+          "base": 1,
+          "perLevel": 1
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-throwing-knives-pin",
+    "name": "Deeper Pin",
+    "weapon": "throwing-knives",
+    "kind": "passive",
+    "maxLevel": 3,
+    "prerequisites": [
+      {
+        "skill": "mastery-throwing-knives-balance",
+        "level": 1
+      }
+    ],
+    "description": "The pinning knife holds longer and is ready again sooner.",
+    "mastery": [
+      {
+        "of": "special",
+        "lasts": {
+          "base": 0.3,
+          "perLevel": 0.3
+        },
+        "sooner": {
+          "base": 0.7,
+          "perLevel": 0.7
+        }
+      }
+    ]
+  },
+  {
+    "id": "mastery-throwing-knives-barbs",
+    "name": "Barbed Knives",
+    "weapon": "throwing-knives",
+    "kind": "passive",
+    "maxLevel": 1,
+    "prerequisites": [
+      {
+        "skill": "mastery-throwing-knives-hand",
+        "level": 2
+      },
+      {
+        "skill": "mastery-throwing-knives-pin",
+        "level": 2
+      }
+    ],
+    "description": "The handful of knives leaves bleeding wounds.",
+    "mastery": [
+      {
+        "of": "heavy",
+        "applies": [
+          {
+            "status": "bleed",
+            "seconds": 4,
+            "potency": 0.5
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "squeal",
     "name": "Squeal",
     "kind": "active",

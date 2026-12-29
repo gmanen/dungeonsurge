@@ -231,14 +231,19 @@ export function withJob(content: Content, build: CharacterBuild, jobId: string):
   return accept({ ...build, jobs: [...build.jobs, job.id] });
 }
 
-/** Drops a job and gives back the points spent on its skills. Refused for the starting job or while a later job builds on it. */
+/** Drops a job and gives back the points spent on its skills, and on weapons none of the other jobs fights with. Refused for the starting job or while a later job builds on it. */
 export function withoutJob(content: Content, build: CharacterBuild, jobId: string): BuildEdit {
   const { jobs, skills } = indexContent(content);
   const job = jobs.get(jobId);
   if (!job) return refuse(`Unknown job "${jobId}".`);
   const blocker = dropJobBlocker(content, build, job);
   if (blocker) return refuse(blocker);
-  const kept = Object.entries(build.skills).filter(([id]) => skills.get(id)?.job !== job.id);
+  const jobsLeft = build.jobs.filter((id) => id !== job.id);
+  const weapons = wieldableTypes(content, { ...build, jobs: jobsLeft });
+  const kept = Object.entries(build.skills).filter(([id]) => {
+    const skill = skills.get(id);
+    return skill?.weapon === undefined ? skill?.job !== job.id : weapons.has(skill.weapon);
+  });
   let loadout = build.loadout;
   for (const id of build.loadout) {
     const skill = skills.get(id);
@@ -247,7 +252,7 @@ export function withoutJob(content: Content, build: CharacterBuild, jobId: strin
   return accept(
     withKnownLoadout(content, {
       ...build,
-      jobs: build.jobs.filter((id) => id !== job.id),
+      jobs: jobsLeft,
       skills: Object.fromEntries(kept),
       loadout,
     }),
@@ -317,7 +322,8 @@ function removePointBlocker(content: Content, build: CharacterBuild, skill: Skil
 /**
  * The skill tree as the character sees it: for each skill, its level, its max
  * and whether a point can be added or taken back (and why not). Lists the
- * skills of the jobs held, or of `jobId` alone when given (held or not).
+ * skills of the jobs held and the masteries of the weapons they allow, or the
+ * skills of `jobId` alone when given (held or not).
  */
 export function skillOptions(
   content: Content,
@@ -325,22 +331,25 @@ export function skillOptions(
   jobId?: string,
 ): SkillOption[] {
   const jobs = jobId === undefined ? build.jobs : [jobId];
-  return jobs.flatMap((id) =>
-    content.skills
-      .filter((skill) => skill.job === id)
-      .map((skill) => {
-        const addBlocker = addPointBlocker(content, build, skill);
-        const removeBlocker = removePointBlocker(content, build, skill);
-        return {
-          skill,
-          level: learnedLevel(content, build, skill.id),
-          maxLevel: skill.maxLevel,
-          canAdd: addBlocker === null,
-          addBlocker,
-          canRemove: removeBlocker === null,
-          removeBlocker,
-        };
-      }),
+  const types = jobId === undefined ? [...wieldableTypes(content, build)] : [];
+  const trees = [
+    ...jobs.map((id) => content.skills.filter((skill) => skill.job === id)),
+    ...types.map((id) => content.skills.filter((skill) => skill.weapon === id)),
+  ];
+  return trees.flatMap((tree) =>
+    tree.map((skill) => {
+      const addBlocker = addPointBlocker(content, build, skill);
+      const removeBlocker = removePointBlocker(content, build, skill);
+      return {
+        skill,
+        level: learnedLevel(content, build, skill.id),
+        maxLevel: skill.maxLevel,
+        canAdd: addBlocker === null,
+        addBlocker,
+        canRemove: removeBlocker === null,
+        removeBlocker,
+      };
+    }),
   );
 }
 

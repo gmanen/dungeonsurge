@@ -10,6 +10,21 @@ const skill = (id: string) => content.skills.find((s) => s.id === id)!;
 const fires = (list: string, id: string, mutate: (x: any) => void, text: string) =>
   expect(issuesFor((d) => mutate(find(d[list], id)))).toContainEqual(expect.stringContaining(text));
 
+describe("weapon masteries", () => {
+  const id = "mastery-sword-guard";
+  it("change what there is to change in the attacks of one type of weapon", () => {
+    fires("skills", id, (s) => (s.weapon = "banjo"), 'unknown type of weapon "banjo"');
+    fires("skills", id, (s) => delete s.weapon, "a mastery has both");
+    fires("skills", id, (s) => (s.job = "warrior"), "belongs to no job");
+    fires("skills", id, (s) => (s.mastery[0].bursts = 1), 'changes "bursts"');
+    fires("skills", id, (s) => (s.weapon = "hammer"), "has no special attack");
+    fires("weapons", "hammer", (w) => (w.special = "parry"), "would be mastered with it");
+    const opening = "mastery-sword-opening";
+    fires("skills", opening, (s) => (s.mastery[0].applies[0].status = "dizzy"), '"dizzy"');
+    fires("skills", opening, (s) => (s.prerequisites[0].skill = "mastery-bow-hand"), "another job");
+  });
+});
+
 describe("skills at their level", () => {
   it("a Swipe hits harder with each level", () => {
     expect(skillMove(content, skill("swipe"), { swipe: 1 })?.power).toBeCloseTo(1);
