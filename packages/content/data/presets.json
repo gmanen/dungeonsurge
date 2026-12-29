@@ -138,7 +138,7 @@
     "loadout": ["firebolt", "frost-nova", "spark-line"],
     "equipment": [
       {
-        "item": "oak-staff",
+        "item": "fire-staff",
         "rarity": "uncommon",
         "affixes": ["smouldering"]
       },

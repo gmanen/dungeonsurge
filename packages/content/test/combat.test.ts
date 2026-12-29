@@ -42,19 +42,34 @@ describe("how fights play, in the data", () => {
       }
   });
 
-  it("a weapon style with an unknown move is refused", () => {
-    fires((c) => (c.styles[0].chain[0] = "moonwalk"), 'unknown move "moonwalk"');
-    fires((c) => (c.styles[0].strike = "moonwalk"), 'unknown move "moonwalk"');
+  it("a type of weapon with an unknown move is refused", () => {
+    fires((_, d) => (d.weapons[0].basic[0] = "moonwalk"), 'unknown move "moonwalk"');
+    fires((_, d) => (d.weapons[0].strike = "moonwalk"), 'unknown move "moonwalk"');
   });
 
-  it("a weapon or bare hands with an unknown style are refused, and a monster with an unknown move", () => {
+  it("a type of weapon that no job allows is refused", () => {
+    fires((_, d) => {
+      for (const job of d.jobs) job.weapons = job.weapons.filter((w: string) => w !== "bow");
+    }, "weapons.bow: no job lets anybody fight with it");
+  });
+
+  it("a job allows types of weapon that exist, and none its earlier jobs allow already", () => {
+    const job = (d: any, id: string) => d.jobs.find((j: any) => j.id === id);
+    fires((_, d) => job(d, "thief").weapons.push("flail"), "jobs.thief: unknown type of weapon");
     fires(
-      (_, d) => (d.items.find((i: any) => i.attack).attack.style = "flail"),
-      'attack style "flail"',
+      (_, d) => job(d, "knight").weapons.push("sword"),
+      'jobs.knight: "sword" is already allowed by "adventurer"',
+    );
+  });
+
+  it("a weapon or bare hands of an unknown type are refused, and a monster with an unknown move", () => {
+    fires(
+      (_, d) => (d.items.find((i: any) => i.attack).attack.type = "flail"),
+      'unknown type of weapon "flail"',
     );
     fires(
-      (_, d) => (d.rules.combat.unarmed.style = "flail"),
-      "rules.combat.unarmed: unknown attack",
+      (_, d) => (d.rules.combat.unarmed.type = "flail"),
+      "rules.combat.unarmed: unknown type of weapon",
     );
     fires((_, d) => (d.monsters[0].attack.move = "moonwalk"), 'unknown move "moonwalk"');
   });

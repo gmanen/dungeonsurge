@@ -1,0 +1,72 @@
+[
+  {
+    "id": "sword",
+    "name": "One-handed sword",
+    "about": "Quick cuts, with a hand free for a shield.",
+    "basic": ["blade-1", "blade-2", "blade-3"],
+    "strike": "sword-strike"
+  },
+  {
+    "id": "bow",
+    "name": "Bow",
+    "about": "Arrows from afar, that stop at the first body in their way.",
+    "basic": ["bow-1", "bow-2", "bow-3"],
+    "strike": "bow-strike"
+  },
+  {
+    "id": "fire-staff",
+    "name": "Fire staff",
+    "about": "Bolts of fire from afar.",
+    "basic": ["fire-1", "fire-2", "fire-3"],
+    "strike": "fire-strike"
+  },
+  {
+    "id": "greatsword",
+    "name": "Two-handed sword",
+    "about": "Broad, heavy swings that throw enemies back.",
+    "basic": ["heavy-1", "heavy-2"],
+    "strike": "heavy-strike"
+  },
+  {
+    "id": "spear",
+    "name": "Spear",
+    "about": "Thrusts that keep enemies at a distance, and a wide sweep.",
+    "basic": ["spear-1", "spear-2", "spear-3"],
+    "strike": "spear-strike"
+  },
+  {
+    "id": "hammer",
+    "name": "Two-handed hammer",
+    "about": "Broad, heavy swings that throw enemies back.",
+    "basic": ["heavy-1", "heavy-2"],
+    "strike": "heavy-strike"
+  },
+  {
+    "id": "mace",
+    "name": "One-handed mace",
+    "about": "Heavy blows, with a hand free for a shield.",
+    "basic": ["mace-1", "mace-2", "mace-3"],
+    "strike": "mace-strike"
+  },
+  {
+    "id": "arcane-staff",
+    "name": "Wand and arcane staff",
+    "about": "Quick darts of raw magic from afar.",
+    "basic": ["arcane-1", "arcane-2", "arcane-3"],
+    "strike": "arcane-strike"
+  },
+  {
+    "id": "dagger",
+    "name": "Daggers",
+    "about": "Very quick stabs, up close.",
+    "basic": ["dagger-1", "dagger-2", "dagger-3"],
+    "strike": "dagger-strike"
+  },
+  {
+    "id": "fists",
+    "name": "Bare hands",
+    "about": "What is left without a weapon.",
+    "basic": ["fists-1", "fists-2"],
+    "strike": "fists-1"
+  }
+]

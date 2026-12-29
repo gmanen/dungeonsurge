@@ -2,7 +2,7 @@ import { isCompanionJob, jobAncestors } from "../jobs.ts";
 import type { Checker } from "./context.ts";
 
 /** Job tree: one root, known parents, tiers and level requirements increase, no loops. Companion jobs stand outside it. */
-export const checkJobs: Checker = ({ c, err, checkStatMap }) => {
+export const checkJobs: Checker = ({ c, err, ids, checkStatMap }) => {
   const jobs = new Map(c.jobs.map((j) => [j.id, j]));
 
   const roots = c.jobs.filter((j) => j.parents.length === 0 && !isCompanionJob(j));
@@ -37,6 +37,13 @@ export const checkJobs: Checker = ({ c, err, checkStatMap }) => {
           `jobs.${job.id}: needs level ${job.requirements.level}, below its parent "${p}" (level ${parent.requirements.level})`,
         );
       }
+    }
+    for (const w of job.weapons) {
+      if (!ids.weapons.has(w)) err(`jobs.${job.id}: unknown type of weapon "${w}" (weapons.json)`);
+      // Listing one twice along a branch would promise something new and give nothing.
+      for (const a of jobAncestors(c, job.id))
+        if (jobs.get(a)?.weapons.includes(w))
+          err(`jobs.${job.id}: "${w}" is already allowed by "${a}", which comes before it`);
     }
     if (job.hidden && !job.unlock) err(`jobs.${job.id}: hidden jobs need an unlock condition`);
     job.statBonuses.forEach((b, i) => checkStatMap(`jobs.${job.id}.statBonuses[${i}]`, b.stats));
