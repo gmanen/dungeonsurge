@@ -17,6 +17,11 @@ export const JobSchema = z.strictObject({
   }),
   /** Cap on job points spendable in this job (D8, to confirm). */
   maxPoints: PositiveInt.optional(),
+  /**
+   * The types of weapon (weapons.json) this job allows its holder, on top of
+   * those of the other jobs held: somebody who takes a job loses none.
+   */
+  weapons: z.array(Id),
   /** One-line description of the job's signature mechanic (GDD 6.8). */
   signature: z.string().min(1),
   /**

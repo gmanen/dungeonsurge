@@ -3,13 +3,15 @@
  * legal?) and the editing API (may this change be made?) both read them, so
  * they always agree and use the same words.
  *
- * Internal to `character/`: not exported from the package.
+ * Internal to `character/`, but for the few that `index.ts` lets out.
  */
 import {
+  buildHolder,
   indexContent,
   isCompanionJob,
   type CharacterBuild,
   type Content,
+  type Item,
   type ItemInstance,
   type Job,
   type Skill,
@@ -207,6 +209,30 @@ export function itemProblems(content: Content, instance: ItemInstance): string[]
     }
   }
   return problems;
+}
+
+/** The jobs that allow a type of weapon to whoever holds one of them: the player's, or companions'. */
+const jobsWielding = (content: Content, build: CharacterBuild, type: string): Job[] => {
+  const companion = buildHolder(content, build) === "companion";
+  return content.jobs.filter(
+    (job) => isCompanionJob(job) === companion && !job.hidden && job.weapons.includes(type),
+  );
+};
+
+/** Ids of the types of weapon somebody may fight with: those of every job they hold. */
+export function wieldableTypes(content: Content, build: CharacterBuild): Set<string> {
+  const { jobs } = indexContent(content);
+  return new Set(build.jobs.flatMap((id) => jobs.get(id)?.weapons ?? []));
+}
+
+/** Why somebody's jobs do not let them fight with an item, in words for the player; null when they do, or when it is no weapon. */
+export function wieldProblem(content: Content, build: CharacterBuild, item: Item): string | null {
+  const type = item.attack?.type;
+  if (type === undefined || wieldableTypes(content, build).has(type)) return null;
+  const jobs = jobsWielding(content, build, type).map((job) => job.name);
+  return jobs.length > 0
+    ? `${build.name} can't fight with the ${item.name}: it takes the ${listOf(jobs, "or")} job.`
+    : `${build.name} can't fight with the ${item.name}: none of their jobs can.`;
 }
 
 /**

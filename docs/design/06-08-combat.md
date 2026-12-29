@@ -20,7 +20,20 @@ Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `ter
 
 **The player acts at once.** Free movement, no hexes. Holding the attack button strings blows together (a hit lands about 0.1 s after the press). Skills have cooldowns only, cut a plain blow short and may be pressed slightly early. A dodge gets out of anything and blows pass through it. A skill given up before it lands costs nothing.
 
-**The weapon decides the blows.** Sword, dagger, two-handed sword or hammer, spear, mace, staff, wand, bow and bare hands each have their own chain: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
+**The weapon decides the blows** (D45). Each type of weapon (`weapons.json`) has its own: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
+
+**Who fights with what** (`weapons` in `jobs.json`). Guillaume chose the Adventurer's three types and asked for one or two more per job; the split over the other jobs is Claude's proposal. Whoever takes a job keeps the types of the jobs before it.
+
+| Job | Types it adds | Still to come |
+| --- | --- | --- |
+| Adventurer | One-handed sword (with or without a shield), bow, fire staff | |
+| Warrior | Two-handed sword, spear | |
+| Acolyte | One-handed mace | Holy staff |
+| Mage | Wand and arcane staff | Ice staff |
+| Thief | Daggers | Throwing knives |
+| Knight | Two-handed hammer | |
+
+Later jobs share the rest of Guillaume's list: halberds, fist weapons, axes, crossbow, scythe, blood staff, and the exotic whip and grimoire for later or secret jobs.
 
 **How hard a skill hits.** Damage is consistent for what a skill does (Guillaume, 29 Dec 2026): one that strikes a single enemy hits harder than one that strikes several. The numbers are Claude's proposal. At level 1, as a multiple of a weapon hit:
 
