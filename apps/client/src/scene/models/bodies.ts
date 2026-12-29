@@ -6,10 +6,15 @@
  */
 import { BODY_SETTINGS, type Body, type BodyBase, type BodySetting } from "@dungeonsurge/content";
 import { MathUtils, Vector3 } from "three";
+import { skinGoing } from "./skins.ts";
+import { breastsOf } from "./breasts.ts";
 import { ARM, along, armOf, line, type Going } from "./space.ts";
 
 /** Somebody's body with everything added up: that of their base (bodies.json) and their own. */
-export type BodyShape = Readonly<Record<BodySetting, number>>;
+export type BodyShape = Readonly<Record<BodySetting, number>> & {
+  /** TRIAL: drawn with the measured skins (`skins.ts`) of this base, with these settings of their own. */
+  readonly skin?: { readonly base: string; readonly own: Readonly<Record<BodySetting, number>> };
+};
 
 /** The game draws everybody as tall as this unless told otherwise, in centimetres. */
 const USUAL = 175;
@@ -18,13 +23,18 @@ const USUAL = 175;
 export function bodyOf(
   bodies: readonly BodyBase[],
   body: Body,
+  measured = false,
 ): { shape: BodyShape; scale: number } | null {
   const base = bodies.find((b) => b.id === body.base);
   if (!base) return null;
   const shape = { ...base.shape };
-  for (const key of BODY_SETTINGS) shape[key] += body[key] ?? 0;
+  const own = { ...base.shape };
+  for (const key of BODY_SETTINGS) shape[key] += own[key] = body[key] ?? 0;
   const height = body.height ?? base.height.usual;
-  return { shape, scale: height / USUAL };
+  return {
+    shape: measured ? { ...shape, skin: { base: base.id, own } } : shape,
+    scale: height / USUAL,
+  };
 }
 
 // By height (metres, of the body as it was made): how much wider or deeper, as a share.
@@ -41,25 +51,8 @@ const { smoothstep: smooth, lerp } = MathUtils;
 /** Half the width of the trunk: what is further out goes along with its side. */
 const SIDE = 0.17;
 
-/**
- * Where breasts of a size are, from 0 to 1: two domes, as round below as at the sides, that run out softly above. Cloth
- * spans the middle, so between them it only goes down a little.
- */
-function breastsOf(size: number): (x: number, y: number) => number {
-  const s = Math.max(0, size);
-  const [side, high] = [0.062 + 0.008 * s, 1.212 - 0.004 * s];
-  const [wide, up, down] = [0.062 + 0.014 * s, 0.115 + 0.01 * s, 0.058 + 0.014 * s];
-  return (x, y) => {
-    const [across, over] = [Math.hypot(x, 0.012) - side, y - high];
-    const r =
-      (across / (across > 0 ? wide : side * 1.6)) ** 2 + (over / (over > 0 ? up : down)) ** 2;
-    const dome = 1 - r;
-    // The rim is no crease.
-    return ((dome + Math.hypot(dome, 0.25)) / 2) * (1 - smooth(y, 1.34, 1.4));
-  };
-}
-
 export function goingOf(shape: BodyShape): Going {
+  if (shape.skin) return skinGoing(shape.skin.base, shape.skin.own);
   const { weight, muscle, shoulders, waist, hips } = shape;
   const [heavy, slight] = [Math.max(0, weight), Math.max(0, -weight)];
   const wide = (y: number): number =>

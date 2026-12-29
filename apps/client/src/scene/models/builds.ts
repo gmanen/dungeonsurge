@@ -15,7 +15,7 @@ import {
 } from "three";
 import type { VRMSpringBoneManager } from "@pixiv/three-vrm";
 import { goingOf, type BodyShape } from "./bodies.ts";
-import { ARM, along, armOf, line } from "./space.ts";
+import { ARM, along, armOf, line, type Going } from "./space.ts";
 
 export const KIT_BUILDS = ["broad", "stooped"] as const;
 /** `slender`: the cut for the women a player makes. The clothes are laid out for a man's shoulders and arms. */
@@ -99,9 +99,13 @@ export function rebuild(
   build: KitBuild | BodyShape,
   springs: VRMSpringBoneManager | null = null,
 ): void {
-  const { go, juts } =
-    typeof build === "string" ? { go: GOES[build], juts: JUTS[build] } : goingOf(build);
+  const {
+    go,
+    juts,
+    neck: thick = 1,
+  }: Going = typeof build === "string" ? { go: GOES[build], juts: JUTS[build] } : goingOf(build);
   const [down, ahead] = juts;
+  const measured = typeof build !== "string" && !!build.skin;
   const whole = new Vector3(0, COLLAR, 0);
   go(whole, true);
   whole.y += down - COLLAR;
@@ -109,9 +113,15 @@ export function rebuild(
   /** Skin under the clothes goes as they do; from the collar to the chin it gets to where the head is. */
   const under = new Vector3();
   const neck = (p: Vector3): void => {
+    if (thick !== 1) {
+      const more = (thick - 1) * (1 - smooth(p.y, 1.42, 1.485)) * smooth(p.y, 1.36, COLLAR);
+      const slim = 1 - smooth(Math.hypot(p.x, p.z + 0.018), 0.05, 0.066);
+      p.x *= 1 + more * slim;
+      p.z += (p.z + 0.018) * more * slim;
+    }
     under.copy(p).setY(Math.min(p.y, COLLAR));
     const from = under.y;
-    go(under, true);
+    go(under, !measured);
     under.setY(under.y - from + p.y);
     const k = smooth(p.y, COLLAR - 0.01, CHIN);
     p.lerpVectors(under, p.add(whole), k);

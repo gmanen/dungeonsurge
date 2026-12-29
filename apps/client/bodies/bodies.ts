@@ -42,6 +42,8 @@ export interface Person {
   own?: boolean;
   /** Without settings, as they are in the game. */
   asMade?: boolean;
+  /** With the shapes the game has now, not the measured ones. */
+  old?: boolean;
   colors?: Partial<Record<"skin" | "hair" | "eyes", string>>;
 }
 type Act = "stand" | "walk" | "run" | "guard" | Activity;
@@ -56,7 +58,7 @@ const HEADS = {
 };
 
 function specOf(p: Person): FigureSpec {
-  const body = bodyOf(bodies, p.body)!;
+  const body = bodyOf(bodies, p.body, !p.old)!;
   const head = HEADS[p.body.base as "female" | "male"];
   const colors = {
     skin: "#e8bb96",
@@ -192,7 +194,7 @@ requestAnimationFrame(frame);
 
 // --- the panel ------------------------------------------------------------------------
 
-const person: Person = { body: { ...FEMALE }, armor: "leather" };
+const person: Person = { body: { ...FEMALE }, armor: "mannequin" };
 /** The same outfit on six bodies. */
 export const SIX: Body[] = [
   { ...FEMALE, height: 165, weight: -0.3 },
@@ -239,14 +241,28 @@ const ENDS: Body[] = [
   atEnds("male", { weight: "max", muscle: "max", shoulders: "max", waist: "max", hips: "max" }),
 ];
 let lineUp: Body[] | null = null;
+/** Which shapes: the measured ones, those the game has, or both beside each other. */
+let shapes: "new" | "old" | "both" = "both";
+const inShapes = (people: Person[]): Person[] =>
+  people.flatMap((p) =>
+    (shapes === "both" ? [true, false] : [shapes === "old"]).map((old) => ({ ...p, old })),
+  );
 const refresh = (): void =>
   show(
-    lineUp
-      ? lineUp.map((body) => {
-          const { armor, fine, gear, stance } = person;
-          return { armor, fine: fine ?? false, gear: gear ?? [], stance: stance ?? "ready", body };
-        })
-      : [person],
+    inShapes(
+      lineUp
+        ? lineUp.map((body) => {
+            const { armor, fine, gear, stance } = person;
+            return {
+              armor,
+              fine: fine ?? false,
+              gear: gear ?? [],
+              stance: stance ?? "ready",
+              body,
+            };
+          })
+        : [person],
+    ),
   );
 
 const WEARS: Array<[string, KitWear, boolean, string[]]> = [
@@ -258,6 +274,7 @@ const WEARS: Array<[string, KitWear, boolean, string[]]> = [
   ["Fine robe", "cloth", true, []],
   ["Plate", "plate", false, ["short-sword"]],
   ["Fine plate", "plate", true, ["short-sword"]],
+  ["Guild uniform", "uniform", false, []],
 ];
 const MOVES: Array<[string, Act]> = [
   ["Stand", "stand"],
@@ -338,7 +355,20 @@ function draw(): void {
     h(
       "p",
       { class: "note" },
-      "Try out bodies, clothes and movements. The sliders end where the limits of the game are. Drag the figure to turn it. Nothing here changes the game.",
+      "A trial of body shapes measured from bones, muscles and fat. Left is the body as the game has it, right the new one, with the same settings. Drag to turn them. Nothing here changes the game.",
+    ),
+    ...row(
+      "Shape",
+      [
+        ["Before and new", "both"],
+        ["New", "new"],
+        ["Before", "old"],
+      ] as Array<[string, typeof shapes]>,
+      (v) => shapes === v,
+      (v) => {
+        shapes = v;
+        refresh();
+      },
     ),
     ...row(
       "Show",
