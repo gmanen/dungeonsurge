@@ -11,6 +11,7 @@ import {
   hexKey,
   hexNeighbors,
   idleOf,
+  isWalkable,
   trapReach,
   worldToHex,
   type HexKey,
@@ -48,6 +49,7 @@ import { placedRecesses, recesses } from "../scene/recesses.ts";
 import { scatter } from "../scene/shapes.ts";
 import { bubble } from "../scene/speech.ts";
 import { MENDED } from "../scene/struck.ts";
+import { createVerge } from "../scene/verge.ts";
 import { colorNumber } from "../text.ts";
 import { THEME } from "../theme.ts";
 import { darkness, fogOf, lightLevel, lightSources, sourcesKey } from "./fog.ts";
@@ -248,6 +250,21 @@ export function planPlace(content: Content, map: RunState["map"]) {
   return { site, floor, landmarks, found, seenWith, drawn, rock, all, pools };
 }
 
+/** The floor one can walk on, and the hexes of what stands in the way and is not known until it is seen. */
+export function waysOf(content: Content, map: RunState["map"]) {
+  const index = indexContent(content);
+  const floor = new Set(map.floor);
+  const things = map.props.filter(({ prop, hex }) => {
+    const is = index.props.get(prop);
+    // A shut way, noticed or not, is as much of a wall as the stone beside it.
+    return is && floor.has(hexKey(hex)) && !is.door && !(is.hidden && is.blocksSight);
+  });
+  return {
+    open: new Set(map.floor.filter((key) => isWalkable(content, map, hexFromKey(key)))),
+    things: new Set(things.map((p) => hexKey(p.hex))),
+  };
+}
+
 /** The colour of gas from a trap. */
 const GAS = 0x9fbf5a;
 
@@ -312,6 +329,24 @@ export function createWorldView(
       ...found.map(({ hex, model }) => ({ model, hex })),
       ...landmarks.flatMap((l) => l.props),
     ]);
+  }
+
+  // --- where one can walk -----------------------------------------------------------
+
+  const verge = createVerge();
+  stage.add(verge.mesh);
+  let ways: RunState["map"]["props"] | null = null;
+  let drewVerge = 0;
+  function drawVerge({ state, explored, visible, now }: WorldFrame): void {
+    const { props } = state.map;
+    if (ways !== props) {
+      ways = props;
+      const { open, things } = waysOf(content, state.map);
+      verge.setOpen(open, things);
+    }
+    verge.setKnown({ explored, visible });
+    verge.update(drewVerge ? Math.min(0.1, (now - drewVerge) / 1000) : 1);
+    drewVerge = now;
   }
 
   // --- fog and light --------------------------------------------------------------
@@ -617,6 +652,7 @@ export function createWorldView(
     draw(frame) {
       syncProps(frame.state, frame.taken);
       updateFog(frame);
+      drawVerge(frame);
       rings.clear();
       drawTraps(frame);
       drawClouds(frame);
@@ -672,6 +708,8 @@ export function createWorldView(
       }),
     close() {
       place.dispose();
+      verge.mesh.removeFromParent();
+      verge.dispose();
       rings.mesh.removeFromParent();
       rings.dispose();
       fog.setOn(false);

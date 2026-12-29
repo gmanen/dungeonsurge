@@ -100,6 +100,7 @@ export function startFight(ctx: Ctx, spotter: string): void {
   const { content, s } = ctx;
   const group = s.groups.find((g) => g.id === spotter);
   if (!group) throw new Error(`no monster group "${spotter}"`);
+  s.sprinting = false;
   // Whatever a companion was doing, it drops it.
   for (const [i, roam] of Object.entries(s.roam))
     s.roam[Number(i)] = { ...roam, to: null, prop: null, idle: null, restUntil: 0 };

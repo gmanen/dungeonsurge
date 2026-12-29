@@ -19,6 +19,7 @@ export type MoveSymbol =
   | "thrust"
   | "mark"
   | "dodge"
+  | "sprint"
   | "always";
 
 /** An arc this many degrees wide is for a crowd. */
@@ -87,6 +88,7 @@ const DRAWINGS: Record<MoveSymbol, readonly string[]> = {
     "M6 34C9 18 22 10 34 14L32 6L45 17L32 28L33.5 20C23 17 13 23 6 34Z",
     "M12 40C18 35 25 33 33 34C26 36 20 38 12 40Z",
   ],
+  sprint: ["M10 8L27 24L10 40L16 24Z", "M25 8L42 24L25 40L31 24Z"],
   always: [
     "M24 5C29 13 35 18 43 22L41 28C34 25 28 21 24 15C20 21 14 25 7 28L5 22C13 18 19 13 24 5Z",
     "M24 23C28 29 33 33 40 36L38 41C32 39 27 36 24 32C21 36 16 39 10 41L8 36C15 33 20 29 24 23Z",

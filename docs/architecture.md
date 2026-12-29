@@ -69,7 +69,7 @@ The data files, each under the same key in `Content`:
 | `scenes.json`       | Small groups of props that belong together: where they stand (`wall`, `corner`, `open`), the `turns` allowed, `pieces` with their offsets and the way they face.                                                                                                                                                                                                                                                                                                                                  |
 | `territories.json`  | How runs are generated: `biome`, main `path` (`legs` with `roomsPerLeg`, or with `rooms`: every room by name, in order), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies. `newcomers`: whoever falls wakes at the last camp. `meeting`: people found on the way. `next`: where the door leads once the boss is beaten. `secrets`: how many hidden rooms, craft doors, traps and events a run there holds, and which. |
 | `difficulties.json` | What the player can choose at the door (D39): `levels` above or below their own, shares of `monsters` and `loot`, how monsters take turns (`pressure`: so many `more` at once, the time `apart`), how much more often gear is fine (`rarity`), how many draughts and rations there are (`healing`), and on a harder one a `longer` way (more `legs` and `camps`) with so many `elites` on it. One is the `usual`.                                                                                 |
-| `elites.json`       | Elites met on the way (D42): which `monsters` it can happen to, their `names`, the `extraSkills` that make the fight different (the `look` of the first one colours them) and their `toughness`.                                                                                                                                                                                                                                                                                                  |
+| `elites.json`       | Elites met on the way (D43): which `monsters` it can happen to, their `names`, the `extraSkills` that make the fight different (the `look` of the first one colours them) and their `toughness`.                                                                                                                                                                                                                                                                                                  |
 | `meetings.json`     | People found in the dungeon who come along: where (`room`, with a camp), who and how good they are now (`members`), the `talk` with its answers, a `gift`, a word after a fall (`again`), the talk `after` the boss. A line may have the view go to a prop of the room (`shows`).                                                                                                                                                                                                                 |
 | `quests.json`       | Quests: how many notices a board has and how many one can take, how rewards grow, the `first` quest, and the `templates` they are drawn from (guild, words with blanks, goal, how many, levels, weight, reward).                                                                                                                                                                                                                                                                                  |
 | `combat.json`       | How fights feel: ticks, the dodge, turns to strike, answers and openings, how companions think (`minds`), weapon `styles`, `moves`.                                                                                                                                                                                                                                                                                                                                                               |
@@ -361,13 +361,16 @@ is `Story.others`.
    `goal`), else towards `goal` (`input.goTo` sets or clears it) one hex at a
    time along the shortest way (`nextStep`); a goal on a blocking prop (a
    chest) stops next to it. Speed (`walkingSpeed`): the leader's speed in a
-   fight times `explore.walkFactor`. Bodies
+   fight times `explore.walkFactor`, or `sprintFactor` with `input.sprint`
+   (`sprintingSpeed`). `state.sprinting` is true while the leader really moves
+   at a sprint: nobody notices anything hidden then. Bodies
    move in steps of 0.1 hex and never enter rock or a blocking prop; they
    slide along walls.
 2. **Companions follow**: one more than `followDistance` walking steps from
    the leader, a companion walks the shortest way towards it, preferring
    hexes nobody stands on, at the faster of its own and the leader's speed
-   (half again when more than two steps behind).
+   (half again when more than two steps behind). While the leader sprints they
+   all run behind it, in rooms too.
 3. **Time**: `time` and `minutes` (`minutesPerSecond`) run, in fights too.
 4. **Sight**, when someone changed hex: what `visibleHexes` gives joins
    `explored` (sorted), rooms with a hex in sight are seen, the room the
@@ -809,6 +812,11 @@ the client needs to know something about the rules, add a query to `core`.
   - `look/` (development only): one room with every surface and the reference
     props at `/look/`; `node look/shots.mjs <folder>` takes pictures of it.
   - `shade.ts` puts the fog of war in every material.
+  - `verge.ts`: the thin line along everything one can't walk through, in a run. It follows
+    `isWalkable` (`waysOf` in `run/world.ts`), with the corners the walls are built to. Only floor the
+    party has seen has it, fainter where it is only remembered. A shut way, noticed or not, counts as
+    rock, so the line runs past it; what stands on the floor gets its line once it is seen itself. A
+    hidden trap is plain floor. `test/verge.test.ts` holds it to that for every hidden door.
   - `cel.ts`: the cel shading of characters with painted textures and of what
     they hold: settings for each kind of surface (`CEL`), metal, outlines. How
     to use it: [the character guide](art/anime-characters.md).
@@ -1090,7 +1098,10 @@ the client needs to know something about the rules, add a query to `core`.
     is said, out from under it.
   - _Exploring_ (`run/explore.ts`). Walking keys send `move` and
     `goTo: null`; a left click on an explored floor hex sends `goTo` once
-    (`clickRefusal` says why not). Esc or P pauses.
+    (`clickRefusal` says why not). Space held, or the Sprint button on a touch
+    screen (`run/sprint.ts`), adds `sprint`. A fight shares the keys that are
+    down, so whoever runs into one keeps moving, and a held Space is no dodge:
+    only a fresh press is. Esc or P pauses.
   - _Fights in place_. When `state.fight` is set, the world screen creates the
     fight view (`createFightView`) over the dungeon, with `runFight(session)` as its
     source: the run stays the truth. Monsters where the party cannot see are

@@ -131,6 +131,7 @@ export function startRun(
     finds: [],
     puzzles: options.puzzles ?? [],
     clouds: [],
+    sprinting: false,
     searchUntil: null,
     hidden: hiddenIn(content, map),
     complete: false,

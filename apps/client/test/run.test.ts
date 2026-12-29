@@ -204,6 +204,7 @@ function fixture(): RunState {
     finds: [],
     puzzles: [],
     clouds: [],
+    sprinting: false,
     searchUntil: null,
     hidden: 0,
     complete: false,
@@ -493,6 +494,21 @@ describe("exploring input", () => {
     // The stick walks like the keys do.
     expect(exploreInput([], hex(3, 0), { x: 0, y: -1 })).toEqual({ move: AWAY, goTo: null });
     expect(exploreInput(["KeyW", "KeyS"], undefined)).toEqual({});
+  });
+
+  it("Space held, or the button, sprints whichever way one goes; alone it goes nowhere", () => {
+    expect(exploreInput(["KeyW", "Space"], undefined)).toEqual({
+      move: AWAY,
+      goTo: null,
+      sprint: true,
+    });
+    expect(exploreInput(["Space"], hex(3, 0))).toEqual({ goTo: hex(3, 0), sprint: true });
+    expect(exploreInput([], undefined, { x: 0, y: -1 }, true)).toEqual({
+      move: AWAY,
+      goTo: null,
+      sprint: true,
+    });
+    expect(exploreInput(["Space"], undefined)).toEqual({ sprint: true });
   });
 
   it("a click walks only to a seen place the party can stand on, else says why", () => {

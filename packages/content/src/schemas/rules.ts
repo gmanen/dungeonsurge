@@ -105,6 +105,8 @@ export const RunRulesSchema = z.strictObject({
     ambientSeconds: z.number().positive(),
     /** Walking speed while exploring, times the walking speed in fights. */
     walkFactor: z.number().positive(),
+    /** The same while the player sprints: faster, but nobody notices anything hidden meanwhile. */
+    sprintFactor: z.number().positive(),
     /** In a room, companions wander about the leader instead of trailing it. */
     roam: z.strictObject({
       /** Hexes from the leader a companion may wander. */
