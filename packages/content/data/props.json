@@ -1593,7 +1593,7 @@
   },
   {
     "id": "swinging-shelves",
-    "name": "shelves on a hinge",
+    "name": "hinged bookcase",
     "description": "They scrape a quarter of a circle into the floor. They were not built to stay shut.",
     "model": "swinging-shelves",
     "blocksMove": true,

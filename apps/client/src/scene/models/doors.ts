@@ -595,10 +595,10 @@ const HAND_WORN: PropModel = {
   walled: true,
   build(b) {
     b.worn("turning-wall", { at: [0, 0, 0.73] });
-    // All round the slab the joint is open.
-    for (const x of [-0.78, 0.78])
-      b.add("plain", box(0.05, 2.12, 0.006), "#0b080a", { at: [x, 1.06, 0.87] });
-    b.add("plain", box(1.6, 0.05, 0.006), "#0b080a", { at: [0, 2.12, 0.87] });
+    // All round the slab the joint is open: a thin shadow, or in a bent wall it looks like the frame of a crate.
+    for (const x of [-0.765, 0.765])
+      b.add("plain", box(0.018, 2.1, 0.006), "#2a201b", { at: [x, 1.05, 0.87] });
+    b.add("plain", box(1.53, 0.018, 0.006), "#2a201b", { at: [0, 2.1, 0.87] });
     scrape(b);
   },
 };

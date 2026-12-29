@@ -413,6 +413,32 @@ describe("a door with a puzzle to it", () => {
     expect(last.map.rooms.vault!.links).toEqual(["hall"]);
   });
 
+  it("keeps how far the party has come when monsters attack, and waits until they are beaten", () => {
+    const three = puzzleOfKind("order").pieces.slice(0, 3);
+    const t = set(
+      "order",
+      three.map((p) => p.prop),
+      { answer: [2, 0, 1], at: [] },
+    );
+    const one = t.touch(t.state, 2).state;
+    const rat = { monster: "giant-rat", home: hex(12, 7), down: false };
+    const visited: RunState = {
+      ...one,
+      party: runOn(t.m).party.map((m) => ({ ...m, pos: one.party[0]!.pos })),
+      groups: [{ id: "rats", room: "hall", encounter: "test", monsters: [rat], state: "asleep" }],
+    };
+    let s = visited;
+    for (let i = 0; i < 40 && !s.fight; i++) s = play(s, 0.25).state;
+    expect(s.fight).not.toBeNull();
+    expect(refusal(s, { type: "useProp", prop: t.spots[0]!.id })).toMatch(/fight/i);
+    for (let i = 0; i < 90 && s.fight; i++) s = play(s, 1).state;
+    expect(s.fight).toBeNull();
+    expect(s.groups[0]!.monsters[0]!.down).toBe(true);
+    expect(s.puzzles[0]!.at).toEqual([2]);
+    const last = [0, 1].reduce((state, i) => t.touch(state, i).state, s);
+    expect(last.puzzles[0]!.solved).toBe(true);
+  });
+
   it("opens once all its fires burn, each of which stirs its neighbours", () => {
     const { piece, door } = puzzleOfKind("lights");
     const t = set("lights", [piece.prop, piece.prop, piece.lit], { answer: [], at: [0, 0, 1] });

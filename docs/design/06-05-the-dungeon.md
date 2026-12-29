@@ -14,7 +14,7 @@ Guillaume, 28 Dec 2026, after playing: secret doors and traps work well but are 
 *As built, a first set to react to:*
 
 - **Nothing of it is needed.** A run can always be finished without finding or opening any of it. The first run has none.
-- **Hidden rooms** lie behind a wall that looks like any other. Once it is found, anybody can open it. Behind it is a treasure room. Four kinds: a cracked wall, a doorway that was plastered over, shelves on a hinge, and a wall that turns when a worn stone is pressed.
+- **Hidden rooms** lie behind a wall that looks like any other. Once it is found, anybody can open it. Behind it is a treasure room. Four kinds: a cracked wall, a doorway that was plastered over, a hinged bookcase, and a wall that turns when a worn stone is pressed.
 - **Some things are harder to find than others.** In plain sight: anybody may notice it when close. Faint: only a companion of the right craft does. Deep: nobody does without searching. Everything hidden has a small sign to be seen, and gives somebody near it a hunch ("Something about this floor is too neat"), which never says where.
 - **Searching**: the player stands still for a moment, and whatever is hidden within two hexes is found. It is always offered, so the offer gives nothing away.
 - **Doors with a puzzle** stand in plain sight, and a treasure room lies behind. Three kinds: stone beasts to wake in the order of a riddle; fire bowls on one chain, where touching one also turns those next to it; and a door with dials, whose signs are carved in stones in rooms near by. The pieces and the answer are drawn anew for every run, and a mistake costs nothing but time.
