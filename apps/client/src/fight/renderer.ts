@@ -122,6 +122,10 @@ export interface Windup {
 }
 
 /** What somebody was struck with. */
+/** How many arrows come down at once, and from how high (hexes). */
+const RAIN = 9;
+const RAIN_HEIGHT = 5;
+
 export interface StruckWith {
   heavy: boolean;
   /** The kind of magic, if it was magic. */
@@ -206,7 +210,17 @@ export interface FightRenderer {
   /** Somebody is healed, blessed or, with `closes`, guarded. */
   aid(on: UnitId, look: string | undefined, quiet: boolean, closes: boolean): void;
   /** The ground bursts within `radius` of a point; whoever did it stands at `from`. */
-  blast(at: Point, from: Point, radius: number, look: string | undefined, quiet: boolean): void;
+  /** `wait`: seconds until what was shot arrives there. */
+  blast(
+    at: Point,
+    from: Point,
+    radius: number,
+    look: string | undefined,
+    quiet: boolean,
+    wait?: number,
+  ): void;
+  /** Arrows, or bolts, come down all over a place. */
+  rain(at: Point, radius: number, look: string | undefined, arrow: boolean): void;
   /** The next cut of somebody's weapon leaves a streak behind it. */
   streak(by: UnitId, degrees: number, style: BlowStyle): void;
   /** A blade of magic sweeps round `at`, `reach` (world pixels) far. */
@@ -736,6 +750,24 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     }
   }
 
+  /** What bursts on the floor at a place. */
+  function blastAt(
+    at: Point,
+    from: Point,
+    radius: number,
+    look: string | undefined,
+    quiet: boolean,
+  ): void {
+    const content_ = model?.content ?? content;
+    const spot = (p: Point): [number, number] => [p.x / size, p.y / size];
+    const kind = { shape: lookOf(content_, look).shape, tones: tonesOf(content_, look) };
+    const floored = openIn(model);
+    const seen = model && reached.from(content_, model.combat.arena, at, radius);
+    const open = (p: readonly [number, number]) =>
+      floored(p) && (!seen || seen({ x: p[0] * size, y: p[1] * size }));
+    stage.spells.burst(spot(at), spot(from), radius / size, kind, quiet, open);
+  }
+
   // --- frame ----------------------------------------------------------------
 
   stage.lastly((deltaMs) => {
@@ -931,15 +963,39 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       if (at) stage.spells.star(at, { tones, ...style });
     },
 
-    blast(at, from, radius, look, quiet) {
+    blast(at, from, radius, look, quiet, wait = 0) {
+      if (wait <= 0) blastAt(at, from, radius, look, quiet);
+      else
+        addAnim(wait * 1000, (t) => {
+          if (t >= 1) blastAt(at, from, radius, look, quiet);
+        });
+    },
+
+    rain(at, radius, look, arrow) {
       const content_ = model?.content ?? content;
-      const spot = (p: Point): [number, number] => [p.x / size, p.y / size];
-      const kind = { shape: lookOf(content_, look).shape, tones: tonesOf(content_, look) };
       const floored = openIn(model);
-      const seen = model && reached.from(content_, model.combat.arena, at, radius);
-      const open = (p: readonly [number, number]) =>
-        floored(p) && (!seen || seen({ x: p[0] * size, y: p[1] * size }));
-      stage.spells.burst(spot(at), spot(from), radius / size, kind, quiet, open);
+      const tones = tonesOf(content_, look);
+      const { shape } = lookOf(content_, look);
+      for (let i = 0; i < RAIN; i++) {
+        // Spread evenly, whatever chance says: a turn of the golden angle for each.
+        const a = i * 2.4 + Math.random();
+        const far = (radius / size) * Math.sqrt((i + 0.5) / RAIN) * 0.95;
+        const x = at.x / size + Math.cos(a) * far;
+        const z = at.y / size + Math.sin(a) * far;
+        if (!floored([x, z])) continue;
+        addAnim(1 + Math.random() * 130, (t) => {
+          if (t < 1) return;
+          stage.spells.shoot({
+            from: [x - 1.1, RAIN_HEIGHT, z - 0.5],
+            to: [x, 0.08, z],
+            life: 0.16,
+            tones,
+            shape: arrow ? "arrow" : shape,
+            size: 0.8,
+            hits: false,
+          });
+        });
+      }
     },
 
     say,

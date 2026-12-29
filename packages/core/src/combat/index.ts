@@ -13,6 +13,6 @@ export {
   standing,
 } from "./context.ts";
 export { dangerOf, inDanger, type Danger, type DangerRay } from "./danger.ts";
-export { behindShield, harms, placesOf, reachOf, shotAngles } from "./reach.ts";
+export { behindShield, harms, placesOf, reachOf, shotAngles, wallEnds } from "./reach.ts";
 export { hasStatusFlag } from "./statuses.ts";
 export { damageAfterArmor, maxHp, walkSpeed } from "./formulas.ts";

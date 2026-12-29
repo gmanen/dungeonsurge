@@ -57,7 +57,7 @@ describe("the equipment page", () => {
   });
 
   it("says of a weapon that their job does not use why it stays on hand", () => {
-    const [row] = handRows(content, mina, [plain("greatsword")], null);
+    const [row] = handRows(content, mina, [plain("spear")], null);
     expect(row).toMatchObject({ refused: true });
     expect(row!.text).toContain("Warrior");
   });

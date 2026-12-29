@@ -96,7 +96,8 @@ export interface Fight {
   paused: boolean;
   /** The game plays the player's character (tests, and watching). */
   auto: boolean;
-  press(what: { skill: string } | "dodge"): void;
+  /** "attack": a tap of the button, however short. "special": what the weapon does by itself. */
+  press(what: { skill: string } | "dodge" | "attack" | "special"): void;
   /** Moves the clock on; returns what happened. */
   advance(seconds: number, held: Held): CombatEvent[];
   /** Plays ticks at once, whatever the clock says: the same input held, or the game playing. */
@@ -105,7 +106,7 @@ export interface Fight {
 
 /** A page that was away does not have to catch up. */
 const LONGEST = 0.1;
-/** Everything stands still this long when the player lands a heavy blow. */
+/** Everything stands still this long when the player lands a heavy blow, or parries one. */
 const HIT_STOP = 0.055;
 
 export function startFight(content: Content, source: Source, auto = false): Fight {
@@ -116,12 +117,15 @@ export function startFight(content: Content, source: Source, auto = false): Figh
   let frozen = 0;
   let skill: string | null = null;
   let dodge = false;
+  let attack = false;
+  let special = false;
 
   function step(input: CombatInput | null): readonly CombatEvent[] {
     previous = source.state;
     const happened = source.step(input);
     events.push(...happened);
     for (const e of happened) {
+      if (e.type === "parried" && source.state.units[e.unit]?.role === "leader") frozen = HIT_STOP;
       if (e.type !== "moveStruck" || e.hit.length === 0) continue;
       const unit = source.state.units[e.unit];
       if (unit?.role === "leader" && moveOf(content, unit, e.move).heavy) frozen = HIT_STOP;
@@ -147,6 +151,8 @@ export function startFight(content: Content, source: Source, auto = false): Figh
     auto,
     press(what) {
       if (what === "dodge") dodge = true;
+      else if (what === "attack") attack = true;
+      else if (what === "special") special = true;
       else skill = what.skill;
     },
     advance(seconds, held) {
@@ -159,16 +165,22 @@ export function startFight(content: Content, source: Source, auto = false): Figh
       const out: CombatEvent[] = [];
       while (clock >= tick && !source.over) {
         clock -= tick;
-        const input = { ...held, ...(skill ? { skill } : {}), ...(dodge ? { dodge } : {}) };
+        const input = {
+          ...held,
+          ...(skill ? { skill } : {}),
+          ...(dodge ? { dodge } : {}),
+          ...(attack ? { attack } : {}),
+          ...(special ? { special } : {}),
+        };
         skill = null;
-        dodge = false;
+        dodge = attack = special = false;
         out.push(...step(fight.auto ? null : input));
       }
       return out;
     },
     steps(ticks, input) {
       const out: CombatEvent[] = [];
-      const { skill: _pressed, dodge: _dodged, ...held } = input ?? {};
+      const { skill: _pressed, dodge: _dodged, special: _special, ...held } = input ?? {};
       for (let i = 0; i < ticks && !source.over; i++)
         out.push(...step(input ? (i === 0 ? input : held) : null));
       return out;

@@ -83,6 +83,20 @@
       "hit": "great-hit"
     },
     {
+      "move": "blade-heavy",
+      "strike": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "blade-heavy-2",
+      "start": "great-slash",
+      "hit": "great-hit"
+    },
+    {
+      "move": "parry",
+      "start": "shield-raise"
+    },
+    {
       "move": "swipe",
       "start": "great-slash",
       "hit": "great-hit"
@@ -222,6 +236,18 @@
     },
     {
       "move": "bow-3",
+      "strike": "arrow-loose",
+      "hit": "slash-hit"
+    },
+    {
+      "move": "bow-heavy",
+      "start": "bow-draw",
+      "strike": "arrow-loose",
+      "hit": "great-hit"
+    },
+    {
+      "move": "bow-rain",
+      "start": "bow-draw",
       "strike": "arrow-loose",
       "hit": "slash-hit"
     },

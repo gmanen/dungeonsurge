@@ -214,7 +214,7 @@
   {
     "id": "warrior-spear",
     "name": "Ilse",
-    "description": "Spear reach: strikes over an ally's shoulder and shoves enemies back.",
+    "description": "Spear reach behind a shield: strikes from two hexes away and shoves enemies back.",
     "appearance": {
       "hair": "ponytail",
       "hairColor": "#b3a68e",
@@ -246,6 +246,11 @@
         "affixes": ["long", "heavy"]
       },
       {
+        "item": "wooden-shield",
+        "rarity": "common",
+        "affixes": []
+      },
+      {
         "item": "leather-cap",
         "rarity": "common",
         "affixes": []
@@ -268,9 +273,9 @@
     ]
   },
   {
-    "id": "warrior-greatsword",
+    "id": "warrior-glass-cannon",
     "name": "Rurik",
-    "description": "Glass cannon: a greatsword and next to no armor. Charges in, Swipes the whole pack and saves a Crushing Blow for a Weak enemy.",
+    "description": "Glass cannon: a sword, no shield and next to no armor. Charges in, Swipes the whole pack and saves a Crushing Blow for a Weak enemy.",
     "appearance": {
       "hair": "swept",
       "hairColor": "#2c2a33",
@@ -297,7 +302,7 @@
     "loadout": ["swipe", "charge", "crushing-blow"],
     "equipment": [
       {
-        "item": "greatsword",
+        "item": "short-sword",
         "rarity": "rare",
         "affixes": ["of-strength", "barbed"]
       },
@@ -378,7 +383,7 @@
   {
     "id": "mage-frost",
     "name": "Isolde",
-    "description": "Control: slows with a chilling wand and Frostbite from range, and freezes solid whatever reaches her Slowed.",
+    "description": "Control: slows with a chilling staff and Frostbite from range, and freezes solid whatever reaches her Slowed.",
     "appearance": {
       "hair": "long",
       "hairColor": "#a8d4f0",
@@ -406,14 +411,9 @@
     "loadout": ["frost-nova", "frostbite", "firebolt", "spark-line"],
     "equipment": [
       {
-        "item": "wand",
+        "item": "ice-staff",
         "rarity": "uncommon",
         "affixes": ["chilling"]
-      },
-      {
-        "item": "crystal-orb",
-        "rarity": "uncommon",
-        "affixes": ["frostbound"]
       },
       {
         "item": "apprentice-robe",

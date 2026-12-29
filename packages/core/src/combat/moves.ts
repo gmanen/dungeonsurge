@@ -7,6 +7,7 @@ import {
   fromAngle,
   offSegment,
   scale,
+  towards,
   turnBetween,
   type Vec,
 } from "../space.ts";
@@ -26,7 +27,7 @@ import {
 import { applyStatus, dealDamage, heal, removeFlagged, removeStatus } from "./effects.ts";
 import { attackDamage, healAmount, sideOf } from "./formulas.ts";
 import { layGround, onGround } from "./ground.ts";
-import { behindShield, harms, placesOf, reaches, shotAngles } from "./reach.ts";
+import { behindShield, harms, placesOf, reaches, shotAngles, wallEnds } from "./reach.ts";
 import { hasStatusFlag, statusFactor, statusRules } from "./statuses.ts";
 import { linesOf, say } from "./talk.ts";
 import { noteBlow } from "./turns.ts";
@@ -36,18 +37,19 @@ export function startMove(
   ctx: Ctx,
   unit: Unit,
   id: string,
-  aim: { target?: Unit; at?: Vec; angle?: number } = {},
+  /** `ahead`: seconds of its windup that have gone by already. */
+  aim: { target?: Unit; at?: Vec; angle?: number; ahead?: number } = {},
   /** What follows it by itself. */
   then?: readonly string[],
 ): void {
   const { s } = ctx;
   const body = bodyOf(s, unit.id);
   const move = moveOf(ctx.content, unit, id);
+  const windup = Math.max(0, move.windup - (aim.ahead ?? 0));
   const at = aim.at ?? (aim.target ? bodyOf(s, aim.target.id).pos : undefined);
   if (aim.angle !== undefined) body.angle = aim.angle;
   else if (at && distance(at, body.pos) > 0.05) body.angle = angleTo(body.pos, at);
-  if (move.shape.type === "arc" && move.lunge)
-    shove(ctx, unit, body.angle, move.lunge, move.windup);
+  if (move.shape.type === "arc" && move.lunge) shove(ctx, unit, body.angle, move.lunge, windup);
   const towards = {
     ...(aim.target ? { target: aim.target.id } : {}),
     ...(at ? { at: { ...at } } : {}),
@@ -57,8 +59,8 @@ export function startMove(
   body.move = {
     id,
     startedAt: s.time,
-    hitsAt: s.time + move.windup,
-    endsAt: s.time + move.windup + move.recover,
+    hitsAt: s.time + windup,
+    endsAt: s.time + windup + move.recover,
     struck: false,
     ...towards,
     ...(move.long ? { setbacks: 0 } : {}),
@@ -67,7 +69,7 @@ export function startMove(
       ? { around: scattered(ctx, move.shape.scatter) }
       : {}),
   };
-  ctx.out.push({ type: "moveStarted", unit: unit.id, move: id, seconds: move.windup, ...towards });
+  ctx.out.push({ type: "moveStarted", unit: unit.id, move: id, seconds: windup, ...towards });
   if (move.long) {
     body.chanted = 0;
     say(ctx, unit, "ask", linesOf(ctx, unit, "ask"));
@@ -239,21 +241,92 @@ function land(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
     return;
   }
 
-  const hit = struckBy(ctx, unit, state, move);
+  const burst = burstOf(ctx, unit, state, move);
+  const hit = burst?.hit ?? struckBy(ctx, unit, state, move);
+  const place = burst?.at ?? at;
   ctx.out.push({
     type: "moveStruck",
     unit: unit.id,
     move: move.id,
     hit: hit.map((h) => h.id),
-    ...(at ? { at } : {}),
+    ...(place ? { at: place } : {}),
     ...(at && state.around ? { also: placesOf(s.arena, at, state.around).slice(1) } : {}),
   });
+  if (move.repeats && at)
+    s.falling.push({
+      by: unit.id,
+      move: move.id,
+      at: { ...at },
+      left: move.repeats.times,
+      nextAt: s.time + move.repeats.every,
+    });
   // Who stands behind a shield is settled before anybody falls: it holds for the whole blow.
-  const origin = move.shape.type === "spot" && at ? at : body.pos;
+  const origin = burst?.at ?? (fallsOnGround(move) && at ? at : body.pos);
   const shields = hit.map((target) => shieldFor(ctx, target, origin));
-  const places = move.leaves ? groundPlaces(ctx, unit, state, move, hit) : [];
+  const places = !move.leaves ? [] : burst ? [burst.at] : groundPlaces(ctx, unit, state, move, hit);
   hit.forEach((target, i) => strike(ctx, unit, target, move, origin, shields[i] ?? null));
   for (const place of places) if (move.leaves) layGround(ctx, unit, move.leaves, place);
+}
+
+/** What comes down somewhere, rather than from the hand of whoever does it. */
+const fallsOnGround = ({ shape }: Pick<Move, "shape">): boolean =>
+  shape.type === "spot" || shape.type === "wall";
+
+/** Where a shot that bursts goes off, on the first body or wall in its way, and whom it catches there. */
+function burstOf(
+  ctx: Ctx,
+  unit: Unit,
+  state: MoveState,
+  move: Move,
+): { at: Vec; hit: Unit[] } | null {
+  const { s, content } = ctx;
+  const { shape, bursts } = move;
+  if (!bursts || shape.type !== "line") return null;
+  const { pos, angle } = bodyOf(s, unit.id);
+  const [first] = struckBy(ctx, unit, state, move);
+  const at = first
+    ? { ...bodyOf(s, first.id).pos }
+    : untilWall(s.arena, pos, add(pos, scale(fromAngle(angle), shape.length)));
+  return { at, hit: around(content, s, unit, at, bursts.radius) };
+}
+
+/** The enemies of somebody within `radius` of a place, with no wall between. */
+const around = (
+  content: Ctx["content"],
+  s: Ctx["s"],
+  unit: Unit,
+  at: Vec,
+  radius: number,
+): Unit[] =>
+  foesOf(s, unit).filter((foe) => {
+    const p = bodyOf(s, foe.id).pos;
+    return (
+      distance(p, at) <= radius + content.combat.bodyRadius / 2 && !wallBetween(s.arena, at, p)
+    );
+  });
+
+/** What keeps falling on a place falls again, whatever has become of the one who called it. */
+export function runFalling(ctx: Ctx): void {
+  const { s, content } = ctx;
+  for (const falling of s.falling) {
+    const unit = s.units[falling.by];
+    if (!unit || falling.nextAt > s.time) continue;
+    const move = moveOf(content, unit, falling.move);
+    const { at } = falling;
+    falling.left--;
+    falling.nextAt += move.repeats?.every ?? 0;
+    const hit = move.shape.type === "spot" ? around(content, s, unit, at, move.shape.radius) : [];
+    ctx.out.push({
+      type: "fell",
+      unit: unit.id,
+      move: move.id,
+      hit: hit.map((h) => h.id),
+      at: { ...at },
+    });
+    const shields = hit.map((target) => shieldFor(ctx, target, at));
+    hit.forEach((target, i) => strike(ctx, unit, target, move, at, shields[i] ?? null));
+  }
+  s.falling = s.falling.filter((f) => f.left > 0);
 }
 
 /** Where a move leaves its ground: all along a line that goes through, else where it landed. */
@@ -263,6 +336,17 @@ function groundPlaces(ctx: Ctx, unit: Unit, state: MoveState, move: Move, hit: U
   const radius = move.leaves?.radius ?? 1;
   if (shape.type === "circle") return [pos];
   if (shape.type === "spot") return placesOf(ctx.s.arena, state.at ?? pos, state.around);
+  if (shape.type === "wall") {
+    // Patches side by side from its middle to both ends, as far as there is floor.
+    const at = state.at ?? pos;
+    const sides = wallEnds(shape.length, { pos, angle }, at).flatMap((end) => {
+      const far = distance(at, untilWall(ctx.s.arena, at, end));
+      return Array.from({ length: Math.floor(far / radius) }, (_, i) =>
+        towards(at, end, (i + 1) * radius),
+      );
+    });
+    return [at, ...sides];
+  }
   if (shape.type !== "line" || !shape.through) {
     const [first] = hit;
     if (first) return [bodyOf(ctx.s, first.id).pos];
@@ -280,9 +364,11 @@ function groundPlaces(ctx: Ctx, unit: Unit, state: MoveState, move: Move, hit: U
 
 function struckBy(ctx: Ctx, unit: Unit, state: MoveState, move: Move): Unit[] {
   const { s, content } = ctx;
+  // Whoever parries touches nobody.
+  if (move.parry) return [];
   const body = bodyOf(s, unit.id);
   const pos = (u: Unit) => bodyOf(s, u.id).pos;
-  const from = move.shape.type === "spot" ? (state.at ?? body.pos) : body.pos;
+  const from = fallsOnGround(move) ? (state.at ?? body.pos) : body.pos;
   if (state.around) {
     const places = placesOf(s.arena, from, state.around);
     return foesOf(s, unit).filter((f) =>
@@ -337,6 +423,7 @@ function strike(
     ctx.out.push({ type: "evaded", unit: target.id, source: unit.id });
     return;
   }
+  if (parry(ctx, target, unit, move)) return;
   const softened = shield ?? block(ctx, target, move, origin);
   let power = move.power * factorOf(ctx, unit, target, move, origin);
   removeFlagged(ctx, unit, "hidden");
@@ -394,6 +481,33 @@ function factorOf(ctx: Ctx, unit: Unit, target: Unit, move: Move, origin: Vec): 
     );
   factor *= 1 - Math.max(0, ...guard);
   return target.role === "leader" ? factor * content.combat.player.damageTaken : factor;
+}
+
+/** Whether a blow can be parried: what falls on the ground or bursts all round cannot. */
+export const canParry = ({ shape }: Move): boolean =>
+  shape.type !== "circle" && !fallsOnGround({ shape });
+
+/** Whether a blow comes to nothing on somebody who holds a parry. Whoever struck it from close by reels. */
+function parry(ctx: Ctx, target: Unit, by: Unit, move: Move): boolean {
+  const { s, content } = ctx;
+  const body = bodyOf(s, target.id);
+  if (!body.move?.struck) return false;
+  const { id, parry: held } = moveOf(content, target, body.move.id);
+  const { type } = move.shape;
+  if (!held || s.time > body.move.hitsAt + held.seconds) return false;
+  if (!canParry(move)) return false;
+  ctx.out.push({ type: "parried", unit: target.id, source: by.id });
+  body.angle = angleTo(body.pos, bodyOf(s, by.id).pos);
+  // Ready to strike back, or to parry the next one, at once.
+  body.ready[id] = 0;
+  body.move.endsAt = Math.min(body.move.endsAt, body.move.hitsAt + held.seconds);
+  if (type !== "arc" && type !== "dash") return true;
+  const strong = by.boss !== undefined || by.tags.includes("elite");
+  bodyOf(s, by.id).push = null;
+  stopMove(ctx, by);
+  const { status, seconds, strong: less } = held.leaves;
+  lay(ctx, target, by, { status, seconds: strong ? less : seconds, potency: 1 });
+  return true;
 }
 
 interface Shield {

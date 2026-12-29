@@ -4,6 +4,7 @@
  * is read from the data, so what the tooltip says is what the fight does.
  */
 import {
+  attackMove,
   indexContent,
   skillMove,
   skillPassives,
@@ -121,12 +122,14 @@ function describeReach({ shape, side, power }: Move): string {
     case "line":
       return shape.through
         ? `${verb} ${all} in a line of ${hexes(shape.length)}`
-        : `${verb} the first enemy in its way, up to ${hexes(shape.length)} away`;
+        : `${verb} the first enemy in its way, up to ${hexes(shape.length)} away${shape.fan ? `, with ${shape.fan.shots} shots at once` : ""}`;
     case "single":
       if (shape.range === 0) return "For the user alone";
       return `${verb} one ${helps ? "ally" : "enemy"} up to ${hexes(shape.range)} away`;
     case "spot":
       return `${verb} ${all} within ${hexes(shape.radius)} of a place up to ${hexes(shape.range)} away`;
+    case "wall":
+      return `${verb} ${all} on a strip ${hexes(shape.length)} wide, up to ${hexes(shape.range)} away`;
     case "dash":
       return `Rushes up to ${hexes(shape.length)} and strikes ${all} in the way`;
   }
@@ -156,9 +159,14 @@ function describeMove(content: Content, user: SkillUser, move: Move): string[] {
   const say = (line: string | false | 0 | undefined): void => {
     if (line) out.push(line);
   };
-  const { power, stat, behind, brace, long, heals, cooldown } = move;
+  const { power, stat, behind, brace, long, heals, cooldown, parry, bursts, repeats } = move;
 
-  if (brace)
+  if (parry) {
+    const { status, seconds: lasts, strong } = parry.leaves;
+    say(
+      `For ${seconds(parry.seconds)} a blow or a shot at you does nothing. Whoever struck from close by is ${statusName(content, status)} for ${seconds(lasts)}, elites and bosses for ${seconds(strong)}. What falls on the ground or bursts all round cannot be parried.`,
+    );
+  } else if (brace)
     say(
       `Whoever stands behind the shield, up to ${hexes(brace.reach)} away, takes only ${percent(brace.damageTaken)} of the blow.`,
     );
@@ -168,6 +176,11 @@ function describeMove(content: Content, user: SkillUser, move: Move): string[] {
       `${describeReach(move)}: ${percent(power)} of a weapon hit${magic ? " as magic, which armor does not reduce" : ""}${stat ? `, scaling with ${statName(content, stat)}` : ""}.`,
     );
   } else say(`${describeReach(move)}.`);
+  say(bursts && `Goes off where it lands and strikes everyone within ${hexes(bursts.radius)}.`);
+  say(
+    repeats &&
+      `Falls ${count(repeats.times, "more time")} on the same place, every ${seconds(repeats.every)}.`,
+  );
   say(
     behind && `${moreOrLess(behind - 1, "damage")} from the flank, from behind or out of hiding.`,
   );
@@ -297,4 +310,17 @@ export function skillTooltip(content: Content, user: SkillUser, skillId: string)
   if (!skill) return ["Not in the game data."];
   const use = useText(content, skill);
   return [skill.description, ...(use ? [use] : []), ...skillFacts(content, user, skillId)];
+}
+
+/** What a move of a weapon does, for whoever fights with it: its name first. */
+export function weaponMoveText(content: Content, user: SkillUser, id: string): string[] {
+  const move = content.combat.moves.find((m) => m.id === id);
+  if (!move) return ["Not in the game data."];
+  const told = describeMove(content, user, attackMove(move));
+  const after = move.then?.length ?? 0;
+  return [
+    move.name,
+    ...told,
+    ...(after > 0 ? [`${count(after, "more blow")} right after it.`] : []),
+  ];
 }

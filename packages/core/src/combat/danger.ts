@@ -186,7 +186,8 @@ export function dangerOf(
   at?: Vec,
 ): Danger | null {
   const { shape } = move;
-  if (shape.type === "single") return null;
+  // A wall is raised by the player alone: nobody has to be warned of it.
+  if (shape.type === "single" || shape.type === "wall") return null;
   const { bodyRadius } = content.combat;
   const from = shape.type === "spot" ? (at ?? body.pos) : body.pos;
   // A rush catches whoever its body touches; the rest reach for half a body.
