@@ -95,6 +95,8 @@ export const RunRulesSchema = z.strictObject({
     monsterSight: PositiveInt,
     /** The party has got away when its leader is this far from every monster of the fight. */
     escapeDistance: PositiveInt,
+    /** And stays that far for this long: else a fight whose last monster near by falls would count as fled. */
+    escapeAwaySeconds: z.number().positive(),
     /** The party has escaped when no fighting monster has seen it for this long. */
     escapeSeconds: z.number().positive(),
     /** Companions keep within this many hexes of the leader while exploring. */

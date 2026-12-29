@@ -208,6 +208,12 @@ export interface Wave {
 /** When a wave comes: once so few monsters are left, or once one of them is down to a share of its health. */
 export type WaveCue<Who> = { standing: number } | { hurt: number; who: Who };
 
+/** How monsters' blows on a party differ from combat.json (difficulties.json): so many more at once, and the time between them, as a share. */
+export interface Pressure {
+  more: number;
+  apart: number;
+}
+
 export interface CombatState {
   version: 2;
   /** State of the seeded generator. */
@@ -228,6 +234,7 @@ export interface CombatState {
   /** When statuses that hurt next do. */
   dotAt: number;
   winner: TeamId | null;
+  pressure: Pressure;
 }
 
 /** A unit entering a fight. `hp`: when it is not at full health (wounds carry over in a run). */
@@ -243,6 +250,8 @@ export interface CombatSetup {
   floor: HexKey[];
   units: Placement[];
   waves?: WavePlacement[];
+  /** Without: as combat.json says. */
+  pressure?: Pressure | undefined;
 }
 
 /** `who`: which of the monsters that come in with it, counted from 0. */

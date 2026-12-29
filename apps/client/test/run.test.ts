@@ -933,7 +933,7 @@ describe("a fight in place", () => {
     return {
       ...state,
       groups: state.groups.map((g) => ({ ...g, state: "fighting" })),
-      fight: { combat, units, groups: ["g1"], unseenFor: 0 },
+      fight: { combat, units, groups: ["g1"], unseenFor: 0, awayFor: 0 },
     };
   }
 

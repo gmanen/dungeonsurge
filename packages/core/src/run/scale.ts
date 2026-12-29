@@ -71,6 +71,7 @@ export function fitRun(
       loot: grown(scaling.lootPerLevel, level) * chosen.loot,
       rarity: grown(scaling.rarityPerLevel, level) * chosen.rarity,
       xp: party.xp,
+      pressure: chosen.pressure,
     },
   };
 }

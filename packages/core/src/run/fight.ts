@@ -119,6 +119,7 @@ export function startFight(ctx: Ctx, spotter: string): void {
       ...foes.units,
     ],
     waves: foes.waves,
+    pressure: s.scale?.pressure,
   });
   s.goal = null;
   s.fight = {
@@ -129,6 +130,7 @@ export function startFight(ctx: Ctx, spotter: string): void {
     ]),
     groups: [spotter],
     unseenFor: 0,
+    awayFor: 0,
   };
   wakes(ctx, spotter);
   settleTraps(ctx);
@@ -152,13 +154,15 @@ export function stepFight(
   carryWounds(ctx, fight, combat);
 
   const seconds = content.combat.tickSeconds * options.ticks;
-  const { escapeSeconds } = content.rules.run.explore;
+  const { escapeSeconds, escapeAwaySeconds } = content.rules.run.explore;
   const unseenFor = anyoneSeen(ctx, combat) ? 0 : round(fight.unseenFor + seconds);
-  s.fight = { ...fight, combat, unseenFor };
+  // For a moment, not at once: when the last one near falls and an archer is left far off, nobody has run away.
+  const awayFor = isFarAway(content, combat) ? round(fight.awayFor + seconds) : 0;
+  s.fight = { ...fight, combat, unseenFor, awayFor };
 
   if (combat.winner === "players") endFight(ctx, "won");
   else if (combat.winner === "monsters") endFight(ctx, "wiped");
-  else if (unseenFor >= escapeSeconds - 1e-9 || isFarAway(content, combat))
+  else if (unseenFor >= escapeSeconds - 1e-9 || awayFor >= escapeAwaySeconds - 1e-9)
     endFight(ctx, "escaped");
   else othersJoin(ctx);
 }
