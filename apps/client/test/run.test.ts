@@ -40,6 +40,8 @@ import {
   clampZoom,
   easeLean,
   followCamera,
+  KEEP_ROOM,
+  keepNear,
   LEAN_REACH,
   LEAN_ROOM,
   leanTowards,
@@ -322,6 +324,19 @@ describe("the camera", () => {
         const { across, up } = leaderIn(leanTowards(leader, crowd, view));
         expect(Math.abs(across)).toBeLessThanOrEqual(LEAN_ROOM.across + 1e-9);
         expect(Math.abs(up)).toBeLessThanOrEqual(LEAN_ROOM.up + 1e-9);
+      }
+    });
+
+    it("goes along with a leader who runs away from the fight, and leaves the view alone while they are near the middle", () => {
+      const from = { x: leader.x, y: leader.y, zoom: view.zoom };
+      expect(keepNear(from, beside(10, 0), view)).toBe(from);
+      for (let turn = 0; turn < 12; turn++) {
+        const a = (turn * Math.PI) / 6;
+        const gone = beside(Math.cos(a) * 900, Math.sin(a) * 900);
+        const seen = keepNear(from, gone, view);
+        const at = worldToView({ ...view, x: seen.x, y: seen.y }, gone);
+        expect(Math.abs(at.x / view.width - 0.5)).toBeLessThanOrEqual(KEEP_ROOM.across + 1e-9);
+        expect(Math.abs(at.y / view.height - 0.5)).toBeLessThanOrEqual(KEEP_ROOM.up + 1e-9);
       }
     });
 
