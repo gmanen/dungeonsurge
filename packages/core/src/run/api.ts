@@ -64,7 +64,7 @@ export {
  * downed stand up), the leader is down (wiped, D25), or the party got away
  * (escaped: no fighting monster saw a standing member for
  * `explore.escapeSeconds`, or the leader is `explore.escapeDistance` from all
- * of them; the monsters go home healed, D16 losses apply). A finished run
+ * of them for `explore.escapeAwaySeconds`; the monsters go home healed, D16 losses apply). A finished run
  * comes back unchanged.
  *
  * applyRunCommand: out-of-combat actions. Pure; an illegal command changes

@@ -538,6 +538,8 @@ export const DifficultySchema = z.strictObject({
   levels: z.number().int(),
   /** How many of a group's monsters there are, as a share. */
   monsters: z.number().positive(),
+  /** Their blows against a party, next to `attackers.party` in combat.json: so many `more` at once, and the time `apart` as a share. */
+  pressure: z.strictObject({ more: NonNegInt, apart: z.number().positive() }),
   /** Things found, times this many. */
   loot: z.number().positive(),
   /** Gear better than common is this many times as likely. */

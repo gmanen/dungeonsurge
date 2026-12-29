@@ -112,6 +112,35 @@ describe("monsters take turns", () => {
     expect(most).toBeLessThanOrEqual(party.total);
   });
 
+  it("in a hard run one more strikes at a party at once, and somebody alone still meets one blow at a time", () => {
+    const pressure = { more: 1, apart: 0.5 };
+    /** The most blows on their way at once: on one of them, and in all. */
+    const most = (party: ReturnType<typeof partyBuilds>, harder: boolean) => {
+      const setup = encounterSetup(content, { encounter: "ossuary", party, seed: 3 });
+      let s = createCombat(content, harder ? { ...setup, pressure } : setup);
+      for (const u of Object.values(s.units)) if (u.team === "players") u.hp = u.maxHp = 1e6;
+      const top = { onOne: 0, total: 0 };
+      while (s.time < 30) {
+        s = stepCombat(content, s).state;
+        const on = Object.entries(s.bodies).flatMap(([id, b]) =>
+          id.startsWith("m") && b.move && !b.move.struck && b.move.target?.startsWith("p")
+            ? [b.move.target]
+            : [],
+        );
+        top.total = Math.max(top.total, on.length);
+        for (const who of on) top.onOne = Math.max(top.onOne, on.filter((x) => x === who).length);
+      }
+      return top;
+    };
+    const { party, alone } = content.combat.attackers;
+    const starter = partyBuilds(content, "starter");
+    const hard = most(starter, true);
+    expect(hard.total).toBeGreaterThan(most(starter, false).total);
+    expect(hard.total).toBeLessThanOrEqual(party.total + 1);
+    expect(hard.onOne).toBeLessThanOrEqual(party.onOne + 1);
+    expect(most([brakk!], true).total).toBe(alone.total);
+  });
+
   it("Provoke turns those around on the player", () => {
     const sc = scene(
       {

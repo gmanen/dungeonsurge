@@ -70,6 +70,13 @@ describe("a run fits whoever goes in", () => {
     expect(crowdOf(3, hardest)).toBeGreaterThan(crowdOf(3, easiest));
   });
 
+  it("on the hardest more monsters may strike a party at once, on the usual as many as ever", () => {
+    expect(fit(12, 3, usual).scale.pressure).toEqual({ more: 0, apart: 1 });
+    const { more, apart } = fit(12, 3, hardest).scale.pressure;
+    expect(more).toBeGreaterThan(0);
+    expect(apart).toBeLessThan(1);
+  });
+
   it("the same seed is the same dungeon at every difficulty", () => {
     const [a, b] = [run(3, easiest, 7), run(0, hardest, 7)];
     expect(a.map.floor).toEqual(b.map.floor);

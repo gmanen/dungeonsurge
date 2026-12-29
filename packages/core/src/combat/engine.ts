@@ -45,6 +45,7 @@ export function createCombat(content: Content, setup: CombatSetup): CombatState 
     talkAt: 0,
     dotAt: combat.damageOverTimeEvery,
     winner: null,
+    pressure: setup.pressure ?? { more: 0, apart: 1 },
   };
   const count = { players: 0, monsters: 0 };
   const make = (p: Placement): { unit: Unit; at: Vec } => ({

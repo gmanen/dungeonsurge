@@ -16,7 +16,7 @@
  * `Vec`s from space.ts (hexToWorld). Fights use the same.
  */
 import type { CharacterBuild, EliteSpec, ItemInstance } from "@dungeonsurge/content";
-import type { CombatEvent, CombatInput, CombatState, UnitId } from "../combat/types.ts";
+import type { CombatEvent, CombatInput, CombatState, Pressure, UnitId } from "../combat/types.ts";
 import type { HexKey } from "../grid.ts";
 import type { Hex } from "../hex.ts";
 import type { Vec } from "../space.ts";
@@ -168,6 +168,8 @@ export interface LocalFight {
   groups: string[];
   /** Fight seconds since a fighting monster last saw a standing party member (escape, D16). */
   unseenFor: number;
+  /** Fight seconds the leader has been far from every monster of the fight (escape, D16). */
+  awayFor: number;
 }
 
 /** Somebody met in the dungeon who is not in the party yet. */
@@ -202,6 +204,8 @@ export interface RunScale {
   rarity: number;
   /** On everybody's share of the XP. */
   xp: number;
+  /** How close its monsters' blows come. */
+  pressure: Pressure;
 }
 
 /** Something the party has found: its kind (finds.json) and where it is. */
