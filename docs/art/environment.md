@@ -467,6 +467,8 @@ It is a fixed plan, not a generated one.
   `leather` keep a white shirt. Who stands
   is worked out once and then only breathes (`scene/bystander.ts`): cheap. A stroller costs as much as
   one of the party, so keep those few; on the weakest machines they stand too.
+- **The quartermasters are modelled people**, not made of the six heads: `who` names their model, `body` the shape and
+  settings of their body (as for the party), `stance` how they stand (`scene/stances.ts`). They need no `face` or `wears`.
 - **People in a yard do something its guild does**: `doing` is an activity of the figures (`idles.ts`), `holds` what they
   carry; to `practise` they need a weapon, and stand with the arm drawn back. Set them in small groups round one thing
   (`expedition`: a map on the ground and packs), a step apart so that nobody hides another, off the ways to the doors.

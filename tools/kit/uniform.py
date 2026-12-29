@@ -42,18 +42,18 @@ def shirt_off(a, t):
     return SHIRT + 0.012 * np.exp(-(((t - 0.80) / 0.075) ** 2)) - 0.007 * smooth(0.84, 0.90, t)
 
 
-def shirt(s):
-    p = s.patch(1200, 520, CREAM)
+def shirt(s, colour=CREAM, thread=CREAM_LOW, shade=CREAM_SHADE, horn="#d8c69c"):
+    p = s.patch(1200, 520, colour)
     weave(p, 3, 0.004)
     u = lambda a: (a + 180) / 360
-    tone(p, [*(wedge(u(w[0][0]), w[0][1] + 0.06, u(w[-1][0]), 1.0, 0.026) for w, _, _ in PULLS), [(0, 0), (0, 0.055), (u(-60), 0.070), (u(-31), 0.215), (u(-20), 0.250), (u(-6), 0.10), (u(6), 0.10), (u(20), 0.250), (u(31), 0.215), (u(60), 0.070), (1, 0.055), (1, 0)]], CREAM_SHADE)
+    tone(p, [*(wedge(u(w[0][0]), w[0][1] + 0.06, u(w[-1][0]), 1.0, 0.026) for w, _, _ in PULLS), [(0, 0), (0, 0.055), (u(-60), 0.070), (u(-31), 0.215), (u(-20), 0.250), (u(-6), 0.10), (u(6), 0.10), (u(20), 0.250), (u(31), 0.215), (u(60), 0.070), (1, 0.055), (1, 0)]], shade)
     relief.creased(p, [[(u(c), v) for c, v in w] for w, _, _ in PULLS], 9, 0.3, 0.76)  # any deeper, and the edge of a shadow that crosses one falls into scraps
     # The strip with the buttonholes, and a seam over each shoulder blade.
     relief.creased(p, [[(u(m * 5.5), 0.0), (u(m * 5.5), 0.5), (u(m * 5.5), 1.0)] for m in (-1, 1)], 5, 1.0, 0.74)
-    stitches(p, [(u(4.2), 0.02), (u(4.2), 0.5), (u(4.2), 0.98)], CREAM_LOW, 0.0016, 34)
+    stitches(p, [(u(4.2), 0.02), (u(4.2), 0.5), (u(4.2), 0.98)], thread, 0.0016, 34)
     relief.creased(p, [[(0.02, 0.25), (0.10, 0.235), (0.20, 0.20)], [(0.98, 0.25), (0.90, 0.235), (0.80, 0.20)]], 5, 0.9, 0.78)
     s.wrap(LOW, TOP, lambda a, t: shirt_off(a, t) - relief.creases(a, t, PULLS, 0.35), p, rows=30, cols=97)
-    horn = s.plain("#d8c69c")
+    horn = s.plain(horn)
     for y in (1.318, 1.262, 1.206, 1.150, 1.112):
         t = (float(TOP(0.0)) - y) / (float(TOP(0.0)) - LOW)
         at, f = on_torso(0, y, float(shirt_off(0.0, t)) + 0.0015)
@@ -78,7 +78,7 @@ def collar(s):
     s.part.sheet(q, 0.0032, c, near, away=np.stack([q[..., 0].mean(1) * 0, q[..., 1].mean(1), q[..., 0].mean(1) * 0 - 0.012], 1), lining_patch=s.plain(CREAM_LOW))
 
 
-def sleeves(s):
+def sleeves(s, colour=CREAM, thread=CREAM_LOW, shade=CREAM_SHADE):
     """Full, gathered over the elbow into a cuff; the forearms are bare, for there is ink about."""
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.08 * v)
@@ -92,15 +92,15 @@ def sleeves(s):
     off = np.interp(x, [0.143, 0.19, 0.27, 0.37, 0.44, 0.482, 0.500], [0.010, 0.016, 0.020, 0.026, 0.031, 0.025, 0.011])
     for right in (False, True):
         m = s.part.mark()
-        p = s.patch(560, 560, CREAM)
+        p = s.patch(560, 560, colour)
         weave(p, 24 + right, 0.009)
-        tone(p, [wedge(0.29, 0.08, 0.30, 0.56, 0.05), wedge(0.68, 0.06, 0.70, 0.52, 0.05), [(0.20, 0.58), (0.40, 0.65), (0.58, 0.59), (0.42, 0.72)], *(wedge(c, 0.80, c, 1.0, 0.03) for c in (0.13, 0.37, 0.61, 0.89))], CREAM_SHADE)
+        tone(p, [wedge(0.29, 0.08, 0.30, 0.56, 0.05), wedge(0.68, 0.06, 0.70, 0.52, 0.05), [(0.20, 0.58), (0.40, 0.65), (0.58, 0.59), (0.42, 0.72)], *(wedge(c, 0.80, c, 1.0, 0.03) for c in (0.13, 0.37, 0.61, 0.89))], shade)
         relief.creased(p, [w for w, _ in way], 7, 0.8, 0.76)
         sleeve(s.part, x, off, p, push=push, drop=0.017 * smooth(0.22, 0.44, x) * smooth(0.503, 0.475, x), cols=37)
-        c = s.patch(320, 120, CREAM)
+        c = s.patch(320, 120, colour)
         weave(c, 40 + right, 0.010)
-        tone(c, [[(0, 0.70), (1, 0.64), (1, 1), (0, 1)]], CREAM_SHADE)
-        stitches(c, [(0, 0.20), (0.5, 0.20), (1, 0.20)], CREAM_LOW, 0.0040, 34)
+        tone(c, [[(0, 0.70), (1, 0.64), (1, 1), (0, 1)]], shade)
+        stitches(c, [(0, 0.20), (0.5, 0.20), (1, 0.20)], thread, 0.0040, 34)
         sleeve(s.part, [0.488, 0.490, 0.498, 0.524, 0.532, 0.534], [0.004, 0.0145, 0.0170, 0.0155, 0.0120, 0.0015], c, cap=False)
         legwear.only(s, m, right)
 
@@ -183,20 +183,20 @@ def tights(s):
     s.part.mirror(m)
 
 
-def sash(s):
+def sash(s, colours=(GOLD_CLOTH, GOLD_LOW, "#a8803f"), at=SASH):
     """A length of gold cloth, wound twice, its end tucked under."""
     a = angles(73)
-    silk = s.patch(1000, 110, GOLD_CLOTH)
+    silk = s.patch(1000, 110, colours[0])
     weave(silk, 14, 0.012)
-    tone(silk, [[(0, 0.42), (0.3, 0.50), (0.62, 0.40), (1, 0.42), (1, 0.52), (0.62, 0.50), (0.3, 0.60), (0, 0.52)], [(0, 0.88), (1, 0.88), (1, 1), (0, 1)]], GOLD_LOW)
+    tone(silk, [[(0, 0.42), (0.3, 0.50), (0.62, 0.40), (1, 0.42), (1, 0.52), (0.62, 0.50), (0.3, 0.60), (0, 0.52)], [(0, 0.88), (1, 0.88), (1, 1), (0, 1)]], colours[1])
     relief.creased(silk, [[(0, 0.46), (0.3, 0.54), (0.62, 0.44), (1, 0.46)], [(0.05, 0.22), (0.28, 0.26), (0.48, 0.18)], [(0.55, 0.74), (0.76, 0.70), (0.96, 0.78)]], 6, 1.0, 0.72)
     t = np.linspace(0, 1, 9)
     line = 0.25 + 0.25 * t
-    y = SASH + 0.0025 * np.sin(a + 0.8) + 0.0215 * (1 - 2 * t[:, None])
+    y = at + 0.0025 * np.sin(a + 0.8) + 0.0215 * (1 - 2 * t[:, None])
     fold = 0.0035 * np.cos(2 * TAU * t[:, None] + 0.7 * np.sin(2 * a)) + 0.0022 * np.cos(9 * a + 5 * t[:, None])
     q = torso(np.broadcast_to(a, y.shape), y, 0.0245 + fold * np.sin(np.pi * t[:, None]) - 0.0075 * (np.abs(1 - 2 * t[:, None]) ** 6))
     q[:, -1] = q[:, 0]
-    s.part.sheet(q, 0.004, silk, trunk, away=np.stack([t * 0, y.mean(1), t * 0], 1), lining_patch=s.plain("#a8803f"), closed=True)
+    s.part.sheet(q, 0.004, silk, trunk, away=np.stack([t * 0, y.mean(1), t * 0], 1), lining_patch=s.plain(colours[2]), closed=True)
 
 
 # --- braces, bow and star ------------------------------------------------------------------------------------------

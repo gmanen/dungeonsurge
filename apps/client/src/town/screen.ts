@@ -425,7 +425,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     lightButton.blur();
   }
   setLight(light);
-  const dwellers = town.folk.map(folkFigure);
+  const dwellers = town.folk.map((who) => folkFigure(who, content.bodies));
   /** Whether somebody here may be in the picture. Shadows are long. */
   const inView = (at: Spot): boolean => {
     const view = host.getBoundingClientRect();

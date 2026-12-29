@@ -802,6 +802,106 @@ EYES["direct"] = {
     "points": [(1.0, (56, 18), 38)],
     "shut": ([(-248, -18), (-116, -62), (44, -72), (192, -44), (288, 10)], [4, 19, 27, 24, 4]),
 }
+# She holds every stone to the light, and you as well: long and dark at the lid, thick lashes, the outer corner drawn out. Violet, rose below.
+EYES["assaying"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0252,
+    "tall": 1.15,
+    "lid": [(-248, -26), (-200, 36), (-112, 78), (2, 98), (122, 102), (218, 86), (282, 52)],
+    "foot": [(264, 14), (230, -42), (164, -100), (64, -130), (-50, -130), (-140, -104), (-206, -58)],
+    "heavy": 84,
+    "iris": (2, 4, 156, 168),
+    "second": "#e39ad8",
+    "ramp": [(0, "#23123a"), (0.22, "#432062"), (0.42, "#6b3496"), (0.60, "#8d4fb8"), (0.80, "#c08ade"), (1, "#ecc8f4")],
+    "fold": ([(-150, 142), (-40, 180), (98, 190), (236, 164)], [1, 8, 9, 1]),
+    "brow": ([(-268, 186), (-112, 228), (100, 262), (320, 214)], [32, 52, 40, 3]),
+    "points": [(1.0, (94, 48), 50), (0.88, (74, 62), 36), (0.74, (54, 70), 26)],
+    "ticks": [(0.09, (28, -14), 11), (0.17, (26, -16), 10)],
+    "shut": ([(-250, -18), (-120, -66), (42, -78), (192, -48), (296, 14)], [6, 22, 33, 29, 4]),
+}
+# He is glad to see you, whoever you are: open and level, the lower lid pushed up a little. Brown, warm below.
+EYES["welcoming"] = {
+    "deep": True,
+    "size": 0.0244,
+    "tall": 1.02,
+    "lid": [(-240, -14), (-194, 42), (-108, 78), (4, 92), (122, 91), (212, 70), (268, 32)],
+    "foot": [(252, 2), (218, -46), (156, -88), (60, -108), (-50, -108), (-138, -84), (-200, -42)],
+    "heavy": 60,
+    "iris": (0, 4, 150, 156),
+    "second": "#cf8a4c",
+    "fold": ([(-152, 134), (-44, 162), (92, 166), (234, 136)], [1, 9, 10, 1]),
+    "brow": ([(-296, 172), (-130, 216), (100, 248), (330, 196)], [54, 84, 66, 6]),
+    "points": [(1.0, (50, 14), 38)],
+    "shut": ([(-244, -8), (-116, -58), (42, -72), (190, -50), (284, -2)], [5, 20, 28, 24, 4]),
+}
+# He has been up for two nights: the lids hang, the outer corners sink, small irises with much white below. Amber.
+EYES["sleepless"] = {
+    "deep": True,
+    "size": 0.0246,
+    "tall": 1.06,
+    "lid": [(-238, 10), (-190, 58), (-102, 82), (6, 86), (120, 76), (210, 46), (268, -2)],
+    "foot": [(250, -26), (216, -74), (154, -120), (58, -144), (-52, -142), (-140, -108), (-202, -40)],
+    "heavy": 56,
+    "iris": (0, 0, 138, 146),
+    "second": "#e8b860",
+    "fold": ([(-154, 140), (-44, 164), (90, 160), (234, 110)], [1, 11, 12, 1]),
+    "brow": ([(-288, 200), (-120, 236), (96, 234), (320, 160)], [54, 86, 66, 7]),
+    "points": [(1.0, (46, -6), 34)],
+    "shut": ([(-240, 0), (-114, -52), (40, -72), (186, -60), (276, -26)], [5, 20, 28, 24, 4]),
+}
+# She has your measure already: long and level under heavy lids, the lashes swept out. Amber, golden below.
+EYES["measuring"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0264,
+    "tall": 1.02,
+    "lid": [(-250, -22), (-202, 34), (-112, 70), (4, 86), (124, 90), (222, 76), (288, 46)],
+    "foot": [(268, 14), (232, -40), (166, -92), (66, -120), (-50, -120), (-142, -96), (-208, -54)],
+    "heavy": 88,
+    "iris": (2, 4, 150, 158),
+    "second": "#e2ae54",
+    "fold": ([(-154, 134), (-42, 170), (98, 182), (240, 160)], [1, 10, 11, 1]),
+    "brow": ([(-272, 178), (-114, 220), (102, 256), (326, 212)], [30, 52, 40, 3]),
+    "points": [(1.0, (110, 52), 52), (0.88, (84, 64), 36)],
+    "ticks": [(0.09, (28, -12), 11)],
+    "shut": ([(-252, -16), (-120, -64), (42, -76), (194, -48), (298, 12)], [6, 22, 33, 29, 4]),
+}
+# She looks at your hands first and at you afterwards: long and level, the upper lid straight, a short thick lash. Dark brown, amber below.
+EYES["weighing"] = {
+    "deep": True,
+    "neat": True,
+    "size": 0.0262,
+    "tall": 1.04,
+    "lid": [(-248, -30), (-200, 30), (-112, 70), (2, 86), (122, 92), (218, 78), (282, 46)],
+    "foot": [(264, 12), (230, -42), (164, -96), (62, -124), (-52, -124), (-140, -98), (-206, -54)],
+    "heavy": 80,
+    "iris": (4, 2, 154, 160),
+    "second": "#c98f4e",
+    "ramp": [(0, "#24120c"), (0.22, "#3e2013"), (0.42, "#66381d"), (0.60, "#8a4f27"), (0.80, "#b87a40"), (1, "#e6bd80")],
+    "fold": ([(-146, 132), (-38, 168), (98, 178), (236, 150)], [1, 9, 10, 1]),
+    "brow": ([(-268, 178), (-112, 226), (100, 268), (322, 212)], [40, 66, 50, 3]),
+    "points": [(1.0, (90, 46), 46), (0.88, (70, 60), 32)],
+    "ticks": [(0.10, (28, -14), 11)],
+    "shut": ([(-250, -20), (-120, -66), (42, -78), (192, -48), (294, 12)], [6, 22, 32, 28, 4]),
+}
+# Led others for thirty years and counts them still: narrow and level under a low brow, the lid one straight stroke.
+# Grey-green with the colour of young leaves below.
+EYES["watchful"] = {
+    "deep": True,
+    "size": 0.0236,
+    "tall": 0.94,
+    "ash": 128,
+    "lid": [(-246, -14), (-200, 34), (-112, 64), (4, 78), (122, 80), (214, 62), (272, 24)],
+    "foot": [(254, 0), (222, -50), (158, -94), (58, -116), (-52, -114), (-140, -86), (-204, -36)],
+    "heavy": 62,
+    "iris": (0, -4, 144, 148),
+    "second": "#a8dc8c",
+    "fold": ([(-160, 118), (-44, 144), (94, 146), (244, 104)], [2, 10, 11, 1]),
+    "brow": ([(-290, 152), (-126, 188), (100, 222), (330, 188)], [54, 80, 62, 6]),
+    "points": [(1.0, (54, 4), 38)],
+    "shut": ([(-250, -8), (-118, -56), (42, -70), (190, -54), (286, -12)], [5, 20, 28, 23, 4]),
+}
 # The same eyes for many people: the light below in them has the colour of the dye, not one of its own.
 EYES |= {f"any-{k}": {**EYES[k], "second": "#dfe8ee", "dyed": GLASS} for k in ("patient", "kindly", "tender")}
 # Smaller for a woman of seventy, the lid heavy and the lashes thin; a little smaller and calmer for one of forty-five.
@@ -847,6 +947,12 @@ FACES = {
     "saffi": dict(x=0.0388, y=0.0935, eyes="daring", mouth="soft", deep=dict(lid=8, rise=16), nose="drawn", brows=(-8, 36, 8), smile=0.0022, smirk=0.0050, wide=1.42, lips=0.45, blush=0.10, pleased=dict(mouth="soft", smile=0.0054, smirk=0.0046, wide=1.62, brows=(-10, 44, 24), blush=0.14, deep=dict(lid=8, rise=58, pupil=1.12, glint=1.4))),
     "odette": dict(x=0.0384, y=0.0938, eyes="exacting", mouth="still", deep=dict(lid=6), mole=(0.0455, 0.0725), nose="drawn", brows=(16, 4, -4), smirk=0.0004, wide=1.15, blush=0.04, pleased=dict(mouth="soft", smile=0.0036, wide=1.34, brows=(2, 14, 10), blush=0.10, deep=dict(lid=12, rise=54, pupil=1.12, glint=1.4))),
     "tamsin": dict(x=0.0400, y=0.0932, eyes="curious", mouth="soft", deep=dict(rise=18), nose="drawn", brows=(-12, 26, 14), smile=0.0046, wide=1.42, blush=0.30, freckles="bridge", pleased=dict(deep=dict(lid=0, tilt=-8, rise=60, pupil=1.15, glint=1.5), mouth="beam", brows=(-12, 40, 32), blush=0.40)),
+    "isaura": dict(x=0.0392, y=0.0938, eyes="assaying", mouth="still", deep=dict(lid=6, rise=4), nose="drawn", brows=(26, 6, -4), smirk=-0.0002, wide=1.20, lips=0.35, blush=0.12, pleased=dict(mouth="soft", smile=0.0034, wide=1.36, brows=(8, 18, 10), blush=0.16, deep=dict(lid=10, rise=50, pupil=1.12, glint=1.4))),
+    "bram": dict(x=0.0386, y=0.0940, eyes="welcoming", mouth="soft", deep=dict(rise=22), nose="strong", brows=(10, 14, 4), smile=0.0058, smirk=0.0016, wide=1.62, blush=0.0, pleased=dict(mouth="beam", brows=(2, 26, 18), blush=0.06, deep=dict(lid=4, rise=60, pupil=1.12, glint=1.4))),
+    "florian": dict(x=0.0382, y=0.0945, eyes="sleepless", mouth="still", deep=dict(rise=10), nose="strong", lines="sleepless", brows=(-22, 30, 26), smirk=0.0, wide=1.30, blush=0.0, pleased=dict(mouth="soft", smile=0.0044, wide=1.55, brows=(-14, 38, 30), blush=0.0, deep=dict(lid=0, rise=52, pupil=1.12, glint=1.4))),
+    "yvaine": dict(x=0.0394, y=0.0938, eyes="measuring", mouth="soft", deep=dict(rise=14), nose="drawn", brows=(6, 16, 6), smile=0.0014, smirk=0.0030, wide=1.34, lips=0.5, blush=0.10, pleased=dict(mouth="soft", smile=0.0044, wide=1.50, brows=(2, 28, 20), blush=0.14, deep=dict(lid=6, rise=54, pupil=1.12, glint=1.4))),
+    "berit": dict(x=0.0390, y=0.0938, eyes="weighing", mouth="soft", deep=dict(lid=4, rise=10), nose="drawn", brows=(22, 14, -6), smile=0.0022, smirk=0.0034, wide=1.38, lips=0.85, blush=0.06, pleased=dict(mouth="soft", smile=0.0054, smirk=0.0030, wide=1.58, brows=(4, 26, 14), blush=0.10, deep=dict(lid=8, rise=56, pupil=1.12, glint=1.4))),
+    "jasper": dict(x=0.0374, y=0.0950, eyes="watchful", mouth="soft", deep=dict(lid=6, rise=14), nose="strong", lines="stern", slashed=True, brows=(34, 0, -4), smile=0.0040, smirk=0.0030, wide=1.50, blush=0.0, pleased=dict(mouth="soft", smile=0.0062, smirk=0.0032, wide=1.66, brows=(12, 16, 10), blush=0.0, deep=dict(lid=10, rise=58, pupil=1.1, glint=1.4))),
     "maren": dict(x=0.0400, y=0.0935, eyes="caring", mouth="soft", deep=dict(), smile=0.0034, wide=1.36, nose="drawn", brows=(-6, 14, 10), blush=0.30),
     # The player's own: the eyes they chose, with the mouth that suits them. Every one fits every head in heroes.py.
     "he-frank": dict(lit=0.8, x=0.0384, y=0.0940, eyes="frank", mouth="still", deep=dict(), nose="strong", brows=(4, 8, 2), smirk=0.0018, wide=1.5, blush=0.0),
@@ -872,18 +978,18 @@ FACES = {
 OPENS = {"say": 0.0025, "ah": 0.0060, "eager": 0.0045, "beam": 0.0075, "oh": 0.0085, "wince": 0.0080, "glad": 0.0060, "set": 0.0025, "snarl": 0.0040, "shout": 0.0085}
 # How somebody looks in a fight, where it is not the clenched teeth of `set`: pressed together, bared on one side, a shout.
 EFFORT = {
-    "pressed": ("aldric", "ilse", "isolde", "maren", "orwen", "shade"),
+    "pressed": ("aldric", "ilse", "isolde", "maren", "orwen", "shade", "jasper", "berit", "isaura", "florian", "yvaine"),
     "snarl": ("brakk", "veska", "rhosyn", "corvin", "finch"),
-    "shout": ("rurik", "ysolt", "wren", "quill", "tomas"),
+    "shout": ("rurik", "ysolt", "wren", "quill", "tomas", "bram"),
 }
 for _mouth, _who in EFFORT.items():
     for _name in _who:
         FACES[_name]["effort"] = {"mouth": _mouth, **FACES[_name].get("effort", {})}
 # How somebody takes a blow, where it is not her right eye pressed shut: the other one, both, or none, with clenched teeth.
 HURT = {
-    "left": ("finch", "brakk", "elin", "corvin", "ysolt"),
-    "both": ("quill", "pim", "isolde", "anselma", "maren"),
-    "borne": ("aldric", "veska", "ilse", "dorn", "rhosyn", "shade", "odo", "tomas"),
+    "left": ("finch", "brakk", "elin", "corvin", "ysolt", "isaura"),
+    "both": ("quill", "pim", "isolde", "anselma", "maren", "bram", "florian"),
+    "borne": ("aldric", "veska", "ilse", "dorn", "rhosyn", "shade", "odo", "tomas", "jasper", "berit", "yvaine"),
 }
 _HOW = {
     "left": dict(squeeze=1),
@@ -897,7 +1003,7 @@ for _how, _who in HURT.items():
 # line looks as if its ends hung down, so its paint is bent the other way: by so much for a closed mouth, and for an open one.
 CHOSEN = ("he-frank", "he-piercing", "he-eager", "he-easy", "she-dewy", "she-still", "she-feline", "she-bold")  # the eyes a player chooses from
 CROWD = ("elder", "granny", "heavy", "matron", "lad", "lass")  # who is only met in the street (crowd.py)
-PLANE = ("quill", "odette", "tamsin", "saffi", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", "tomas", "corvin", "anselma", "hale", *CHOSEN, *CROWD)
+PLANE = ("quill", "florian", "yvaine", "isaura", "bram", "berit", "jasper", "odette", "tamsin", "saffi", "rhosyn", "maren", "mirelle", "elin", "isolde", "wren", "pim", "brakk", "dorn", "finch", "odo", "shade", "ilse", "veska", "orwen", "ysolt", "aldric", "rurik", "tomas", "corvin", "anselma", "hale", *CHOSEN, *CROWD)
 BOW = {"soft": 9, "glad": 11.5, "smile": 11.5, "say": 12, "ah": 14}
 RARE = ("surprised", "worried")  # only faces whose eyes are drawn in depth show these
 
@@ -1369,10 +1475,16 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
             c.lay(melt(c.shape(stroke([(m * 0.0262, 0.0370), (m * 0.0296, 0.0290), (m * 0.0286, 0.0210)], [0.0002, 0.0018, 0.0002])), 2), (170, 160, 160), SKIN, 0.55)
             c.lay(c.shape(stroke([(m * 0.0155, 0.0585), (m * 0.0212, 0.0525), (m * 0.0230, 0.0465)], [0.0002, 0.0011, 0.0002])), (132, 132, 132), SKIN, 0.85)
             c.lay(c.shape(stroke([(m * 0.0600, 0.0875), (m * 0.0650, 0.0850), (m * 0.0690, 0.0810)], [0.0002, 0.0010, 0.0002])), (112, 112, 112), SKIN, 0.85)
+    if f.get("lines") == "sleepless":
+        # Two nights without a bed: a shadow in the hollow under each eye, and the thread that borders it.
+        for m in (-1, 1):
+            c.lay(c.shape([(m * 0.0215, 0.0800), (m * 0.0330, 0.0752), (m * 0.0470, 0.0785), (m * 0.0420, 0.0708), (m * 0.0320, 0.0685), (m * 0.0245, 0.0722)]).filter(ImageFilter.GaussianBlur(5 * SOFT)), (176, 150, 164), SKIN, 0.75)
+            c.lay(c.shape(stroke([(m * 0.0235, 0.0722), (m * 0.0320, 0.0684), (m * 0.0425, 0.0710)], [0.0002, 0.0009, 0.0002])), (134, 116, 124), SKIN, 0.7)
     if f.get("lines") == "stern":
         # Fifty years, and most of them outdoors: a clean stroke beside the mouth, a thread under each eye, two creases where the brows meet.
         for m in (-1, 1):
-            c.lay(c.shape(stroke([(m * 0.0145, 0.0605), (m * 0.0205, 0.0540), (m * 0.0226, 0.0455)], [0.0002, 0.0018, 0.0002])), (96, 96, 96), SKIN, 0.95)
+            if not f.get("slashed"):  # a moustache lies there
+                c.lay(c.shape(stroke([(m * 0.0145, 0.0605), (m * 0.0205, 0.0540), (m * 0.0226, 0.0455)], [0.0002, 0.0018, 0.0002])), (96, 96, 96), SKIN, 0.95)
             c.lay(c.shape(stroke([(m * 0.0240, 0.0775), (m * 0.0340, 0.0742), (m * 0.0445, 0.0762)], [0.0002, 0.0009, 0.0002])), (128, 128, 128), SKIN, 0.8)
             c.lay(c.shape(stroke([(m * 0.0046, 0.1030), (m * 0.0056, 0.1085), (m * 0.0049, 0.1130)], [0.0002, 0.0012, 0.0002])), (98, 98, 98), SKIN, 0.85)
     if f.get("freckles") == "bridge":
@@ -1405,6 +1517,11 @@ def paint(look, shut=False, mood=None, close=False, apart=False):
         c.lay(c.shape(stroke([(0.0560, 0.1300), (0.0495, 0.1170), (0.0470, 0.1085)], [0.0008, 0.0042, 0.0018])), (222, 222, 222), SKIN)
         c.lay(c.shape(stroke([(0.0578, 0.1290), (0.0512, 0.1165), (0.0484, 0.1080)], [0.0002, 0.0018, 0.0002])), (92, 92, 92), SKIN)
         c.lay(c.shape(stroke([(0.0475, 0.0745), (0.0448, 0.0690), (0.0436, 0.0600)], [0.0003, 0.0025, 0.0002])), (92, 92, 92), SKIN)
+    if f.get("slashed"):
+        # Claws, long ago: one goes through the left brow, one runs beside the eye down to the beard, a short one crosses it.
+        for way, wide in (([(0.0275, 0.1290), (0.0225, 0.1215), (0.0190, 0.1130)], 0.0036), ([(0.0628, 0.0850), (0.0570, 0.0735), (0.0528, 0.0590)], 0.0042), ([(0.0505, 0.0765), (0.0560, 0.0715), (0.0605, 0.0650)], 0.0028)):
+            c.lay(c.shape(stroke(way, [0.0003, wide, 0.0003])), (218, 206, 204), SKIN)
+            c.lay(c.shape(stroke([(x + 0.0006, y - 0.0007) for x, y in way], [0.0002, wide * 0.42, 0.0002])), (118, 104, 104), SKIN)
     c.bow = 0 if look in PLANE else f.get("bow", BOW.get(f["mouth"], 0))
     lips(c, f)
     c.bow = 0

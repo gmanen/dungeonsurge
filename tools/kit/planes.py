@@ -30,6 +30,10 @@ class Planes:
     `tip`: how far it stands out. `cheek`: between which heights the flat planes of the eyes run out below; lower, the cheek is flat too.
     `nosed`: a nose of its own instead, how far it stands out by the height; `breadth`: how broad that is. `free`: the skin of the jaw
     follows this head beside the neck too; without it a narrow jaw keeps the shared head's width there, and shows a ledge beside the chin.
+
+    From three quarters the edge from cheek to chin must not fall in, or a young face gets jowls. That needs width between the chin and the
+    corner of the mouth (`out` at 2 to 6), as much ahead there (`front` 13.85 at 3.6), and a section that is not too pointed (`round` 1.9).
+    A jaw that climbs well to the ear (`rise` 3) allows a small chin besides; one that is filled out all over gets heavy.
     """
 
     def __init__(self, out, front, back, mouth=7.0, nose=12.2, round=1.78, crown=2.75, rise=1.6, bridge=0.0, tip=1.0, cheek=(9.5, 13.5), nosed=None, breadth=1.15, free=False):
@@ -421,14 +425,78 @@ def exact():
     return Planes(out, front, BACK, mouth=7.3, nose=13.0, round=1.82, rise=0.7, nosed=nose, breadth=0.98, free=True)
 
 
-def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
+@lru_cache
+def poised():
+    """A woman of thirty-five who keeps what she thinks to herself: a long slim oval, cheekbones high up, straight sides to a narrow chin; a fine
+    straight nose with a clear bridge."""
+    out = [(0, 0.8), (0.45, 1.89), (0.9, 2.65), (1.7, 3.9), (2.6, 4.96), (3.8, 6.2), (5.5, 7.81), (7.2, 9.15), (8.8, 10.3), (11, 11.7), (14, 13.05), (18, 13.4), (24, 14.0), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.8), (0.4, 12.0), (1.0, 12.65), (2.0, 13.15), (3.6, 13.7), (6, 14.45), (9, 14.6), (12, 14.4), (15, 13.7), (18, 13.4), (22, 13.9), (26, 14.0), (31, 13.1), (36, 10.7), (39.6, 6.9), (41.3, 3.5), (42, 0.5)]
+    nose = [(10.0, 0), (10.9, 0.45), (11.7, 1.50), (12.5, 2.65), (13.1, 2.90), (14.0, 2.45), (15.6, 1.75), (17.5, 1.10), (19.6, 0.50), (22.0, 0)]
+    return Planes(out, front, BACK, mouth=7.3, nose=13.0, round=1.92, rise=3.0, cheek=(6.0, 12.6), nosed=nose, breadth=1.0, free=True)
+
+
+@lru_cache
+def openly():
+    """A man of thirty who likes people: a broad even face, full cheekbones, a square jaw that is rounded at its corners, a firm chin;
+    a straight nose, broad at the tip."""
+    out = [(0, 2.0), (0.45, 3.2), (0.9, 3.9), (1.7, 4.9), (2.6, 5.8), (3.8, 7.0), (5.5, 8.5), (7.2, 9.6), (8.8, 10.4), (11, 11.4), (14, 12.6), (18, 13.2), (24, 13.9), (29, 14.1), (33, 13.3), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.7), (0.4, 12.1), (1.0, 12.9), (2.0, 13.4), (3.6, 13.4), (6, 14.0), (9, 14.5), (12, 14.4), (15, 13.7), (18, 13.2), (20.5, 13.7), (23, 14.3), (27, 14.2), (31, 13.2), (36, 10.7), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    nose = [(10.4, 0), (11.2, 0.6), (12.0, 1.9), (12.8, 2.95), (13.5, 3.05), (14.4, 2.65), (16.0, 1.95), (17.8, 1.30), (19.6, 0.55), (21.8, 0)]
+    return Planes(out, front, BACK, mouth=7.5, nose=13.2, round=1.90, rise=1.1, cheek=(5.5, 11.8), nosed=nose, breadth=1.28, free=True)
+
+
+@lru_cache
+def sleepless():
+    """A man of twenty-eight who forgets to eat: long and narrow, high cheekbones, cheeks a little hollow below them, slim down to a
+    pointed chin; a long straight nose."""
+    out = [(0, 1.23), (0.45, 2.41), (0.9, 3.25), (1.7, 4.53), (2.6, 5.66), (3.8, 6.9), (5.5, 8.44), (7.2, 9.66), (8.8, 10.64), (11, 11.73), (14, 12.75), (18, 13.3), (24, 13.9), (29, 14.1), (33, 13.3), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.68), (0.4, 11.92), (1.0, 12.69), (2.0, 13.27), (3.6, 13.76), (6, 14.47), (9, 14.4), (12, 14.2), (15, 13.5), (18, 13.1), (21.5, 13.8), (26, 13.9), (31, 13.0), (36, 10.6), (39.6, 6.8), (41.3, 3.4), (42, 0.5)]
+    nose = [(10.4, 0), (11.2, 0.5), (12.0, 1.75), (12.8, 2.95), (13.4, 3.10), (14.3, 2.65), (16.0, 1.95), (18.0, 1.30), (20.0, 0.60), (22.6, 0)]
+    return Planes(out, front, BACK, mouth=7.3, nose=13.2, round=1.94, rise=2.6, cheek=(6.0, 12.0), nosed=nose, breadth=1.05, free=True)
+
+
+@lru_cache
+def serene():
+    """A woman of thirty-five who holds her head high: a long oval with clear cheekbones, a slim jaw and a small firm chin; a straight nose,
+    a little broad at its tip."""
+    out = [(0, 0.9), (0.45, 2.0), (0.9, 2.82), (1.7, 4.12), (2.6, 5.28), (3.8, 6.63), (5.5, 8.29), (7.2, 9.67), (8.8, 10.77), (11, 12.03), (14, 13.15), (18, 13.4), (24, 14.0), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.8), (0.4, 12.0), (1.0, 12.65), (2.0, 13.15), (3.6, 13.7), (6, 14.45), (9, 14.8), (12, 14.5), (15, 13.7), (18, 13.3), (22, 13.8), (26, 14.0), (31, 13.2), (36, 10.8), (39.6, 6.9), (41.3, 3.5), (42, 0.5)]
+    nose = [(10.0, 0), (10.8, 0.55), (11.6, 1.65), (12.4, 2.70), (13.0, 2.85), (13.9, 2.45), (15.5, 1.75), (17.4, 1.10), (19.4, 0.45), (21.6, 0)]
+    return Planes(out, front, BACK, mouth=7.3, nose=12.9, round=1.92, rise=3.0, cheek=(6.0, 12.2), nosed=nose, breadth=1.22, free=True)
+
+
+@lru_cache
+def steady():
+    """A woman of thirty who swings a hammer all day: broad high cheekbones, a firm line from there to a small chin that is a little
+    square; a short straight nose, low in its bridge and broad at the tip, full lips, a high round forehead."""
+    out = [(0, 0.98), (0.45, 2.15), (0.9, 2.98), (1.7, 4.33), (2.6, 5.48), (3.8, 6.82), (5.5, 8.57), (7.2, 9.96), (8.8, 11.09), (11, 12.38), (14, 13.45), (18, 13.6), (24, 14.0), (29, 14.2), (33, 13.4), (36.5, 11.2), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.6), (0.4, 11.8), (1.0, 12.55), (2.0, 13.15), (3.6, 13.7), (6, 14.45), (9, 14.7), (12, 14.4), (15, 13.7), (18, 13.4), (22, 14.0), (26, 14.1), (31, 13.3), (36, 10.8), (39.6, 6.9), (41.3, 3.4), (42, 0.5)]
+    nose = [(9.8, 0), (10.7, 0.55), (11.5, 1.70), (12.3, 2.60), (13.1, 2.70), (14.0, 2.20), (15.5, 1.50), (17.3, 0.90), (19.3, 0.35), (21.6, 0)]
+    return Planes(out, front, BACK, mouth=7.3, nose=12.8, round=1.92, rise=3.0, cheek=(6.5, 12.6), nosed=nose, breadth=1.32, free=True)
+
+
+@lru_cache
+def hardy():
+    """A man of fifty who has walked all his life: a long lean face, cheekbones high up with flat cheeks under them, straight sides down to a
+    clear corner of the jaw and a level chin of middling breadth; a long straight nose with a hard bridge, under a brow that has some weight."""
+    out = [(0, 1.4), (0.45, 2.5), (0.9, 3.15), (1.7, 4.1), (2.6, 5.0), (3.8, 6.1), (5.5, 7.5), (7.2, 8.65), (8.8, 9.45), (11, 10.45), (14, 11.7), (18, 12.6), (24, 13.5), (29, 13.8), (33, 13.1), (36.5, 11.1), (39.6, 7.6), (41.3, 4.2), (42, 0.6)]
+    front = [(0, 10.7), (0.4, 12.1), (1.0, 12.9), (2.0, 13.4), (3.6, 13.3), (6, 13.9), (9, 14.5), (12, 14.4), (15, 13.7), (18, 13.2), (20.2, 13.8), (22.5, 14.5), (26, 14.4), (30, 13.7), (34, 12.1), (37, 9.9), (39.6, 6.9), (41.3, 3.4), (42, 0.5)]
+    back = [(0, -2.0), (1.2, -1.0), (3, 1.5), (6, 6), (9, 9.8), (12, 12.4), (15, 13.9), (20, 15.2), (26, 15.6), (32, 14.5), (36.5, 11.7), (39.6, 7.9), (41.3, 4.2), (42, 0.6)]
+    nose = [(10.8, 0), (11.6, 0.55), (12.3, 1.9), (13.0, 3.00), (13.7, 3.20), (14.7, 2.85), (16.2, 2.35), (17.8, 1.65), (19.6, 0.75), (21.8, 0)]
+    return Planes(out, front, back, mouth=7.6, nose=13.5, round=1.90, rise=1.2, cheek=(4.8, 11.2), nosed=nose, breadth=1.18, free=True)
+
+
+def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150, dark=0.80, climb=None):
     """
     Paints the underside of a chin, for `head_part`: in the shade like the neck behind it, with a line where it begins. In soft light
     from the front the two have the same tone, and the chin melted into the neck; the outline runs dry there, as it ends in skin.
     `fine`: half the breadth of the line; a narrow chin shows more of it. `ends`: how far
     round the line is gone, and up to where it has its full breadth; on a head held high it hooks down at its ends if it goes on too long.
     `lean`: how steeply the edge climbs towards the ears, for a head held high: there the jaw beside the chin sinks, and the chin looks cut off.
+    `dark`: how much of the light the line takes; on dark skin the full measure is a black stroke with a pale seam.
     `high`: up to where the edge follows the outline of the face; below that it runs level, which makes a wave where the neck is broader than the chin.
+    `climb`: instead of `lean` and `high`, how steeply the edge rises from the chin back to the ear, in one line. A level edge that drops
+    to the chin in a step reads from three quarters as a bag of skin.
     """
 
     def paint(skin, p):
@@ -442,9 +510,14 @@ def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
         edge = np.interp(at, np.maximum.accumulate(far), y[1:16][:, ahead].max(1))
         for _ in range(40):  # one bow, also under a square chin
             edge = np.convolve(np.concatenate([edge[1:2], edge, edge[-1:]]), (0.25, 0.5, 0.25), "valid")
-        edge = np.minimum(edge + 0.0011, high)  # a little above it, or nobody would see it
+        edge = np.minimum(edge + 0.0011, high if climb is None else 1.0)  # a little above it, or nobody would see it
         steep = np.interp(x, at, np.gradient(edge, at))
         above = (y - np.interp(x, at, edge) - lean * np.maximum(q[1:4, :, 2].max() - q[..., 2] - 0.004, 0)) / np.sqrt(1 + steep**2)
+        if climb is not None:
+            back = np.maximum(q[1:4, :, 2].max() - q[..., 2], 0)
+            line = 0.0026 + climb * np.sqrt(back**2 + 0.006**2) - climb * 0.006
+            above, level = (y - np.interp(x, at, edge)) / np.sqrt(1 + steep**2), (y - line) / np.sqrt(1 + climb**2)
+            above = 0.0012 * np.logaddexp(above / 0.0012, level / 0.0012)  # whichever edge lies lower, without a corner between them
         # Measured half as seen from the front, half along the skin, or the line would be broad from the side.
         n = np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0))
         n = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-12)
@@ -453,7 +526,7 @@ def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
         above[0] = above[1]
         # Beside the neck all is in the shade up to the corner of the jaw, or a pale speck is left between the line and the outline.
         beside = smooth(66, 80, np.abs(np.linspace(-180, 180, cols)))
-        above = above * (1 - beside) + np.minimum(above, y - high - 0.0035) * beside
+        above = above * (1 - beside) + (np.minimum(above, y - high - 0.0035) if climb is None else level) * beside
         # Below the edge the skin runs nearly level, and still less of that belongs to the line.
         flat = np.sqrt(1 - np.minimum(1, n[..., 1] ** 2))
         above = np.where(above < 0, above * 0.6 / np.maximum(flat, 0.2), above)
@@ -466,7 +539,7 @@ def under_chin(head, fine=0.0015, ends=(90, 48), lean=0.0, high=0.0150):
             here = (above[i, j] * (1 - t) + above[i, j + 1] * t) * (1 - s) + (above[i + 1, j] * (1 - t) + above[i + 1, j + 1] * t) * s
             wide = fine * smooth(*ends, np.abs(u - 0.5) * 360)
             line = smooth(0.0003, -0.0002, np.abs(here) - wide) * smooth(88, 66, np.abs(u - 0.5) * 360)
-            return (1 - 0.24 * smooth(0.0002, -0.0002, here)) * (1 - 0.80 * line)
+            return (1 - 0.24 * smooth(0.0002, -0.0002, here)) * (1 - dark * line)
 
         skin.shade(tone)
         # No outline from below: it came through the neck in dashes.
