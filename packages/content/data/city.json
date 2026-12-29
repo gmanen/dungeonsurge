@@ -1742,19 +1742,23 @@
       "opens": { "panel": "shop", "guild": "blacksmiths", "label": "See what is for sale" },
       "at": [-52.91, -13.81],
       "turn": 10,
-      "face": "heavy",
-      "build": "broad",
-      "wears": "town:tunic",
-      "colors": {
-        "skin": "#e8b48c",
-        "hair": "#7a3f2a",
-        "eyes": "#3f78c8",
-        "main": "#8a4038",
-        "trim": "#e6bf5a",
-        "legs": "#5c5a68",
-        "boots": "#5f4433"
+      "who": "berit",
+      "stance": "stern",
+      "body": {
+        "base": "female",
+        "height": 182,
+        "weight": 0.1,
+        "muscle": 1,
+        "shoulders": 0.75,
+        "waist": 0.5
       },
-      "doing": "fold-arms"
+      "colors": {
+        "skin": "#704839",
+        "hair": "#332d33",
+        "eyes": "#8a5230",
+        "main": "#a8322f",
+        "trim": "#c9a04c"
+      }
     },
     {
       "id": "journeyman",
@@ -1879,18 +1883,16 @@
       "opens": { "panel": "shop", "guild": "jewelers", "label": "See what is for sale" },
       "at": [44.36, -37.45],
       "turn": -10,
-      "face": "matron",
-      "wears": "town:tunic",
+      "who": "isaura",
+      "stance": "appraising",
+      "body": { "base": "female", "height": 172, "waist": 0.3 },
       "colors": {
-        "skin": "#e8b48c",
-        "hair": "#c79a58",
-        "eyes": "#3f78c8",
-        "main": "#7e394c",
-        "trim": "#e6bf5a",
-        "legs": "#5c5a68",
-        "boots": "#5f4433"
-      },
-      "doing": "fold-arms"
+        "skin": "#efd0b4",
+        "hair": "#2c2836",
+        "eyes": "#8d4fb8",
+        "main": "#7c2440",
+        "trim": "#d8b25a"
+      }
     },
     {
       "id": "cutter",
@@ -2046,18 +2048,16 @@
       "opens": { "panel": "shop", "guild": "leatherworkers", "label": "See what is for sale" },
       "at": [-40.42, -40.94],
       "turn": 15,
-      "face": "heavy",
-      "wears": "town:tunic",
+      "who": "bram",
+      "stance": "relaxed",
+      "body": { "base": "male", "height": 177, "weight": 0.15, "muscle": 0.35, "shoulders": 0.3 },
       "colors": {
-        "skin": "#e8b48c",
-        "hair": "#4a2f24",
-        "eyes": "#3f78c8",
-        "main": "#7a4a30",
-        "trim": "#e6bf5a",
-        "legs": "#5c5a68",
-        "boots": "#5f4433"
-      },
-      "doing": "fold-arms"
+        "skin": "#a06d50",
+        "hair": "#3b322f",
+        "eyes": "#7a4a2c",
+        "main": "#7a5540",
+        "trim": "#d3ad78"
+      }
     },
     {
       "id": "tanner",
@@ -2106,20 +2106,16 @@
       "opens": { "panel": "shop", "guild": "alchemists", "label": "See what is for sale" },
       "at": [54.81, -13.05],
       "turn": -10,
-      "face": "elder",
-      "build": "stooped",
-      "tall": 0.97,
-      "wears": "town:tunic",
+      "who": "florian",
+      "stance": "weary",
+      "body": { "base": "male", "height": 180, "weight": -0.1, "muscle": -0.1 },
       "colors": {
-        "skin": "#e8b48c",
-        "hair": "#d8d0c4",
-        "eyes": "#3f78c8",
-        "main": "#5b4a86",
-        "trim": "#e6bf5a",
-        "legs": "#5c5a68",
-        "boots": "#5f4433"
-      },
-      "doing": "fold-arms"
+        "skin": "#f2d6c0",
+        "hair": "#aaa39a",
+        "eyes": "#b07a32",
+        "main": "#69526f",
+        "trim": "#6d8a4e"
+      }
     },
     {
       "id": "alchemist",
@@ -2164,20 +2160,16 @@
       "opens": { "panel": "shop", "guild": "tailors", "label": "See what is for sale" },
       "at": [33.71, -72.81],
       "turn": -30,
-      "face": "matron",
-      "build": "broad",
-      "tall": 0.97,
-      "wears": "town:tunic",
+      "who": "yvaine",
+      "stance": "proud",
+      "body": { "base": "female", "height": 177, "waist": 0.35, "hips": 0.1, "bust": 0.1 },
       "colors": {
-        "skin": "#e8b48c",
-        "hair": "#3a2a22",
-        "eyes": "#3f78c8",
-        "main": "#95587a",
-        "trim": "#e6bf5a",
-        "legs": "#5c5a68",
-        "boots": "#5f4433"
-      },
-      "doing": "fold-arms"
+        "skin": "#6e4a3a",
+        "hair": "#4a3530",
+        "eyes": "#b07428",
+        "main": "#95486c",
+        "trim": "#3f8c8a"
+      }
     },
     {
       "id": "dyer",
@@ -2235,19 +2227,16 @@
       "opens": { "panel": "shop", "guild": "adventurers", "label": "See what is for sale" },
       "at": [-25.43, -69.85],
       "turn": 30,
-      "face": "heavy",
-      "build": "broad",
-      "wears": "town:apron",
+      "who": "jasper",
+      "stance": "bearing",
+      "body": { "base": "male", "height": 182, "weight": 0.05, "muscle": 0.25, "shoulders": 0.2 },
       "colors": {
-        "skin": "#f0c49c",
-        "hair": "#a39a90",
-        "eyes": "#6a5030",
-        "main": "#8a5a38",
-        "trim": "#f3e6cc",
-        "legs": "#7a5a44",
-        "boots": "#5f4433"
-      },
-      "doing": "fold-arms"
+        "skin": "#efc7a6",
+        "hair": "#b4b0ab",
+        "eyes": "#4f8f56",
+        "main": "#35609e",
+        "trim": "#d9b45c"
+      }
     },
     {
       "id": "trainee",

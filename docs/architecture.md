@@ -874,7 +874,7 @@ the client needs to know something about the rules, add a query to `core`.
     fetched when it is found (`clothesAhead` in `ahead.ts`). Whoever changes keeps the old clothes on until
     the new ones are on the graphics card (`makeReady` in `scene/stage.ts`), and when the file can't be had
     they stay on.
-    The people of the town are made of it (`folk` in city.json: `face`, `build`, `tall`). `models/builds.ts`
+    The people of the town are made of it (`folk` in city.json: `face`, `build`, `tall`), except the quartermasters, who have a model of their own (`who`, `body`, `stance`). `models/builds.ts`
     makes somebody broad or stooped before anything is drawn: it moves the points of the clothes and the joints.
     Whoever signs up at the guild has a head of their own choosing (`parts.eyes` is set): a small file
     each for the head, the eyes and the hair in `public/heroes`, written by `build.py heroes` from

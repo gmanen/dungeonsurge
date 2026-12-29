@@ -17,6 +17,8 @@ const TEMPERS: Temper[] = [
   "sly",
   "still",
   "eager",
+  "appraising",
+  "bearing",
 ];
 const pose = (): Pose => ({ turns: {}, lift: 0, rate: 12 }) as unknown as Pose;
 const hilt = { at: [0.22, 0.2, 0.08], way: [0, 0.9, 0.4] } as const;
@@ -50,7 +52,7 @@ test("a weapon at the belt gets the left hand, or both hands are away from it, f
     return p.turns.armL;
   };
   const away = TEMPERS.filter((t) => JSON.stringify(left(t)) === JSON.stringify(left(t, hilt)));
-  expect(away).toEqual(["shy", "serving"]);
+  expect(away).toEqual(["shy", "serving", "appraising"]);
 });
 
 test("somebody who walks keeps the pose they had", () => {

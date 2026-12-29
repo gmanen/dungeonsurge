@@ -5,6 +5,7 @@
  */
 import {
   indexContent,
+  type Body,
   type CharacterBuild,
   type Content,
   type EliteSpec,
@@ -104,7 +105,7 @@ const REDRAWN = new Set([
 /** What the body in somebody's appearance comes to, or null for the usual one. */
 export function ownBody(
   { bodies }: Pick<Content, "bodies">,
-  parts: NonNullable<CharacterBuild["appearance"]>["parts"],
+  parts: { who?: string | undefined; body?: Body | undefined } | undefined,
 ): { scale: number; look: Pick<KitLook, "shape" | "head" | "shared"> } | null {
   const body = parts?.body ? bodyOf(bodies, parts.body) : null;
   if (!body) return null;

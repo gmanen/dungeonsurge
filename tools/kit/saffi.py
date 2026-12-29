@@ -119,18 +119,18 @@ def hair():
     return h
 
 
-def ribbon(h, knot):
-    """A bow of guild blue over the knot, wide enough to be seen past her head from the front."""
+def ribbon(h, knot, colours=(RIBBON, RIBBON_DARK), big=1.0):
+    """A bow, for her of guild blue, over the knot, wide enough to be seen past her head from the front."""
     out = unit(np.array([0, 0.75, -0.66]))
     side = np.array([1.0, 0, 0])
     up = unit(np.cross(out, side))
     up = up * np.sign(up[1])
     foot = knot + out * 0.021
-    blue, dark = (h.part.atlas.patch(60, 60).fill(c) for c in (RIBBON, RIBBON_DARK))
+    blue, dark = (h.part.atlas.patch(60, 60).fill(c) for c in colours)
     h.part.blob(foot + out * 0.004, (0.011, 0.013, 0.010), blue, "head", axes=np.stack([side, up, out]), square=(0.7, 0.7), n=7)
     for m in (-1, 1):
-        loop = spline([foot, foot + side * 0.034 * m + up * 0.024 + out * 0.010, foot + side * 0.070 * m + up * 0.014 + out * 0.004, foot + side * 0.038 * m - up * 0.012 + out * 0.006, foot], 15)
-        h.part.tube(loop, np.interp(np.linspace(0, 1, 15), [0, 0.25, 0.75, 1], [0.008, 0.019, 0.019, 0.008]), blue, "head", sides=7, flat=0.28, up=up)
+        loop = spline([foot, *(foot + big * v for v in (side * 0.034 * m + up * 0.024 + out * 0.010, side * 0.070 * m + up * 0.014 + out * 0.004, side * 0.038 * m - up * 0.012 + out * 0.006)), foot], 15)
+        h.part.tube(loop, np.interp(np.linspace(0, 1, 15), [0, 0.25, 0.75, 1], [0.008, 0.019 * big, 0.019 * big, 0.008]), blue, "head", sides=7, flat=0.28, up=up)
         t = np.linspace(0, 1, 9)
         line = foot + side * (m * (0.006 + 0.052 * t))[:, None] - np.array([0, 1.0, 0]) * (0.070 * t)[:, None] + np.array([0, 0, -1.0]) * (0.020 * np.sin(2.6 * t))[:, None]
         h.part.tube(line, np.interp(t, [0, 0.2, 1], [0.006, 0.012, 0.014]), dark, "head", sides=7, flat=0.18, up=out)

@@ -1,4 +1,5 @@
 import { BODY_SETTINGS, type Body } from "../schemas/bodies.ts";
+import { loadCity } from "../town.ts";
 import type { Checker } from "./context.ts";
 
 /** Bodies: limits make sense, and nobody goes past those of their base. */
@@ -27,6 +28,7 @@ export const checkBodies: Checker = ({ c, err }) => {
   };
   for (const one of [...c.presets, ...c.companions])
     check(`${one.id}.appearance.parts.body`, one.appearance?.parts?.body);
+  for (const one of loadCity().folk) check(`city.folk.${one.id}.body`, one.body);
   for (const one of c.receptionists)
     check(`receptionists.${one.id}.appearance.parts.body`, one.appearance.parts?.body);
 };
