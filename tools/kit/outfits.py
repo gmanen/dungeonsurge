@@ -1012,7 +1012,7 @@ def make(name):
         {**folk.OUTFITS, **guild.OUTFITS}[name_](s)
     else:
         OUTFITS[name_](s)
-    return Entry(name, s.part, ["main", "trim", "skin"], s.bones, s.springs)
+    return Entry(name, s.part, ["main", "trim", "skin"], s.bones, s.springs, sheer=getattr(s, "sheer", False))
 
 
 def behind(part):

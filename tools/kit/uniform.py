@@ -8,7 +8,6 @@ It is seen across a counter most of the time: collar, bow, braces and cuffs coun
 import math
 
 import numpy as np
-from PIL import Image
 
 import legwear
 import relief
@@ -158,17 +157,17 @@ def shorts(s):
 
 
 def sheer(p):
-    """Fine black knitting that her own skin shows through: the mask gives a share of each point to the dye of the skin, the rest is
-    paint. Thinnest where it is stretched, over the shin, the knee and the calf; towards the sides one looks through more of it."""
-    u, v = p.grid()
+    """Fine black knitting that her own skin shows through: the lighter the paint, the more of it (`sheerOf` in scene/models/kit.ts).
+    Thinnest where it is stretched, over the shin, the knee and the calf; towards the sides one looks through more of it."""
+    p.fill((3, 200))  # the dye of the trousers, which is the skin under black for whoever wears something sheer
+    p.shade(lambda u, v: thin(u, v))
+
+
+def thin(u, v):
+    """How much one sees through the tights, 0 to 1."""
     front = np.exp(-(((u - 0.53) / 0.110) ** 2))
     calf = np.exp(-((np.minimum(u, 1 - u) / 0.120) ** 2))
-    thin = np.clip(0.95 * front + 0.62 * calf + 0.25 * np.exp(-(((v - 0.49) / 0.050) ** 2)) * front, 0, 1)
-    light = 50 + 44 * thin
-    p.rgb = Image.fromarray(np.stack([30 - 16 * thin, light, 1.02 * light], -1).astype(np.uint8))
-    share = (255 * (0.24 + 0.34 * thin)).astype(np.uint8)
-    p.mask = Image.fromarray(np.stack([share * 0, share * 0, share, share * 0 + 255], -1).astype(np.uint8), "RGBA")
-    p._draw()
+    return 0.10 + 0.33 * np.clip(0.95 * front + 0.62 * calf + 0.25 * np.exp(-(((v - 0.49) / 0.050) ** 2)) * front, 0, 1)
 
 
 def tights(s):
@@ -283,6 +282,7 @@ def star(s):
 
 
 def outfit(s):
+    s.sheer = True
     tights(s)
     legwear.each(s, legwear.footwear, BOOT, 0.190, off=0.009, sole=SOLE, heel=0.026, cap=None, counter=BOOT_DARK, flare=0.010, peak=0.006, thread=THREAD, slouch=((-60, 0.176, 70, 0.160, 0.009, 0.7),))
     shorts(s)
