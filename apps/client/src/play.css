@@ -1676,13 +1676,14 @@ body:has(.run-end-screen) {
     justify-content: center;
   }
 
-  /* One under the other, and what the party carries before what it wears. */
+  /* One under the other. In a run, what the party carries comes before what it wears;
+     in town, gear, goods and recipes stay first, as they are on a wide screen. */
   .things-columns {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;
   }
 
-  .things-columns > :last-child {
+  .things-columns:not(.town-columns) > :last-child {
     order: -1;
   }
 

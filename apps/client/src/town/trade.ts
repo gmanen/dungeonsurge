@@ -52,7 +52,7 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
   const craft = page.panel === "craft" ? index.crafts.get(page.craft) : undefined;
   const { greetings = [] } = guild?.quartermaster ?? {};
   const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-  const main = h("div", { class: "things-columns" });
+  const main = h("div", { class: "things-columns town-columns" });
   const sheet = openSheet(host, {
     title: guild?.name ?? (craft ? "Drawing maps" : "Your store in town"),
     aside: purse,
