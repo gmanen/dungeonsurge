@@ -162,6 +162,39 @@ describe("elites on the way (elites.json)", () => {
   });
 });
 
+describe("families of monsters (families.json)", () => {
+  const family = (d: Record<string, any>, id: string) => byId(d.families, id).manner;
+  const fires = (change: (d: Record<string, any>) => unknown, text: string) =>
+    expect(issuesFor((d) => void change(d))).toContainEqual(expect.stringContaining(text));
+
+  it("every monster is of one, and every one has its monsters", () => {
+    fires((d) => (d.monsters[0].family = "moles"), 'unknown family "moles"');
+    fires(
+      (d) => d.families.push({ id: "moles", name: "Moles", about: "Dig.", manner: {} }),
+      "no monster is of this family",
+    );
+  });
+
+  it("their ways of fighting name what exists", () => {
+    fires((d) => (family(d, "spiders").preysOn = ["dizzy"]), 'unknown status "dizzy"');
+    fires((d) => (family(d, "rats").avenges.status = "dizzy"), 'unknown status "dizzy"');
+    fires((d) => (family(d, "skeletons").rises.blow.move = "wave"), 'unknown move "wave"');
+    fires(
+      (d) => (family(d, "skeletons").rises.blow.move = "rat-bite"),
+      "does not strike all round",
+    );
+  });
+
+  it("what a monster learns later is new to it, no job's, and in order", () => {
+    const rat = (d: Record<string, any>) => byId(d.monsters, "lean-rat").later;
+    fires((d) => (rat(d)[0].skills = ["dance"]), 'later: unknown skill "dance"');
+    fires((d) => rat(d)[1].skills.push(rat(d)[0].skills[0]), "later: it already has");
+    fires((d) => (rat(d)[1].level = 2), "comes after level");
+    const jobs = content.skills.find((s) => s.job !== undefined)!.id;
+    fires((d) => (rat(d)[0].skills = [jobs]), "later: uses job skill");
+  });
+});
+
 describe("elites (D14)", () => {
   it("need at least one extra skill", () => {
     expect(issuesFor((d) => (withElite(d).elite.elite.extraSkills = []))).toContainEqual(

@@ -4,13 +4,14 @@ import { createRng, type Rng } from "../rng.ts";
 import { add, angleTo, distance, fromAngle, scale, type Vec } from "../space.ts";
 import { heading, slide, standable } from "./arena.ts";
 import { offerOpening } from "./combos.ts";
-import { bodyOf, leader, monsters, moveOf, standing, type Ctx } from "./context.ts";
+import { bodyOf, isHeap, leader, monsters, moveOf, standing, type Ctx } from "./context.ts";
 import { enter, newUnit, nextNumber } from "./arrivals.ts";
 import { dealDamage, removeStatus } from "./effects.ts";
 import { runGrounds } from "./ground.ts";
 import { playLeader } from "./leader.ts";
 import { playCompanion } from "./minds.ts";
-import { playMonster } from "./monsters.ts";
+import { runHeaps } from "./heaps.ts";
+import { loseHeart, playMonster } from "./monsters.ts";
 import { advanceMove, stopMove } from "./moves.ts";
 import { hasStatusFlag, statusFactor, statusRules } from "./statuses.ts";
 import { cryOut } from "./talk.ts";
@@ -127,6 +128,7 @@ function tick(ctx: Ctx, input: CombatInput): void {
   s.time += content.combat.tickSeconds;
   runStatuses(ctx);
   runGrounds(ctx);
+  runHeaps(ctx);
   if (settle(ctx)) return;
   bringWave(ctx);
   const { opening } = s;
@@ -146,6 +148,7 @@ function tick(ctx: Ctx, input: CombatInput): void {
       walk(ctx, unit, unit.team === "monsters" ? playMonster(ctx, unit) : playCompanion(ctx, unit));
   }
   moveBodies(ctx);
+  loseHeart(ctx, ctx.out.slice(before));
   if (!settle(ctx)) cryOut(ctx, ctx.out.slice(before));
 }
 
@@ -221,7 +224,7 @@ function walkSpeed(ctx: Ctx, unit: Unit): number {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
   if (hasStatusFlag(unit, "root") || hasStatusFlag(unit, "stun")) return 0;
-  if (body.staggerUntil > s.time) return 0;
+  if (body.staggerUntil > s.time || isHeap(body)) return 0;
   const during = body.move ? (moveOf(content, unit, body.move.id).walk ?? 0) : 1;
   return unit.speed * Math.max(SLOWEST, statusFactor(content, unit, "speed")) * during;
 }
@@ -247,7 +250,7 @@ function moveBodies(ctx: Ctx): void {
     for (const b of units.slice(i + 1)) {
       const one = bodyOf(s, a.id);
       const two = bodyOf(s, b.id);
-      if (one.aloft || two.aloft) continue;
+      if (one.aloft || two.aloft || isHeap(one) || isHeap(two)) continue;
       // Nobody stands in the way of a dodge or a rush.
       if (one.dodge || two.dodge || isRushing(one, s.time) || isRushing(two, s.time)) continue;
       const gap = distance(one.pos, two.pos);

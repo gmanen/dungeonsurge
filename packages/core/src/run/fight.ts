@@ -59,10 +59,11 @@ const sees = ({ content, s }: Ctx, monster: Hex, member: Hex): boolean =>
 
 /** A group's standing monsters, where they wait: those who fight at once, and the waves that follow. */
 function placements({ content, s }: Ctx, group: MonsterGroup) {
+  const level = s.scale?.level ?? indexContent(content).territories.get(s.territory)?.level;
   const standing = group.monsters.flatMap((m, i) => (m.down ? [] : [{ m, i }]));
   const cues = indexContent(content).encounters.get(group.encounter)?.waves ?? [];
   const unit = (m: GroupMonster): Placement => {
-    const spec = scaledSpec(monsterUnitSpec(content, m.monster, m.elite), s.scale);
+    const spec = scaledSpec(monsterUnitSpec(content, m.monster, m.elite, level), s.scale);
     return {
       spec,
       team: "monsters",

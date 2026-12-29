@@ -9,6 +9,7 @@ import { indexContent, type CharacterBuild, type Content, type Look } from "@dun
 import {
   hasStatusFlag,
   hexKey,
+  type Body,
   type CombatEvent,
   type CombatState,
   type Unit,
@@ -396,6 +397,16 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     rings.ring(middle, r * 1.04, 3, { color: 0xffd9cf, alpha: 0.45 + 0.45 * soon });
   }
 
+  /** Round a heap that will get up again: a pale ring that closes as its time comes. */
+  function drawHeap({ combat }: FightModel, at: Point, heap: NonNullable<Body["fallen"]>): void {
+    const { since, until } = heap;
+    const t = Math.max(0, Math.min(1, (combat.time - since) / (until - since)));
+    const r = size * 0.62;
+    rings.disc(at, r, { color: PALE, alpha: 0.08 + 0.14 * t });
+    rings.ring(at, r, 2, { color: PALE, alpha: 0.35 });
+    rings.ring(at, r * (1.9 - 0.9 * t), 3, { color: PALE, alpha: 0.25 + 0.6 * t });
+  }
+
   /** Puts a unit's figure in the scene for this frame, and its rings under it. */
   function drawUnit(m: FightModel, unit: Unit): void {
     const placed = positions.get(unit.id);
@@ -408,7 +419,8 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       token.figure = null;
       return;
     }
-    const down = unit.downed && !arriving.has(unit.id);
+    const heap = m.combat.bodies[unit.id]?.fallen;
+    const down = (unit.downed || Boolean(heap)) && !arriving.has(unit.id);
     const up = down ? null : heightOf(m, unit);
     if (up !== null) {
       drawShadow(m, unit, token, placed, up);
@@ -426,6 +438,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       fade: hasStatusFlag(unit, "hidden") && !unit.downed ? HIDDEN_FADE : 1,
       ...(up !== null && { high: up * ROOF * size }),
     });
+    if (down && heap && !unit.downed) drawHeap(m, placed, heap);
     if (down || up !== null) return;
     const long = windups.get(unit.id)?.long;
     const palm = long && token.figure.magic(hand);

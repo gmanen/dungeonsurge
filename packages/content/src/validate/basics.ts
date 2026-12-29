@@ -15,6 +15,7 @@ export const checkBasics: Checker = ({ c, err }) => {
     affixes: c.affixes,
     items: c.items,
     monsters: c.monsters,
+    families: c.families,
     elites: c.elites,
     encounters: c.encounters,
     presets: c.presets,

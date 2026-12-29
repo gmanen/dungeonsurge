@@ -1,0 +1,82 @@
+[
+  {
+    "id": "rats",
+    "name": "Rats",
+    "about": "A swarm of cowards: they bite and dart off again. Later the fall of one makes the others wild, and big ones call more, so the order they are beaten in matters.",
+    "manner": {
+      "waits": {
+        "further": 0.2,
+        "drift": 0.8
+      },
+      "fallsBack": {
+        "to": 3.2,
+        "seconds": 1.1
+      },
+      "avenges": {
+        "from": 4,
+        "status": "frenzied",
+        "seconds": 4,
+        "potency": 1,
+        "within": 5
+      }
+    }
+  },
+  {
+    "id": "goblins",
+    "name": "Goblins",
+    "about": "A troop: shields in front, archers behind them. When one falls the others lose heart and run for a moment, unless somebody leads them. Later they fight dirty: iron spikes on the floor, pots of powder.",
+    "manner": {
+      "waits": {
+        "drift": 0.3
+      },
+      "ranks": {
+        "behind": 2.2
+      },
+      "routs": {
+        "seconds": 2.2,
+        "within": 6
+      }
+    }
+  },
+  {
+    "id": "spiders",
+    "name": "Spiders",
+    "about": "Hunters: they keep their distance, scuttle and freeze, make for somebody's back, and crowd in on whoever is stuck. Later they drag people out of the party and drop from the ceiling.",
+    "manner": {
+      "waits": {
+        "further": 0.7,
+        "drift": 0.7,
+        "behind": true,
+        "bursts": {
+          "run": 0.7,
+          "freeze": 0.5
+        }
+      },
+      "fallsBack": {
+        "to": 3.2,
+        "seconds": 0.8
+      },
+      "preysOn": ["slow", "root"]
+    }
+  },
+  {
+    "id": "skeletons",
+    "name": "Skeletons",
+    "about": "They come on slowly, stand their ground and never flinch. Struck down they are a heap of bones that gets up again unless somebody breaks it, or nobody is left. Later they get up with a blow all round.",
+    "manner": {
+      "waits": {
+        "further": -0.4,
+        "drift": 0
+      },
+      "rises": {
+        "seconds": 4,
+        "heap": 0.15,
+        "health": 0.4,
+        "blow": {
+          "from": 8,
+          "move": "bone-burst"
+        }
+      }
+    }
+  }
+]

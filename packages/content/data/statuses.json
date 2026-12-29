@@ -309,5 +309,23 @@
       ],
       "payoff": ["Right behind you!", "On it!", "Here I go!"]
     }
+  },
+  {
+    "id": "frenzied",
+    "name": "Frenzied",
+    "color": "#c0392b",
+    "symbol": "up",
+    "description": "Walks and strikes faster.",
+    "polarity": "buff",
+    "rules": [
+      {
+        "type": "speed",
+        "perPotency": 0.3
+      },
+      {
+        "type": "cooldowns",
+        "perPotency": 0.5
+      }
+    ]
   }
 ]

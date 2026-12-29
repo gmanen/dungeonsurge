@@ -1,4 +1,10 @@
-import { indexContent, type Content, type EliteSpec } from "@dungeonsurge/content";
+import {
+  indexContent,
+  mannerAt,
+  skillsOf,
+  type Content,
+  type EliteSpec,
+} from "@dungeonsurge/content";
 import { passivesOf } from "../combat/context.ts";
 import { maxHp } from "../combat/formulas.ts";
 import type { UnitSpec } from "../combat/types.ts";
@@ -9,15 +15,21 @@ export const ELITE_TAG = "elite";
 /**
  * The fight-ready unit of a monster from the data. With `elite`, the monster
  * gets its own name, extra skills, the "elite" tag and the bonuses in
- * `rules.elite` (D14).
+ * `rules.elite` (D14). `dungeon` is its level: what its kind only does in
+ * later ones is left out. Without it, it can do everything.
  */
-export function monsterUnitSpec(content: Content, monsterId: string, elite?: EliteSpec): UnitSpec {
+export function monsterUnitSpec(
+  content: Content,
+  monsterId: string,
+  elite?: EliteSpec,
+  dungeon?: number,
+): UnitSpec {
   const index = indexContent(content);
   const monster = index.monsters.get(monsterId);
   if (!monster) throw new Error(`unknown monster "${monsterId}"`);
 
   const { statBonus, levelBonus } = content.rules.elite;
-  const known = [...new Set([...monster.skills, ...(elite?.extraSkills ?? [])])];
+  const known = [...new Set([...skillsOf(monster, dungeon), ...(elite?.extraSkills ?? [])])];
   const skills = Object.fromEntries(known.map((id) => [id, 1]));
   const passives = passivesOf(content, skills);
   const level = monster.level + (elite ? levelBonus : 0);
@@ -26,6 +38,7 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
   );
   const { move, damage, stat } = monster.attack;
   const boss = elite?.boss ?? monster.boss;
+  const family = index.families.get(monster.family);
   const called = known.flatMap((id) => index.skills.get(id)?.move?.calls?.monster ?? []);
   return {
     name: elite?.name ?? monster.name,
@@ -46,8 +59,12 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
     passives,
     onHit: [],
     ...(boss && { boss }),
+    // Bosses fight in a way of their own.
+    ...(family && { family: family.id, manner: boss ? {} : mannerAt(family, dungeon) }),
     ...(called.length > 0 && {
-      brood: Object.fromEntries(called.map((id) => [id, monsterUnitSpec(content, id)])),
+      brood: Object.fromEntries(
+        called.map((id) => [id, monsterUnitSpec(content, id, undefined, dungeon)]),
+      ),
     }),
     tags: [...monster.tags, ...(elite ? [ELITE_TAG] : [])],
   };

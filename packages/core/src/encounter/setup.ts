@@ -27,7 +27,7 @@ export function encounterSetup(
   }
   const blocked = new Set(encounter.blocked.map(hexKey));
   const place = (m: EncounterMonster): Placement => ({
-    spec: monsterUnitSpec(content, m.monster, m.elite),
+    spec: monsterUnitSpec(content, m.monster, m.elite, encounter.recommendedLevel),
     team: "monsters",
     at: hexToWorld(m.position),
   });

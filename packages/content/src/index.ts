@@ -17,6 +17,7 @@ import statuses from "../data/statuses.json" with { type: "json" };
 import terrains from "../data/terrains.json" with { type: "json" };
 import arenas from "../data/arenas.json" with { type: "json" };
 import looks from "../data/looks.json" with { type: "json" };
+import families from "../data/families.json" with { type: "json" };
 import elites from "../data/elites.json" with { type: "json" };
 import encounters from "../data/encounters.json" with { type: "json" };
 import presets from "../data/presets.json" with { type: "json" };
@@ -64,6 +65,7 @@ export * from "./finds.ts";
 export * from "./money.ts";
 export * from "./finds.ts";
 export * from "./places.ts";
+export * from "./families.ts";
 
 /** The raw data files, unvalidated. One key per file in data/. */
 export const rawContent = {
@@ -81,6 +83,7 @@ export const rawContent = {
   weapons,
   monsters,
   arenas,
+  families,
   elites,
   encounters,
   presets,

@@ -25,6 +25,79 @@ const lookShape = {
  */
 const BossSchema = z.strictObject({ entrance: Id });
 
+/** What a family's way of fighting has from the start, or only in dungeons of this level and up. */
+const from = { from: PositiveInt.optional() };
+
+/**
+ * How a family of monsters fights, whatever skills each kind has: how they wait for a turn, what they do after a
+ * blow, what the fall of one does to the others. All of it is optional, and none of it goes round the turns to
+ * strike (turns.ts in core). Bosses fight in their own way.
+ */
+export const MannerSchema = z.strictObject({
+  /** Waiting for a turn, in the ring round somebody. */
+  waits: z
+    .strictObject({
+      /** So much further away than others (`waitDistance` in combat.json), or nearer. */
+      further: z.number().optional(),
+      /** How briskly they go round, in radians at a time. 0: they stand and stare. */
+      drift: z.number().nonnegative(),
+      /** They make for its back. */
+      behind: z.boolean().optional(),
+      /** They run for so long, then freeze for so long. */
+      bursts: z
+        .strictObject({ run: z.number().positive(), freeze: z.number().positive() })
+        .optional(),
+    })
+    .optional(),
+  /** After a plain blow they get out of reach again, up to this far away, for so long. */
+  fallsBack: z
+    .strictObject({ to: z.number().positive(), seconds: z.number().positive() })
+    .optional(),
+  /** Those who shoot stand so far behind those who fight hand to hand, who keep between them and the enemy. */
+  ranks: z.strictObject({ behind: z.number().positive() }).optional(),
+  /**
+   * Once in a fight, when one of the family falls this near, the others run for so long. None does while a boss or
+   * an elite of the family stands: when that one falls, they all do, wherever they are.
+   */
+  routs: z
+    .strictObject({ seconds: z.number().positive(), within: z.number().positive() })
+    .optional(),
+  /** They rather go for somebody with one of these statuses, and crowd in on them. */
+  preysOn: z.array(Id).min(1).optional(),
+  /** When one of the family falls this near, the others get a status. */
+  avenges: z
+    .strictObject({
+      ...from,
+      status: Id,
+      seconds: z.number().positive(),
+      potency: z.number().positive(),
+      within: z.number().positive(),
+    })
+    .optional(),
+  /**
+   * Struck down for the first time they are a heap for so long, with a share of their health, then stand up again
+   * with another. A heap can be broken. None gets up once nobody of its side stands.
+   */
+  rises: z
+    .strictObject({
+      seconds: z.number().positive(),
+      heap: z.number().positive().max(1),
+      health: z.number().positive().max(1),
+      /** They get up with this blow (combat.json), a circle. */
+      blow: z.strictObject({ ...from, move: Id }).optional(),
+    })
+    .optional(),
+});
+
+/** A family of monsters, who are told apart by how they fight. */
+export const FamilySchema = z.strictObject({
+  id: Id,
+  name: z.string().min(1),
+  /** What fighting them is about, for whoever edits it. */
+  about: z.string().min(1),
+  manner: MannerSchema,
+});
+
 export const MonsterSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
@@ -37,6 +110,8 @@ export const MonsterSchema = z.strictObject({
     /** Others of its kind, so that a pack is no row of twins: the rules are the same for all. */
     variants: z.array(z.strictObject({ ...lookShape, model: Model })).optional(),
   }),
+  /** Whose way of fighting it has (families.json). */
+  family: Id,
   level: PositiveInt,
   /** Must list every stat in stats.json. */
   stats: StatMap,
@@ -61,6 +136,11 @@ export const MonsterSchema = z.strictObject({
   boss: BossSchema.optional(),
   /** Job-less skills this monster uses, as their `use` says. */
   skills: z.array(Id),
+  /** More of them, in dungeons of this level and up. */
+  later: z
+    .array(z.strictObject({ level: PositiveInt.min(2), skills: z.array(Id).min(1) }))
+    .min(1)
+    .optional(),
   tags: z.array(Id),
 });
 
@@ -165,6 +245,8 @@ export const EncounterSchema = z.strictObject({
     .optional(),
 });
 
+export type Manner = z.infer<typeof MannerSchema>;
+export type Family = z.infer<typeof FamilySchema>;
 export type Monster = z.infer<typeof MonsterSchema>;
 export type Boss = z.infer<typeof BossSchema>;
 export type Arena = z.infer<typeof ArenaSchema>;

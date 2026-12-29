@@ -251,6 +251,8 @@ const PUT_DOWN = 0.45;
 const COMES_TO_REST = 4;
 /** Seconds after which whoever fell no longer moves. */
 const SETTLED = 2;
+/** Seconds a monster takes to get up again. */
+const STANDS_UP = 0.7;
 
 /** Seconds it takes its time to get up again. */
 const GET_UP = 0.5;
@@ -907,6 +909,8 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
   /** Where the last blow came from, and how it fell. */
   let blow: Motion["blow"];
   let fall: Motion["fall"];
+  /** How far down it was as it began to get up. 0: it is not getting up. */
+  let getsUp = 0;
   /** How far it has turned to lie across the view. */
   let roll = 0;
   let last: { x: number; y: number } | null = null;
@@ -1055,6 +1059,15 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       const x = state.x / WORLD_HEX;
       const z = state.y / WORLD_HEX;
 
+      // Getting up is falling the other way round.
+      if (state.down) getsUp = 0;
+      else if (monster && fall && !fresh) {
+        if (getsUp === 0) getsUp = Math.min(fall.t, 1);
+        fall.t = Math.min(fall.t, getsUp) - (seconds * getsUp) / STANDS_UP;
+        lying = null;
+        if (fall.t > 0) state = { ...state, down: true };
+      }
+
       // A monster that fell and came to rest costs no more than something on the floor.
       const dead = monster && state.down;
       const stays =
@@ -1134,7 +1147,7 @@ export function createFigure(spec: FigureSpec, ink: FigureInk): Figure {
       // A body without a model of its own is measured now.
       if (state.down && !skin && !waiting) skin = measured();
       if (!state.down) fall = undefined;
-      else if (fall) fall.t += seconds;
+      else if (fall) fall.t += getsUp > 0 ? 0 : seconds;
       else {
         const { ahead, left } = blow ?? { ahead: 1, left: 0 };
         // From its left it falls to its right.
