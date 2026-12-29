@@ -4,7 +4,7 @@
  * data, nothing here knows an item, a material or a supply by id.
  */
 import { indexContent, type Content, type ItemInstance } from "@dungeonsurge/content";
-import { memberMaxHp, wearing, type Heading, type Leg, type RunState } from "@dungeonsurge/core";
+import { memberMaxHp, type Heading, type Leg, type RunState } from "@dungeonsurge/core";
 import { describeAffixEffect } from "../describe.ts";
 import { andList, count, titleCase } from "../text.ts";
 
@@ -22,7 +22,7 @@ export function escapeHint(content: Content): string {
   return `To get away, stay out of the monsters' sight for ${count(escapeSeconds, "second")}, or run far away.`;
 }
 
-/** What a newcomer may not think of between two fights: to heal, and to wear what was found. */
+/** What a newcomer may not think of between two fights: to heal. */
 export function exploreHint(content: Content, state: RunState): string {
   const leader = state.party[0];
   if (!leader || state.outcome !== null || state.fight) return "";
@@ -31,13 +31,7 @@ export function exploreHint(content: Content, state: RunState): string {
   );
   if (draught && leader.hp < memberMaxHp(content, leader.build) / 2)
     return "You are hurt: there is a draught under Party and pack.";
-  // Until everything that they have room for is worn: what is only left over needs no hint.
-  const { equipment } = leader.build;
-  const fits = state.pack.items.some((item) => {
-    const edit = wearing(content, leader.build, item);
-    return edit.ok && equipment.every((worn) => edit.build.equipment.includes(worn));
-  });
-  return fits && !state.complete ? "What you find can be worn: see Party and pack." : "";
+  return "";
 }
 
 const HEADINGS: Record<Heading, { name: string; dx: number; dy: number }> = {

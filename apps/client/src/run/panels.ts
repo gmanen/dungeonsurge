@@ -7,7 +7,7 @@
 import { indexContent, type Content, type ItemInstance, type Supply } from "@dungeonsurge/content";
 import { memberMaxHp, salvageOf, type RunCommand, type RunState } from "@dungeonsurge/core";
 import { h, replace, type Child } from "../dom.ts";
-import { aboutItem, drawThing, itemFace, putOn, whoWears } from "../things.ts";
+import { aboutItem, drawThing, GEAR_WAITS, itemFace, putOn } from "../things.ts";
 import { memberName } from "./log.ts";
 import { hpText, packLocked } from "./status.ts";
 import { itemLabel, materialLines, materialsText, surveysText } from "./text.ts";
@@ -157,16 +157,7 @@ export function createRunPanels(
                 tile(`${i}:${at}`, itemLabel(content, item).text, itemFace(content, item)),
               ),
           ),
-          worn &&
-            aboutItem(
-              content,
-              worn,
-              action(
-                "Take off",
-                { type: "unequip", member: i, item: shown },
-                { off: locked, title: "Take it off and put it in the pack", data: "take-off" },
-              ),
-            ),
+          worn && aboutItem(content, worn, h("p", { class: "muted" }, GEAR_WAITS)),
         );
       }),
     );
@@ -229,13 +220,13 @@ export function createRunPanels(
     );
   }
 
-  /** What becomes of a member who puts it on: what it takes the place of, or why it can't. */
-  function wearLine(state: RunState, item: number, member: number, off: string | null) {
-    const { text, refused } = putOn(content, state.party[member]!.build, state.pack.items[item]!);
-    return action(
+  /** What would become of a member who wore it: what it would take the place of, or why it can't. */
+  function wouldWear(state: RunState, item: ItemInstance, member: number): HTMLElement {
+    const { text, refused } = putOn(content, state.party[member]!.build, item);
+    return h(
+      "div",
+      { class: `whom-line${refused ? " is-dim" : ""}`, attrs: { "data-would-wear": member } },
       who(state, member, text),
-      { type: "equip", item, member },
-      { off: off ?? refused, data: "wear", class: "whom-button" },
     );
   }
 
@@ -266,8 +257,8 @@ export function createRunPanels(
         aboutItem(
           content,
           item,
-          h("p", { class: "thing-question" }, whoWears(state.party.length)),
-          forWhom(state, (member) => wearLine(state, shown, member, locked)),
+          h("p", { class: "thing-question" }, GEAR_WAITS),
+          forWhom(state, (member) => wouldWear(state, item, member)),
           !index.items.get(item.item)?.unique &&
             action(
               `Break down for ${materialsText(content, salvageOf(content, item)) || "nothing"}`,

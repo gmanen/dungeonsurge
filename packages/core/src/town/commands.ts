@@ -26,8 +26,11 @@ export type TownCommand =
   | { type: "buy"; guild: string; ware: number; count?: number }
   | { type: "sell"; guild: string; material: string; count: number }
   | { type: "make"; recipe: string }
-  /** `item`: its place in the store. What it takes the place of goes there. */
-  | { type: "equip"; item: number; member: number }
+  /**
+   * `item`: its place in the store. What it takes the place of goes there. `replace`: the place among what
+   * the member wears of the thing to swap for it, where there is a choice (which of two rings).
+   */
+  | { type: "equip"; item: number; member: number; replace?: number }
   /** `item`: its place among what the member wears. */
   | { type: "unequip"; member: number; item: number }
   | { type: "disassemble"; item: number };
@@ -115,7 +118,12 @@ export function applyTownCommand(
       const build = party[command.member];
       if (!item) return refuse("There is no such item in the store.");
       if (!build) return refuse("There is no such member in the party.");
-      const edit = wearing(content, build, item);
+      const edit = wearing(
+        content,
+        build,
+        item,
+        command.replace === undefined ? {} : { replace: command.replace },
+      );
       if (!edit.ok) return refuse(`${build.name} can't wear the ${nameOf(item)}: ${edit.error}`);
       const replaced = build.equipment.filter((e) => !edit.build.equipment.includes(e));
       const rest = { ...store, items: store.items.toSpliced(command.item, 1) };

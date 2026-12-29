@@ -366,7 +366,7 @@ describe("what newcomers are told", () => {
     expect(lessons.now).toBeNull();
   });
 
-  it("to drink when hurt, and to wear what was found", () => {
+  it("to drink when hurt", () => {
     const { state } = playRun(content, {
       territory: content.registration.territory,
       party: [mina],
@@ -377,13 +377,6 @@ describe("what newcomers are told", () => {
     expect(exploreHint(content, on)).toBe("");
     const hurt = { ...on, party: [{ ...on.party[0]!, hp: 1 }] };
     expect(exploreHint(content, hurt)).toContain("draught");
-    const holding = (item: string) =>
-      exploreHint(content, {
-        ...on,
-        pack: { ...on.pack, items: [{ item, rarity: "common", affixes: [] }] },
-      });
-    expect(holding("leather-cap"), "there is room for a cap").toContain("worn");
-    expect(holding("short-sword"), "the hand has a sword already").toBe("");
   });
 });
 

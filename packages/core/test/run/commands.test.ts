@@ -229,56 +229,12 @@ describe("supplies", () => {
 describe("gear from the pack", () => {
   const bearCap = item("leather-cap", "uncommon", ["of-the-bear"]);
 
-  it("an item equips on a member; what it replaces goes to the pack; HP drops with max HP", () => {
+  it("is not put on in the dungeon: that is done in town", () => {
     const state = withPack(newRun(), [bearCap]);
-    const worn = apply(state, { type: "equip", item: 0, member: 0 }).state;
-    expect(worn.party[0]!.build.equipment).toContainEqual(bearCap);
-    expect(worn.pack.items).toEqual([item("leather-cap")]);
-    const bigger = maxHpOf(worn, 0);
-    expect(bigger).toBeGreaterThan(maxHpOf(state, 0));
-
-    const full = { ...worn, party: worn.party.map((m, i) => (i === 0 ? { ...m, hp: bigger } : m)) };
-    const { state: back, events } = apply(full, { type: "equip", item: 0, member: 0 });
-    expect(back.pack.items).toEqual([bearCap]);
-    expect(back.party[0]!.hp).toBe(maxHpOf(back, 0));
-    expect(eventsOf(events, "equipped")[0]).toEqual({
-      type: "equipped",
-      member: 0,
-      item: item("leather-cap"),
-      replaced: [bearCap],
-    });
-  });
-
-  it("the build rules decide what can be worn, and say why", () => {
-    const state = withPack(newRun(), [item("leather-cap", "common", ["of-the-bear"])]);
-    expect(refusal(state, { type: "equip", item: 0, member: 0 })).toBe(
-      "Brakk can't wear the Leather Cap: Leather Cap is Common, so it carries no affix, not 1.",
-    );
-    expect(refusal(state, { type: "equip", item: 5, member: 0 })).toBe(
-      "There is no such item in the pack.",
-    );
-    expect(refusal(state, { type: "equip", item: 0, member: 7 })).toBe(
-      "There is no such member in the party.",
-    );
-    expect(refusal(inFight(), { type: "equip", item: 0, member: 0 })).toBe(
-      "You can't change gear during a fight.",
-    );
-  });
-
-  it("an equipped item comes off into the pack", () => {
-    const state = newRun();
-    const first = state.party[0]!.build.equipment[0]!;
-    const { state: after, events } = apply(state, { type: "unequip", member: 0, item: 0 });
-    expect(after.pack.items).toEqual([first]);
-    expect(after.party[0]!.build.equipment).toHaveLength(
-      state.party[0]!.build.equipment.length - 1,
-    );
-    expect(eventsOf(events, "unequipped")).toEqual([
-      { type: "unequipped", member: 0, item: first },
-    ]);
-    expect(refusal(state, { type: "unequip", member: 0, item: 40 })).toBe(
-      "Brakk wears no such item.",
-    );
+    for (const type of ["equip", "unequip"])
+      expect(refusal(state, { type, item: 0, member: 0 } as unknown as RunCommand)).toBe(
+        "That is not something the party can do.",
+      );
   });
 
   it("disassembling gives the base's materials, plus an essence for green and above", () => {
@@ -345,8 +301,6 @@ describe("purity and determinism", () => {
       { type: "useSupply", supply: heal.id, member: 1 },
       { type: "useSupply", supply: ration.id },
       { type: "useSupply", supply: survey.id },
-      { type: "equip", item: 0, member: 0 },
-      { type: "unequip", item: 0, member: 0 },
       { type: "disassemble", item: 1 },
       { type: "extract" },
     ];

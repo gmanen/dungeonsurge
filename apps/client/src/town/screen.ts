@@ -16,6 +16,7 @@ import {
   walkDirection,
 } from "../fight/input.ts";
 import { panelsOver, type Box } from "../fight/clear.ts";
+import type { CardGear } from "../guild/equipment.ts";
 import { pointsLeft } from "../guild/spend.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { count } from "../text.ts";
@@ -88,6 +89,8 @@ export interface TownScreenOptions {
   from?: string | undefined;
   /** Somebody has learned something, on the card: `at` is their place in the party. Without it the card can only be looked at. */
   onBuild?: ((build: CharacterBuild, at: number) => void) | undefined;
+  /** What the first of the party has on hand and can put on, on the card. Without it the card has no such page. */
+  gear?: CardGear | undefined;
   /**
    * Shows a page over the city, in `host`, and says when it is `done`. Without it nothing opens: there is only the city
    * to look at. `face`: a portrait of somebody of the party.
@@ -325,7 +328,8 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
           onBlur();
           way = [];
           card = viewCard(element, content, owner, {
-            face: stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING),
+            face: () => stage.portrait(memberKey(0), CARD_FACE, CARD_SITTING),
+            ...(options.gear && { gear: options.gear }),
             ...(options.onBuild && {
               company,
               onBuild: (build: CharacterBuild, at: number) => {

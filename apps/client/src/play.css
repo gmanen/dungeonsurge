@@ -1125,6 +1125,7 @@
   margin: calc(6 * var(--u)) 0;
 }
 
+.whom-line,
 .play button.whom-button {
   display: flex;
   align-items: center;
@@ -1135,12 +1136,12 @@
   text-align: left;
 }
 
-.whom-button .card-face {
+:is(.whom-button, .whom-line) .card-face {
   width: calc(42 * var(--u));
   height: calc(42 * var(--u));
 }
 
-.whom-button b {
+:is(.whom-button, .whom-line) b {
   display: block;
 }
 
