@@ -34,7 +34,8 @@ export function openChoice(options: ChoiceOptions): Choice {
   const box = createTalkBox((reply) => {
     const answers = page.answers?.length ?? 0;
     const next = reply !== undefined && reply < answers ? options.choose(reply) : null;
-    if (next) return show(next);
+    // A dial that turns changes the answers, not the words: they don't start over.
+    if (next) return show(next, next.text === page.text);
     close();
     options.onEnd();
   });
@@ -43,10 +44,10 @@ export function openChoice(options: ChoiceOptions): Choice {
     stopListening();
     box.close();
   }
-  function show(next: Page): void {
+  function show(next: Page, known = false): void {
     page = next;
     const { name, text, answers } = next;
-    box.say({ name, text, replies: answers && [...answers, LEAVE_IT] });
+    box.say({ name, text, replies: answers && [...answers, LEAVE_IT], known });
   }
   show(page);
   return { element: box.element, close };

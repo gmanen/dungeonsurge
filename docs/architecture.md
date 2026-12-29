@@ -1137,6 +1137,9 @@ event)` gives one sentence per `RunEvent` (rooms by their template's name,
   data name), or null for `fight`, whose events show on screen.
   `test/run.test.ts` lists every run event type: a new one fails to compile
   there until it has words.
+- **The line at the bottom** (`run/line.ts`, pure): the newest sentence of the
+  log, for four seconds. What comes right behind another waits until that one
+  can have been read; a trap underfoot cuts in.
 - **The player's fall** (`run/fall.ts`, pure): the run is already over, or a
   newcomer already awake at the last fire, when their character goes down.
   `run/screen.ts` keeps drawing the run as it was last (`drawn`) for two
