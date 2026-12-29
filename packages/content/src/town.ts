@@ -5,6 +5,8 @@
  * right of the camera.
  */
 import { z } from "zod";
+import { BodySchema } from "./schemas/bodies.ts";
+import { StanceSchema } from "./schemas/builds.ts";
 import city from "../data/city.json" with { type: "json" };
 import crafts from "../data/crafts.json" with { type: "json" };
 import guilds from "../data/guilds.json" with { type: "json" };
@@ -101,7 +103,7 @@ const StandsAboutSchema = z.strictObject({
   opens: OpensSchema.optional(),
 });
 
-/** Somebody who lives here: one of the general bodies, dressed for the work. */
+/** Somebody who lives here: one of the general bodies, dressed for the work, or a character drawn on their own (`who`). */
 const FolkSchema = z
   .strictObject({
     id: z.string(),
@@ -112,35 +114,51 @@ const FolkSchema = z
     holds: z.array(z.enum(FOLK_HOLDS)).min(1).max(2).optional(),
     /** Walks there and back, by these places, instead of standing. */
     way: z.array(Place).min(1).optional(),
-    face: z.enum(FOLK_FACES),
+    /** Drawn on their own: the file with their head and clothes (`public/characters`), in place of `face` and `wears`. */
+    who: z.string().optional(),
+    /** The body of somebody drawn on their own (bodies.json), in place of `build` and `tall`. */
+    body: BodySchema.optional(),
+    /** How somebody drawn on their own stands. */
+    stance: StanceSchema.optional(),
+    face: z.enum(FOLK_FACES).optional(),
     build: z.enum(FOLK_BUILDS).optional(),
     /** How tall, beside most people: children do not work here, and nobody is a giant. */
     tall: z.number().min(0.88).max(1.08).optional(),
-    wears: z.enum([
-      "plain",
-      "cloth",
-      "leather",
-      "plate",
-      "town:shirt",
-      "town:apron",
-      "town:skirt",
-      "town:housework",
-      "town:tunic",
-      "town:jerkin",
-      "town:guard",
-    ]),
+    wears: z
+      .enum([
+        "plain",
+        "cloth",
+        "leather",
+        "plate",
+        "town:shirt",
+        "town:apron",
+        "town:skirt",
+        "town:housework",
+        "town:tunic",
+        "town:jerkin",
+        "town:guard",
+      ])
+      .optional(),
     colors: z.strictObject({
       skin: Color,
       hair: Color,
       eyes: Color,
       main: Color,
       trim: Color,
-      legs: Color,
-      boots: Color,
+      /** Not for somebody drawn on their own: theirs are painted. */
+      legs: Color.optional(),
+      boots: Color.optional(),
     }),
     /** What speaking to them opens, instead of a greeting. */
     opens: OpensSchema.optional(),
   })
+  .refine(
+    ({ who, body, stance, face, build, tall, wears, colors }) =>
+      who
+        ? body && stance && !face && !build && !tall && !wears && !colors.legs && !colors.boots
+        : !body && !stance && face && wears && colors.legs && colors.boots,
+    "needs a face, clothes and all colours, or `who` with a body and a stance",
+  )
   .refine(({ doing, holds }) => doing !== "practise" || holds, "practises with nothing in hand")
   .refine(({ doing, way }) => !doing || !way, "cannot walk and do something else");
 

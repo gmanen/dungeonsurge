@@ -1,6 +1,6 @@
 /** The people of the town: most stand at their work, a few walk there and back. Pure: no three.js, no page. */
-import type { Town, TownFolk } from "@dungeonsurge/content";
-import type { PersonSpec } from "../scene/appearance.ts";
+import type { Content, Town, TownFolk } from "@dungeonsurge/content";
+import { ownBody, type PersonSpec } from "../scene/appearance.ts";
 import type { Spot } from "./walk.ts";
 
 export interface Passer {
@@ -86,18 +86,26 @@ export const peopled = (town: Town, folk: readonly Passer[]): Town => ({
   props: [...town.props, ...folk.map(({ at }) => ({ model: "someone", at, turn: 0 }))],
 });
 
-export function folkFigure({ face, build, tall, wears, colors, holds = [] }: TownFolk): PersonSpec {
+export function folkFigure(folk: TownFolk, bodies: Content["bodies"]): PersonSpec {
+  const { who, body, stance, build, tall, colors, holds = [] } = folk;
+  const own = who ? ownBody({ bodies }, { body }) : null;
+  // Those drawn on their own have it all in their file, under their name.
+  const { face = "bright", wears = "plain" } = folk;
   return {
     body: "human",
-    scale: tall ?? 1,
+    scale: own?.scale ?? tall ?? 1,
     skin: colors.skin,
     colors: { main: colors.main, trim: colors.trim },
     gear: holds,
     parts: {
+      who,
+      stance,
       hair: face,
       face,
       build,
-      ears: face,
+      shape: own?.look.shape,
+      head: own?.look.head,
+      ears: who ? "round" : face,
       armor: wears,
       fine: false,
       colors,

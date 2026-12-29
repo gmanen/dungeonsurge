@@ -1296,8 +1296,9 @@ describe("characters made of parts", () => {
   it("the people of the town are made of parts that exist", () => {
     const names = partNames(kit);
     for (const who of loadCity().folk) {
-      const { parts, gear } = folkFigure(who);
-      expect(names).toEqual(expect.arrayContaining(kitParts(parts!)));
+      const { parts, gear } = folkFigure(who, content.bodies);
+      const has = who.who ? partNames(character(who.who)) : names;
+      expect(has).toEqual(expect.arrayContaining(kitParts(parts!)));
       expect(gear.filter((model) => !isHeld(model))).toEqual([]);
     }
   });

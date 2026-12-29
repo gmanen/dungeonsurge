@@ -119,6 +119,8 @@ export interface FigureState {
   stunned?: boolean;
   /** 1 solid, less when it hides. */
   fade?: number;
+  /** Not to be seen before its model is there: no body built in code stands in. */
+  whole?: boolean;
 }
 
 export interface Figure {

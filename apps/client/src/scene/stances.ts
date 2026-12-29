@@ -130,7 +130,24 @@ const PLACES = {
     palm: [-0.2, -0.1, -1],
     open: 0.15,
   },
-} as const satisfies Record<string, Resting>;
+  /** Raised beside the shoulder, the fingers up, for something small between thumb and forefinger. */
+  raised: {
+    at: [0.2, 0.36, 0.23],
+    elbow: [0.75, -1, -0.25],
+    fingers: [-0.2, 1, 0.3],
+    palm: [-0.6, -0.1, 0.8],
+    open: 0.5,
+  },
+  /** Out at the side, closed round a staff that stands on the ground. */
+  staff: {
+    at: [0.36, 0.2, 0.2],
+    elbow: [0.5, -1, -0.6],
+    fingers: [-0.3, 0.05, 1],
+    palm: [-1, 0, 0],
+    leans: [0, 1, 0],
+    open: 0,
+  },
+} as const satisfies Record<string, Resting & { leans?: Point }>;
 type Place = keyof typeof PLACES | "hilt";
 
 interface Stance {
@@ -309,6 +326,33 @@ const STANCES: Readonly<Record<Temper, Stance>> = {
     L: "folded",
     R: "folded",
     torch: carried([0.22, 0.17, 0.24], [0.32, 1, 0.34]),
+  },
+  /** A staff of their own in the right hand, as those who walked far keep it; the other hand on the hip. */
+  bearing: {
+    on: "R",
+    foot: [0.18, 0.1, 0.55],
+    sink: 0.07,
+    turn: 0.12,
+    back: -0.07,
+    head: [-0.03, 0.08, 0.02],
+    eyes: [0.4, 0.7],
+    L: "hilt",
+    R: "staff",
+    bare: "hip",
+    torch: carried([0.35, 0.33, 0.27], [0.28, 1, 0.12]),
+  },
+  /** Something small held up to the light, the other hand before the belly; the head a little back from it, the eyes narrow and slow. */
+  appraising: {
+    on: "L",
+    foot: [0.11, 0.05, 0.4],
+    sink: 0.06,
+    turn: 0.1,
+    back: -0.04,
+    head: [0.04, 0.02, 0.06],
+    eyes: [0.35, 0.5],
+    L: "folded",
+    R: "raised",
+    torch: carried([0.3, 0.24, 0.27], [0.14, 1, 0.14]),
   },
 };
 
@@ -517,7 +561,7 @@ export function standPose(p: Pose, m: Standing): { R?: number; L?: number } {
     layHand(t, side, { ...rest, at }, chest, f);
     open[side] = rest.open;
   };
-  const placed = (side: Side, place: Place): Resting => {
+  const placed = (side: Side, place: Place): Resting & { leans?: Point } => {
     if (place === "folded") {
       // One hand lies over the other.
       const [x, y, z] = PLACES.folded.at;

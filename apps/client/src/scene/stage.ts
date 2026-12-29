@@ -832,7 +832,7 @@ export function createStage(): Stage {
     if (changing && phase === "play") makeReady(changing);
     for (const [key, entry] of figures) {
       const state = requests.get(key);
-      entry.figure.root.visible = state !== undefined;
+      entry.figure.root.visible = state !== undefined && (!state.whole || entry.figure.loaded);
       if (state) entry.figure.update(state, seconds);
       else if (clock - entry.seen > FORGET) putAway(key);
     }

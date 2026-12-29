@@ -216,7 +216,7 @@ async function boot(
     putAway();
     kind = "title";
     const earlier = loadStory(content, browserStorage());
-    if (earlier) cityAhead();
+    if (earlier) cityAhead(content);
     else deskAhead(receptionist);
     screen = openTitleScreen({
       content,
@@ -321,7 +321,7 @@ async function boot(
       });
       screen = guildScreen;
       kind = "guild";
-      whileIn(guildScreen, () => cityAhead());
+      whileIn(guildScreen, () => cityAhead(content));
       setUrl({ guild: asked });
     } catch (error) {
       console.error(error);

@@ -95,10 +95,10 @@ def trousers(s, right, colour, low, off, folds, seed=4, depth=0.0130, gather=0.0
     s.part.grid(q, p, leg, away=np.stack([leg_x(y), y, _leg(y)[:, 3]], 1))
 
 
-def tucked(s, colour, top, loose=1.0, gather=9, bulge=1.0, **kw):
-    """Wide ones, stuffed into boots of the height `top` and hanging over them."""
+def tucked(s, colour, top, loose=1.0, gather=9, bulge=1.0, seen=False, **kw):
+    """Wide ones, stuffed into boots of the height `top` and hanging over them. `seen`: no coat hides their upper part."""
     off = lambda y: 0.004 + loose * (0.006 + 0.012 * smooth(0.86, 0.66, y)) + bulge * 0.020 * np.exp(-(((y - top - 0.055) / 0.050) ** 2)) - (0.012 + 0.018 * loose) * smooth(top + 0.012, top - 0.020, y)
-    seat(s, colour)
+    (cut if seen else seat)(s, colour)
     each(s, trousers, colour, top - 0.025, off, heaped(top), gather=gather, **kw)
 
 
@@ -127,6 +127,16 @@ def seat(s, colour, seed=5):
     weave(p, seed)
     p.shade(lambda u, v: 1 - 0.10 * smooth(0.30, 0.85, v))
     shell(s.part, np.linspace(1.03, 0.842, 9), 0.004, p, weights=hip_weights)
+
+
+def cut(s, colour, waist=1.050, off=0.0115, thread=None, seed=5):
+    """`seat` for trousers that are seen up to their waistband: with a fly, side seams and darts, running into both legs without an edge."""
+    b = s.patch(900, 300, colour)
+    weave(b, seed, 0.02)
+    u = lambda a: (a + 180) / 360
+    relief.creased(b, [[(0, 0.16), (0.5, 0.16), (1, 0.16)], [(0.5, 0.17), (0.501, 0.6), (0.5, 1.0)], [(u(12), 0.18), (u(11.5), 0.50), (u(1), 0.72)], [(u(90), 0.17), (u(90), 1.0)], [(u(-90), 0.17), (u(-90), 1.0)], [(u(150), 0.17), (u(149), 0.44)], [(u(-150), 0.17), (u(-149), 0.44)]], 5, 1.0, 0.72)
+    relief.creased(b, [[(u(m * 6), 0.86), (u(m * 22), 0.70), (u(m * 44), 0.62)] for m in (-1, 1)], 7, 0.9, 0.74)
+    s.wrap(0.815, waist, lambda a, t: off - 0.009 * smooth(0.55, 0.86, t) - 0.055 * smooth(0.84, 1.0, t), b, rows=18, cols=49, weights=hip_weights)
 
 
 def wound(s, right, colour, top=0.44, low=0.115, turns=8, off=0.007, seed=11, knot="#2c2624"):
