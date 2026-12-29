@@ -146,7 +146,8 @@ leave the near eye free, and most of the face stays in its light tone.
   own key light and a thin cool rim even in the dark. A hazard or enemy is never
   hidden by darkness alone.
 - **A thin pale line shows where the floor ends** (a trial, asked for by Guillaume on 29 Dec 2026):
-  along walls and round whatever is in the way. It is cool and never red, lies under every warning, and
+  along walls and round whatever is in the way. It is faint (Guillaume, the same day, after
+  playing: fainter than at first), more so round things than along walls, cool and never red, lies under every warning, and
   stays thin so that signs at the foot of a wall can be seen. It never marks anything hidden.
 - **Colour is scarce.** Stone, wood and iron are muted, so scarves, spells, banners
   and loot stand out. Enemies' effects use colours no lamp has.
