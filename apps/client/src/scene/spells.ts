@@ -71,6 +71,11 @@ const PIECES: Readonly<Record<string, readonly [head: Piece, bit: Piece]>> = {
 type Piece = keyof typeof CUT;
 const piecesOf = (shape: string) => PIECES[shape] ?? (["scrap", "scrap"] as const);
 
+/** Things that are shot or thrown and no magic: how long each is drawn, and half as wide as this. */
+const MISSILES = { arrow: [0.95, 0.085], knife: [0.42, 0.13] } as const;
+export type Missile = keyof typeof MISSILES;
+const isMissile = (shape: string): shape is Missile => shape in MISSILES;
+
 /** Something shot from one place to another. */
 export interface Flight {
   from: Place;
@@ -78,8 +83,8 @@ export interface Flight {
   /** How long it takes, in seconds. */
   life: number;
   tones: Tones;
-  /** The kind of magic, or an arrow. */
-  shape: string | "arrow";
+  /** The kind of magic, or a thing that flies: an arrow, a knife. */
+  shape: string | Missile;
   /** 1: an ordinary spell; a plain shot is smaller, a heavy one larger. */
   size: number;
   /** Somebody is struck at the end of it. */
@@ -209,8 +214,6 @@ const HEADS: Partial<Record<Piece, readonly [number, number]>> = {
   // One line, not a row of small ones.
   fork: [1.15, 1.9],
 };
-/** An arrow is this long; so is the streak behind it. */
-const ARROW = 0.95;
 /** Help, drawing by drawing: how tall and how wide its pieces are. */
 const RISE = [
   [0.65, 1],
@@ -370,12 +373,13 @@ export function createSpells(time: IUniform<number>): Spells {
         f.from[2] + way[2] * s + (way[0] / far) * off,
       ];
     };
-    if (f.shape === "arrow") {
-      const long = ARROW * Math.hypot(right, up) * (1 / far);
+    if (isMissile(f.shape)) {
+      const [length, wide] = MISSILES[f.shape];
+      const long = length * Math.hypot(right, up) * (1 / far);
       air.push({
-        kind: "arrow",
-        at: along(ARROW),
-        wide: 0.085 * f.size,
+        kind: f.shape,
+        at: along(length),
+        wide: wide * f.size,
         high: Math.max(0.3, long),
         turn,
         seed: 0,
@@ -441,7 +445,7 @@ export function createSpells(time: IUniform<number>): Spells {
 
   /** A bolt lands: a pale star for a moment, and a few pieces thrown on past it. */
   function landing(f: Flight): void {
-    if (f.shape === "arrow") {
+    if (isMissile(f.shape)) {
       if (f.hits) flares.push({ at: f.to, size: 0.34 * f.size, tones: f.tones, age: 0 });
       return;
     }
@@ -957,7 +961,7 @@ export function createSpells(time: IUniform<number>): Spells {
       // A volley from one place: each of its bolts is drawn smaller.
       const others = flights.filter(
         (f) =>
-          f.shape !== "arrow" &&
+          !isMissile(f.shape) &&
           Math.hypot(f.from[0] - flight.from[0], f.from[2] - flight.from[2]) < CROWDED,
       ).length;
       flights.push({ ...flight, age: 0, room: roomBeside(others) });
@@ -1034,7 +1038,7 @@ export function createSpells(time: IUniform<number>): Spells {
       flights = flights.filter((f) => {
         f.age += seconds;
         if (f.age >= f.life && f.age - seconds < f.life) landing(f);
-        if (f.age >= f.life + (f.shape === "arrow" ? 0 : LINGERS)) return false;
+        if (f.age >= f.life + (isMissile(f.shape) ? 0 : LINGERS)) return false;
         flying(f, air);
         return true;
       });

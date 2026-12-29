@@ -31,6 +31,8 @@ import {
   levelShield,
   slantedShield,
 } from "./soldier.ts";
+import { knifePouch, throwingKnives } from "./knives.ts";
+import { dawnStaff, rimeStaff } from "./staves.ts";
 import {
   bogBow,
   branchBow,
@@ -66,7 +68,7 @@ import {
 } from "./paints.ts";
 
 /** How a weapon is used: which strike the figure makes with it. */
-export type StrikeStyle = "slash" | "thrust" | "heavy" | "shoot" | "magic" | "claw";
+export type StrikeStyle = "slash" | "thrust" | "heavy" | "shoot" | "magic" | "throw" | "claw";
 
 export interface HeldModel {
   hand: "right" | "left";
@@ -827,6 +829,15 @@ export const HELD: Readonly<Record<string, HeldModel>> = {
       p.add(tube(0.034, 0.034, 0.05, 8), GOLD, { at: [0, 0, 0.74], turn: FORWARD });
     },
     own: { orwen: emberStaff },
+  },
+  "ice-staff": { hand: "right", style: "magic", stow: "back", headUp: true, build: rimeStaff },
+  "holy-staff": { hand: "right", style: "magic", stow: "back", headUp: true, build: dawnStaff },
+  "throwing-knives": {
+    hand: "right",
+    style: "throw",
+    stow: "belt",
+    sheath: knifePouch,
+    build: throwingKnives,
   },
   "round-shield": {
     hand: "left",

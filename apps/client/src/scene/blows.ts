@@ -550,6 +550,7 @@ const BLOWS: Readonly<Record<string, readonly Blow[]>> = {
   heavy: [BROAD, OVERHEAD],
   thrust: [THRUST, THRUST, SHAFT_SWEEP, THRUST, SHAFT_SWEEP],
   magic: [THROW],
+  throw: [THROW],
   cast: [CAST],
   bless: [BLESS],
   shout: [SHOUT],

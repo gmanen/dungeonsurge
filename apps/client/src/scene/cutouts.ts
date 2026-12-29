@@ -48,6 +48,7 @@ export const CUT = {
   strike: 15,
   // What a bolt draws behind it, from its end up to its head.
   trail: 16,
+  knife: 17,
 } as const;
 
 export interface Cutout {
@@ -260,6 +261,18 @@ export function createCutouts(time: IUniform<number>): Cutouts {
             shape = inside(d);
             mid = inside(d * 1.5);
             pale = inside(d * mix(9.0, 2.1, heat));
+          } else if (vKind > 16.5) {
+            // A thrown knife, point first: a broad leaf, a thin handle with a ring at its end, a short streak behind.
+            float x = abs(p.x), y = p.y;
+            float leaf = y < 0.0 || y > 1.0 ? 9.0 : x / (0.95 * min((1.0 - y) / 0.62, 0.35 + y * 1.71) + 0.001);
+            float handle = y < -0.3 || y > 0.05 ? 9.0 : x / 0.26;
+            float far = length(vec2(p.x, (y + 0.42) * vForm.y / vForm.x));
+            float eye = abs(far - 0.42) / 0.17;
+            float streak = y > -0.52 || y < -1.0 ? 9.0 : x / (0.5 * (1.0 + y) + 0.001);
+            shape = inside(min(min(leaf, handle), min(eye, streak)));
+            // One side of the blade is in the light.
+            mid = inside(min(leaf * 1.3, streak));
+            pale = inside(min(leaf * 1.5, streak * mix(9.0, 1.0, heat))) * step(0.0, max(p.x, -0.5 - y));
           } else if (vKind > 15.5) {
             // The trail of a bolt: thickest behind its head, its end torn off first.
             float u = clamp((p.y + 1.0) * 0.5, 0.0, 1.0), span = vForm.y / vForm.x;
