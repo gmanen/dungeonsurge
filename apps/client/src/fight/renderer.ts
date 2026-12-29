@@ -5,7 +5,7 @@
  * is built by the screens. Points are world pixels (scene/iso.ts).
  */
 import type { Spell } from "../scene/blows.ts";
-import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
+import { indexContent, type CharacterBuild, type Content, type Look } from "@dungeonsurge/content";
 import {
   hasStatusFlag,
   hexKey,
@@ -17,7 +17,13 @@ import {
 import { Color, Vector3 } from "three";
 import { unitLabels, unitPart, type UnitLabel } from "../labels.ts";
 import { pixelToHex, type Point } from "../layout.ts";
-import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
+import {
+  characterFigure,
+  eliteLook,
+  monsterFigure,
+  packTurns,
+  type FigureSpec,
+} from "../scene/appearance.ts";
 import type { Tones } from "../scene/cutouts.ts";
 import type { Figure } from "../scene/figure.ts";
 import {
@@ -59,13 +65,18 @@ export type Placed = Point & { angle: number };
 /** A kind of monster, as it looks. */
 export interface MonsterLook {
   id: string;
-  elite: boolean;
+  elite: boolean | Look;
   /** Which look of its kind (`packTurns`). */
   turn: number;
 }
 
+/** What an elite is known by, or that it is one; false for anybody else. */
+const eliteOf = (content: Content, unit: Unit): boolean | Look =>
+  unit.tags.includes("elite") &&
+  (eliteLook(content, unit.sourceId, Object.keys(unit.skills)) ?? true);
+
 /** The monsters among these units. */
-export function monsterLooks(units: readonly Unit[]): MonsterLook[] {
+export function monsterLooks(content: Content, units: readonly Unit[]): MonsterLook[] {
   const monsters = units.filter((u) => u.kind === "monster");
   const turns = packTurns(
     monsters.map((u) => u.sourceId),
@@ -73,15 +84,15 @@ export function monsterLooks(units: readonly Unit[]): MonsterLook[] {
   );
   return monsters.map((u, i) => ({
     id: u.sourceId,
-    elite: u.tags.includes("elite"),
+    elite: eliteOf(content, u),
     turn: turns[i]!,
   }));
 }
 
 /** Which look of its kind a monster of a fight outside a run has: they come in the order they were named. */
-function turnIn(combat: CombatState, unit: Unit): number {
+function turnIn({ content, combat }: FightModel, unit: Unit): number {
   const pack = Object.values(combat.units).filter((u) => u.kind === "monster");
-  return monsterLooks(pack)[pack.findIndex((u) => u.id === unit.id)]?.turn ?? 0;
+  return monsterLooks(content, pack)[pack.findIndex((u) => u.id === unit.id)]?.turn ?? 0;
 }
 
 /** A blow being wound up, as its figure shows it. */
@@ -343,8 +354,8 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       : monsterFigure(
           m.content,
           unit.sourceId,
-          unit.tags.includes("elite"),
-          m.turns?.get(unit.id) ?? turnIn(m.combat, unit),
+          eliteOf(m.content, unit),
+          m.turns?.get(unit.id) ?? turnIn(m, unit),
         );
   }
 
@@ -397,6 +408,14 @@ export async function createFightRenderer(content: Content): Promise<FightRender
       color: elite ? THEME.elite : colors.edge,
       alpha: 0.95,
     });
+    if (elite) {
+      // A second ring breathes in the colour of what it does.
+      const look = eliteOf(m.content, unit);
+      const color = colorNumber(typeof look === "object" ? look.color : undefined, THEME.elite);
+      const breath = 0.5 + 0.5 * Math.sin(m.combat.time * 4);
+      rings.disc(placed, r * 1.35, { color, alpha: 0.22 + 0.12 * breath });
+      rings.ring(placed, r * (1.28 + 0.1 * breath), 4, { color, alpha: 0.9 });
+    }
     if (part === "leader") rings.ring(placed, r + 3.5, 2, { color: THEME.leaderRing, alpha: 0.95 });
     const tip = (angle: number, d: number): [number, number] => [
       placed.x + Math.cos(placed.angle + angle) * d,
@@ -430,15 +449,20 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     const statuses = indexContent(m.content).statuses;
     const shown = unit.statuses.slice(0, 6);
     const dot = 7 * k;
-    token.head = 10 * k + (shown.length > 0 ? dot * 2.3 + 5 : 0);
+    const named = unit.tags.includes("elite") && !unit.boss;
+    token.head = 10 * k + (shown.length > 0 ? dot * 2.3 + 5 : 0) + (named ? 14 * k : 0);
     const wide = Math.max(width, shown.length * (dot * 2 + 4));
     bars.push({ x: head.x, bottom: y + height, w: wide, h: token.head - 8 * k + height });
     hud.add(LEVEL.bars, (pen) => {
       // A boss has its health across the top of the screen (boss.ts).
       if (!unit.boss) pen.bar({ x: head.x, y }, width, height, ratio, hpColor(ratio, unit.team));
       const middle = y + height / 2;
-      if (unit.tags.includes("elite") && !unit.boss)
+      if (named) {
         pen.star({ x: head.x - width / 2 - 8 * k, y: middle }, 6 * k, THEME.elite);
+        const above = shown.length > 0 ? dot * 2.3 + 5 : 0;
+        const at = { x: head.x, y: y - above - 8 * k };
+        pen.text(unit.name, at, { size: 11 * k, color: THEME.elite, halo: 3 });
+      }
       if (tag) {
         const at = { x: head.x + width / 2 + 7 * k, y: middle };
         pen.text(tag, at, { size: 11 * k, color: THEME.text, halo: 3 });

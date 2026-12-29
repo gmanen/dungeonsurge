@@ -403,6 +403,14 @@ export const checkRuns: Checker = ({ c, err, ids }) => {
   const usual = c.difficulties.filter((d) => d.usual);
   if (usual.length !== 1)
     err(`difficulties: ${usual.length} are marked "usual"; exactly one is chosen to begin with`);
+  for (const d of c.difficulties) {
+    if ((d.elites ?? 0) > c.elites.flatMap((e) => e.names).length)
+      err(`difficulties.${d.id}: ${d.elites} elites, but elites.json has fewer names`);
+    if (!d.longer?.camps) continue;
+    for (const t of c.territories)
+      if ("roomsPerLeg" in t.path && !t.forced.some((f) => rooms.get(f.room)?.camp))
+        err(`territories.${t.id}: "${d.id}" adds rests, and it has no camp of its own to repeat`);
+  }
   const { parties } = c.rules.run.scaling;
   for (let n = 0; n < c.rules.party.size; n++) {
     const found = parties.filter((p) => p.companions === n).length;

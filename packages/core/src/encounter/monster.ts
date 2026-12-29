@@ -32,7 +32,9 @@ export function monsterUnitSpec(content: Content, monsterId: string, elite?: Eli
     sourceId: monster.id,
     level,
     stats,
-    maxHp: Math.round(maxHp(content, stats, level, passives) * monster.toughness),
+    maxHp: Math.round(
+      maxHp(content, stats, level, passives) * monster.toughness * (elite?.toughness ?? 1),
+    ),
     armor: monster.armor ?? 0,
     speed: monster.speed,
     attack: { damage, stat, reach: 0 },

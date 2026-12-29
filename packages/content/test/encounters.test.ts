@@ -139,6 +139,29 @@ describe("encounter maps", () => {
   });
 });
 
+describe("elites on the way (elites.json)", () => {
+  const first = (d: Record<string, any>) => d.elites[0];
+  const fires = (change: (d: Record<string, any>) => unknown, text: string) =>
+    expect(issuesFor((d) => void change(d))).toContainEqual(expect.stringContaining(text));
+
+  it("are monsters that exist, and no bosses", () => {
+    fires((d) => first(d).monsters.push("dragonet"), 'unknown monster "dragonet"');
+    fires((d) => first(d).monsters.push("hask"), '"hask" is a boss');
+  });
+
+  it("can do something their kind can't", () => {
+    fires((d) => (first(d).extraSkills = ["dance"]), 'has unknown skill "dance"');
+    fires(
+      (d) => byId(d.monsters, first(d).monsters[0]).skills.push(first(d).extraSkills[0]),
+      `already has "`,
+    );
+  });
+
+  it("each have a name of their own", () => {
+    fires((d) => d.elites[1].names.push(first(d).names[0]), "another elite is called");
+  });
+});
+
 describe("elites (D14)", () => {
   it("need at least one extra skill", () => {
     expect(issuesFor((d) => (withElite(d).elite.elite.extraSkills = []))).toContainEqual(
