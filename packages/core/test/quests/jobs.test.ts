@@ -137,8 +137,8 @@ describe("the job the guild suggests", () => {
 
   it("goes by the weapon while nothing is known of their fights", () => {
     expect(suggested(mina(LEVEL))).toBe("warrior");
-    const wand = [{ item: "wand", rarity: "common", affixes: [] }];
-    expect(suggested(mina(LEVEL, { equipment: wand }))).toBe("mage");
+    const staff = [{ item: "fire-staff", rarity: "common", affixes: [] }];
+    expect(suggested(mina(LEVEL, { equipment: staff }))).toBe("mage");
   });
 
   it("comes with a reason, and fights add up", () => {

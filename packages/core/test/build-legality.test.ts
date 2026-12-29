@@ -302,8 +302,17 @@ describe("gear slots (D11)", () => {
   });
 
   it("only one weapon fits the main hand", () => {
-    expect(issues({ equipment: [item("short-sword"), item("mace")] })).toEqual([
-      "Tess cannot equip Short Sword and Mace together: there is room for 1 in the Main hand slot.",
+    expect(issues({ equipment: [item("short-sword"), item("kept-sword")] })).toEqual([
+      "Tess cannot equip Short Sword and Jorun's Sword together: there is room for 1 in the Main hand slot.",
+    ]);
+  });
+
+  it("a weapon takes a job that fights with it, a companion's among companions", () => {
+    expect(issues({ equipment: [item("dagger")] })).toEqual([
+      "Tess can't fight with the Dagger: it takes the Thief job.",
+    ]);
+    expect(issues({ jobs: ["marksman"], equipment: [item("short-sword")] })).toEqual([
+      "Tess can't fight with the Short Sword: it takes the Shieldbearer job.",
     ]);
   });
 

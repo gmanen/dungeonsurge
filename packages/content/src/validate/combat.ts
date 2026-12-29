@@ -56,15 +56,12 @@ export const checkCombat: Checker = (ctx) => {
   if (alone.onOne > party.onOne || alone.apart < party.apart)
     err("combat.attackers: somebody alone would face more at once than a party");
 
-  const styles = new Set(combat.styles.map((s) => s.id));
-  if (styles.size < combat.styles.length) err("combat.styles: two styles have the same id");
-  for (const s of combat.styles)
-    for (const id of [...s.chain, s.strike]) attack(`combat.styles.${s.id}`, id);
-  const style = (where: string, id: string) => {
-    if (!styles.has(id)) err(`${where}: unknown attack style "${id}" (combat.json styles)`);
-  };
-  for (const i of c.items) if (i.attack) style(`items.${i.id}`, i.attack.style);
-  style("rules.combat.unarmed", c.rules.combat.unarmed.style);
+  for (const w of c.weapons) for (const id of [...w.basic, w.strike]) attack(`weapons.${w.id}`, id);
+  const allowed = new Set([c.rules.combat.unarmed.type, ...c.jobs.flatMap((j) => j.weapons)]);
+  for (const id of ids.weapons)
+    if (!allowed.has(id)) err(`weapons.${id}: no job lets anybody fight with it (jobs.json)`);
+  if (!ids.weapons.has(c.rules.combat.unarmed.type))
+    err(`rules.combat.unarmed: unknown type of weapon "${c.rules.combat.unarmed.type}"`);
   if (!ids.stats.has(c.rules.combat.unarmed.stat))
     err(`rules.combat.unarmed: unknown stat "${c.rules.combat.unarmed.stat}"`);
   for (const m of c.monsters) attack(`monsters.${m.id}.attack`, m.attack.move);

@@ -1,9 +1,9 @@
 /** Choosing a job at the guild: what each is like, and which one the guild would suggest. */
-import type { CharacterBuild, Content, Job } from "@dungeonsurge/content";
+import { indexContent, type CharacterBuild, type Content, type Job } from "@dungeonsurge/content";
 import { jobsFor, signerOf, suggestJob } from "@dungeonsurge/core";
 import { h, replace } from "../dom.ts";
 import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
-import { possessive, withArticle } from "../text.ts";
+import { andList, possessive, withArticle } from "../text.ts";
 
 export function jobChoice(
   content: Content,
@@ -13,6 +13,7 @@ export function jobChoice(
   onBack: () => void,
 ): HTMLElement {
   const jobs = jobsFor(content, me, quest);
+  const { weapons } = indexContent(content);
   const suggested = suggestJob(content, me, jobs);
   const name = (id: string | undefined) => jobs.find((job) => job.id === id)?.name ?? "";
   // The one that suits them comes first.
@@ -52,6 +53,13 @@ export function jobChoice(
       },
       h("h3", null, job.name, best && h("small", null, "Suggested")),
       h("p", null, job.signature),
+      job.weapons.length > 0 &&
+        h(
+          "p",
+          { class: "job-weapons" },
+          h("b", null, "New weapons: "),
+          andList(job.weapons.map((id) => weapons.get(id)?.name.toLowerCase() ?? id)),
+        ),
       h(
         "ul",
         { attrs: { "aria-label": `Skills of ${withArticle(job.name)}` } },

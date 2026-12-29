@@ -50,7 +50,7 @@ Asked for by Guillaume on 29 December 2026: a simple quest once a character has 
 
 1. From **level 10** the adventurers' guild pins up "A trade of your own", beside its usual notices. A sign in the city leads there.
 2. The quest: beat what waits at the end of the dungeon, and come back.
-3. Handing it in opens the choice among the jobs that follow the character's own: Warrior, Acolyte, Mage, Thief. Each shows what it is about and its skills. The guild suggests one and says why.
+3. Handing it in opens the choice among the jobs that follow the character's own: Warrior, Acolyte, Mage, Thief. Each shows what it is about, the weapons it adds and its skills. The guild suggests one and says why.
 4. The character keeps every skill and point. New points go into either job, up to 15 in each. The choice is for good.
 
 **The suggestion** counts how the player's own character fights in runs: blows at arm's length, shots, spells, wounds mended, blows from the side or the back, blows dodged. Points in some skills count too. What speaks for which job, how much, and in which words is in `jobs.json` (`suits`). Before any fight has been counted, the weapon in hand decides.
@@ -132,7 +132,7 @@ Gear is looted or crafted by companions, and can be upgraded with dungeon materi
 
 [DECIDED D11] Starting point for slots and rarity, all defined in data so slots and rarity levels can be added, removed or renamed:
 
-- **Slots:** main hand, off hand, head, body, hands, legs, feet, neck, 2 rings. Some items cover several slots (a robe covers body and legs; a two-handed weapon takes main hand and off hand).
+- **Slots:** main hand, off hand, head, body, hands, legs, feet, neck, 2 rings. Some items cover several slots (a robe covers body and legs; a two-handed weapon takes main hand and off hand). Which weapons somebody may fight with depends on their jobs (D45, 6.8).
 - **Rarity:** common (white), uncommon (green), rare (blue), epic (purple), legendary (orange).
 
 [GAP] Weapon and shield slots (main hand, off hand, two-handed) are now included (main hand, off hand, two-handed weapons use both). Weapon type sets a character's basic actions (6.8). [GAP] What rarity changes: number of material bonuses, special effects, upgrade potential? How rarity relates to crafting quality (6.3).

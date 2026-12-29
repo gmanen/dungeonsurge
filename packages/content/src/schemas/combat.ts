@@ -7,13 +7,18 @@ import { AttackMoveSchema, Distance, Seconds } from "./moves.ts";
  * character answers at once and the others act seldom.
  */
 
-/** How a weapon is used. */
-export const AttackStyleSchema = z.strictObject({
+/**
+ * A type of weapon (weapons.json) and its own attacks, moves of combat.json.
+ * Items name their type in `attack.type`; jobs say which types they allow.
+ */
+export const WeaponTypeSchema = z.strictObject({
   id: Id,
   name: z.string().min(1),
-  /** The player's character: these moves one after the other while the button is held. */
-  chain: z.array(Id).min(1),
-  /** A companion's or a monster's single blow. */
+  /** How it fights, in a sentence for the player. */
+  about: z.string().min(1),
+  /** The player's character: one after the other, then from the first again. */
+  basic: z.array(Id).min(1),
+  /** A companion's single blow. */
   strike: Id,
 });
 
@@ -78,7 +83,6 @@ export const CombatSchema = z.strictObject({
     }),
   }),
   moves: z.array(AttackMoveSchema).min(1),
-  styles: z.array(AttackStyleSchema).min(1),
   minds: MindsSchema,
   /** At most one companion answers the player, once every so many seconds. */
   answers: z.strictObject({ every: Seconds, delay: Seconds }),
@@ -100,4 +104,4 @@ export const CombatSchema = z.strictObject({
 });
 
 export type Combat = z.infer<typeof CombatSchema>;
-export type AttackStyle = z.infer<typeof AttackStyleSchema>;
+export type WeaponType = z.infer<typeof WeaponTypeSchema>;

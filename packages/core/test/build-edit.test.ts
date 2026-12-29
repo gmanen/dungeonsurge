@@ -527,6 +527,26 @@ describe("gear", () => {
     expect(validateBuild(content, lancer)).toEqual([]);
   });
 
+  it("a weapon none of somebody's jobs can fight with is refused, and says which job can", () => {
+    const tess = character(12);
+    expect(refusal(withItem(content, tess, item("greatsword")))).toBe(
+      "Tess can't fight with the Greatsword: it takes the Warrior job.",
+    );
+    // What the first job allows stays allowed after a job change.
+    const warrior = character(12, ["warrior"]);
+    for (const weapon of ["short-sword", "shortbow", "fire-staff", "greatsword"])
+      expect(done(withItem(content, warrior, item(weapon))).equipment).toHaveLength(1);
+  });
+
+  it("a job cannot be dropped with a weapon in hand that only it allows", () => {
+    const armed = (weapon: string) =>
+      done(withItem(content, character(12, ["warrior"]), item(weapon)));
+    expect(refusal(withoutJob(content, armed("greatsword"), "warrior"))).toBe(
+      "Only Warrior lets Tess fight with the Greatsword; put it away first.",
+    );
+    expect(done(withoutJob(content, armed("short-sword"), "warrior")).jobs).toEqual(["adventurer"]);
+  });
+
   it("equipping a shield unequips a two-handed weapon", () => {
     const lancer = preset("warrior-spear");
     const shielded = done(withItem(content, lancer, item("wooden-shield")));
@@ -695,6 +715,7 @@ describe("any sequence of accepted changes", () => {
       parents: ["knight", "priest"],
       requirements: { level: 18 },
       maxPoints: 4,
+      weapons: [],
       signature: "A test job with two parents.",
       statBonuses: [],
     });

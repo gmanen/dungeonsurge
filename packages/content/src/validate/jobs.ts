@@ -41,6 +41,13 @@ export const checkJobs: Checker = ({ c, err, ids, checkStatMap }) => {
     for (const sign of job.suits ?? [])
       if ("skill" in sign && !ids.skills.has(sign.skill))
         err(`jobs.${job.id}.suits: unknown skill "${sign.skill}"`);
+    for (const w of job.weapons) {
+      if (!ids.weapons.has(w)) err(`jobs.${job.id}: unknown type of weapon "${w}" (weapons.json)`);
+      // Listing one twice along a branch would promise something new and give nothing.
+      for (const a of jobAncestors(c, job.id))
+        if (jobs.get(a)?.weapons.includes(w))
+          err(`jobs.${job.id}: "${w}" is already allowed by "${a}", which comes before it`);
+    }
     if (job.hidden && !job.unlock) err(`jobs.${job.id}: hidden jobs need an unlock condition`);
     job.statBonuses.forEach((b, i) => checkStatMap(`jobs.${job.id}.statBonuses[${i}]`, b.stats));
     if (job.maxPoints !== undefined) {
