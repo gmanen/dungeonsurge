@@ -175,9 +175,13 @@ export const monsters = (s: CombatState): Unit[] =>
 export const foesOf = (s: CombatState, unit: Pick<Unit, "team">): Unit[] =>
   unit.team === "players" ? monsters(s) : characters(s);
 
+/** The monsters companions go for: a heap that may get up again is the player's to break, or to leave. */
+export const threats = (s: CombatState): Unit[] =>
+  monsters(s).filter((m) => !isHeap(bodyOf(s, m.id)));
+
 /** The enemies that are after somebody. */
 export const hunters = (s: CombatState, id: UnitId): Unit[] =>
-  monsters(s).filter((m) => bodyOf(s, m.id).target === id);
+  threats(s).filter((m) => bodyOf(s, m.id).target === id);
 
 // ---------------------------------------------------------------------------
 // What is going on

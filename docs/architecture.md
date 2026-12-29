@@ -256,7 +256,8 @@ family, and all of it stays within the turns to strike.
   `scale.level`, or the territory's; in a single fight `recommendedLevel`.
 - `UnitSpec.manner` holds what is left. A boss has an empty one.
 - `Body.fallen` is a heap (`heaps.ts`): it stands for the rules, can be struck
-  and broken, does nothing, and takes no statuses. When only heaps are left they
+  and broken, does nothing, and takes no statuses. Companions go for `threats`,
+  which leaves heaps out. When only heaps are left they
   are all downed. Events: `fellApart`, `roseAgain`; `downed` comes only when it
   is over, so XP and quests count it once.
 - `Body.flight` and `Body.backUntil`: running, and getting out of reach. The
