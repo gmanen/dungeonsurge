@@ -12,6 +12,7 @@ export type MoveSymbol =
   | "rush"
   | "arrow"
   | "bolt"
+  | "throw"
   | "sweep"
   | "smash"
   | "ring"
@@ -30,7 +31,8 @@ export function symbolOf(move: MoveData): MoveSymbol {
   if (move.heals !== undefined) return "heal";
   if (move.side === "allies") return "boon";
   if (move.shape.type === "spot") return "fall";
-  if (move.shot) return move.shot === "arrow" ? "arrow" : "bolt";
+  if (move.shot === "thrown") return "throw";
+  if (move.shot) return move.shot === "magic" ? "bolt" : "arrow";
   switch (move.shape.type) {
     case "dash":
       return "rush";
@@ -65,6 +67,10 @@ const DRAWINGS: Record<MoveSymbol, readonly string[]> = {
   bolt: [
     "M35 4C44 5 45 14 39 19C33 24 28 20 28 15C28 9 30 5 35 4Z",
     "M27 18C22 25 13 32 3 38C10 28 17 20 25 14ZM32 23C28 31 21 38 12 44C18 36 24 29 29 22Z",
+  ],
+  throw: [
+    "M27 7L38 6L45 14L43 25L33 30L23 26L20 15ZM28 11L25 16L33 18L39 10Z",
+    "M19 24L23 29L4 43ZM15 19L17 22L3 31ZM27 31L31 33L16 45Z",
   ],
   sweep: ["M5 30C10 13 27 4 44 10C32 11 23 17 19 26C16 33 18 39 22 44C12 42 5 38 5 30Z"],
   smash: [

@@ -5,7 +5,7 @@
  * calls `frame`. It holds no rules.
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { moveOf, type CombatEvent, type UnitId, type Vec } from "@dungeonsurge/core";
+import { dodgeWait, moveOf, type CombatEvent, type UnitId, type Vec } from "@dungeonsurge/core";
 import { cuesFor } from "../audio/cues.ts";
 import type { Mixer } from "../audio/mixer.ts";
 import { h } from "../dom.ts";
@@ -430,6 +430,12 @@ export function createFightView(options: FightViewOptions): FightView {
       if (shape.type === "arc" && move.magic && move.power > 0)
         for (const id of e.hit) renderer.land(id, from, move.look, quiet ? 0.55 : 0.68);
     }
+    // A handful of sand: dust in the face of each one.
+    if (shape.type === "arc" && move.power === 0 && shapeOf(move.look) === "lumps")
+      for (const id of e.hit) renderer.land(id, from, move.look, 0.9);
+    // A blow all round, with body or weapon: one sweep that closes on itself.
+    const round = blunt && shape.type === "circle" && shapeOf(move.look) === "sweep";
+    if (round) renderer.sweep({ ...from, angle: body.angle }, shape.radius * UNIT, 360, style);
     if (move.side === "allies") {
       // What steadies the arm rather than the body (a war cry) has no light of its own.
       const guards = move.applies?.some((a) => isGuard(a.status)) ?? false;
@@ -451,7 +457,9 @@ export function createFightView(options: FightViewOptions): FightView {
             }
           : null);
       const plain = !skills.has(e.move);
-      const size = (move.heavy ? 1.2 : plain ? 0.72 : 1) * (quiet ? 0.85 : 1);
+      // A thing thrown by hand is no larger than a fist or two.
+      const thrown = move.shot === "thrown";
+      const size = (thrown ? 0.5 : move.heavy ? 1.2 : plain ? 0.72 : 1) * (quiet ? 0.85 : 1);
       if (end)
         flight = renderer.shoot(e.unit, toPixels(end), {
           look: move.look,
@@ -471,7 +479,7 @@ export function createFightView(options: FightViewOptions): FightView {
     blows.set(e.unit, blow);
     const big = move.power >= content.combat.minds.bigBlow;
     const area = shape.type === "spot" || shape.type === "circle";
-    if (area && move.power > 0 && (big || move.heavy)) {
+    if (area && !round && move.power > 0 && (big || move.heavy)) {
       const at = shape.type === "spot" && e.at ? toPixels(e.at) : from;
       renderer.blast(at, from, shape.radius * UNIT, move.look, friendly && quiet);
       shake = Math.max(shake, big ? 1 : 0.35);
@@ -612,9 +620,9 @@ export function createFightView(options: FightViewOptions): FightView {
       slot.element.classList.toggle("is-dim", left > 0);
       slot.element.classList.toggle("is-open", s.opening?.skill === slot.id);
     }
-    const dodge = content.combat.player.dodge;
+    const me = s.units[leaderId];
     const wait = Math.max(0, (body?.dodgeReadyAt ?? 0) - s.time);
-    dodgeSweep.style.setProperty("--cd", turn(wait / (dodge.seconds + dodge.cooldown)));
+    dodgeSweep.style.setProperty("--cd", turn(me ? wait / dodgeWait(content, me) : 0));
     opening.hidden = s.opening === null;
     if (s.opening) {
       const { on, skill } = s.opening;

@@ -23,6 +23,7 @@ import {
   type Hex,
 } from "../hex.ts";
 import { hexToWorld, worldToHex } from "../space.ts";
+import { passivesOf } from "../combat/context.ts";
 import { startFight } from "./fight.ts";
 import { isWalkable, seesHex } from "./geometry.ts";
 import { addCounts } from "./loot.ts";
@@ -105,6 +106,13 @@ function uncover(ctx: Ctx, placed: PlacedProp): boolean {
   return true;
 }
 
+/** How many times as often somebody notices things, by their passive skills. */
+const keenness = (content: Content, { build }: RunMember): number =>
+  passivesOf(content, build.skills).reduce(
+    (sum, p) => sum + (p.type === "notice" ? p.bonus : 0),
+    1,
+  );
+
 /** How many things of a map nobody has noticed yet. */
 export const hiddenIn = (content: Content, map: DungeonMap): number =>
   look(content, map).hidden.length;
@@ -122,17 +130,22 @@ export function noticeThings(ctx: Ctx, dt: number): void {
     if (!hidden || !level) continue;
     const far = ctx.s.party.map((m) => (m.downed ? Infinity : hexDistance(hexOf(m), placed.hex)));
     /** The first member with whom it happens, by the chance each has. */
-    const first = (of: (m: RunMember) => { radius: number; chance: number } | undefined) =>
+    const first = (
+      of: (m: RunMember) => { radius: number; chance: number } | undefined,
+      times: (m: RunMember) => number = () => 1,
+    ) =>
       ctx.s.party.findIndex((m, i) => {
         const may = of(m);
         if (!may || far[i]! > may.radius) return false;
         if (!seesHex(content, ctx.s.map, hexOf(m), placed.hex)) return false;
-        return ctx.rng.chance(1 - (1 - may.chance) ** dt);
+        return ctx.rng.chance(1 - (1 - Math.min(1, may.chance * times(m))) ** dt);
       });
-    const member = first((m) =>
-      hidden.eye !== undefined && m.build.craft === hidden.eye
-        ? (level.eye ?? level.notice)
-        : level.notice,
+    const member = first(
+      (m) =>
+        hidden.eye !== undefined && m.build.craft === hidden.eye
+          ? (level.eye ?? level.notice)
+          : level.notice,
+      (m) => keenness(content, m),
     );
     if (member >= 0) {
       if (uncover(ctx, placed)) ctx.events.push({ type: "noticed", member, prop: placed.id });

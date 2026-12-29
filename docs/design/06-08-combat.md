@@ -22,6 +22,14 @@ Every number is in the data (`combat.json`, `skills.json`, `statuses.json`, `ter
 
 **The weapon decides the blows.** Sword, dagger, two-handed sword or hammer, spear, mace, staff, wand, bow and bare hands each have their own chain: how fast, how far, how wide, how heavy. Gear also counts through damage, armor, stats, on-hit effects (affixes) and the skills it grants (a shield blocks half of a blow from the front, now and then).
 
+**How hard a skill hits.** Damage is consistent for what a skill does (Guillaume, 29 Dec 2026): one that strikes a single enemy hits harder than one that strikes several. The numbers are Claude's proposal. At level 1, as a multiple of a weapon hit:
+
+- one enemy: 1, and 0.15 more for each second of cooldown (5 seconds: 1.75);
+- several enemies (a sweep, a rush, a burst): 60% of that;
+- a quarter less when it also throws back, leaves a status or changes the ground.
+
+A test holds the Adventurer's skills to within 10% of it. The first jobs' skills mostly fit; Smite and Judgment hit harder than the rule and wait for a look at the Acolyte. Skills count in weapon hits, so they serve every weapon and grow with it.
+
 **The others act seldom.** Monsters take turns, with every kind of attack (webs, arrows and spells too): at most two blows are on their way to one character and three in all, and they fall on the same character at least 1.1 s apart, which is what a dodge needs to be ready again. Somebody who stands alone faces one blow at a time, 1.5 s apart (Guillaume, 26 Dec 2026: too many spiders attacked at the same time). Whoever has struck steps back and another takes its place; the rest circle. A group does not use the same skill on somebody twice within 6 s. Every enemy blow shows where it will land and stops turning with its target shortly before it falls, so stepping aside works. Shots stop at walls and at the first body in their way, so standing in front of somebody protects them.
 
 **Companions weigh the situation.** A few times a second each companion scores what it could do and does what scores best, with some chance in it:

@@ -49,6 +49,10 @@ export const PassiveRuleSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("groundPotency"), bonus: ScaledSchema }),
   /** More damage to whoever stands on burning, frozen... ground (0.25 = +25%). */
   z.strictObject({ type: z.literal("damageOnGround"), bonus: ScaledSchema }),
+  /** The next dodge comes this many seconds sooner. For the player's character: nobody else dodges. */
+  z.strictObject({ type: z.literal("dodge"), sooner: ScaledSchema }),
+  /** Notices hidden things in a run more often (1 = twice as often). */
+  z.strictObject({ type: z.literal("notice"), bonus: ScaledSchema }),
 ]);
 
 export const SkillSchema = z.strictObject({

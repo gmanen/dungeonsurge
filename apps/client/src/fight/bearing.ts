@@ -22,6 +22,8 @@ export function bearingOf(content: Content, id: string, move: Move): Bearing {
       return "shout";
     return own ? "bless" : "cast";
   }
+  // What is thrown leaves the hand, not the weapon.
+  if (move.shot === "thrown") return "cast";
   // Magic that is struck with the weapon is drawn back like any blow.
   if (move.shot === "magic" || (move.magic === true && move.shape.type !== "arc"))
     return own ? "bless" : "cast";

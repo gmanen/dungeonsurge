@@ -1,9 +1,4 @@
-import {
-  indexContent,
-  loadContent,
-  meetingBuilds,
-  type CharacterBuild,
-} from "@dungeonsurge/content";
+import { loadContent, meetingBuilds, type CharacterBuild } from "@dungeonsurge/content";
 import { blankForm, register, validateBuild } from "@dungeonsurge/core";
 import { describe, expect, it } from "vitest";
 import { pointsLeft, skillRows, spendPoint } from "../src/guild/spend.ts";
@@ -96,7 +91,11 @@ describe("spending points on the adventurer card", () => {
     expect(offered).toEqual(
       expect.arrayContaining(content.registration.skills.map((s) => s.skill)),
     );
-    expect(offered).not.toContain("keen-eye");
-    expect(indexContent(content).skills.has("keen-eye")).toBe(true);
+    // Everything an adventurer can learn does something, and there is more of it than points.
+    const own = content.skills.filter((s) => s.job === mina.jobs[0]);
+    expect(offered).toEqual(expect.arrayContaining(own.map((s) => s.id)));
+    const idle = structuredClone(content);
+    delete idle.skills.find((s) => s.id === "keen-eye")!.passive;
+    expect(skillRows(idle, mina).map((r) => r.skill.id)).not.toContain("keen-eye");
   });
 });
