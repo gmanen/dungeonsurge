@@ -100,9 +100,9 @@ describe("jobs", () => {
     expect(issues({ ...knight, level: second })).toEqual([]);
   });
 
-  it("first jobs open at level 5 and second jobs at level 15 in the sandbox", () => {
+  it("first jobs open at level 10 and second jobs at level 15 in the sandbox", () => {
     for (const j of content.jobs) {
-      expect(j.requirements.level, j.id).toBe([1, 5, 15][j.tier]);
+      expect(j.requirements.level, j.id).toBe([1, 10, 15][j.tier]);
     }
   });
 
@@ -433,7 +433,7 @@ describe("a build with several problems", () => {
     });
     expect(found).toEqual([
       "Tess has spent 7 skill points, but a level 3 character has only 3.",
-      "Warrior needs level 5; Tess is level 3.",
+      "Warrior needs level 10; Tess is level 3.",
       "Swipe is at level 6; its highest level is 5.",
       "Heal belongs to the Acolyte job, which Tess does not hold.",
       "Tess has not learned Charge.",

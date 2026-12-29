@@ -49,6 +49,10 @@ export const QuestGoalSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/**
+ * One that a job names as its quest (`requirements` in jobs.json) is never drawn: it is pinned up, beside the others, as
+ * soon as the player's character can take such a job, and the job is chosen when it is handed in.
+ */
 export const QuestTemplateSchema = z.strictObject({
   id: Id,
   /** On whose board it is pinned (guilds.json). */

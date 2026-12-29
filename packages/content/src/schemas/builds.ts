@@ -112,6 +112,8 @@ export const CharacterBuildSchema = z.strictObject({
   level: PositiveInt,
   /** Earned on earlier runs towards the next level. */
   xp: NonNegInt.optional(),
+  /** The player's own character: how it has fought so far, by habit (jobs.ts). */
+  habits: z.record(z.string(), NonNegInt).optional(),
   /** Jobs held, in the order they were taken. Starts with the root job; a companion holds only its companion job. */
   jobs: z.array(Id).min(1),
   /** Points spent per skill id (D9). A job's points are the sum over its skills. */

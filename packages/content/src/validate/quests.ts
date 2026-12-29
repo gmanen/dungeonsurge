@@ -1,3 +1,4 @@
+import { isJobQuest } from "../jobs.ts";
 import { holds } from "../places.ts";
 import { findsIn } from "../finds.ts";
 import type { QuestTemplate } from "../schemas/quests.ts";
@@ -63,6 +64,16 @@ export const checkQuests: Checker = ({ c, err, ids }) => {
       err(`${where}: there is only one of it to ask for`);
   }
 
+  for (const t of templates) {
+    if (!isJobQuest(c, t.id)) continue;
+    const where = `quests.templates.${t.id}`;
+    if (t.id === first) err(`${where}: the first quest cannot lead to a job`);
+    if (t.levels) err(`${where}: its level is that of the jobs it leads to (jobs.json)`);
+    for (const territory of c.territories)
+      if (!territory.newcomers && !askedThere(c, t, territory.id))
+        err(`${where}: cannot be done in "${territory.id}", and nobody may be kept from a job`);
+  }
+
   const start = templates.find((t) => t.id === first);
   if (!start) err(`quests.first: unknown quest "${first}"`);
   else if (!askedThere(c, start, c.registration.territory))
@@ -74,7 +85,11 @@ export const checkQuests: Checker = ({ c, err, ids }) => {
       if (territory.newcomers) continue;
       const any = templates.some(
         (t) =>
-          t.guild === guild.id && t.id !== first && !t.levels && askedThere(c, t, territory.id),
+          t.guild === guild.id &&
+          t.id !== first &&
+          !isJobQuest(c, t.id) &&
+          !t.levels &&
+          askedThere(c, t, territory.id),
       );
       if (!any)
         err(

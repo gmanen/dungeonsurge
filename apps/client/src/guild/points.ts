@@ -4,7 +4,15 @@ import { h, replace } from "../dom.ts";
 import { drawSymbol, skillSymbol } from "../fight/symbols.ts";
 import { count, possessive } from "../text.ts";
 import { guildStar } from "./card.ts";
-import { pointsLeft, skillRows, spendPoint } from "./spend.ts";
+import { pointsSummary } from "@dungeonsurge/core";
+import {
+  pointsLeft,
+  skillRows,
+  skillsInUse,
+  spendPoint,
+  useSkill,
+  type SkillRow,
+} from "./spend.ts";
 import { wordList } from "./words.ts";
 
 /** Draws the page for `build`; `onBuild` hears of every point given or taken back. */
@@ -16,6 +24,7 @@ export function pointsPage(
   const left = h("p", { class: "points-left", attrs: { role: "status" } });
   const list = h("ul", { class: "points-skills" });
   const words = h("div", null);
+  const inUse = h("p", { class: "points-use", attrs: { role: "status" } });
 
   function change(skill: string, by: 1 | -1): void {
     const edit = spendPoint(content, build, skill, by);
@@ -47,6 +56,58 @@ export function pointsPage(
       by > 0 ? "+" : "−",
     );
 
+  function use(skill: string, on: boolean): void {
+    const edit = useSkill(content, build, skill, on);
+    const pressed = list.querySelector(`[data-use="${skill}"]`);
+    if (!edit.ok) {
+      // Beside the button: the top of the page may be out of sight.
+      list.querySelector(".points-full")?.remove();
+      pressed?.after(
+        h("p", { class: "points-needs points-full", attrs: { role: "alert" } }, edit.error),
+      );
+      return;
+    }
+    build = edit.build;
+    onBuild(build);
+    page.style.minHeight = `${page.offsetHeight}px`;
+    draw();
+    list.querySelector<HTMLElement>(`[data-use="${skill}"]`)?.focus({ preventScroll: true });
+  }
+
+  const row = (
+    { skill, level, maxLevel, brings, needs, addBlocker, removeBlocker }: SkillRow,
+    used: boolean | undefined,
+  ): HTMLElement =>
+    h(
+      "li",
+      { class: level > 0 ? "is-known" : "", attrs: { "data-skill": skill.id } },
+      h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill))),
+      h(
+        "div",
+        null,
+        h("b", null, skill.name),
+        h("small", null, level > 0 ? `Level ${level} of ${maxLevel}` : "Not learned"),
+        h("p", null, brings),
+        needs !== null && h("p", { class: "points-needs" }, needs),
+        used !== undefined &&
+          h(
+            "button",
+            {
+              class: `points-in-use ${used ? "is-on" : ""}`,
+              attrs: { type: "button", "data-use": skill.id, "aria-pressed": used },
+              on: { click: () => use(skill.id, !used) },
+            },
+            used ? "Used in fights" : "Not used in fights",
+          ),
+      ),
+      h(
+        "div",
+        { class: "points-change" },
+        button(skill.id, skill.name, -1, removeBlocker),
+        button(skill.id, skill.name, 1, addBlocker),
+      ),
+    );
+
   function draw(): void {
     const points = pointsLeft(content, build);
     left.classList.toggle("is-none", points === 0);
@@ -64,29 +125,24 @@ export function pointsPage(
         rows.map(({ brings }) => brings),
       ),
     );
+    const using = skillsInUse(content, build);
+    const limit = content.rules.loadoutLimit;
+    inUse.hidden = using === null;
+    replace(inUse, `${build.loadout.length} of ${limit} skills chosen for fights.`);
+    // The job taken last first: that is where the new skills are.
+    const jobs = pointsSummary(content, build).perJob.reverse();
     replace(
       list,
-      rows.map(({ skill, level, maxLevel, brings, needs, addBlocker, removeBlocker }) =>
-        h(
-          "li",
-          { class: level > 0 ? "is-known" : "", attrs: { "data-skill": skill.id } },
-          h("span", { class: "pass-symbol" }, drawSymbol(skillSymbol(skill))),
+      jobs.map(({ job, spent, max }) => [
+        jobs.length > 1 &&
           h(
-            "div",
-            null,
-            h("b", null, skill.name),
-            h("small", null, level > 0 ? `Level ${level} of ${maxLevel}` : "Not learned"),
-            h("p", null, brings),
-            needs !== null && h("p", { class: "points-needs" }, needs),
+            "li",
+            { class: "points-job" },
+            h("h3", null, job.name),
+            h("small", null, max === null ? count(spent, "point") : `${spent} of ${max} points`),
           ),
-          h(
-            "div",
-            { class: "points-change" },
-            button(skill.id, skill.name, -1, removeBlocker),
-            button(skill.id, skill.name, 1, addBlocker),
-          ),
-        ),
-      ),
+        rows.filter(({ skill }) => skill.job === job.id).map((r) => row(r, using?.get(r.skill.id))),
+      ]),
     );
   }
   const page = h(
@@ -99,6 +155,7 @@ export function pointsPage(
       h("span", { class: "pass-guild" }, `${possessive(build.name)} skills`),
     ),
     left,
+    inUse,
     list,
     words,
   );
