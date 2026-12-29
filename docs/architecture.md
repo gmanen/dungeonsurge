@@ -889,6 +889,10 @@ the client needs to know something about the rules, add a query to `core`.
     TRIAL, on the page for trying bodies only (`bodyOf(..., true)`): shapes measured from an anatomical body instead
     (`models/skins.ts`). `tools/kit/anatomy.py` puts a few bodies together from MakeHuman's shapes for muscle and fat (CC0,
     not kept here) and writes only their outlines, `skins.json`; the settings blend those, and clothes keep their distance.
+    The bare body (`clothes/mannequin.glb`) is one skin from the neck to the fingers and toes, so that nothing shows at the
+    joints: `tools/kit/skin.py` makes it from the same source (`skin.npz`), `mannequin.py` dresses it, and `flesh.py` cuts bare
+    hands out of it for the clothes. It covers the neck that every head brings along, which `rebuild` in `builds.ts` makes
+    slimmer under it (`WHOLE_SKIN` in `kit.ts`).
     To try them out: `npx vite -c vite.bodies.config.ts` in `apps/client`, then `/bodies.html`; `bodies/shots.mjs` takes pictures.
   - `models/worn.ts`: props shaped in Blender (crates, barrels, chest, table,
     books, bookcases, arched door, niche, pier, urns, skull, lanterns; how is in

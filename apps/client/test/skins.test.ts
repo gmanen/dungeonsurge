@@ -45,11 +45,28 @@ test("a heavy body is wider, a strong one has thicker arms and calves, and broad
     return p;
   };
   expect(at({ weight: 1 }, 0.13, 1.07).x).toBeGreaterThan(at({}, 0.13, 1.07).x + 0.03);
-  expect(at({ muscle: 1 }, 0.28, 1.336, 0.045).z).toBeGreaterThan(
-    at({}, 0.28, 1.336, 0.045).z + 0.012,
-  );
+  const arm = (own: Omit<Body, "base">): number =>
+    at(own, 0.28, 1.386).distanceTo(at(own, 0.28, 1.286));
+  expect(arm({ muscle: 1 })).toBeGreaterThan(arm({}) * 1.1);
   expect(at({ muscle: 1 }, 0.094, 0.38, -0.08).z).toBeLessThan(
     at({}, 0.094, 0.38, -0.08).z - 0.003,
   );
   expect(at({ shoulders: 0.8 }, 0.6, 1.336).x).toBeGreaterThan(at({}, 0.6, 1.336).x + 0.015);
+});
+
+test("a heavy, strong body has broader hands, and feet about as wide as any", () => {
+  const size = (own: Omit<Body, "base">, a: Vector3, b: Vector3): number => {
+    const { go } = goingOf(bodyOf(bodies, { base: "male", ...own }, true)!.shape);
+    const [p, q] = [a.clone(), b.clone()];
+    go(p, false);
+    go(q, false);
+    return p.distanceTo(q);
+  };
+  const palm: [Vector3, Vector3] = [new Vector3(0.69, 1.336, -0.035), new Vector3(0.69, 1.336, 0.035)]; // prettier-ignore
+  const foot: [Vector3, Vector3] = [new Vector3(0.08, 0.03, 0.08), new Vector3(0.14, 0.03, 0.08)];
+  const more = ([a, b]: [Vector3, Vector3]): number =>
+    size({ weight: 1, muscle: 1 }, a, b) / size({ weight: -0.3 }, a, b);
+  expect(more(palm)).toBeGreaterThan(1.03);
+  expect(more(palm)).toBeLessThan(1.4);
+  expect(Math.abs(more(foot) - 1)).toBeLessThan(0.08);
 });

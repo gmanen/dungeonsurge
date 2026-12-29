@@ -91,6 +91,9 @@ function out(r: Round, at: number, angle: number): number {
   const i = Math.floor(k);
   return between(across(r, i - 1, angle), across(r, i, angle), across(r, i + 1, angle), across(r, i + 2, angle), k - i); // prettier-ignore
 }
+/** How thick it is there, all round. */
+const round = (r: Round, at: number): number =>
+  Array.from({ length: N }, (_, j) => out(r, at, (j / N - 0.5) * TURN)).reduce((a, b) => a + b) / N;
 function single(of: Float32Array, from: number, r: Round, at: number): number {
   const k = row(r, at);
   const i = Math.floor(k);
@@ -190,6 +193,8 @@ export function skinGoing(base: string, settings: Settings): Going {
   const size = base === "female" ? 0.4 + settings.bust : 0;
   const breasts = breastsOf(size);
   const breast = size * (0.052 - 0.0045 * size);
+  const hands = lerp(1, round(to.arm, 0.61) / round(from.arm, 0.61), 0.7);
+  const feet = lerp(1, round(to.leg, 0.13) / round(from.leg, 0.13), 0.5);
   const shoulder = to.of[AT.shoulder]! - from.of[AT.shoulder]!;
 
   return {
@@ -232,7 +237,8 @@ export function skinGoing(base: string, settings: Settings): Going {
               const [was, now] = [ax / inwards - s, bx / inwards - S];
               q = S + (r - s) * clamp(now / Math.max(was, 1e-4), 0.5, 3);
             }
-            q = lerp(r, q, foot);
+            // The foot is as much stouter as the ankle, only less so: its bones stay.
+            q = lerp(r * feet, q, foot);
             [lx, lz] = [bx + Math.sin(a) * q, bz + Math.cos(a) * q];
             // Skirts and the tails of coats hang round both legs.
             const wide = smooth(r - s, 0.02, 0.085);
@@ -259,11 +265,11 @@ export function skinGoing(base: string, settings: Settings): Going {
         const [v, w] = [y - ARM.y, z - ARM.z];
         const spine = single(to.of, AT.spine, to.trunk, ARM.y);
         let [ay, az] = [v, w];
-        const more = 1 - smooth(x, 0.56, 0.63);
-        if (!joint && more > 0) {
+        if (!joint) {
+          const hand = smooth(x, 0.6, 0.68);
           const a = Math.atan2(w, v);
           const r = Math.hypot(v, w);
-          const q = lerp(r, onto(r, out(from.arm, x, a), out(to.arm, x, a)), more);
+          const q = lerp(onto(r, out(from.arm, x, a), out(to.arm, x, a)), r * hands, hand);
           [ay, az] = [Math.cos(a) * q, Math.sin(a) * q];
         }
         px = lerp(px, x + shoulder, arm);
@@ -274,6 +280,7 @@ export function skinGoing(base: string, settings: Settings): Going {
     },
     juts: [0, 0],
     neck: neckOf(base, settings),
+    throat: base === "male" ? 1.12 : 1,
   };
 }
 

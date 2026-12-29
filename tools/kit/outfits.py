@@ -7,8 +7,30 @@ import math
 import numpy as np
 
 from body import (
-    ANKLE, ELBOW, KNEE, PALM, SHOULDER, WRIST, angles, arm, arm_radius, arm_z, boot, boot_point, hand, leg, leg_point,
-    leg_x, on_leg, on_torso, ring, shell, sleeve, torso, trouser, trunk,
+    ANKLE,
+    ELBOW,
+    KNEE,
+    PALM,
+    SHOULDER,
+    WRIST,
+    angles,
+    arm,
+    arm_radius,
+    arm_z,
+    boot,
+    boot_point,
+    hand,
+    leg,
+    leg_point,
+    leg_x,
+    on_leg,
+    on_torso,
+    ring,
+    shell,
+    sleeve,
+    torso,
+    trouser,
+    trunk,
 )
 from drawn import pen, tone
 from mesh import LEATHERS, METALS, TAU, Atlas, Part, curve, smooth, spline, turn, unit
@@ -229,7 +251,12 @@ class Suit:
         """The end of a belt that is too long: it goes over the belt between the angles `a` and hangs down from it."""
         aa, yy = np.meshgrid(np.linspace(*a, 4), np.linspace(y + up, y - long, 10))
         drop = np.clip(y - 0.03 - yy, 0, 1)
-        g = np.array([[on_torso((b + sway * d) * D, max(h, y - 0.034), off)[0] + np.array([0, min(0, h - y + 0.034), 0.34 * d]) for b, h, d in zip(*row)] for row in zip(aa, yy, drop)])
+        g = np.array(
+            [
+                [on_torso((b + sway * d) * D, max(h, y - 0.034), off)[0] + np.array([0, min(0, h - y + 0.034), 0.34 * d]) for b, h, d in zip(*row)]
+                for row in zip(aa, yy, drop)
+            ]
+        )
         self.part.sheet(g, 0.005, patch, self.low, away=g.mean(1) - [0, 0, 0.1], lining_patch=lining)
 
     def orb_ring(self, angle, y, metal, hide, off=0.060, closed=False):
@@ -238,14 +265,28 @@ class Suit:
         out = unit(f[2] * [1, 0, 1])
         side = np.cross([0, 1.0, 0], out)
         mid = top + out * 0.040 - np.array([0, 0.088, 0])
-        self.part.tube(spline(np.array([top + [0, 0.026, 0], top + out * 0.012 + [0, 0.004, 0], top + out * 0.030 - [0, 0.032, 0], mid + [0, 0.056, 0] - out * 0.004]), 9), 0.014, hide, "hips", sides=6, flat=0.32, up=out)
+        self.part.tube(
+            spline(np.array([top + [0, 0.026, 0], top + out * 0.012 + [0, 0.004, 0], top + out * 0.030 - [0, 0.032, 0], mid + [0, 0.056, 0] - out * 0.004]), 9),
+            0.014,
+            hide,
+            "hips",
+            sides=6,
+            flat=0.32,
+            up=out,
+        )
         self.part.blob(top + out * 0.014 + [0, 0.004, 0], (0.0075, 0.0075, 0.005), metal, "hips", axes=np.stack([side, [0, 1.0, 0], out]), n=6)
         c = np.linspace(0, TAU, 25)[:-1]
         self.part.tube(mid + np.cos(c)[:, None] * side * 0.046 + np.sin(c)[:, None] * out * 0.046, 0.0048, metal, "hips", loop=True, up=(0, 1, 0), sides=6)
         for k in (0.5, 0.5 + TAU / 3, 0.5 + 2 * TAU / 3):
             way = side * math.cos(k) + out * math.sin(k)
             e = np.linspace(0, math.pi / 2 if closed else 1.25, 9 if closed else 7)
-            self.part.tube(mid + way * (0.046 * np.cos(e))[:, None] - np.array([0, 1.0, 0]) * (0.047 * np.sin(e))[:, None], np.linspace(0.0050, 0.0030, len(e)), metal, "hips", sides=5)
+            self.part.tube(
+                mid + way * (0.046 * np.cos(e))[:, None] - np.array([0, 1.0, 0]) * (0.047 * np.sin(e))[:, None],
+                np.linspace(0.0050, 0.0030, len(e)),
+                metal,
+                "hips",
+                sides=5,
+            )
         e = np.linspace(0, math.pi, 11)
         self.part.tube(mid + side * (0.046 * np.cos(e))[:, None] + np.array([0, 1.0, 0]) * (0.054 * np.sin(e))[:, None], 0.0042, metal, "hips", sides=5)
         if closed:
@@ -290,7 +331,9 @@ class Suit:
         c = at + frame[2] * d
         near = lambda p: {"hips": np.full(len(p), 0.86), ("left" if at[0] > 0 else "right") + "UpperLeg": np.full(len(p), 0.14)}
         self.part.blob(c, (w, h, d), stuff, near, axes=frame, square=(0.5, 0.45), n=6)
-        self.part.blob(c + frame[1] * h * 0.42 + frame[2] * d * 0.12, (w * 1.07, h * 0.62, d * 1.02), self.plain(LEATHER_DARK), near, axes=frame, square=(0.6, 0.5), n=6)
+        self.part.blob(
+            c + frame[1] * h * 0.42 + frame[2] * d * 0.12, (w * 1.07, h * 0.62, d * 1.02), self.plain(LEATHER_DARK), near, axes=frame, square=(0.6, 0.5), n=6
+        )
         self.knob(c + frame[2] * d * 1.12, frame, w * 0.2, clasp, near)
         return self
 
@@ -324,7 +367,27 @@ class Suit:
 
         return weights
 
-    def skirt(self, name, top, long, patch, lining, span=(-180, 180), off=0.014, flare=0.12, pleats=9, deep=0.012, rows=16, cols=61, swing=True, cut=None, back=None, thick=0.004, open_out=0.0, stiff=2.6):
+    def skirt(
+        self,
+        name,
+        top,
+        long,
+        patch,
+        lining,
+        span=(-180, 180),
+        off=0.014,
+        flare=0.12,
+        pleats=9,
+        deep=0.012,
+        rows=16,
+        cols=61,
+        swing=True,
+        cut=None,
+        back=None,
+        thick=0.004,
+        open_out=0.0,
+        stiff=2.6,
+    ):
         """Cloth from the waist down. `cut(a)`: how much longer or shorter it is at an angle (1 whole)."""
         a = np.linspace(span[0], span[1], cols)
         t = np.linspace(0, 1, rows)
@@ -419,7 +482,16 @@ class Suit:
         d = tt * drop * (dip(aa) if dip else 1)
         shape = curve(
             [0, 0.015, 0.035, 0.065, 0.11, 0.17, 0.25, 0.34],
-            [[0.066, 0.058, 0.07], [0.102, 0.072, 0.09], [0.148, 0.092, 0.108], [0.19, 0.112, 0.122], [0.216, 0.128, 0.132], [0.23, 0.138, 0.142], [0.242, 0.146, 0.154], [0.25, 0.152, 0.166]],
+            [
+                [0.066, 0.058, 0.07],
+                [0.102, 0.072, 0.09],
+                [0.148, 0.092, 0.108],
+                [0.19, 0.112, 0.122],
+                [0.216, 0.128, 0.132],
+                [0.23, 0.138, 0.142],
+                [0.242, 0.146, 0.154],
+                [0.25, 0.152, 0.166],
+            ],
         )(d)
         f = folds * smooth(0.3, 1, tt) * np.cos(aa * D * 11)
         x, z = ring(aa * D, shape[..., 0] * wide + f, shape[..., 1] * wide + f, shape[..., 2] * wide + f, 2.25)
@@ -440,7 +512,7 @@ class Suit:
         t = np.linspace(0, 1, 6)
         aa, tt = np.meshgrid(a, t)
         r = r1 + flare * smooth(0.4, 0, tt) + (r0 - r1) * tt
-        top = hi + point * np.exp(-((np.minimum(aa, 360 - aa) - gap) / 22) ** 2)
+        top = hi + point * np.exp(-(((np.minimum(aa, 360 - aa) - gap) / 22) ** 2))
         y = top + (lo - top) * tt
         x, z = ring(aa * D, r, r * 0.98, r * 1.1, 2)
         p = np.stack([x, y, z - 0.014 - 0.1 * (y - 1.4) * 0.2], -1)
@@ -464,7 +536,14 @@ class Suit:
         t = np.linspace(0, 1, 10)
         aa, tt = np.meshgrid(a, t)
         w = 0.105 * np.cos(np.clip(tt, 0, 1) * 1.45) ** 0.8 * big
-        p = np.stack([aa * w, 1.40 - 0.17 * tt * big, -0.098 - (0.045 * np.sin(np.clip(tt * 1.1 + 0.15, 0, 1) * math.pi) + 0.012) * np.sqrt(np.clip(1 - aa**2, 0, 1)) * big], -1)
+        p = np.stack(
+            [
+                aa * w,
+                1.40 - 0.17 * tt * big,
+                -0.098 - (0.045 * np.sin(np.clip(tt * 1.1 + 0.15, 0, 1) * math.pi) + 0.012) * np.sqrt(np.clip(1 - aa**2, 0, 1)) * big,
+            ],
+            -1,
+        )
         self.part.sheet(p, 0.006, patch, "chest", away=(0, 1.32, 0), lining_patch=lining)
         return self
 
@@ -475,7 +554,9 @@ class Suit:
         p = np.asarray(p, float)
         return np.stack([SHOULDER[0] - p[..., 1], SHOULDER[1] + p[..., 0], SHOULDER[2] + p[..., 2]], -1)
 
-    def dome(self, radii, deg, patch, thick=0.004, pole=(0.82, 0.57, 0), centre=(0, 0, 0), weights="leftUpperArm", inner=0, ridge=0.0, lip=0.0, frame=None, rows=9):
+    def dome(
+        self, radii, deg, patch, thick=0.004, pole=(0.82, 0.57, 0), centre=(0, 0, 0), weights="leftUpperArm", inner=0, ridge=0.0, lip=0.0, frame=None, rows=9
+    ):
         """A cap over the shoulder, from its pole down to `deg` degrees; from `inner` on, only a band of it."""
         k = unit(pole)
         i = unit(np.cross((0, 0, 1), k))
@@ -484,11 +565,9 @@ class Suit:
         c = np.linspace(inner * D if inner else 0.02, deg * D, rows)
         bb, cc = np.meshgrid(b, c)
         r = 1 + ridge * np.exp(-((np.sin(bb) / 0.16) ** 2)) * np.sin(cc) + lip * smooth(deg * D * 0.86, deg * D, cc)
-        q = (
-            k * (np.cos(cc) * r)[..., None]
-            + i * (np.sin(cc) * np.cos(bb) * r)[..., None]
-            + j * (np.sin(cc) * np.sin(bb) * r)[..., None]
-        ) * np.asarray(radii) + np.asarray(centre)
+        q = (k * (np.cos(cc) * r)[..., None] + i * (np.sin(cc) * np.cos(bb) * r)[..., None] + j * (np.sin(cc) * np.sin(bb) * r)[..., None]) * np.asarray(
+            radii
+        ) + np.asarray(centre)
         place = frame or self.hang
         self.part.sheet(place(q), thick, patch, weights, (0, 0, 1, 1), away=place(np.asarray(centre, float)[None])[0], lining_patch=self.plain("#3f454e"))
         return q
@@ -620,9 +699,11 @@ def key_pattern(p, u0, u1, v0, v1, colour, n, line=0.004):
 
 
 def bare_hands(s):
+    import flesh
+
     skin = s.patch(120, 120, (SKIN, 200)).shade(lambda u, v: 1.02 - 0.1 * v)
     m = s.part.mark()
-    hand(s.part, skin)
+    flesh.hand(s.part, skin, nails=s.patch(24, 24, (SKIN, 212)))
     s.part.mirror(m)
 
 
@@ -705,7 +786,24 @@ def hip_weights(q):
     return {"hips": w["hips"] * (1 - low), "chest": w["chest"], "leftUpperLeg": low * left, "rightUpperLeg": low * (1 - left)}
 
 
-def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_drop=0.07, straps=(), clasp=None, laces=False, trim=None, seed=8, wide=0.0, cols=25, rows=22, drawn=False):
+def boots(
+    s,
+    colour,
+    top=0.36,
+    off=0.006,
+    sole=LEATHER_DARK,
+    cuff=None,
+    cuff_drop=0.07,
+    straps=(),
+    clasp=None,
+    laces=False,
+    trim=None,
+    seed=8,
+    wide=0.0,
+    cols=25,
+    rows=22,
+    drawn=False,
+):
     p = s.patch(340, 460, colour)
     weave(p, seed, 0.06)
     v_ankle = 0.52
@@ -747,7 +845,11 @@ def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_dro
         dip = 0.012 * np.cos(aa) * np.array([1, 1, 1, 1, 1.8])[:, None]
         g = boot_point(aa, yy + dip, o)
         s.part.grid(g, c, leg, away=np.stack([leg_x(ys), ys, ys * 0], 1))
-        s.part.grid(g[-1:] * 1.0 + np.array([[[0, 0, 0]], [[0, 0.004, 0]]]) - np.stack([np.zeros_like(g[-1]), unit((g[-1] - [leg_x(top), 0, 0]) * [1, 0, 1]) * 0.006]), s.plain(DARK), leg)
+        s.part.grid(
+            g[-1:] * 1.0 + np.array([[[0, 0, 0]], [[0, 0.004, 0]]]) - np.stack([np.zeros_like(g[-1]), unit((g[-1] - [leg_x(top), 0, 0]) * [1, 0, 1]) * 0.006]),
+            s.plain(DARK),
+            leg,
+        )
     strap = s.plain(LEATHER_DARK)
     for y0, tilt in straps:
         s.leg_belt(y0, 0.016, 0.0035, out(y0) + 0.0035, strap, tilt, point=boot_point)
@@ -764,7 +866,16 @@ def boots(s, colour, top=0.36, off=0.006, sole=LEATHER_DARK, cuff=None, cuff_dro
 def shirt(s, colour, off=0.006, lo=0.98, hi=1.41, seed=2, vee=None):
     p = s.patch(560, 330, colour)
     weave(p, seed)
-    p.creases([([(0.36, 0.42), (0.42, 0.62), (0.40, 0.9)], 14), ([(0.64, 0.42), (0.58, 0.62), (0.60, 0.9)], 14), ([(0.12, 0.5), (0.15, 0.75), (0.1, 0.95)], 16), ([(0.88, 0.5), (0.85, 0.75), (0.9, 0.95)], 16)], 0.9 if pale(p) else 0.8, 3.5)
+    p.creases(
+        [
+            ([(0.36, 0.42), (0.42, 0.62), (0.40, 0.9)], 14),
+            ([(0.64, 0.42), (0.58, 0.62), (0.60, 0.9)], 14),
+            ([(0.12, 0.5), (0.15, 0.75), (0.1, 0.95)], 16),
+            ([(0.88, 0.5), (0.85, 0.75), (0.9, 0.95)], 16),
+        ],
+        0.9 if pale(p) else 0.8,
+        3.5,
+    )
     s.wrap(lo, (lambda a: hi - vee * np.exp(-((a / 13) ** 2))) if vee else hi, off, p, rows=18, cols=49)
     return p
 
@@ -836,7 +947,15 @@ def tail_of_sash(s, patch, a, long, wide=0.034, uv=(0.1, 0, 0.5, 1), n=2):
             w = wide * (0.42 + 0.58 * ti**0.6) / 2
             rows.append([c + side * w * x + g[2] * 0.004 * math.sin(x * 2.4 + ti * 5) for x in np.linspace(-1, 1, 5)])
         side_leg = "leftUpperLeg" if a > 0 else "rightUpperLeg"
-        s.part.sheet(rows, 0.003, patch, lambda q: {"hips": 1 - 0.7 * np.clip((1.03 - q[:, 1]) / 0.3, 0, 1), side_leg: 0.7 * np.clip((1.03 - q[:, 1]) / 0.3, 0, 1)}, (0.3, 0.05, 0.36, 0.95), (0.3, 0.05, 0.36, 0.95), away=(0, 0.9, 0))
+        s.part.sheet(
+            rows,
+            0.003,
+            patch,
+            lambda q: {"hips": 1 - 0.7 * np.clip((1.03 - q[:, 1]) / 0.3, 0, 1), side_leg: 0.7 * np.clip((1.03 - q[:, 1]) / 0.3, 0, 1)},
+            (0.3, 0.05, 0.36, 0.95),
+            (0.3, 0.05, 0.36, 0.95),
+            away=(0, 0.9, 0),
+        )
 
 
 def cloth_rare(s):
@@ -884,8 +1003,14 @@ def leather_rare(s):
 
 
 def plate_front(s, p, lo, off, ridge, neck=0.075, thick=0.006, side=1.33):
-    hi = lambda a: 1.385 - neck * np.exp(-((a / 26) ** 2)) - (1.385 - side) * np.exp(-(((np.abs(a) - 90) / 34) ** 2)) - 0.025 * np.exp(-(((180 - np.abs(a)) / 40) ** 2))
-    bulge = lambda a, t: off + 0.009 * np.exp(-((a / 70) ** 2)) * np.sin(np.clip(t * 1.15, 0, 1) * math.pi) + ridge * np.exp(-((a / 5.0) ** 2)) * np.sin(np.clip(t, 0, 1) * math.pi) ** 0.6
+    hi = lambda a: (
+        1.385 - neck * np.exp(-((a / 26) ** 2)) - (1.385 - side) * np.exp(-(((np.abs(a) - 90) / 34) ** 2)) - 0.025 * np.exp(-(((180 - np.abs(a)) / 40) ** 2))
+    )
+    bulge = lambda a, t: (
+        off
+        + 0.009 * np.exp(-((a / 70) ** 2)) * np.sin(np.clip(t * 1.15, 0, 1) * math.pi)
+        + ridge * np.exp(-((a / 5.0) ** 2)) * np.sin(np.clip(t, 0, 1) * math.pi) ** 0.6
+    )
     g = s.wrap(lo, hi, bulge, p, rows=20, cols=81, thick=thick, lining=s.plain("#3f454e"))
     return g
 
@@ -918,7 +1043,15 @@ def greaves(s, make, gold, top=0.455, knee=True, off=0.016, ridge=0.006):
         if gold:
             s.gem(c + [0, 0, 0.083], np.eye(3), 0.009, gold, gold, w, 1.2)
             b = np.linspace(0, TAU, 21)
-            s.rim(np.stack([c[0] + 0.066 * np.sin(74 * D) * np.cos(b), c[1] + 0.064 * np.sin(74 * D) * np.sin(b), c[2] + np.full(21, 0.078 * math.cos(74 * D))], 1), 0.003, gold, w, up=(0, 0, 1))
+            s.rim(
+                np.stack(
+                    [c[0] + 0.066 * np.sin(74 * D) * np.cos(b), c[1] + 0.064 * np.sin(74 * D) * np.sin(b), c[2] + np.full(21, 0.078 * math.cos(74 * D))], 1
+                ),
+                0.003,
+                gold,
+                w,
+                up=(0, 0, 1),
+            )
     s.part.mirror(m)
 
 
@@ -983,7 +1116,15 @@ OUTFITS = {
 }
 # What carries a shield, a bow or a long weapon on the back, over each of these: a part of its own, shown with such a thing only
 # (`STRAPPED` in scene/models/kit.ts).
-STRAPS = {"plain": "starter", "cloth:common": "gown", "cloth:rare": "vesper", "leather:common": "hide", "leather:rare": "hunt", "plate:common": "mail", "plate:rare": "laurel"}
+STRAPS = {
+    "plain": "starter",
+    "cloth:common": "gown",
+    "cloth:rare": "vesper",
+    "leather:common": "hide",
+    "leather:rare": "hunt",
+    "plate:common": "mail",
+    "plate:rare": "laurel",
+}
 FOLK = ("town:shirt", "town:apron", "town:skirt", "town:housework", "town:tunic", "town:jerkin", "town:guard")  # folk.py, guild.py
 # In the file of the body: what a beginner and the town wear. Each set of armour is a file of its own, with its strap.
 NAMES = [f"outfit:{n}" for n in ("plain", *FOLK, "strap:plain")]
@@ -1097,15 +1238,54 @@ def guige(s, hide, dark, metal, thread, top=(-0.098, 1.40), low=(0.165, 1.135), 
     # The end goes through a keeper below it.
     c, f = spot(buckle + 0.17, True)
     h = width / 2 + 0.002
-    s.band([c + f[0] * x + f[2] * z for x, z in ((-h, 0.001), (-h * 0.9, 0.0062), (0, 0.0068), (h * 0.9, 0.0062), (h, 0.001))], [f[2]] * 5, 0.011, 0.0028, s.plain(dark), trunk)
+    s.band(
+        [c + f[0] * x + f[2] * z for x, z in ((-h, 0.001), (-h * 0.9, 0.0062), (0, 0.0068), (h * 0.9, 0.0062), (h, 0.001))],
+        [f[2]] * 5,
+        0.011,
+        0.0028,
+        s.plain(dark),
+        trunk,
+    )
     for share in (0.24, 0.74):
         c, f = spot(share, False)
-        s.band([c + f[0] * x + f[2] * z for x, z in ((-h, 0.001), (-h * 0.9, 0.0062), (0, 0.0068), (h * 0.9, 0.0062), (h, 0.001))], [f[2]] * 5, 0.020, 0.0028, s.plain(dark), trunk)
+        s.band(
+            [c + f[0] * x + f[2] * z for x, z in ((-h, 0.001), (-h * 0.9, 0.0062), (0, 0.0068), (h * 0.9, 0.0062), (h, 0.001))],
+            [f[2]] * 5,
+            0.020,
+            0.0028,
+            s.plain(dark),
+            trunk,
+        )
         turn_ = np.linspace(0, 2 * math.pi, 13)[:-1]
-        s.part.tube([c + f[2] * 0.0105 + f[0] * 0.0125 * math.cos(b_) + f[1] * (0.0125 * math.sin(b_) + 0.012) for b_ in turn_], 0.0026, metal, trunk, sides=5, up=f[2], loop=True)
+        s.part.tube(
+            [c + f[2] * 0.0105 + f[0] * 0.0125 * math.cos(b_) + f[1] * (0.0125 * math.sin(b_) + 0.012) for b_ in turn_],
+            0.0026,
+            metal,
+            trunk,
+            sides=5,
+            up=f[2],
+            loop=True,
+        )
 
 
-def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foot=(0.165, 0.985), slit=True, bend=0.42, way=None, rim=1.372, gives=None, sewn=False, belt=None):
+def sling(
+    s,
+    half,
+    hide,
+    dark,
+    metal,
+    thread,
+    top=1.42,
+    grip=(0.055, 1.165),
+    foot=(0.165, 0.985),
+    slit=True,
+    bend=0.42,
+    way=None,
+    rim=1.372,
+    gives=None,
+    sewn=False,
+    belt=None,
+):
     """
     What carries a bow: a strap from under the collar, down the back over everything worn, through a stitched slit (or, without `slit`, open) to the belt,
     with two loops about the grip. The bow (each end `half` from its grip) lies on the back, flat against it; the bones `bow` and
@@ -1171,7 +1351,14 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
     p = s.patch(90, 640, hide)
     p.shade(lambda a, v: 1.05 - 0.10 * np.abs(a - 0.5))
     pen(p, [[(e, 0.02), (e, 0.98)] for e in (0.13, 0.87)], 4, (0.62,) * 3)
-    s.part.sheet(path[:, None] + across * np.linspace(-1, 1, 5)[None, :, None] * 0.0175 + np.array([0, 0, -0.0022]) * (1 - np.linspace(-1, 1, 5) ** 2)[None, :, None], 0.0045, p, laid, away=path + [0, 0, 1.0], lining_patch=s.plain(dark))
+    s.part.sheet(
+        path[:, None] + across * np.linspace(-1, 1, 5)[None, :, None] * 0.0175 + np.array([0, 0, -0.0022]) * (1 - np.linspace(-1, 1, 5) ** 2)[None, :, None],
+        0.0045,
+        p,
+        laid,
+        away=path + [0, 0, 1.0],
+        lining_patch=s.plain(dark),
+    )
     if staff:
         loops, r, wide, reach, rivet, lies_on = (0.0,), 0.0315, 0.017, 0.017, 0.0048, lambda q, k: float(np.interp(k, u, deep)) - 0.002
     else:
@@ -1220,5 +1407,10 @@ def sling(s, half, hide, dark, metal, thread, top=1.42, grip=(0.055, 1.165), foo
     for a in np.linspace(0.14, 0.86, 8):
         for v in (0.10, 0.90):
             tab.line([(a - 0.03, v), (a + 0.03, v)], 0.026, thread)
-    grid = np.array([[[*(end[:2] + side * a + d * b), min(z(*(end[:2] + side * a + d * b)), end[2] + 0.004) - 0.004] for a in np.linspace(-0.030, 0.030, 5)] for b in np.linspace(-0.004, 0.042, 4)])
+    grid = np.array(
+        [
+            [[*(end[:2] + side * a + d * b), min(z(*(end[:2] + side * a + d * b)), end[2] + 0.004) - 0.004] for a in np.linspace(-0.030, 0.030, 5)]
+            for b in np.linspace(-0.004, 0.042, 4)
+        ]
+    )
     s.part.sheet(grid, 0.003, tab, "chest", away=end + [0, 0, 1.0])

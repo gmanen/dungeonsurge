@@ -11,7 +11,8 @@ import numpy as np
 
 import legwear
 import relief
-from body import _leg, angles, hand, leg, leg_point, leg_x, on_leg, on_torso, sleeve, torso, trunk
+from flesh import hand
+from body import _leg, angles, leg, leg_point, leg_x, on_leg, on_torso, sleeve, torso, trunk
 from drawn import tone, under, wedge
 from mesh import TAU, smooth, spline, unit
 from outfits import D, hip_weights, stitches, weave
@@ -26,11 +27,16 @@ SHIRT = 0.012  # how far the shirt lies off the body
 
 # Where the shirt is pulled: from the arms and the braces down into the waistband.
 PULLS = [
-    ([(-64, 0.34), (-56, 0.62), (-50, 0.98)], 0.006, 0.013), ([(64, 0.30), (58, 0.60), (52, 0.98)], 0.006, 0.013),
-    ([(-24, 0.68), (-21, 0.84), (-22, 1.0)], 0.0045, 0.010), ([(20, 0.72), (24, 0.86), (23, 1.0)], 0.0045, 0.010),
-    ([(-84, 0.55), (-78, 0.78), (-76, 1.0)], 0.009, 0.012), ([(88, 0.50), (80, 0.76), (78, 1.0)], 0.009, 0.012),
-    ([(112, 0.40), (128, 0.68), (134, 1.0)], 0.009, 0.014), ([(-114, 0.36), (-130, 0.66), (-136, 1.0)], 0.009, 0.014),
-    ([(166, 0.70), (164, 0.86), (168, 1.0)], 0.007, 0.010), ([(-160, 0.64), (-164, 0.84), (-160, 1.0)], 0.007, 0.010),
+    ([(-64, 0.34), (-56, 0.62), (-50, 0.98)], 0.006, 0.013),
+    ([(64, 0.30), (58, 0.60), (52, 0.98)], 0.006, 0.013),
+    ([(-24, 0.68), (-21, 0.84), (-22, 1.0)], 0.0045, 0.010),
+    ([(20, 0.72), (24, 0.86), (23, 1.0)], 0.0045, 0.010),
+    ([(-84, 0.55), (-78, 0.78), (-76, 1.0)], 0.009, 0.012),
+    ([(88, 0.50), (80, 0.76), (78, 1.0)], 0.009, 0.012),
+    ([(112, 0.40), (128, 0.68), (134, 1.0)], 0.009, 0.014),
+    ([(-114, 0.36), (-130, 0.66), (-136, 1.0)], 0.009, 0.014),
+    ([(166, 0.70), (164, 0.86), (168, 1.0)], 0.007, 0.010),
+    ([(-160, 0.64), (-164, 0.84), (-160, 1.0)], 0.007, 0.010),
 ]
 TOP = lambda a: 1.408 - 0.020 * np.exp(-((a / 24) ** 2)) - 0.012 * np.exp(-(((np.abs(a) - 90) / 30) ** 2))
 LOW = 1.050
@@ -45,7 +51,27 @@ def shirt(s):
     p = s.patch(1200, 520, CREAM)
     weave(p, 3, 0.004)
     u = lambda a: (a + 180) / 360
-    tone(p, [*(wedge(u(w[0][0]), w[0][1] + 0.06, u(w[-1][0]), 1.0, 0.026) for w, _, _ in PULLS), [(0, 0), (0, 0.055), (u(-60), 0.070), (u(-31), 0.215), (u(-20), 0.250), (u(-6), 0.10), (u(6), 0.10), (u(20), 0.250), (u(31), 0.215), (u(60), 0.070), (1, 0.055), (1, 0)]], CREAM_SHADE)
+    tone(
+        p,
+        [
+            *(wedge(u(w[0][0]), w[0][1] + 0.06, u(w[-1][0]), 1.0, 0.026) for w, _, _ in PULLS),
+            [
+                (0, 0),
+                (0, 0.055),
+                (u(-60), 0.070),
+                (u(-31), 0.215),
+                (u(-20), 0.250),
+                (u(-6), 0.10),
+                (u(6), 0.10),
+                (u(20), 0.250),
+                (u(31), 0.215),
+                (u(60), 0.070),
+                (1, 0.055),
+                (1, 0),
+            ],
+        ],
+        CREAM_SHADE,
+    )
     relief.creased(p, [[(u(c), v) for c, v in w] for w, _, _ in PULLS], 9, 0.3, 0.76)  # any deeper, and the edge of a shadow that crosses one falls into scraps
     # The strip with the buttonholes, and a seam over each shoulder blade.
     relief.creased(p, [[(u(m * 5.5), 0.0), (u(m * 5.5), 0.5), (u(m * 5.5), 1.0)] for m in (-1, 1)], 5, 1.0, 0.74)
@@ -74,27 +100,48 @@ def collar(s):
     c.shade(lambda u, v: 1.03 - 0.10 * smooth(0.5, 0.3, v))
     relief.creased(c, [[(0.0, 0.90), (0.5, 0.90), (1.0, 0.90)]], 6, 0.8, 0.80)
     near = lambda v: {"chest": 1 - 0.55 * smooth(1.395, 1.435, v[:, 1]), "neck": 0.55 * smooth(1.395, 1.435, v[:, 1])}
-    s.part.sheet(q, 0.0032, c, near, away=np.stack([q[..., 0].mean(1) * 0, q[..., 1].mean(1), q[..., 0].mean(1) * 0 - 0.012], 1), lining_patch=s.plain(CREAM_LOW))
+    s.part.sheet(
+        q, 0.0032, c, near, away=np.stack([q[..., 0].mean(1) * 0, q[..., 1].mean(1), q[..., 0].mean(1) * 0 - 0.012], 1), lining_patch=s.plain(CREAM_LOW)
+    )
 
 
 def sleeves(s):
     """Full, gathered over the elbow into a cuff; the forearms are bare, for there is ink about."""
     m = s.part.mark()
     skin = s.patch(200, 200, (2, 200)).shade(lambda u, v: 1.02 - 0.08 * v)
-    hand(s.part, skin)
-    sleeve(s.part, np.linspace(0.455, 0.626, 10), 0.0, skin, cap=False)
+    hand(s.part, skin, start=0.455, nails=s.patch(24, 24, (2, 212)))
     s.part.mirror(m)
-    way = [([(0.28, 0.06), (0.32, 0.26), (0.29, 0.46)], 0.009), ([(0.70, 0.05), (0.66, 0.24), (0.71, 0.42)], 0.009), ([(0.20, 0.56), (0.40, 0.63), (0.58, 0.57)], 0.010), ([(0.52, 0.74), (0.68, 0.69), (0.84, 0.75)], 0.009),
-           ([(0.36, 1.0), (0.39, 0.88), (0.33, 0.76)], 0.010), ([(0.12, 1.0), (0.15, 0.86), (0.10, 0.72)], 0.010), ([(0.90, 1.0), (0.86, 0.86), (0.91, 0.74)], 0.010), ([(0.62, 1.0), (0.60, 0.90), (0.66, 0.80)], 0.009)]
+    way = [
+        ([(0.28, 0.06), (0.32, 0.26), (0.29, 0.46)], 0.009),
+        ([(0.70, 0.05), (0.66, 0.24), (0.71, 0.42)], 0.009),
+        ([(0.20, 0.56), (0.40, 0.63), (0.58, 0.57)], 0.010),
+        ([(0.52, 0.74), (0.68, 0.69), (0.84, 0.75)], 0.009),
+        ([(0.36, 1.0), (0.39, 0.88), (0.33, 0.76)], 0.010),
+        ([(0.12, 1.0), (0.15, 0.86), (0.10, 0.72)], 0.010),
+        ([(0.90, 1.0), (0.86, 0.86), (0.91, 0.74)], 0.010),
+        ([(0.62, 1.0), (0.60, 0.90), (0.66, 0.80)], 0.009),
+    ]
     x = np.concatenate([np.linspace(0.143, 0.30, 10), np.linspace(0.316, 0.500, 16)])
     long = x[-1] - x[0]
-    push = lambda a, xx: -relief.creases((a / TAU + 0.5) * 100, (xx - x[0]) / long, [([(c * 100, d) for c, d in w], deep, 0.014) for w, deep in way], long) + 0.0022 * np.cos(11 * a) * smooth(0.455, 0.495, xx)
+    push = lambda a, xx: (
+        -relief.creases((a / TAU + 0.5) * 100, (xx - x[0]) / long, [([(c * 100, d) for c, d in w], deep, 0.014) for w, deep in way], long)
+        + 0.0022 * np.cos(11 * a) * smooth(0.455, 0.495, xx)
+    )
     off = np.interp(x, [0.143, 0.19, 0.27, 0.37, 0.44, 0.482, 0.500], [0.010, 0.016, 0.020, 0.026, 0.031, 0.025, 0.011])
     for right in (False, True):
         m = s.part.mark()
         p = s.patch(560, 560, CREAM)
         weave(p, 24 + right, 0.009)
-        tone(p, [wedge(0.29, 0.08, 0.30, 0.56, 0.05), wedge(0.68, 0.06, 0.70, 0.52, 0.05), [(0.20, 0.58), (0.40, 0.65), (0.58, 0.59), (0.42, 0.72)], *(wedge(c, 0.80, c, 1.0, 0.03) for c in (0.13, 0.37, 0.61, 0.89))], CREAM_SHADE)
+        tone(
+            p,
+            [
+                wedge(0.29, 0.08, 0.30, 0.56, 0.05),
+                wedge(0.68, 0.06, 0.70, 0.52, 0.05),
+                [(0.20, 0.58), (0.40, 0.65), (0.58, 0.59), (0.42, 0.72)],
+                *(wedge(c, 0.80, c, 1.0, 0.03) for c in (0.13, 0.37, 0.61, 0.89)),
+            ],
+            CREAM_SHADE,
+        )
         relief.creased(p, [w for w, _ in way], 7, 0.8, 0.76)
         sleeve(s.part, x, off, p, push=push, drop=0.017 * smooth(0.22, 0.44, x) * smooth(0.503, 0.475, x), cols=37)
         c = s.patch(320, 120, CREAM)
@@ -113,10 +160,32 @@ def shorts(s):
     weave(b, 5, 0.012)
     u = lambda a: (a + 180) / 360
     # Fly, side seams and the darts behind; the strip at the top is the waistband.
-    relief.creased(b, [[(0, 0.165), (0.5, 0.165), (1, 0.165)], [(0.5, 0.17), (0.501, 0.6), (0.5, 1.0)], [(u(13), 0.18), (u(12.5), 0.52), (u(1), 0.74)], [(u(90), 0.17), (u(90), 1.0)], [(u(-90), 0.17), (u(-90), 1.0)], [(u(150), 0.17), (u(149), 0.44)], [(u(-150), 0.17), (u(-149), 0.44)]], 5, 1.0, 0.70)
+    relief.creased(
+        b,
+        [
+            [(0, 0.165), (0.5, 0.165), (1, 0.165)],
+            [(0.5, 0.17), (0.501, 0.6), (0.5, 1.0)],
+            [(u(13), 0.18), (u(12.5), 0.52), (u(1), 0.74)],
+            [(u(90), 0.17), (u(90), 1.0)],
+            [(u(-90), 0.17), (u(-90), 1.0)],
+            [(u(150), 0.17), (u(149), 0.44)],
+            [(u(-150), 0.17), (u(-149), 0.44)],
+        ],
+        5,
+        1.0,
+        0.70,
+    )
     stitches(b, [(0.01, 0.030), (0.5, 0.030), (0.99, 0.030)], BLUE_PALE, 0.0020, 90)
     tone(b, [[(0, 0.80), (1, 0.80), (1, 1), (0, 1)]], (0.90, 0.89, 0.93))
-    s.wrap(0.815, WAIST, lambda a, t: 0.0175 - 0.0035 * smooth(0.0, 0.25, t) - 0.011 * smooth(0.58, 0.86, t) - 0.055 * smooth(0.84, 1.0, t), b, rows=20, cols=61, weights=hip_weights)
+    s.wrap(
+        0.815,
+        WAIST,
+        lambda a, t: 0.0175 - 0.0035 * smooth(0.0, 0.25, t) - 0.011 * smooth(0.58, 0.86, t) - 0.055 * smooth(0.84, 1.0, t),
+        b,
+        rows=20,
+        cols=61,
+        weights=hip_weights,
+    )
     edge = np.array([on_torso(a, WAIST, 0.0165)[0] for a in angles(49)[:-1]])
     s.part.tube(edge, 0.0030, s.plain(BLUE), trunk, sides=6, loop=True)
 
@@ -188,8 +257,18 @@ def sash(s):
     a = angles(73)
     silk = s.patch(1000, 110, GOLD_CLOTH)
     weave(silk, 14, 0.012)
-    tone(silk, [[(0, 0.42), (0.3, 0.50), (0.62, 0.40), (1, 0.42), (1, 0.52), (0.62, 0.50), (0.3, 0.60), (0, 0.52)], [(0, 0.88), (1, 0.88), (1, 1), (0, 1)]], GOLD_LOW)
-    relief.creased(silk, [[(0, 0.46), (0.3, 0.54), (0.62, 0.44), (1, 0.46)], [(0.05, 0.22), (0.28, 0.26), (0.48, 0.18)], [(0.55, 0.74), (0.76, 0.70), (0.96, 0.78)]], 6, 1.0, 0.72)
+    tone(
+        silk,
+        [[(0, 0.42), (0.3, 0.50), (0.62, 0.40), (1, 0.42), (1, 0.52), (0.62, 0.50), (0.3, 0.60), (0, 0.52)], [(0, 0.88), (1, 0.88), (1, 1), (0, 1)]],
+        GOLD_LOW,
+    )
+    relief.creased(
+        silk,
+        [[(0, 0.46), (0.3, 0.54), (0.62, 0.44), (1, 0.46)], [(0.05, 0.22), (0.28, 0.26), (0.48, 0.18)], [(0.55, 0.74), (0.76, 0.70), (0.96, 0.78)]],
+        6,
+        1.0,
+        0.72,
+    )
     t = np.linspace(0, 1, 9)
     line = 0.25 + 0.25 * t
     y = SASH + 0.0025 * np.sin(a + 0.8) + 0.0215 * (1 - 2 * t[:, None])
@@ -209,7 +288,21 @@ def braces(s):
     relief.tooled(web, None, 0.13, 60)
     brass = s.plain(GOLD, "metal")
     for m in (1, -1):
-        way = [(33, 1.072), (33, 1.130), (34, 1.200), (37, 1.270), (44, 1.335), (58, 1.378), (88, 1.397), (118, 1.382), (142, 1.335), (160, 1.262), (178, 1.190), (194, 1.120), (203, 1.072)]
+        way = [
+            (33, 1.072),
+            (33, 1.130),
+            (34, 1.200),
+            (37, 1.270),
+            (44, 1.335),
+            (58, 1.378),
+            (88, 1.397),
+            (118, 1.382),
+            (142, 1.335),
+            (160, 1.262),
+            (178, 1.190),
+            (194, 1.120),
+            (203, 1.072),
+        ]
         fine = spline(np.array(way, float) * [1 / 60, 8], 90) / [1 / 60, 8]
         pts, outs = [], []
         for a, y in fine:
@@ -278,13 +371,29 @@ def star(s):
     b = k * TAU / 16
     ringed = lambda wide, z: at + (np.sin(b) * far * wide)[:, None] * side + (np.cos(b) * far * wide)[:, None] * up + out * z
     # One place decides for all of it, or it would bend.
-    s.part.grid(np.stack([ringed(1.0, -0.002), ringed(1.0, 0.0025), ringed(0.88, 0.0040), ringed(0.0, 0.0095)]), s.plain(GOLD, "metal"), "chest", away=at - out * 0.02)
+    s.part.grid(
+        np.stack([ringed(1.0, -0.002), ringed(1.0, 0.0025), ringed(0.88, 0.0040), ringed(0.0, 0.0095)]), s.plain(GOLD, "metal"), "chest", away=at - out * 0.02
+    )
 
 
 def outfit(s):
     s.sheer = True
     tights(s)
-    legwear.each(s, legwear.footwear, BOOT, 0.190, off=0.009, sole=SOLE, heel=0.026, cap=None, counter=BOOT_DARK, flare=0.010, peak=0.006, thread=THREAD, slouch=((-60, 0.176, 70, 0.160, 0.009, 0.7),))
+    legwear.each(
+        s,
+        legwear.footwear,
+        BOOT,
+        0.190,
+        off=0.009,
+        sole=SOLE,
+        heel=0.026,
+        cap=None,
+        counter=BOOT_DARK,
+        flare=0.010,
+        peak=0.006,
+        thread=THREAD,
+        slouch=((-60, 0.176, 70, 0.160, 0.009, 0.7),),
+    )
     shorts(s)
     shirt(s)
     sleeves(s)

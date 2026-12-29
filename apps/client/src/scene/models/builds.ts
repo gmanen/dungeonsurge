@@ -15,6 +15,7 @@ import {
 } from "three";
 import type { VRMSpringBoneManager } from "@pixiv/three-vrm";
 import { goingOf, type BodyShape } from "./bodies.ts";
+import { WHOLE_SKIN } from "./kit.ts";
 import { ARM, along, armOf, line, type Going } from "./space.ts";
 
 export const KIT_BUILDS = ["broad", "stooped"] as const;
@@ -103,9 +104,15 @@ export function rebuild(
     go,
     juts,
     neck: thick = 1,
+    throat: narrow = 1,
   }: Going = typeof build === "string" ? { go: GOES[build], juts: JUTS[build] } : goingOf(build);
   const [down, ahead] = juts;
   const measured = typeof build !== "string" && !!build.skin;
+  let covered = false;
+  scene.traverse((o) => {
+    covered ||=
+      measured && o instanceof SkinnedMesh && (o.material as Material).name === WHOLE_SKIN;
+  });
   const whole = new Vector3(0, COLLAR, 0);
   go(whole, true);
   whole.y += down - COLLAR;
@@ -113,6 +120,13 @@ export function rebuild(
   /** Skin under the clothes goes as they do; from the collar to the chin it gets to where the head is. */
   const under = new Vector3();
   const neck = (p: Vector3): void => {
+    if (covered) {
+      const jaw = p.y > 1.45 ? smooth(p.z, 0.03, 0.042) : 0;
+      const far = p.y > 1.45 ? smooth(Math.hypot(p.x, p.z + 0.018), 0.056, 0.064) : 0;
+      const slim = 0.3 * (1 - Math.max(jaw, far, smooth(p.y, 1.49, 1.51)));
+      p.x *= 1 - slim;
+      p.z -= (p.z + 0.018) * slim;
+    }
     if (thick !== 1) {
       const more = (thick - 1) * (1 - smooth(p.y, 1.42, 1.485)) * smooth(p.y, 1.36, COLLAR);
       const slim = 1 - smooth(Math.hypot(p.x, p.z + 0.018), 0.05, 0.066);
@@ -126,6 +140,20 @@ export function rebuild(
     const k = smooth(p.y, COLLAR - 0.01, CHIN);
     p.lerpVectors(under, p.add(whole), k);
   };
+
+  /** From the collar up, skin and cloth round the neck pass from the way of the body to that of the head. */
+  const throat = (p: Vector3): void => {
+    const k = smooth(p.y, COLLAR - 0.01, CHIN - 0.01) * (1 - smooth(Math.abs(p.x), 0.09, 0.14));
+    if (k === 0) return go(p, false);
+    under.copy(p).setY(Math.min(p.y, COLLAR));
+    go(under, false);
+    under.y += Math.max(0, p.y - COLLAR);
+    const more = MathUtils.lerp(thick, narrow, smooth(p.y, 1.42, 1.485));
+    p.x *= more;
+    p.z += (p.z + 0.018) * (more - 1);
+    p.lerpVectors(under, p.add(whole), k);
+  };
+  const push = measured ? throat : (p: Vector3) => go(p, false);
 
   /** Hair on the head goes with it; what hangs lower lies on the breast and the shoulders, and goes as they do. */
   const lying = new Vector3();
@@ -250,11 +278,11 @@ export function rebuild(
       if (build === "stooped" && p.y < WAIST && Math.abs(p.x) < 0.3) continue;
       // Where the points beside it go says how the surface turns.
       near.copy(p);
-      go(p, false);
+      push(p);
       position.setXYZ(i, p.x, p.y, p.z);
-      go(a.copy(near).setX(near.x + E), false);
-      go(b.copy(near).setY(near.y + E), false);
-      go(c.copy(near).setZ(near.z + E), false);
+      push(a.copy(near).setX(near.x + E));
+      push(b.copy(near).setY(near.y + E));
+      push(c.copy(near).setZ(near.z + E));
       a.sub(p);
       b.sub(p);
       c.sub(p);
