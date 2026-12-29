@@ -253,7 +253,7 @@ def braid(h, paint, path, r, weights="head", up=None, taper=0.75, lit=False):
     close = drawn_hair.CLOSE
     rough = spline(np.asarray(path, float), 60)
     long = np.r_[0, np.cumsum(np.linalg.norm(np.diff(rough, axis=0), axis=1))]
-    n = max(6, int(long[-1] / LINK * (3.8 if close else 2.0)))
+    n = max(6, int(long[-1] / LINK * (3.6 if close else 2.0)))
     s = np.linspace(0, long[-1], n)
     p = np.stack([np.interp(s, long, rough[:, j]) for j in range(3)], 1)
     out = unit(p - CROWN) if up is None else np.stack([np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(up)), np.asarray(up)[:, j]) for j in range(3)], 1)
