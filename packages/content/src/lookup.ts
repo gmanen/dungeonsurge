@@ -18,6 +18,7 @@ export interface ContentIndex {
   readonly weapons: ById<Content["weapons"][number]>;
   readonly monsters: ById<Content["monsters"][number]>;
   readonly arenas: ById<Content["arenas"][number]>;
+  readonly families: ById<Content["families"][number]>;
   readonly elites: ById<Content["elites"][number]>;
   readonly encounters: ById<Content["encounters"][number]>;
   readonly companions: ById<Content["companions"][number]>;
@@ -72,6 +73,7 @@ export function indexContent(content: Content): ContentIndex {
       weapons: byId(content.weapons),
       monsters: byId(content.monsters),
       arenas: byId(content.arenas),
+      families: byId(content.families),
       elites: byId(content.elites),
       encounters: byId(content.encounters),
       companions: byId(content.companions),

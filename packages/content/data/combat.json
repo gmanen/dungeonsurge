@@ -1709,6 +1709,33 @@
       "push": 0.4,
       "heavy": true,
       "look": "worn-steel"
+    },
+    {
+      "id": "spider-drop",
+      "name": "Drop",
+      "shape": {
+        "type": "circle",
+        "radius": 1.3
+      },
+      "power": 0.9,
+      "windup": 1,
+      "recover": 0.9,
+      "stagger": 0.15,
+      "look": "fangs"
+    },
+    {
+      "id": "bone-burst",
+      "name": "Bones flying",
+      "shape": {
+        "type": "circle",
+        "radius": 1.8
+      },
+      "power": 0.7,
+      "windup": 1.1,
+      "recover": 0.4,
+      "stagger": 0.2,
+      "push": 0.5,
+      "look": "undead"
     }
   ]
 }

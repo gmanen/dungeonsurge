@@ -47,6 +47,8 @@ describe("monsters take turns", () => {
     let s = createCombat(content, encounterSetup(content, { encounter, party, seed: 3 }));
     for (const u of Object.values(s.units)) if (u.team === "players") u.hp = u.maxHp = 1e6;
     const fell: Array<{ at: number; move: string; by: string }> = [];
+    /** Everybody who struck, whether it landed or not: a rush says only later whom it ran into. */
+    const strikers = new Set<string>();
     let most = 0;
     while (s.time < seconds) {
       const step = stepCombat(content, s);
@@ -54,6 +56,8 @@ describe("monsters take turns", () => {
       for (const e of of(step.events, "moveStruck"))
         if (e.unit.startsWith("m") && e.hit.includes("p1"))
           fell.push({ at: s.time, move: e.move, by: e.unit });
+      for (const e of of(step.events, "moveStruck"))
+        if (e.unit.startsWith("m")) strikers.add(e.unit);
       const coming = Object.entries(s.bodies).filter(
         ([id, b]) => id.startsWith("m") && b.move?.target === "p1" && !b.move.struck,
       );
@@ -63,6 +67,7 @@ describe("monsters take turns", () => {
     const least = (of: typeof gaps) => Math.min(...of.map((g) => g.gap));
     return {
       fell,
+      strikers,
       most,
       closest: least(gaps),
       /** Without those that belong to a row of blows of one monster. */
@@ -86,8 +91,8 @@ describe("monsters take turns", () => {
   );
 
   it("the pack takes turns: nobody keeps striking while the others only watch", () => {
-    const { fell } = storm("spider-nest", [brakk!], 30);
-    expect(new Set(fell.map((f) => f.by)).size).toBeGreaterThanOrEqual(5);
+    const { strikers } = storm("spider-nest", [brakk!], 30);
+    expect(strikers.size).toBeGreaterThanOrEqual(5);
   });
 
   it("somebody just caught in a web is not caught in the next one at once", () => {

@@ -667,6 +667,12 @@ export function createFightView(options: FightViewOptions): FightView {
         case "waveArrived":
           renderer.say(leaderId, "More are coming!", THEME.down, 1.2);
           break;
+        case "fellApart":
+          renderer.say(e.unit, "Still stirring!", THEME.down, 1);
+          break;
+        case "routed":
+          for (const id of e.units) renderer.say(id, "Runs for it!", THEME.down, 0.9);
+          break;
         case "refused":
           notice = { text: e.reason, until: performance.now() + NOTICE_MS };
           break;

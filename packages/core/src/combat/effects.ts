@@ -3,7 +3,8 @@
  * health or statuses goes through these, so each change emits its event.
  */
 import { indexContent, type StatusFlag } from "@dungeonsurge/content";
-import type { Ctx } from "./context.ts";
+import { bodyOf, isHeap, type Ctx } from "./context.ts";
+import { fallApart, isSafe } from "./heaps.ts";
 import { damageAfterArmor } from "./formulas.ts";
 import { statusFactor } from "./statuses.ts";
 import type { Unit } from "./types.ts";
@@ -16,7 +17,7 @@ export function dealDamage(
   kind: string,
   source?: Unit,
 ): void {
-  if (target.downed) return;
+  if (target.downed || isSafe(ctx, target)) return;
   const scaled = amount * statusFactor(ctx.content, target, "damageTaken");
   const taken = Math.min(target.hp, damageAfterArmor(ctx.content, scaled, target.armor, kind));
   target.hp -= taken;
@@ -28,7 +29,7 @@ export function dealDamage(
     kind,
     ...(source ? { source: source.id } : {}),
   });
-  if (target.hp > 0) return;
+  if (target.hp > 0 || fallApart(ctx, target)) return;
   target.downed = true;
   target.statuses = [];
   ctx.out.push({ type: "downed", unit: target.id });
@@ -39,6 +40,9 @@ export function heal(ctx: Ctx, target: Unit, amount: number, source: Unit): void
   if (target.downed) return;
   const restored = Math.max(0, Math.min(target.maxHp - target.hp, Math.round(amount)));
   target.hp += restored;
+  // Mended, a heap need not wait any longer.
+  const { fallen } = bodyOf(ctx.s, target.id);
+  if (fallen && restored > 0) fallen.until = ctx.s.time;
   ctx.out.push({
     type: "healed",
     unit: target.id,
@@ -59,7 +63,7 @@ export function applyStatus(
   status: { status: string; seconds: number; potency: number; charges?: number | undefined },
   source?: Unit,
 ): void {
-  if (target.downed) return;
+  if (target.downed || isHeap(bodyOf(ctx.s, target.id))) return;
   const { seconds, potency, charges } = status;
   const existing = target.statuses.find((s) => s.status === status.status);
   const flags = indexContent(ctx.content).statuses.get(status.status)?.flags;

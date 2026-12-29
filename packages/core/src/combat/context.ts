@@ -154,9 +154,13 @@ export const hunters = (s: CombatState, id: UnitId): Unit[] =>
 export const isReady = (s: CombatState, body: Body, skill: string): boolean =>
   (body.ready[skill] ?? 0) <= s.time;
 
+/** Fallen apart, and not up again yet. */
+export const isHeap = (body: Body): boolean => Boolean(body.fallen);
+
 /** In the middle of something, thrown off, or stunned. */
 export const isBusy = (s: CombatState, unit: Unit, body: Body): boolean =>
   body.move !== null ||
+  isHeap(body) ||
   body.dodge !== null ||
   body.staggerUntil > s.time ||
   hasStatusFlag(unit, "stun");

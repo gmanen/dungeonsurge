@@ -130,6 +130,8 @@ export const MoveSchema = z.strictObject({
   /** How long whoever is struck is thrown off, and how far back. */
   stagger: Seconds.optional(),
   push: ScaledSchema.optional(),
+  /** Drags whoever is struck this far towards the one who strikes, but not onto them. */
+  pull: Distance.optional(),
   /** Times the damage from the flank or the back, or out of hiding. */
   behind: ScaledSchema.optional(),
   /** The statuses it leaves on whoever it strikes, or helps. */

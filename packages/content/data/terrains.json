@@ -33,5 +33,13 @@
     "description": "Slows enemies who walk through it. Fire burns it away.",
     "status": "slow",
     "seconds": 0.6
+  },
+  {
+    "id": "spiked-ground",
+    "name": "Iron spikes",
+    "look": "worn-steel",
+    "description": "Whoever walks there bleeds.",
+    "status": "bleed",
+    "seconds": 1.5
   }
 ]

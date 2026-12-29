@@ -17,6 +17,7 @@ import { lay } from "./combos.ts";
 import {
   bodyOf,
   foesOf,
+  isHeap,
   monsterRules,
   moveOf,
   passivesOfType,
@@ -456,7 +457,7 @@ function strike(
   }
   removeFlagged(ctx, target, "hidden");
   anger(ctx, unit, target, move);
-  if (!softened) throwOff(ctx, target, move, angleTo(origin, struck.pos));
+  if (!softened) throwOff(ctx, target, move, origin);
   for (const status of [...(move.applies ?? []), ...(pays ? (payoff.applies ?? []) : [])])
     lay(ctx, unit, target, status);
 }
@@ -546,9 +547,10 @@ function anger(ctx: Ctx, unit: Unit, target: Unit, move: Move): void {
   bodyOf(ctx.s, target.id).anger = { at: unit.id, until: ctx.s.time + angerSeconds };
 }
 
-function throwOff(ctx: Ctx, target: Unit, move: Move, away: number): void {
+function throwOff(ctx: Ctx, target: Unit, move: Move, from: Vec): void {
   const { s, content } = ctx;
   const body = bodyOf(s, target.id);
+  const away = angleTo(from, body.pos);
   const doing = body.move && moveOf(content, target, body.move.id);
   if (body.move && doing?.long && !body.move.struck) {
     // A long spell is set back by blows, and lost after too many.
@@ -564,7 +566,7 @@ function throwOff(ctx: Ctx, target: Unit, move: Move, away: number): void {
     body.ready[doing.id] = s.time + (doing.cooldown ?? 0) / 2;
     say(ctx, target, "broken", linesOf(ctx, target, "broken"));
   }
-  if (doing?.brace) return;
+  if (doing?.brace || isHeap(body)) return;
   if (monsterRules(content, target)?.steady && (!move.heavy || doing?.heavy)) return;
   // The player's character is only thrown off by heavy blows, so it stays in hand.
   if (target.role === "leader" && !move.heavy) return;
@@ -574,6 +576,10 @@ function throwOff(ctx: Ctx, target: Unit, move: Move, away: number): void {
     if (move.heavy) stopMove(ctx, target);
   }
   if (move.push) shove(ctx, target, away, move.push, 0.12);
+  if (move.pull) {
+    const gap = distance(body.pos, from) - content.combat.bodyRadius * 2;
+    if (gap > 0) shove(ctx, target, away + Math.PI, Math.min(move.pull, gap), 0.3);
+  }
 }
 
 /** What a weapon does besides wounding: its affixes, and what its blade is coated with. */

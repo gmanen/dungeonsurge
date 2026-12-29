@@ -1,5 +1,6 @@
-import type { Content, Skill } from "../schemas/index.ts";
-import type { Checker } from "./context.ts";
+import { skillsOf } from "../families.ts";
+import type { Content, Monster, Skill } from "../schemas/index.ts";
+import type { CheckContext, Checker } from "./context.ts";
 
 const key = (h: { q: number; r: number }) => `${h.q},${h.r}`;
 const distanceFromCentre = (h: { q: number; r: number }) =>
@@ -64,8 +65,8 @@ function checkExtraSkills(
     const s = skills.get(id);
     if (!s) err(`${where} has unknown skill "${id}"`);
     else if (s.job !== undefined) err(`${where} uses job skill "${id}"`);
-    if (monsters.get(monster)?.skills.includes(id))
-      err(`${where} already has "${id}" as a ${monster}`);
+    const kind = monsters.get(monster);
+    if (kind && skillsOf(kind).includes(id)) err(`${where} already has "${id}" as a ${monster}`);
   }
 }
 
@@ -90,8 +91,49 @@ function checkVariants(
   });
 }
 
+/** Skills that come later: known ones, each once, and each step above the one before. */
+function checkLater(
+  err: (message: string) => void,
+  where: string,
+  { skills: first, later = [] }: Monster,
+  skills: ReadonlyMap<string, Skill>,
+): void {
+  const seen = new Set(first);
+  later.forEach((step, i) => {
+    const before = later[i - 1];
+    if (before && step.level <= before.level)
+      err(`${where}.later: level ${step.level} comes after level ${before.level}`);
+    for (const id of step.skills) {
+      const s = skills.get(id);
+      if (!s) err(`${where}.later: unknown skill "${id}"`);
+      else if (s.job !== undefined) err(`${where}.later: uses job skill "${id}"`);
+      if (seen.has(id)) err(`${where}.later: it already has "${id}"`);
+      seen.add(id);
+    }
+  });
+}
+
+/** A family's way of fighting names statuses and a move that exist, and gets up with a blow one can walk out of. */
+function checkFamilies({ c, err, ids }: CheckContext): void {
+  const used = new Set(c.monsters.map((m) => m.family));
+  for (const { id, manner } of c.families) {
+    const where = `families.${id}`;
+    if (!used.has(id)) err(`${where}: no monster is of this family`);
+    for (const s of [...(manner.preysOn ?? []), ...(manner.avenges ? [manner.avenges.status] : [])])
+      if (!ids.statuses.has(s)) err(`${where}: unknown status "${s}"`);
+    const blow = manner.rises?.blow;
+    const move = c.combat.moves.find((m) => m.id === blow?.move);
+    if (blow && !move) err(`${where}: unknown move "${blow.move}"`);
+    if (move && move.shape.type !== "circle")
+      err(`${where}: gets up with "${move.id}", which does not strike all round`);
+  }
+}
+
 /** Monsters, encounters and their arenas. */
-export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
+export const checkMonsters: Checker = (ctx) => {
+  const { c, err, ids, checkStatMap } = ctx;
+  checkFamilies(ctx);
+  const families = new Set(c.families.map((f) => f.id));
   const skills = new Map(c.skills.map((s) => [s.id, s]));
   const monsters = new Map(c.monsters.map((m) => [m.id, m]));
 
@@ -105,7 +147,9 @@ export const checkMonsters: Checker = ({ c, err, ids, checkStatMap }) => {
       if (!s) err(`${where}: unknown skill "${id}"`);
       else if (s.job !== undefined) err(`${where}: uses job skill "${id}"`);
     }
-    checkUses(err, where, m.skills, skills);
+    checkLater(err, where, m, skills);
+    checkUses(err, where, skillsOf(m), skills);
+    if (!families.has(m.family)) err(`${where}: unknown family "${m.family}"`);
     if (m.boss && !m.skills.includes(m.boss.entrance))
       err(`${where}: comes in with "${m.boss.entrance}", which is not one of its skills`);
     checkVariants(err, where, m.figure);
