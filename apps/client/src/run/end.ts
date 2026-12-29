@@ -17,13 +17,13 @@ import { questItem } from "../quests/watch.ts";
 import type { QuestLine } from "../quests/lines.ts";
 import { andList, count } from "../text.ts";
 import { bestFirst, itemFace } from "../things.ts";
-import { injuryText } from "./status.ts";
 import {
   clockText,
   itemLabel,
   legsPolyline,
   legsText,
   materialLines,
+  suppliesText,
   surveysText,
 } from "./text.ts";
 
@@ -43,6 +43,8 @@ export interface RunEndOptions {
   onward?: string | undefined;
   /** What the pack held when the run ended: banked, or lost with it. */
   pack: RunState["pack"];
+  /** The supplies that go with it, back to town or lost; the guild's own are not among them. */
+  supplies?: Readonly<Record<string, number>> | undefined;
   /** The taken quests as they stand after this run. */
   quests?: readonly QuestLine[] | undefined;
   /** The page's 3D scene, for the picture of the party. The screen works without it. */
@@ -173,7 +175,10 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
   const lost = summary.outcome === "wiped";
   const materials = materialLines(content, pack.materials);
   const items = bestFirst(content, pack.items);
-  const nothing = items.length + materials.length + pack.surveys === 0;
+  const supplies = Object.entries(options.supplies ?? {}).some(([, n]) => n > 0)
+    ? suppliesText(content, options.supplies!)
+    : "";
+  const nothing = items.length + materials.length + pack.surveys === 0 && !supplies;
   const worn = newGear(options.before, options.party);
   const steps = options.onCity ? nextSteps(summary, options.onward, options.quests) : [];
 
@@ -222,7 +227,7 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
           `+${member.xp} XP · ${member.towardsNext.xp} of ${member.towardsNext.of}`,
         ),
       ),
-      member.injuries.map((injury) => h("p", { class: "injury" }, injuryText(injury))),
+      member.injuries.map((injury) => h("p", { class: "injury" }, injury.cause)),
     ),
   );
 
@@ -332,6 +337,7 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
             { class: "pack-materials" },
             materials.map((m) => h("li", null, h("b", null, m.count), ` ${m.name}`)),
           ),
+        supplies && h("p", null, `Supplies: ${supplies}`),
         pack.surveys > 0 && h("p", null, `Survey data: ${surveysText(pack.surveys)}`),
         nothing && h("p", { class: "muted" }, "The pack was empty."),
       ),

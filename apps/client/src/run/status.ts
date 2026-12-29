@@ -19,18 +19,12 @@ import {
   type RunState,
   type UnitId,
 } from "@dungeonsurge/core";
-import { count } from "../text.ts";
 import { roomAt, roomName } from "./log.ts";
 
 /** "18 / 30 HP", "Down · 0 / 30 HP". */
 export function hpText(content: Content, member: RunMember): string {
   const max = Math.max(1, memberMaxHp(content, member.build));
   return member.downed ? `Down · ${member.hp} / ${max} HP` : `${member.hp} / ${max} HP`;
-}
-
-/** "Injured (2 runs): a broken arm". */
-export function injuryText(injury: { runs: number; cause: string }): string {
-  return `Injured (${count(injury.runs, "run")}): ${injury.cause}`;
 }
 
 /** Where the leader stands: the room's name, or "A corridor". */

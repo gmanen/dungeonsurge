@@ -20,6 +20,7 @@ import {
 } from "@dungeonsurge/content";
 import {
   createRng,
+  broughtHome,
   packedFor,
   pickReceptionist,
   usualDifficulty,
@@ -603,6 +604,7 @@ async function boot(
       before,
       onward: content.territories.find((t) => t.id === onward)?.name,
       pack: run.state.pack,
+      supplies: after ? broughtHome(run.state).supplies : undefined,
       quests: after ? questLines(content, after.quests, { store: after.store }) : undefined,
       scene: () => (rendererReady ??= makeRenderer(content)),
       onCity: after ? () => void goOn(after) : undefined,

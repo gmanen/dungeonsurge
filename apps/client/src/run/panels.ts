@@ -9,7 +9,7 @@ import { memberMaxHp, salvageOf, type RunCommand, type RunState } from "@dungeon
 import { h, replace, type Child } from "../dom.ts";
 import { aboutItem, drawThing, itemFace, putOn, whoWears } from "../things.ts";
 import { memberName } from "./log.ts";
-import { hpText, injuryText, packLocked } from "./status.ts";
+import { hpText, packLocked } from "./status.ts";
 import { itemLabel, materialLines, materialsText, surveysText } from "./text.ts";
 
 export interface RunPanels {
@@ -144,7 +144,7 @@ export function createRunPanels(
             h(
               "ul",
               { class: "injuries" },
-              member.injuries.map((injury) => h("li", null, injuryText(injury))),
+              member.injuries.map((injury) => h("li", null, injury.cause)),
             ),
           h(
             "div",
