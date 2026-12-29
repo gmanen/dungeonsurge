@@ -103,7 +103,7 @@
         "mood": "pleased"
       },
       "sword": {
-        "text": "Take one of the guild's swords, too. It's short, it's plain, and it's yours until you find a better one."
+        "text": "Take one of the guild's swords, too, and a shield. They're plain, they're sturdy, and they're yours until you find better ones."
       },
       "farewell": {
         "text": "The dungeon is under the cliff, straight across the square. Once you know your way around, try the harder run. I dare you. And {name}? Come back and gloat.",
@@ -193,7 +193,7 @@
         "mood": "pleased"
       },
       "sword": {
-        "text": "Take one of the guild's swords with you. Nobody goes down there empty-handed."
+        "text": "Take one of the guild's swords with you, and a shield. Nobody goes down there empty-handed."
       },
       "farewell": {
         "text": "The dungeon is under the cliff, straight across the square. Good luck, {name}. Remember everything, and come back to tell me. I can't write the ending without you.",
@@ -278,7 +278,7 @@
         "text": "Stamped. This is your adventurer card. It says who you are and what you can do. I keep it up to date. You keep it dry."
       },
       "sword": {
-        "text": "You will also take one of the guild's swords. Nobody goes down there empty-handed. That is not a suggestion."
+        "text": "You will also take one of the guild's swords, and a shield. Nobody goes down there empty-handed. That is not a suggestion."
       },
       "farewell": {
         "text": "The dungeon is under the cliff, straight across the square. This desk closes at sundown, {name}. If you are late, there may still be a lamp on. For the paperwork.",

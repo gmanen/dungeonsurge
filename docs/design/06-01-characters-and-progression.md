@@ -20,7 +20,7 @@ Loading an existing party skips all this: it arrives in the square.
 
 Whoever registered a character stays on their card for good. Later, receptionists may have different personalities, guide players differently and offer other kinds of conversation. In data (`receptionists.json`) each already has a look, a note on their manner and, where wanted, words of their own; Mirelle, Saffi, Tamsin and Odette are there so far.
 
-As built, to confirm: the four skills to choose from are First Aid, Shoulder Barge, Stone Throw and Sand in the Eyes; everybody starts with a short sword and leather boots. Ranks and quests do nothing yet.
+As built, to confirm: the four skills to choose from are First Aid, Shoulder Barge, Stone Throw and Sand in the Eyes; everybody starts with a short sword, a wooden shield and leather boots, so that they have the whole sword and shield set (Guillaume, 29 Dec 2026). Whoever signed up before finds the shield in their store. Ranks and quests do nothing yet.
 
 [GAP] Is the rank the character's own, or shared by the party?
 

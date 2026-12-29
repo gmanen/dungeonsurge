@@ -186,6 +186,7 @@ describe("the story from the guild's desk on", () => {
       party: after.party,
       territory: content.registration.territory,
       store: emptyStore(content),
+      issued: begun.issued,
       quests: questsFor(content, 1, {
         territory: content.registration.territory,
         level: after.party[0]!.level,
@@ -327,6 +328,51 @@ describe("the story from the guild's desk on", () => {
         worn: ["short-sword", "leather-boots"],
         stored: ["spear"],
       });
+    });
+  });
+
+  describe("what the guild hands out since somebody signed up", () => {
+    const thing = (item: string) => ({ item, rarity: "common", affixes: [] });
+    /** Who signed up when the guild gave a sword and boots, and what they have in the store by now. */
+    const visit = (worn: string[], stored: string[], issued?: string[]) => {
+      const storage = box();
+      const me = { ...mina, equipment: worn.map(thing) };
+      const { issued: _, ...old } = begun;
+      const story = { ...old, party: [me], store: { ...begun.store, items: stored.map(thing) } };
+      saveStory(storage, issued ? { ...story, issued } : story);
+      return { story: loadStory(content, storage)!, storage };
+    };
+    const has = (story: typeof begun) => ({
+      worn: story.party[0]!.equipment.map((i) => i.item),
+      stored: story.store.items.map((i) => i.item),
+    });
+
+    it("waits in the store: the shield that goes with the sword", () => {
+      const { story } = visit(["short-sword", "leather-boots"], []);
+      expect(has(story)).toEqual({
+        worn: ["short-sword", "leather-boots"],
+        stored: ["wooden-shield"],
+      });
+    });
+
+    it("is not given to somebody who has a shield, worn or in the store", () => {
+      const full = ["short-sword", "leather-boots"];
+      expect(has(visit([...full, "tower-shield"], []).story).stored).toEqual([]);
+      expect(has(visit(full, ["tower-shield"]).story).stored).toEqual(["tower-shield"]);
+    });
+
+    it("is given once: what they sold afterwards does not come back", () => {
+      const { story, storage } = visit(["short-sword", "leather-boots"], []);
+      saveStory(storage, { ...story, store: { ...story.store, items: [] } });
+      expect(has(loadStory(content, storage)!).stored).toEqual([]);
+    });
+
+    it("nobody new needs it: they wear the whole set from the start", () => {
+      const storage = box();
+      const fresh = newStory(content, mina, 1);
+      expect(fresh.party[0]!.equipment.map((i) => i.item)).toContain("wooden-shield");
+      saveStory(storage, fresh);
+      expect(loadStory(content, storage)!.store.items).toEqual([]);
     });
   });
 

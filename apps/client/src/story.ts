@@ -50,6 +50,8 @@ export interface Story {
   store: TownStore;
   /** What hangs on the guilds' boards, and what is taken. */
   quests: QuestLog;
+  /** What the guild has handed the player's character since they signed up (item ids of registration.json). */
+  issued?: string[];
   /** The party has been behind the door since it leads there. */
   entered?: true;
 }
@@ -79,6 +81,7 @@ export const newStory = (content: Content, build: CharacterBuild, seed: number):
   party: [build],
   territory: content.registration.territory,
   store: emptyStore(content),
+  issued: content.registration.equipment.map(({ item }) => item),
   quests: newQuests(content, seed, {
     territory: content.registration.territory,
     level: build.level,
@@ -260,6 +263,25 @@ function fitWeapons(
   return { build: rest, store: all };
 }
 
+/**
+ * What the guild hands out at its desk by now and did not yet when somebody signed up waits in their store.
+ * In a story that does not say what they were given, it is whatever they own nothing like.
+ */
+function handOut(
+  content: Content,
+  me: CharacterBuild,
+  store: TownStore,
+  issued: readonly string[] | undefined,
+): TownStore {
+  const { items } = indexContent(content);
+  const place = ({ item }: ItemInstance) => items.get(item)?.occupies.join() ?? item;
+  const owned = new Set([...me.equipment, ...store.items].map(place));
+  const due = content.registration.equipment.filter((one) =>
+    issued ? !issued.includes(one.item) : !owned.has(place(one)),
+  );
+  return due.length > 0 ? gain(store, { items: due }) : store;
+}
+
 /** The quests of an earlier visit, without those the game no longer knows. */
 function knownQuests(content: Content, raw: unknown, territory: string, level: number): QuestLog {
   const parsed = QuestLogSchema.safeParse(raw);
@@ -299,12 +321,15 @@ export function loadStory(content: Content, storage: StorageLike | null): Story 
     };
     const goes = party.data.map(whole);
     const stay = others.success ? others.data.map(whole) : null;
+    const issued = Array.isArray(raw?.issued) ? raw.issued : undefined;
+    store = handOut(content, goes[0]!, store, issued);
     return withCalling(content, {
       party: goes,
       territory,
       ...(stay && { others: stay }),
       ...(difficulty !== undefined && { difficulty }),
       store,
+      issued: content.registration.equipment.map(({ item }) => item),
       quests: knownQuests(content, raw?.quests, territory, party.data[0]!.level),
       ...(raw?.entered === true && { entered: true }),
     });
