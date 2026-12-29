@@ -25,7 +25,7 @@ import {
 import { applyStatus, dealDamage, heal, removeFlagged, removeStatus } from "./effects.ts";
 import { attackDamage, healAmount, sideOf } from "./formulas.ts";
 import { layGround, onGround } from "./ground.ts";
-import { behindShield, reaches } from "./reach.ts";
+import { behindShield, reaches, shotAngles } from "./reach.ts";
 import { hasStatusFlag, statusFactor, statusRules } from "./statuses.ts";
 import { linesOf, say } from "./talk.ts";
 import { noteBlow } from "./turns.ts";
@@ -36,6 +36,8 @@ export function startMove(
   unit: Unit,
   id: string,
   aim: { target?: Unit; at?: Vec; angle?: number } = {},
+  /** What follows it by itself. */
+  then?: readonly string[],
 ): void {
   const { s } = ctx;
   const body = bodyOf(s, unit.id);
@@ -49,6 +51,8 @@ export function startMove(
     ...(aim.target ? { target: aim.target.id } : {}),
     ...(at ? { at: { ...at } } : {}),
   };
+  body.next = null;
+  const after = then ?? move.then ?? [];
   body.move = {
     id,
     startedAt: s.time,
@@ -57,6 +61,7 @@ export function startMove(
     struck: false,
     ...towards,
     ...(move.long ? { setbacks: 0 } : {}),
+    ...(after.length > 0 ? { then: [...after] } : {}),
   };
   ctx.out.push({ type: "moveStarted", unit: unit.id, move: id, seconds: move.windup, ...towards });
   if (move.long) {
@@ -65,9 +70,23 @@ export function startMove(
   }
 }
 
-/** Gives a move up. One that has not landed costs no cooldown. */
+/** How long a move that follows another by itself waits for its turn. */
+const HOLDS = 1.2;
+
+/** A move is over. What follows it starts at once for the player, the same way; the others look for their moment. */
+function followUp(ctx: Ctx, unit: Unit, { then, target }: MoveState): void {
+  const body = bodyOf(ctx.s, unit.id);
+  body.move = null;
+  const [next, ...rest] = then ?? [];
+  if (!next) return;
+  if (unit.role === "leader") startMove(ctx, unit, next, { angle: body.angle }, rest);
+  else if (target) body.next = { moves: [next, ...rest], target, until: ctx.s.time + HOLDS };
+}
+
+/** Gives a move up, and whatever was to follow it. One that has not landed costs no cooldown. */
 export function stopMove(ctx: Ctx, unit: Unit): void {
   const body = bodyOf(ctx.s, unit.id);
+  body.next = null;
   if (!body.move) return;
   if (!body.move.struck) ctx.out.push({ type: "moveStopped", unit: unit.id, move: body.move.id });
   body.move = null;
@@ -99,10 +118,10 @@ export function advanceMove(ctx: Ctx, unit: Unit): void {
     return;
   }
   if (state.hit) runDash(ctx, unit, state, move);
-  if (s.time >= state.endsAt) body.move = null;
+  if (s.time >= state.endsAt) followUp(ctx, unit, state);
 }
 
-/** Until shortly before it strikes, a companion's or monster's blow follows its target. */
+/** A companion's blow follows its target until it strikes, a monster's only at first. */
 function aimMove(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
@@ -121,9 +140,9 @@ function aimMove(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
     return;
   }
   if (unit.role === "leader" || !state.target) return;
-  const lock = unit.team === "monsters" ? content.combat.attackers.aimLock : 0;
+  const follow = move.follow ?? (unit.team === "monsters" ? content.combat.attackers.follow : 1);
   const target = s.units[state.target];
-  if (left <= lock || !target || target.downed) return;
+  if (left <= move.windup * (1 - follow) || !target || target.downed) return;
   const { pos } = bodyOf(s, target.id);
   body.angle = angleTo(body.pos, pos);
   state.at = { ...pos };
@@ -241,9 +260,13 @@ function struckBy(ctx: Ctx, unit: Unit, state: MoveState, move: Move): Unit[] {
   if (move.shape.type === "single") return open.filter((f) => f.id === state.target);
   const inReach = open.filter((f) => reaches(content, move, body, pos(f), state.at));
   if (move.shape.type !== "line" || move.shape.through) return inReach;
-  // A shot stops at the first body in its way.
+  // A shot stops at the first body in its way, each of several by itself.
   inReach.sort((a, b) => distance(body.pos, pos(a)) - distance(body.pos, pos(b)));
-  return inReach.slice(0, 1);
+  const { fan: _, ...one } = move.shape;
+  const firsts = shotAngles(move, body.angle).map((angle) =>
+    inReach.find((f) => reaches(content, { ...move, shape: one }, { ...body, angle }, pos(f))),
+  );
+  return inReach.filter((f) => firsts.includes(f));
 }
 
 function runDash(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {

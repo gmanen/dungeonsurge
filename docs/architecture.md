@@ -188,8 +188,14 @@ steps back and another takes its place; the rest circle at `waitDistance`. Someb
 for a companion can still be struck twice in a row. `Body.blows` remembers when
 each move last fell on a character.
 
-A blow keeps turning with its target until `aimLock` seconds before it falls,
-so that stepping aside works.
+A monster's blow turns with its target for the first part of its `windup` only
+(`attackers.follow`, or the move's own `follow`), then goes where it was
+aimed, so that stepping aside works. `Body.next` holds what follows a move by
+itself (`then`): monsters aim each anew and start it when `mayStrike` lets
+them, blows of one row at least `attackers.chained` apart. The data check
+refuses a row that leaves no time for a dodge between two of its blows. The
+player's row goes on the same way without waiting. A stun, a dodge or a heavy
+blow ends it (`stopMove`).
 
 ### Queries
 

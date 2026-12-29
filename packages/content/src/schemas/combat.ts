@@ -90,8 +90,13 @@ export const CombatSchema = z.strictObject({
     alone: TurnsSchema,
     /** The same skill is not used on somebody again for this long, whoever has it. */
     sameSkill: Seconds,
-    /** A monster stops turning with its target this long before it strikes, so stepping aside works. */
-    aimLock: Seconds,
+    /**
+     * A monster turns with its target for this share of a blow's `windup`, then no more: stepping aside
+     * works. A move may have its own (`follow`).
+     */
+    follow: z.number().min(0).max(1),
+    /** Blows that follow one another by themselves (`then`) may fall this close together, if `apart` is more. */
+    chained: Seconds,
     /** A monster the player strikes goes for the player for this long. */
     angerSeconds: Seconds,
     /** How much somebody in a long spell draws monsters (standing next to them is worth 1). */

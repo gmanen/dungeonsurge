@@ -8,7 +8,7 @@ import { isOpen } from "../grid.ts";
 import { hex, hexNeighbors } from "../hex.ts";
 import { add, distance, fromAngle, hexToWorld, scale, worldToHex, type Vec } from "../space.ts";
 import { arenaGrid, standable } from "./arena.ts";
-import { reaches, reachOf } from "./reach.ts";
+import { reaches, reachOf, shotAngles } from "./reach.ts";
 import type { Arena } from "./types.ts";
 
 export interface DangerRay {
@@ -200,6 +200,7 @@ export function dangerOf(
   const most = (shape.type === "spot" ? shape.radius : reachOf(struck)) + bodyRadius;
   const half = bodyRadius / 2;
 
+  const ways = shotAngles(move, body.angle);
   // The back of a narrow blow is a small round end: a few rays do.
   const narrow = shape.type === "line" || shape.type === "dash";
   const all = narrow ? 32 : 96;
@@ -211,18 +212,17 @@ export function dangerOf(
       struck.shape.type === "line" || struck.shape.type === "dash"
         ? struck.shape.width / 2 + half
         : half;
-    for (let i = 0; i <= 30; i++) {
-      const turn = Math.atan2(wide, most * (i / 30) ** 1.5);
-      if (side + turn < Math.PI) angles.push(body.angle + side + turn, body.angle - side - turn);
+    for (const way of ways) {
+      for (let i = 0; i <= 30; i++) {
+        const turn = Math.atan2(wide, most * (i / 30) ** 1.5);
+        if (side + turn < Math.PI) angles.push(way + side + turn, way - side - turn);
+      }
+      for (const turn of [0.25, 0.5, 0.75])
+        angles.push(way + turn * Math.atan2(wide, most), way - turn * Math.atan2(wide, most));
     }
-    for (const turn of [0.25, 0.5, 0.75])
-      angles.push(
-        body.angle + turn * Math.atan2(wide, most),
-        body.angle - turn * Math.atan2(wide, most),
-      );
   }
   // A narrow blow meets only the walls beside its way.
-  const way = fromAngle(body.angle);
+  const dirs = ways.map(fromAngle);
   const reached =
     struck.shape.type === "line" || struck.shape.type === "dash"
       ? struck.shape.width / 2 + half
@@ -230,7 +230,9 @@ export function dangerOf(
   const beside = reached + 0.8;
   const walls = wallsWithin(arena, from, most).filter((w) => {
     const [x, y] = [w.x - from.x, w.y - from.y];
-    return Math.abs(x * way.y - y * way.x) < beside && x * way.x + y * way.y > -beside;
+    return dirs.some(
+      (way) => Math.abs(x * way.y - y * way.x) < beside && x * way.x + y * way.y > -beside,
+    );
   });
   for (const w of walls)
     for (let k = 0; k < 6; k++) {
@@ -241,7 +243,7 @@ export function dangerOf(
       const d = Math.hypot(x, y);
       if (d > most || d < 0.05) continue;
       // Corners the blow does not come near shape nothing.
-      if (Math.abs(x * way.y - y * way.x) > reached + 0.15) continue;
+      if (dirs.every((way) => Math.abs(x * way.y - y * way.x) > reached + 0.15)) continue;
       // Just beside the corner, and where a line through it is long enough to count.
       const a = Math.atan2(y, x);
       for (const off of [0, 0.06, 0.12]) angles.push(a - off / d - TINY, a + off / d + TINY);
