@@ -11,6 +11,7 @@
  * It holds no rules: every change goes through the session (`stepRun`,
  * `applyRunCommand`), and a refusal shows as the core's sentence.
  */
+import { eliteIn } from "../scene/appearance.ts";
 import { indexContent, type Content, type MeetingLine } from "@dungeonsurge/content";
 import {
   besideProp,
@@ -560,7 +561,7 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     session.state.groups.flatMap((g) => {
       const turns = groupTurns(session.state, g);
       return g.monsters.flatMap((m, i) =>
-        m.down ? [] : [{ id: m.monster, elite: m.elite !== undefined, turn: turns[i]! }],
+        m.down ? [] : [{ id: m.monster, elite: eliteIn(content, m), turn: turns[i]! }],
       );
     }),
   );

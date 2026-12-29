@@ -202,6 +202,8 @@ export interface RunScale {
   loot: number;
   /** Gear better than common is this many times as likely. */
   rarity: number;
+  /** The share of draughts and rations there is, at the start and among what is found. */
+  healing: number;
   /** On everybody's share of the XP. */
   xp: number;
   /** How close its monsters' blows come. */

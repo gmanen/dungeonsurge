@@ -580,6 +580,16 @@ describe("how hard a run is", () => {
     fires((d) => d.difficulties.forEach((x: any) => (x.usual = true)), 'are marked "usual"');
   });
 
+  it("a longer way repeats a rest that the territory has", () => {
+    fires((d) => {
+      for (const r of d.rooms) delete r.camp;
+    }, "it has no camp of its own to repeat");
+  });
+
+  it("there are names enough for the elites on the way", () => {
+    fires((d) => (d.difficulties[0].elites = 999), "elites.json has fewer names");
+  });
+
   it("a dungeon knows how to fit every number of companions, and none too many", () => {
     fires((d) => parties(d).pop(), "0 entries for 3 companions");
     fires((d) => parties(d).push({ ...parties(d)[0] }), "2 entries for 0 companions");

@@ -28,6 +28,7 @@ import {
   indexContent,
   type Biome,
   type Content,
+  type Difficulty,
   type ContentIndex,
   type RoomTemplate,
   type Secrets,
@@ -116,16 +117,21 @@ export interface Dungeon {
   puzzles: RunPuzzle[];
 }
 
+/** A longer way to the boss: more stretches of the main path, and more rests along it (difficulties.json). */
+export type Longer = NonNullable<Difficulty["longer"]>;
+
 /**
  * A territory's dungeon for one run: see api.ts. Throws when the territory or
  * something it names is missing (content validation prevents that). `crafts`:
- * those of the party, whose doors come up more often.
+ * those of the party, whose doors come up more often. `longer` changes nothing
+ * where the territory names every room of the way.
  */
 export function generateDungeon(
   content: Content,
   territoryId: string,
   rng: Rng,
   crafts: readonly string[] = [],
+  longer?: Longer,
 ): Dungeon {
   const index = indexContent(content);
   const territory = index.territories.get(territoryId);
@@ -133,7 +139,7 @@ export function generateDungeon(
   const biome = index.biomes.get(territory.biome);
   if (!biome) throw new Error(`The territory "${territoryId}" names a biome that does not exist.`);
 
-  const { legs, branchSizes, slots } = plan(content, territory, rng);
+  const { legs, branchSizes, slots } = plan(content, territory, rng, longer);
   const mainCount = legs.reduce((n, l) => n + l.rooms, 0);
 
   let layout: Layout | null = null;
@@ -160,6 +166,7 @@ function plan(
   content: Content,
   territory: Territory,
   rng: Rng,
+  longer: Longer = { legs: 0, camps: 0 },
 ): { legs: Leg[]; branchSizes: number[]; slots: Slot[] } {
   const index = indexContent(content);
   const template = (id: string): RoomTemplate => {
@@ -171,7 +178,7 @@ function plan(
 
   const legs: Leg[] = [];
   const { path } = territory;
-  const legCount = rng.int(path.legs.min, path.legs.max);
+  const legCount = rng.int(path.legs.min, path.legs.max) + ("rooms" in path ? 0 : longer.legs);
   /** Rooms of each leg: rolled, or the named ones shared out, the first legs taking what is left over. */
   const roomsOf = (leg: number): number =>
     "rooms" in path
@@ -179,7 +186,10 @@ function plan(
       : rng.int(path.roomsPerLeg.min, path.roomsPerLeg.max);
   for (let i = 0; i < legCount; i++) {
     const last = legs[i - 1];
-    const heading = last ? rng.pick(turnsFrom(last.heading)) : rng.pick(HEADINGS);
+    // What is added goes on like stairs, or a long way could coil round itself.
+    const same = i >= legCount - longer.legs ? legs[i - 2] : undefined;
+    const heading =
+      same?.heading ?? (last ? rng.pick(turnsFrom(last.heading)) : rng.pick(HEADINGS));
     legs.push({ heading, rooms: roomsOf(i) });
   }
   const mainCount = legs.reduce((n, l) => n + l.rooms, 0);
@@ -218,8 +228,22 @@ function plan(
   const aroundMiddle = Array.from({ length: mainCount }, (_, i) => i + 1).sort(
     (a, b) => Math.abs(a - middle) - Math.abs(b - middle) || a - b,
   );
+  // With more rests than its own, they share the way evenly between them.
+  const rest =
+    longer.camps > 0 && !("rooms" in path)
+      ? territory.forced.find((f) => f.place === "middle" && template(f.room).camp !== undefined)
+      : undefined;
+  if (rest) {
+    const stretches = longer.camps + 2;
+    for (let n = 1; n < stretches; n++)
+      chosen[Math.round((n * mainCount) / stretches)] = {
+        template: template(rest.room),
+        forced: true,
+      };
+  }
   const shuffledEnds = rng.shuffle(branchEnds);
   for (const f of territory.forced) {
+    if (f === rest) continue;
     let at: number | undefined;
     if (f.place === "branch") at = shuffledEnds.find((i) => !chosen[i]);
     else {

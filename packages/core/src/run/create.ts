@@ -5,18 +5,19 @@ import { nearestOpen, walkSteps } from "../grid.ts";
 import { hexKey, type Hex } from "../hex.ts";
 import { createRng, type Rng } from "../rng.ts";
 import { generateDungeon } from "./geometry.ts";
-import { addCounts } from "./loot.ts";
+import { addCounts, suppliesFor } from "./loot.ts";
 import { prepareMeeting } from "./meeting.ts";
 import { walkGrid } from "./paths.ts";
 import { newMember } from "./party.ts";
 import { draft, type Ctx } from "./shared.ts";
-import { crowd, fitRun } from "./scale.ts";
+import { crowd, fitRun, withElites } from "./scale.ts";
 import { hiddenIn } from "./secrets.ts";
 import { updateSight } from "./sight.ts";
 import type { DungeonMap, MonsterGroup, RunPuzzle, RunScale, RunState } from "./types.ts";
 
 /** Keeps the dice for how many monsters there are apart from those of the dungeon. */
 const CROWD_DICE = 7919;
+const ELITE_DICE = 104729;
 
 export function createRun(
   content: Content,
@@ -31,16 +32,23 @@ export function createRun(
   },
 ): RunState {
   const rng = createRng(options.seed);
+  const fit = fitRun(content, options);
   const { map, groups, puzzles } = generateDungeon(
     content,
     options.territory,
     rng,
     options.party.flatMap((build) => build.craft ?? []),
+    fit?.longer,
   );
-  const fit = fitRun(content, options);
-  // Its own dice: the same seed is the same dungeon at every difficulty.
+  // Dice of their own: the same seed is the same dungeon wherever the way is as long.
   const met = fit
-    ? crowd(content, map, groups, fit.monsters, createRng(options.seed + CROWD_DICE))
+    ? withElites(
+        content,
+        map,
+        crowd(content, map, groups, fit.monsters, createRng(options.seed + CROWD_DICE)),
+        fit.elites,
+        createRng(options.seed + ELITE_DICE),
+      )
     : groups;
   return startRun(content, {
     ...options,
@@ -80,6 +88,7 @@ export function startRun(
   const spots = formation(content, map, options.party.length);
   const { ambientSeconds } = content.rules.run.explore;
   const entrance = map.rooms[map.entrance];
+  const given = suppliesFor(content, territory.supplies, options.scale ?? null);
   const state: RunState = {
     version: 2,
     territory: territory.id,
@@ -95,8 +104,8 @@ export function startRun(
     groups: options.groups,
     party: options.party.map((build, i) => newMember(content, build, hexToWorld(spots[i] as Hex))),
     pack: { items: [], materials: {}, surveys: 0 },
-    supplies: addCounts(territory.supplies, options.supplies ?? {}),
-    lent: { ...territory.supplies },
+    supplies: addCounts(given, options.supplies ?? {}),
+    lent: { ...given },
     time: 0,
     minutes: 0,
     explored: [],

@@ -22,7 +22,13 @@ import {
 import { DANGER } from "../fight/overlay.ts";
 import type { FightRenderer } from "../fight/renderer.ts";
 import { hexToPixel, type Point } from "../layout.ts";
-import { characterFigure, monsterFigure, packTurns, type FigureSpec } from "../scene/appearance.ts";
+import {
+  characterFigure,
+  eliteIn,
+  monsterFigure,
+  packTurns,
+  type FigureSpec,
+} from "../scene/appearance.ts";
 import { foreground, rockAround } from "../scene/dungeon.ts";
 import type { Site } from "../scene/stoneAhead.ts";
 import { activityOf } from "../scene/idles.ts";
@@ -400,7 +406,7 @@ export function createWorldView(
             ? (at.angle as number)
             : scatter(monster.home.q, monster.home.r, 41) * Math.PI * 2;
         const spec = specOf(key, monster.elite, () =>
-          monsterFigure(content, monster.monster, monster.elite !== undefined, turns[i]),
+          monsterFigure(content, monster.monster, eliteIn(content, monster), turns[i]),
         );
         const figure = stage.figure(key, spec, {
           x: at.x,
@@ -414,6 +420,9 @@ export function createWorldView(
         const colors = THEME.teams.monsters ?? { fill: 0xc04a3c, edge: 0xffb3a6 };
         const ink = { color: monster.elite ? THEME.elite : colors.edge, alpha: 0.6 };
         rings.ring(at, WORLD_HEX * 0.56, 2, ink);
+        const known = eliteIn(content, monster);
+        if (typeof known === "object")
+          rings.ring(at, WORLD_HEX * 0.72, 4, { color: colorNumber(known.color, 0), alpha: 0.8 });
         // Asleep: a "z" that drifts up.
         const t = (frame.now / 2200 + i * 0.37) % 1;
         const p = worldToView(view, at, figure.height * 0.7 + t * 22);
