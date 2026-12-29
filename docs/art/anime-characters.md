@@ -935,6 +935,9 @@ than a palm, two materials with a join that would really hold, and one trace of 
   colour: a dark one reads as a hole.
 - Weapons: `scene/models/smith.ts` has the parts (`shaft`, `bound`, `ground`, `grip`, `forged`, `nail`), `forged.ts` and
   `arms.ts` the weapons. `inTwo` builds each twice, whole and short, for near and far.
+- **From the game's camera a staff is its head** (`staves.ts`): each kind of magic has an outline of its own there (ice stands in
+  spikes, light is half a sun over a bar), not only a colour. Throwing knives (`knives.ts`) are held spread, points up, by their
+  own way of standing ready (`throw` in `pose.ts`); one flies as the `knife` of `cutouts.ts`, listed in `MISSILES` (`spells.ts`).
 - A grip thicker than the closed hand comes out through the fingers. Bind it above and below the hand instead.
 - Cloth over cloth needs about 2 cm of room at the knee, or the lower layer shows through in a stride.
 - Look at every new piece in the fighting stance, walking and sitting, not only standing.

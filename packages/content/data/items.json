@@ -56,7 +56,7 @@
     "name": "Throwing Knives",
     "kind": "weapon",
     "symbol": "dagger",
-    "model": "dagger",
+    "model": "throwing-knives",
     "occupies": ["main-hand"],
     "attack": {
       "type": "throwing-knives",
@@ -265,7 +265,7 @@
     "name": "Rime Staff",
     "kind": "weapon",
     "symbol": "staff",
-    "model": "staff",
+    "model": "ice-staff",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
       "type": "ice-staff",
@@ -284,7 +284,7 @@
     "name": "Dawn Staff",
     "kind": "weapon",
     "symbol": "staff",
-    "model": "staff",
+    "model": "holy-staff",
     "occupies": ["main-hand", "off-hand"],
     "attack": {
       "type": "holy-staff",

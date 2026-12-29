@@ -576,7 +576,7 @@ export function createFightView(options: FightViewOptions): FightView {
         if (end)
           flight = renderer.shoot(e.unit, toPixels(end), {
             look: move.look,
-            arrow: move.shot === "arrow" || knife,
+            missile: move.shot === "arrow" ? "arrow" : knife ? "knife" : undefined,
             size,
             hit,
             through: beam ? e.hit : undefined,

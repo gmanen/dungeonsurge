@@ -38,7 +38,7 @@ import {
 import type { PlateRect } from "../scene/hud.ts";
 import { createGroundPen, type GroundPen } from "../scene/pen.ts";
 import type { Gesture } from "../scene/pose.ts";
-import type { Place } from "../scene/spells.ts";
+import type { Missile, Place } from "../scene/spells.ts";
 import { createStage, type Stage } from "../scene/stage.ts";
 import { MENDED, PALE } from "../scene/struck.ts";
 import { colorNumber, formatNumber } from "../text.ts";
@@ -149,7 +149,8 @@ export interface BlowStyle {
 /** How something shot is drawn. */
 export interface ShotStyle {
   look: string | undefined;
-  arrow: boolean;
+  /** A thing that flies and no magic. */
+  missile?: Missile | undefined;
   /** Next to an ordinary spell (1). */
   size: number;
   /** Whom it strikes. */
@@ -869,7 +870,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     stage,
     gesture: (id, gesture, seconds, nth) => tokens.get(id)?.figure?.play(gesture, seconds, nth),
 
-    shoot(from, to, { look, arrow, size: bulk, hit, through }) {
+    shoot(from, to, { look, missile, size: bulk, hit, through }) {
       const token = tokens.get(from);
       if (!token?.figure) return 0;
       const content_ = model?.content ?? content;
@@ -895,7 +896,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
         }
         return 0;
       }
-      const [speed, longest] = arrow ? [42, 0.2] : [26, 0.3];
+      const [speed, longest] = missile ? [42, 0.2] : [26, 0.3];
       const life = Math.max(0.07, Math.min(longest, (stop - start) / speed));
       const kind = lookOf(content_, look);
       stage.spells.shoot({
@@ -903,7 +904,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
         to: at(stop),
         life,
         tones: tonesOf(content_, look),
-        shape: arrow ? "arrow" : kind.shape,
+        shape: missile ?? kind.shape,
         size: bulk,
         hits: hit !== undefined,
       });
