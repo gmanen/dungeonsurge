@@ -201,8 +201,6 @@ export function describeRunEvent(
         event.replaced.length > 0 ? `; ${itemsText(content, event.replaced)} goes to the pack` : "";
       return `${who(event.member)} equips ${itemLabel(content, event.item).text}${replaced}.`;
     }
-    case "unequipped":
-      return `${who(event.member)} takes off ${itemLabel(content, event.item).name}: it goes to the pack.`;
     case "disassembled": {
       const into = materialsText(content, event.materials);
       return into

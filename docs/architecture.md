@@ -495,10 +495,11 @@ Leather Cap is Common, so it carries no affix, not 1.").
   rock around them), marks the room surveyed and the others seen, adds one
   to `pack.surveys` and runs `minutes.survey`. Refused when it would do
   nothing.
-- **`equip`** an item of the pack on a member, through `withItem`; any
-  problem `validateBuild` finds that the build did not have before refuses
-  it, in the build rules' own words. What it replaces goes to the pack.
-  **`unequip`** through `withoutItem`. HP is clamped when max HP drops.
+- **Gear is not changed in a run** (D48): there is no command for it. The one
+  exception is the gift of people met (`welcome`), which the leader wears at once.
+  `wearing` and `takingOff` say what a build becomes with other gear; town commands
+  use them. Any problem `validateBuild` finds that the build did not have before
+  refuses it, in the build rules' own words.
 - **`disassemble`** an item of the pack: its base's `salvage` plus its
   rarity's.
 - **`extract`**: the run ends `extracted`; `runSummary` banks the pack.
@@ -1046,9 +1047,12 @@ the client needs to know something about the rules, add a query to `core`.
   until the player has done it; what they did by themselves is never taught. Between fights one line at the
   bottom (`exploreHint` in `run/text.ts`). Only in a territory for `newcomers`.
 - **The adventurer card** (`guild/card.ts`): draws any build. The clerk hands it over, and
-  `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack"). In a story's
-  city it can be turned over to spend skill points, the companions' too (`guild/spend.ts`, pure, and
-  `guild/points.ts`);
+  `guild/view.ts` shows it over the city ("Card") and in a run ("Party and pack"), with its pages as
+  tabs. "Skills", in a story's city: to spend skill points, the companions' too (`guild/spend.ts`, pure, and
+  `guild/points.ts`). "Equipment" (`guild/gear.ts`, pure, and `guild/equipment.ts`): every slot of the data
+  with what the player's character wears there, and the gear on hand, all of it or what fits the slot tapped,
+  each with what it would change or why it can't be worn. In the city that is the store and it can be changed
+  (`CardGear.change`, town commands); in a run it is the pack, to look at only.
   `main.ts` keeps every change in the story at once.
 - **Pages over the city** (`town/sheet.ts`: the empty frame, `openSheet`). In a story's city, using what
   has `opens` calls the town screen's `onOpen`; nobody walks until the page is closed. `town/trade.ts` draws

@@ -37,9 +37,12 @@ export function jobChoice(
   function ask(id: string | null, back: string): void {
     sure = id;
     draw();
-    list
-      .querySelector<HTMLElement>(`[data-id="${back}"].primary, [data-id="${back}"]`)
-      ?.focus({ preventScroll: true });
+    const next = list.querySelector<HTMLElement>(
+      `[data-id="${back}"].primary, [data-id="${back}"]`,
+    );
+    next?.focus({ preventScroll: true });
+    // The paper grows with the question: its buttons may have gone below the edge.
+    next?.closest(".board-foot")?.scrollIntoView({ block: "nearest" });
   }
 
   const paper = (job: Job): HTMLElement => {

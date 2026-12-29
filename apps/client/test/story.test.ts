@@ -9,6 +9,7 @@ import {
   register,
   questsFor,
   runSummary,
+  validateBuild,
   withFirst,
   type RunState,
 } from "@dungeonsurge/core";
@@ -294,6 +295,41 @@ describe("the story from the guild's desk on", () => {
     });
   });
 
+  describe("a weapon that no job of theirs allows, from an earlier visit,", () => {
+    const thing = (item: string) => ({ item, rarity: "common", affixes: [] });
+    const opened = (worn: string[], stored: string[]) => {
+      const storage = box();
+      const me = { ...mina, equipment: worn.map(thing) };
+      const store = { ...begun.store, items: stored.map(thing) };
+      saveStory(storage, { ...begun, party: [me], store });
+      const { party, store: now } = loadStory(content, storage)!;
+      // They can go into the dungeon again.
+      expect(validateBuild(content, party[0]!)).toEqual([]);
+      return { worn: party[0]!.equipment.map((i) => i.item), stored: now.items.map((i) => i.item) };
+    };
+
+    it("waits in the store, and they take one from there that they can fight with", () => {
+      expect(opened(["greatsword", "leather-boots"], ["dagger", "shortbow"])).toEqual({
+        worn: ["leather-boots", "shortbow"],
+        stored: ["dagger", "greatsword"],
+      });
+    });
+
+    it("gives way to the one they began with when the store has none for them", () => {
+      expect(opened(["mace", "wooden-shield"], ["shortbow"])).toEqual({
+        worn: ["wooden-shield", "short-sword"],
+        stored: ["shortbow", "mace"],
+      });
+    });
+
+    it("is the only thing that changes hands", () => {
+      expect(opened(["short-sword", "leather-boots"], ["spear"])).toEqual({
+        worn: ["short-sword", "leather-boots"],
+        stored: ["spear"],
+      });
+    });
+  });
+
   it("damaged, it counts as none", () => {
     const storage = box();
     for (const raw of ["{", '{"party":[]}', '{"party":[{"name":"Mina"}]}']) {
@@ -387,7 +423,7 @@ describe("what newcomers are told", () => {
     expect(lessons.now).toBeNull();
   });
 
-  it("to drink when hurt, and to wear what was found", () => {
+  it("to drink when hurt", () => {
     const { state } = playRun(content, {
       territory: content.registration.territory,
       party: [mina],
@@ -398,13 +434,6 @@ describe("what newcomers are told", () => {
     expect(exploreHint(content, on)).toBe("");
     const hurt = { ...on, party: [{ ...on.party[0]!, hp: 1 }] };
     expect(exploreHint(content, hurt)).toContain("draught");
-    const holding = (item: string) =>
-      exploreHint(content, {
-        ...on,
-        pack: { ...on.pack, items: [{ item, rarity: "common", affixes: [] }] },
-      });
-    expect(holding("leather-cap"), "there is room for a cap").toContain("worn");
-    expect(holding("short-sword"), "the hand has a sword already").toBe("");
   });
 });
 

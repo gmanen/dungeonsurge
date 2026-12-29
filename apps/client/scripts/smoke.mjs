@@ -967,19 +967,17 @@ async function dungeonRun(page, origin) {
   }
   check(walked !== null, "the walking keys do not move the party");
   step(`walked with ${walked.code}: ${walked.moved.toFixed(1)} hexes, explored +${walked.grown}`);
-  // Gear: the leader takes something off, and it lies in the pack.
+  // Gear can be looked at in the dungeon, but only the city is the place to change it.
   await page.click(".things-button");
   await page.click(".run-member .thing-tile");
-  const worn = await page.evaluate(() => window.__ds.run.state.party[0].build.equipment.length);
-  await page.click('[data-do="take-off"]');
-  await page.waitForSelector(".run-pack .thing-tile", { timeout: TIMEOUT });
-  const left = await page.evaluate(() => window.__ds.run.state.party[0].build.equipment.length);
-  check(left === worn - 1, "what is taken off does not leave the leader");
-  await page.click(".run-pack .thing-tile");
-  await page.click('[data-do="wear"]');
-  await page.waitForSelector(".run-pack .thing-tile", { state: "detached", timeout: TIMEOUT });
+  check(await page.isVisible(".run-party .thing-about"), "a thing worn tells nothing about itself");
+  await page.click('[data-run="card"]');
+  await page.click('[data-card="gear"]');
+  await page.waitForSelector(".gear-page .gear-place", { timeout: TIMEOUT });
+  check((await page.locator("[data-gear]").count()) === 0, "gear can be changed in the dungeon");
+  await page.click('[data-card="close"]');
   await page.click('[data-run="close-things"]');
-  step("gear taken off and put on again");
+  step("gear is looked at, and stays as it is");
   // Each portrait is taken once, on an early frame, and kept: a dark one would stay dark.
   // It takes some twenty frames, which is many seconds without a graphics card.
   await page
@@ -1470,6 +1468,19 @@ async function guild(page, origin) {
     (await page.textContent(".card-view .pass-signed")) === signer,
     "the card in the city is signed by somebody else than at the desk",
   );
+  // The equipment page: what is taken off lies on hand, and goes on again.
+  await page.click('[data-card="gear"]');
+  const wearing = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem("dungeonsurge.story.v1")).party[0].equipment.length,
+    );
+  const worn = await wearing();
+  await page.click(".gear-place:not(.is-empty)");
+  await page.click('[data-gear="take-off"]');
+  check((await wearing()) === worn - 1, "what is taken off is still worn");
+  await page.click('[data-gear^="put-on"]');
+  check((await wearing()) === worn, "what is put on is not worn");
+  await shot(page, "equipment");
   await page.keyboard.press("Escape");
   check((await page.locator(".card-view").count()) === 0, "the card is not put away");
   step("out of the guild, with the card in hand");

@@ -330,7 +330,13 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
         !lost &&
           !nothing &&
           options.onCity &&
-          h("p", { class: "run-end-note" }, "It is in your store in town now."),
+          h(
+            "p",
+            { class: "run-end-note" },
+            items.length > 0
+              ? "It is in your store in town now. To put gear on, open Equipment on your card."
+              : "It is in your store in town now.",
+          ),
         items.length > 0 &&
           h(
             "ul",
