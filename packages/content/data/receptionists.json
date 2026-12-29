@@ -206,5 +206,90 @@
       "stone-throw": "And you throw stones. I know three good stories that begin with a stone.",
       "sand-in-the-eyes": "And sand in the eyes. Oh, nobody has told me one of those yet!"
     }
+  },
+  {
+    "id": "odette",
+    "name": "Odette",
+    "manner": "Strict and dry, and precise to the letter. She would never admit that she waits up for the ones who are late.",
+    "appearance": {
+      "hair": "long",
+      "hairColor": "#2f3f63",
+      "skin": "#f5ddd2",
+      "eyes": "#8d96a8",
+      "parts": {
+        "hair": "flowing",
+        "face": "bright",
+        "ears": "round",
+        "who": "odette",
+        "stance": "serving",
+        "body": {
+          "base": "female",
+          "height": 170,
+          "bust": 0.6
+        }
+      }
+    },
+    "colors": {
+      "main": "#35609e",
+      "trim": "#e6bf5a"
+    },
+    "wears": "uniform",
+    "lines": {
+      "welcome": {
+        "text": "One at a time, please. You are new. Welcome to the Adventurers' Guild. Wipe your boots."
+      },
+      "who": {
+        "text": "I am {clerk}. I keep the register. There are no mistakes in it, and there won't be one about you."
+      },
+      "signing-up": {
+        "text": "You are here to sign up, I take it?"
+      },
+      "good": {
+        "text": "Decisive. Good. Then listen closely, because I say this once."
+      },
+      "the-guild": {
+        "text": "The dungeon has more rooms than anyone has counted. The city needs things from it. We write down what, and each request becomes a quest on the board."
+      },
+      "pay": {
+        "text": "You take a quest. You finish it. You turn it in here, and the guild pays you in coin, the same day. Half a quest pays nothing."
+      },
+      "rank": {
+        "text": "Your rank decides how hard a quest you may take. You begin at {rank}. Everybody does. Complaints go in the box. There is no box."
+      },
+      "moving-up": {
+        "text": "Finished quests raise your rank. A better rank means better work and better pay. Charm does not come into it."
+      },
+      "papers": {
+        "text": "The papers. Three questions. Write clearly."
+      },
+      "your-name": {
+        "text": "Your name. Spelled correctly, if you please. It stays in the register."
+      },
+      "your-looks": {
+        "text": "A description, so that the guards know the card is yours. The mirror is there. Do not flatter yourself."
+      },
+      "your-skill": {
+        "text": "One skill you can rely on. Not one you would like to have."
+      },
+      "reading": {
+        "text": "{name}. Legible. That is more than I usually get. {remark}"
+      },
+      "your-card": {
+        "text": "Stamped. This is your adventurer card. It says who you are and what you can do. I keep it up to date. You keep it dry."
+      },
+      "sword": {
+        "text": "You will also take one of the guild's swords. Nobody goes down there empty-handed. That is not a suggestion."
+      },
+      "farewell": {
+        "text": "The dungeon is under the cliff, straight across the square. This desk closes at sundown, {name}. If you are late, there may still be a lamp on. For the paperwork.",
+        "mood": "worried"
+      }
+    },
+    "remarks": {
+      "first-aid": "And first aid. Sensible. I don't get to write that often.",
+      "shoulder-barge": "And a shoulder barge. The doors in this building have handles.",
+      "stone-throw": "And you throw stones. Not in here.",
+      "sand-in-the-eyes": "And sand in the eyes. I will write it down. I will not comment on it."
+    }
   }
 ]
