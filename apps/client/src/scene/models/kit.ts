@@ -248,6 +248,22 @@ const skinLean = ([r, g, b]: Rgb): Rgb => {
   return [SKIN_LEAN[0] + 0.9 * dark, SKIN_LEAN[1] + 0.5 * dark, SKIN_LEAN[2] + 0.3 * dark];
 };
 
+/** Fine black knitting, seen from nearby. */
+const KNITTING: Rgb = [27, 24, 30];
+/**
+ * What black tights look like on this skin, for each shade of their paint: the lighter it is, the more skin shows.
+ * Unlike the shadows on bare skin it does not turn red.
+ */
+function sheerOf(skin: Rgb): Uint8ClampedArray {
+  const ramp = new Uint8ClampedArray(256 * 3);
+  for (let v = 0; v < 256; v++) {
+    const share = Math.min(1, v / FULL);
+    for (let c = 0; c < 3; c++)
+      ramp[v * 3 + c] = (KNITTING[c] as number) * (1 - share) + (skin[c] as number) * share;
+  }
+  return ramp;
+}
+
 /**
  * Fills in a part's dyes: its mask (in the place of the emissive picture)
  * says how much of which dye each point takes, `userData.dyes` which colour
@@ -274,7 +290,11 @@ export function dye(material: MeshStandardMaterial, look: KitLook | CreatureLook
     return ramp;
   };
   const ramps = dyes.map(rampOf);
-  const legs = dyes.includes("main") ? rampOf("legs") : null;
+  const legs = material.userData.sheer
+    ? sheerOf(rgb(look.colors.skin))
+    : dyes.includes("main")
+      ? rampOf("legs")
+      : null;
   const boots = dyes.includes("main") ? rampOf("boots") : null;
   const how = { ramps, legs, boots, pair: PAIR, metal: METAL };
   const canvas = dyeOnChip({ picture, mask: mask.image as ImageBitmap, ...how }) ?? dyeByHand();

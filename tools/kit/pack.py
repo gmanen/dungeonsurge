@@ -36,7 +36,7 @@ COLLIDERS = [
 class Entry:
     """A finished part: its mesh, dyes, own bones and swinging chains."""
 
-    def __init__(self, name, part, dyes, bones=None, springs=None, paint=False, both=False, face=False, metal=False, kind=None, worn=False):
+    def __init__(self, name, part, dyes, bones=None, springs=None, paint=False, both=False, face=False, metal=False, kind=None, worn=False, sheer=False):
         self.name, self.dyes = name, dyes
         # Worked out here, so that parts can be made side by side.
         self.mesh, self.pictures = part.finish(), part.atlas.pictures()
@@ -46,6 +46,7 @@ class Entry:
         self.bones, self.springs = bones or {}, springs or []
         self.paint, self.both, self.face, self.metal = paint, both, face, metal
         self.worn = worn or name.startswith("outfit")  # made for the finished head already: only the body's build moves it
+        self.sheer = sheer  # its trousers are fine black knitting (`sheerOf` in kit.ts)
         self.kind = kind  # which shader it takes (cel.ts), where its name does not say
 
 
@@ -135,7 +136,7 @@ def write(path, entries, build=lambda p, worn=False: p, bones=None, human=HUMAN,
                 "metallicFactor": 0,
             },
             "emissiveTexture": {"index": picture(mask, 74, 0.5 if drawn else 1)},
-            "extras": {"dyes": e.dyes, **({"face": True} if e.face else {}), **({"kind": e.kind} if e.kind else {})},
+            "extras": {"dyes": e.dyes, **({"face": True} if e.face else {}), **({"sheer": True} if e.sheer else {}), **({"kind": e.kind} if e.kind else {})},
         }
         if e.gaze:
             lids, eyes = e.gaze
