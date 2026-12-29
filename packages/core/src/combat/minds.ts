@@ -72,6 +72,15 @@ export function playCompanion(ctx: Ctx, unit: Unit): Vec | null {
   if (plan && (plan.kind === "evade" || plan.kind === "regroup") && body.move && !body.move.struck)
     stopMove(ctx, unit);
   if (isBusy(s, unit, body)) return null;
+  if (body.next) {
+    const [first, ...rest] = body.next.moves;
+    const target = s.units[body.next.target];
+    body.next = null;
+    if (first && target && !target.downed && plan?.kind !== "evade" && plan?.kind !== "regroup") {
+      startMove(ctx, unit, first, { target }, rest);
+      return null;
+    }
+  }
   if (plan?.kind === "evade" || plan?.kind === "regroup") return walkTo(body.pos, plan.spot, 0.15);
 
   if (followOrder(ctx, unit)) return null;

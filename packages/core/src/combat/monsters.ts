@@ -34,8 +34,10 @@ export function playMonster(ctx: Ctx, unit: Unit): Vec | null {
     body.thinkAt = s.time + content.combat.minds.thinkSeconds;
     body.target = pickTarget(ctx, unit)?.id ?? null;
   }
+  if (isBusy(s, unit, body)) return null;
+  if (body.next) return goOn(ctx, unit);
   const target = body.target ? s.units[body.target] : undefined;
-  if (!target || isBusy(s, unit, body)) return null;
+  if (!target) return null;
   const { pos } = bodyOf(s, target.id);
   const away = distance(body.pos, pos);
   const clear = !wallBetween(s.arena, body.pos, pos);
@@ -69,6 +71,24 @@ export function playMonster(ctx: Ctx, unit: Unit): Vec | null {
   if (mine) return away > rules.distance ? pos : null;
   return circle(ctx, unit, pos, away);
 }
+
+/** The next blow of several that follow one another, as soon as it may fall; none when its target has got away. */
+function goOn(ctx: Ctx, unit: Unit): null {
+  const { s, content } = ctx;
+  const body = bodyOf(s, unit.id);
+  const { moves, target: id, until } = body.next!;
+  const [first, ...rest] = moves;
+  const target = s.units[id];
+  const move = first && moveOf(content, unit, first);
+  const at = target && !target.downed ? bodyOf(s, id).pos : null;
+  // One step too far to be struck is no reason to stop: then it strikes the air.
+  const near = move && at && distance(body.pos, at) <= reachOf(move) + FALLS_SHORT;
+  if (!near || s.time > until || wallBetween(s.arena, body.pos, at)) body.next = null;
+  else if (target && mayStrike(ctx, unit, move, target, true))
+    startMove(ctx, unit, first, { target }, rest);
+  return null;
+}
+const FALLS_SHORT = 1.2;
 
 /** Whether a skill may be thrown from here: well within its reach, so that stepping aside takes some doing. */
 const inReach = (move: Move, away: number): boolean =>

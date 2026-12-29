@@ -59,10 +59,18 @@ function comingBlows(ctx: View) {
  * strike: few blows are on their way, it falls well apart from the others,
  * and the same skill has not just been used on them.
  */
-export function mayStrike(ctx: View, unit: Unit, move: Move, target: Unit): boolean {
+export function mayStrike(
+  ctx: View,
+  unit: Unit,
+  move: Move,
+  target: Unit,
+  /** It follows another of its blows by itself. */
+  chained = false,
+): boolean {
   const { s, content } = ctx;
-  const { onOne, total, apart } = limitsOf(ctx);
-  const { sameSkill } = content.combat.attackers;
+  const { onOne, total, ...limits } = limitsOf(ctx);
+  const { sameSkill, chained: close } = content.combat.attackers;
+  const apart = chained ? Math.min(limits.apart, close) : limits.apart;
   const coming = comingBlows(ctx);
   if (coming.length >= total) return false;
   const falls = s.time + move.windup;

@@ -116,6 +116,8 @@ export interface MoveState {
   hit?: UnitId[];
   /** Blows taken during a long spell. */
   setbacks?: number;
+  /** The moves that still follow it by themselves. */
+  then?: string[];
 }
 
 /** What a companion has made up its mind to do. */
@@ -160,6 +162,8 @@ export interface Body {
   /** Being knocked back: this fast, until then. */
   push: { x: number; y: number; until: number } | null;
   move: MoveState | null;
+  /** The moves that follow the one that is over, as soon as it is their turn, and until when they may. */
+  next: { moves: string[]; target: UnitId; until: number } | null;
   staggerUntil: number;
   dodge: { x: number; y: number; until: number } | null;
   dodgeReadyAt: number;

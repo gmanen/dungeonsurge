@@ -4,7 +4,14 @@
  * line grows out to meet it; when they meet, the blow lands.
  */
 import type { Content, Move } from "@dungeonsurge/content";
-import { dangerOf, type Arena, type Danger, type DangerRay, type UnitId } from "@dungeonsurge/core";
+import {
+  dangerOf,
+  shotAngles,
+  type Arena,
+  type Danger,
+  type DangerRay,
+  type UnitId,
+} from "@dungeonsurge/core";
 import type { Point } from "../layout.ts";
 import { UNIT } from "../scene/iso.ts";
 import type { GroundPen } from "../scene/pen.ts";
@@ -268,9 +275,10 @@ export function createWarnings(pen: GroundPen) {
     const far = Math.max(...rays.map((r) => r.limit));
     if (far < 1.2) return;
     const narrow = w.move.shape.type === "line" || w.move.shape.type === "dash";
-    const count = narrow ? 1 : Math.round(far * 1.6);
+    const ways = shotAngles(w.move, w.at.angle);
+    const count = narrow ? ways.length : Math.round(far * 1.6);
     for (let n = 0; n < count; n++) {
-      const angle = narrow ? w.at.angle : ((n + 0.2 + scatter(n, 72) * 0.6) / count) * Math.PI * 2;
+      const angle = narrow ? ways[n]! : ((n + 0.2 + scatter(n, 72) * 0.6) / count) * Math.PI * 2;
       const turn = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
       const ray = rays.find((r) => r.angle >= turn) ?? rays[0]!;
       if (ray.limit < far * 0.8) continue;

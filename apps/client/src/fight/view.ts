@@ -5,7 +5,7 @@
  * calls `frame`. It holds no rules.
  */
 import { indexContent, type CharacterBuild, type Content } from "@dungeonsurge/content";
-import { moveOf, type CombatEvent, type UnitId, type Vec } from "@dungeonsurge/core";
+import { moveOf, shotAngles, type CombatEvent, type UnitId, type Vec } from "@dungeonsurge/core";
 import { cuesFor } from "../audio/cues.ts";
 import type { Mixer } from "../audio/mixer.ts";
 import { h } from "../dom.ts";
@@ -407,6 +407,17 @@ export function createFightView(options: FightViewOptions): FightView {
   const hitNow = (events: readonly CombatEvent[], from: UnitId | undefined, on: UnitId) =>
     events.some((e) => e.type === "moveStruck" && e.unit === from && e.hit.includes(on));
 
+  /** Whom one of several shots struck, of all who were. */
+  function inTheWay(hit: readonly UnitId[], from: Vec, angle: number): UnitId | undefined {
+    return hit.find((id) => {
+      const at = fight.state.bodies[id]?.pos;
+      if (!at) return false;
+      const [x, y] = [at.x - from.x, at.y - from.y];
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      return x * c + y * s > 0 && Math.abs(x * s - y * c) < content.combat.bodyRadius;
+    });
+  }
+
   function struck(e: Extract<CombatEvent, { type: "moveStruck" }>): void {
     const unit = fight.state.units[e.unit];
     const body = fight.state.bodies[e.unit];
@@ -439,28 +450,30 @@ export function createFightView(options: FightViewOptions): FightView {
     let flight = 0;
     // Magic along a line that nothing carries is there at once.
     const beam = !move.shot && move.magic === true && shape.type === "line" && move.power > 0;
-    if ((move.shot || beam) && shape.type !== "spot") {
-      const hit = beam ? undefined : e.hit[0];
-      const target = fight.state.bodies[hit ?? ""]?.pos;
-      const end =
-        target ??
-        (shape.type === "line"
-          ? {
-              x: body.pos.x + Math.cos(body.angle) * shape.length,
-              y: body.pos.y + Math.sin(body.angle) * shape.length,
-            }
-          : null);
-      const plain = !skills.has(e.move);
-      const size = (move.heavy ? 1.2 : plain ? 0.72 : 1) * (quiet ? 0.85 : 1);
-      if (end)
-        flight = renderer.shoot(e.unit, toPixels(end), {
-          look: move.look,
-          arrow: move.shot === "arrow",
-          size,
-          hit,
-          through: beam ? e.hit : undefined,
-        });
-    }
+    if ((move.shot || beam) && shape.type !== "spot")
+      for (const angle of shotAngles(move, body.angle)) {
+        const several = shape.type === "line" && shape.fan !== undefined;
+        const hit = beam ? undefined : several ? inTheWay(e.hit, body.pos, angle) : e.hit[0];
+        const target = fight.state.bodies[hit ?? ""]?.pos;
+        const end =
+          target ??
+          (shape.type === "line"
+            ? {
+                x: body.pos.x + Math.cos(angle) * shape.length,
+                y: body.pos.y + Math.sin(angle) * shape.length,
+              }
+            : null);
+        const plain = !skills.has(e.move);
+        const size = (move.heavy ? 1.2 : plain ? 0.72 : 1) * (quiet ? 0.85 : 1);
+        if (end)
+          flight = renderer.shoot(e.unit, toPixels(end), {
+            look: move.look,
+            arrow: move.shot === "arrow",
+            size,
+            hit,
+            through: beam ? e.hit : undefined,
+          });
+      }
     const magic = move.magic || move.shot === "magic" ? move.look : undefined;
     const blow = {
       wait: flight + BLOW_WAIT,
