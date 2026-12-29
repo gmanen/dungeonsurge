@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { hex, hexDistance, hexKey, type Hex } from "../../src/hex.ts";
 import { applyRunCommand } from "../../src/run/commands.ts";
 import { memberMaxHp, shareOf } from "../../src/run/party.ts";
+import { dialsOf, riddle } from "../../src/run/puzzles.ts";
 import { runSummary } from "../../src/run/summary.ts";
 import type { RunCommand, RunEvent, RunState } from "../../src/run/types.ts";
 import {
@@ -19,9 +20,17 @@ import {
 vi.mock("../../src/run/geometry.ts", () => import("./fake-map.ts"));
 
 const index = indexContent(content);
-const wall = content.territories.find((t) => t.secrets)!.secrets!.hidden.door;
-const crack = index.props.get(wall)!.hidden!.becomes;
+const wall = content.territories.find((t) => t.secrets)!.secrets!.hidden.doors[0]!.door;
 const crafts = new Set(starterParty().flatMap((b) => b.craft ?? []));
+/** Hidden things of a level that nobody notices by themselves, and that no companion of the party has an eye for. */
+const wellHidden = content.props.find(
+  (p) =>
+    p.hidden &&
+    p.blocksSight &&
+    !index.hiding.get(p.hidden.level)!.notice &&
+    !crafts.has(p.hidden.eye ?? ""),
+)!.id;
+const crack = index.props.get(wall)!.hidden!.becomes;
 const doorFor = (theirs: boolean) =>
   content.props.find((p) => p.door?.craft && crafts.has(p.door.craft) === theirs)!;
 const trapFor = (theirs: boolean) => content.traps.find((t) => crafts.has(t.craft) === theirs)!;
@@ -83,6 +92,10 @@ const refusal = (state: RunState, command: RunCommand): string => {
 /** Everybody stands on `at`, the leader first. */
 const all = (state: RunState, at: Hex): RunState =>
   state.party.reduce((s, _, i) => placed(s, i, at), state);
+const puzzleOfKind = <K extends "order" | "lights" | "dials">(kind: K) => {
+  const { rule, ...puzzle } = content.puzzles.find((p) => p.rule.kind === kind)!;
+  return { ...puzzle, ...(rule as Extract<typeof rule, { kind: K }>) };
+};
 const alone = (m: ReturnType<typeof made>) => runOn(m, { party: starterParty().slice(0, 1) });
 
 describe("a hidden way", () => {
@@ -111,6 +124,57 @@ describe("a hidden way", () => {
       "There is nothing to do with the wall.",
     );
     expect(runSummary(content, state).roomsTotal).toBe(1);
+  });
+
+  it("is felt, once, before anybody sees it, and nothing says where", () => {
+    const m = made({ D: wellHidden });
+    const door = m.at("D");
+    const { state, events } = play(all(alone(m), hex(door.q - 1, door.r + 1)), 60);
+    expect(of(events, "noticed")).toEqual([]);
+    const [hunch, ...more] = of(events, "hunch");
+    expect(more).toEqual([]);
+    expect(hunch!.line).toContain(state.party[0]!.build.name);
+    expect(Object.keys(hunch!).sort()).toEqual(["line", "member", "type"]);
+    expect(state.map.props.some((p) => p.prop === wellHidden)).toBe(true);
+  });
+
+  it("is always found by searching beside it, however well it is hidden", () => {
+    const { seconds } = content.rules.run.explore.search;
+    for (const wall of content.props.filter((p) => p.hidden && p.blocksSight)) {
+      const m = made({ D: wall.id });
+      const door = m.at("D");
+      const start = apply(all(alone(m), hex(door.q - 1, door.r + 1)), { type: "search" });
+      expect(of(play(start.state, seconds / 2).events, "searched")).toEqual([]);
+      const { state, events } = play(start.state, seconds + 0.2);
+      expect(nowAt(state, propOf(m.map, wall.id)), wall.id).toBe(wall.hidden!.becomes);
+      expect(of(events, "searched").length + of(events, "noticed").length).toBeGreaterThan(0);
+      expect(state.searchUntil).toBe(null);
+    }
+  });
+
+  it("is not found by searching somewhere else, and a search says so when it finds nothing", () => {
+    const start = apply(alone(made({ D: wellHidden })), { type: "search" });
+    const { events } = play(start.state, 3);
+    expect(of(events, "searched")).toEqual([{ type: "searched", props: [] }]);
+  });
+
+  it("is not found by whoever walks off while searching", () => {
+    const m = made({ D: wellHidden });
+    const door = m.at("D");
+    const start = apply(all(alone(m), hex(door.q - 1, door.r + 1)), { type: "search" });
+    expect(refusal(start.state, { type: "search" })).toBe("The party is searching already.");
+    const { state, events } = play(start.state, 3, { move: { x: 1, y: 0 } });
+    expect(of(events, "searched")).toEqual([]);
+    expect(state.searchUntil).toBe(null);
+  });
+
+  it("counts among what the party found of what there was", () => {
+    const m = made({ D: wellHidden, T: content.traps[0]!.prop });
+    const door = m.at("D");
+    const start = apply(all(alone(m), hex(door.q - 1, door.r + 1)), { type: "search" });
+    expect(runSummary(content, start.state).secrets).toEqual({ found: 0, of: 2 });
+    const { state } = play(start.state, 3);
+    expect(runSummary(content, state).secrets).toEqual({ found: 1, of: 2 });
   });
 
   it("shows on a survey of the room it starts from", () => {
@@ -270,6 +334,154 @@ describe("a trap", () => {
     const start = placed(runOn(m), 0, hex(at.q - 1, at.r));
     expect(refusal(start, { type: "useProp", prop: propOf(m.map, seenAs(other)) })).toMatch(
       /^Only an? .* could take this apart\. Walk around it\.$/,
+    );
+  });
+});
+
+describe("a trap of its own kind", () => {
+  const begun = (t: (typeof content.traps)[number]) => {
+    const m = made({ T: t.prop });
+    const at = m.at("T");
+    // It lies across the hall from upper right to lower left.
+    const state = placed(alone(m), 0, hex(at.q - 1, at.r));
+    return { at, start: play(state, 1, (s) => (hexOf(s, 0).q < at.q ? { goTo: at } : {})).state };
+  };
+
+  it("strikes along a line: a step aside is enough, a step along it is not", () => {
+    const t = content.traps.find((x) => x.line)!;
+    const { at, start } = begun(t);
+    expect(start.map.props.some((p) => p.goesOffAt !== undefined)).toBe(true);
+    const hurtAt = (spot: Hex) => of(play(placed(start, 0, spot), 2).events, "hurt").length;
+    expect(hurtAt(hex(at.q, at.r + 1))).toBe(1);
+    expect(hurtAt(hex(at.q, at.r - 1))).toBe(1);
+    expect(hurtAt(hex(at.q + 1, at.r))).toBe(0);
+    expect(hurtAt(hex(at.q - 1, at.r))).toBe(0);
+  });
+
+  it("leaves a cloud that hurts again and again for as long as it hangs there", () => {
+    const t = content.traps.find((x) => x.cloud)!;
+    const { at, start } = begun(t);
+    const cloud = t.cloud!;
+    const stays = play(start, t.delay + cloud.seconds + 2);
+    expect(of(stays.events, "hurt").length).toBeGreaterThanOrEqual(cloud.seconds / cloud.every - 1);
+    expect(stays.state.clouds).toEqual([]);
+    const gone = play(placed(start, 0, hex(at.q - cloud.radius - 1, at.r)), 6);
+    expect(of(gone.events, "hurt")).toEqual([]);
+  });
+});
+
+describe("a door with a puzzle to it", () => {
+  /** The door, its pieces in the hall in a row, and how it stands. */
+  const set = (
+    kind: "order" | "lights" | "dials",
+    pieces: string[],
+    { answer, at }: { answer: number[]; at: number[] },
+  ) => {
+    const puzzle = puzzleOfKind(kind);
+    const m = made({ D: puzzle.door });
+    const spots = pieces.map((prop, i) => ({ id: `piece${i}`, prop, hex: hex(5 + i * 2, 7) }));
+    m.map.props.push(...spots);
+    const door = propOf(m.map, puzzle.door);
+    const state = alone(m);
+    state.puzzles = [
+      { puzzle: puzzle.id, door, pieces: spots.map((s) => s.id), answer, at, solved: false },
+    ];
+    /** Walks up to a piece and touches it. */
+    const touch = (s: RunState, i: number) =>
+      apply(placed(s, 0, hex(spots[i]!.hex.q, 6)), { type: "useProp", prop: spots[i]!.id });
+    return { puzzle, m, door, state, spots, touch };
+  };
+
+  it("opens once its beasts are woken in the right order, and a wrong one puts them all to sleep", () => {
+    const { pieces, door } = puzzleOfKind("order");
+    const three = pieces.slice(0, 3);
+    const t = set(
+      "order",
+      three.map((p) => p.prop),
+      { answer: [2, 0, 1], at: [] },
+    );
+    expect(riddle(content, t.state, t.state.puzzles[0]!)).toContain(
+      `${three[2]!.hint}, then ${three[0]!.hint}, then ${three[1]!.hint}`,
+    );
+    const one = t.touch(t.state, 2).state;
+    expect(nowAt(one, "piece2")).toBe(three[2]!.lit);
+    const wrong = t.touch(one, 1);
+    expect(of(wrong.events, "puzzleTouched")[0]!.back).toBe(true);
+    expect(nowAt(wrong.state, "piece2")).toBe(three[2]!.prop);
+    const last = [2, 0, 1].reduce((s, i) => t.touch(s, i).state, wrong.state);
+    expect(nowAt(last, t.door)).toBe(index.props.get(door)!.door!.opens);
+    expect(last.map.rooms.vault!.links).toEqual(["hall"]);
+  });
+
+  it("keeps how far the party has come when monsters attack, and waits until they are beaten", () => {
+    const three = puzzleOfKind("order").pieces.slice(0, 3);
+    const t = set(
+      "order",
+      three.map((p) => p.prop),
+      { answer: [2, 0, 1], at: [] },
+    );
+    const one = t.touch(t.state, 2).state;
+    const rat = { monster: "giant-rat", home: hex(12, 7), down: false };
+    const visited: RunState = {
+      ...one,
+      party: runOn(t.m).party.map((m) => ({ ...m, pos: one.party[0]!.pos })),
+      groups: [{ id: "rats", room: "hall", encounter: "test", monsters: [rat], state: "asleep" }],
+    };
+    let s = visited;
+    for (let i = 0; i < 40 && !s.fight; i++) s = play(s, 0.25).state;
+    expect(s.fight).not.toBeNull();
+    expect(refusal(s, { type: "useProp", prop: t.spots[0]!.id })).toMatch(/fight/i);
+    for (let i = 0; i < 90 && s.fight; i++) s = play(s, 1).state;
+    expect(s.fight).toBeNull();
+    expect(s.groups[0]!.monsters[0]!.down).toBe(true);
+    expect(s.puzzles[0]!.at).toEqual([2]);
+    const last = [0, 1].reduce((state, i) => t.touch(state, i).state, s);
+    expect(last.puzzles[0]!.solved).toBe(true);
+  });
+
+  it("opens once all its fires burn, each of which stirs its neighbours", () => {
+    const { piece, door } = puzzleOfKind("lights");
+    const t = set("lights", [piece.prop, piece.prop, piece.lit], { answer: [], at: [0, 0, 1] });
+    const first = t.touch(t.state, 1).state;
+    expect(first.puzzles[0]!.at).toEqual([1, 1, 0]);
+    expect(nowAt(first, "piece2")).toBe(piece.prop);
+    const { state, events } = t.touch(t.state, 0);
+    expect(of(events, "opened")).toHaveLength(1);
+    expect(nowAt(state, t.door)).toBe(index.props.get(door)!.door!.opens);
+    expect(refusal(placed(state, 0, hex(5, 6)), { type: "useProp", prop: "piece0" })).toBe(
+      "There is nothing more to do here.",
+    );
+  });
+
+  it("opens once its dials show the signs that are carved near by, which the party remembers", () => {
+    const { clue, signs, lines } = puzzleOfKind("dials");
+    const t = set("dials", [clue, clue], { answer: [1, 0], at: [0, signs.length - 1] });
+    const read = t.touch(t.state, 0);
+    expect(of(read.events, "puzzleTouched")[0]!.line).toBe(
+      lines.clue.replace("{which}", "first").replace("{sign}", signs[1]!),
+    );
+    expect(dialsOf(content, read.state, read.state.puzzles[0]!).map((d) => d.carved)).toEqual([
+      signs[1],
+      null,
+    ]);
+    const door = t.m.at("D");
+    const turn = (s: RunState, dial: number) =>
+      apply(placed(s, 0, hex(door.q - 1, door.r + 1)), { type: "turnDial", prop: t.door, dial });
+    const half = turn(read.state, 0);
+    expect(of(half.events, "opened")).toEqual([]);
+    expect(of(turn(half.state, 1).events, "opened")).toHaveLength(1);
+    expect(refusal(half.state, { type: "turnDial", prop: t.door, dial: 7 })).toMatch(
+      /^There is no such dial|^Walk up to/,
+    );
+  });
+
+  it("does not open by itself, for anybody", () => {
+    const { door } = puzzleOfKind("order");
+    const m = made({ D: door });
+    const at = m.at("D");
+    const state = all(runOn(m), hex(at.q - 1, at.r + 1));
+    expect(refusal(state, { type: "useProp", prop: propOf(m.map, door) })).toMatch(
+      /^There is nothing to do with the /,
     );
   });
 });

@@ -1,12 +1,18 @@
 /**
- * An odd encounter (events.json) as the player reads it: what is there, what can be done about it, and then what came of
- * it. The dungeon waits meanwhile. The rules hear only what was chosen; walking away is always one of the answers.
+ * Something in the dungeon that the player reads and answers: an odd encounter (events.json), or a door with a puzzle to
+ * it (puzzles.json). The dungeon waits meanwhile. The rules hear only what was chosen; walking away is always one of the
+ * answers.
  */
-import type { Content, DungeonEvent } from "@dungeonsurge/content";
-import { canChoose, type RunState } from "@dungeonsurge/core";
-import { createTalkBox, listenForPresses } from "../talkBox.ts";
+import { createTalkBox, listenForPresses, type Reply } from "../talkBox.ts";
 
 const LEAVE_IT = "Leave it alone";
+
+/** What is to be read. Without answers, a tap ends it. */
+export interface Page {
+  name: string;
+  text: string;
+  answers?: readonly Reply[];
+}
 
 export interface Choice {
   readonly element: HTMLElement;
@@ -14,22 +20,21 @@ export interface Choice {
 }
 
 export interface ChoiceOptions {
-  content: Content;
-  state: RunState;
-  event: DungeonEvent;
+  page: Page;
   /** Something lies over it, such as the pause: taps and keys are not for it. */
   busy(): boolean;
-  /** Does it. What came of it, or null when there is nothing to read in peace. */
-  choose(choice: number): string | null;
+  /** Does it. What there is to read then, or null when it is over. */
+  choose(choice: number): Page | null;
   /** It is over, and closed. */
   onEnd(): void;
 }
 
 export function openChoice(options: ChoiceOptions): Choice {
-  const { event, state } = options;
+  let { page } = options;
   const box = createTalkBox((reply) => {
-    const came = reply !== undefined && reply < event.choices.length ? options.choose(reply) : null;
-    if (came !== null) return box.say({ name: event.name, text: came });
+    const answers = page.answers?.length ?? 0;
+    const next = reply !== undefined && reply < answers ? options.choose(reply) : null;
+    if (next) return show(next);
     close();
     options.onEnd();
   });
@@ -38,13 +43,11 @@ export function openChoice(options: ChoiceOptions): Choice {
     stopListening();
     box.close();
   }
-  box.say({
-    name: event.name,
-    text: event.text,
-    replies: [
-      ...event.choices.map((c) => ({ text: c.label, off: !canChoose(state, c) })),
-      LEAVE_IT,
-    ],
-  });
+  function show(next: Page): void {
+    page = next;
+    const { name, text, answers } = next;
+    box.say({ name, text, replies: answers && [...answers, LEAVE_IT] });
+  }
+  show(page);
   return { element: box.element, close };
 }

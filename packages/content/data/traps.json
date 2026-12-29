@@ -70,5 +70,48 @@
       "sprung": "The ceiling comes down in stones.",
       "disarmed": "{name} ties the thread off before cutting it. Nothing falls."
     }
+  },
+  {
+    "id": "floor-blade",
+    "name": "Floor blade",
+    "prop": "scored-slab",
+    "delay": 1.0,
+    "radius": 1,
+    "line": 6,
+    "harm": 0.25,
+    "craft": "blacksmith",
+    "salvage": "trap-floor-spikes",
+    "leaves": {
+      "sprung": "stuck-blade",
+      "disarmed": "dead-blade-slit"
+    },
+    "lines": {
+      "sprung": "A blade as high as a knee races along the slit in the floor.",
+      "disarmed": "{name} jams the slit, lifts the blade out and folds it up."
+    }
+  },
+  {
+    "id": "choking-gas",
+    "name": "Choking gas",
+    "prop": "stained-slab",
+    "delay": 0.8,
+    "radius": 1,
+    "cloud": {
+      "radius": 2,
+      "seconds": 6,
+      "every": 1,
+      "harm": 0.05
+    },
+    "harm": 0.05,
+    "craft": "alchemist",
+    "salvage": "trap-fire-grate",
+    "leaves": {
+      "sprung": "spent-gas-vent",
+      "disarmed": "dead-gas-vent"
+    },
+    "lines": {
+      "sprung": "Green gas hisses out of the floor. Get out of it!",
+      "disarmed": "{name} stops the pipes with wax, one by one, and keeps what is in the flask."
+    }
   }
 ]

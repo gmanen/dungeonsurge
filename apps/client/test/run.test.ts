@@ -77,6 +77,7 @@ import {
   inTheWay,
   packLocked,
   propOffers,
+  puzzlePage,
   tapped,
   whereText,
 } from "../src/run/status.ts";
@@ -199,6 +200,10 @@ function fixture(): RunState {
     roam: {},
     touched: {},
     finds: [],
+    puzzles: [],
+    clouds: [],
+    searchUntil: null,
+    hidden: 0,
     complete: false,
     outcome: null,
   };
@@ -500,6 +505,10 @@ const CONTRACT: Record<RunEvent["type"], true> = {
   heldBack: true,
   found: true,
   noticed: true,
+  hunch: true,
+  searching: true,
+  searched: true,
+  puzzleTouched: true,
   trapStepped: true,
   trapSprung: true,
   trapDisarmed: true,
@@ -565,6 +574,11 @@ describe("the run log", () => {
     { type: "heldBack", room: "r1" },
     { type: "found", kind: content.finds[0]!.id, at: hex(1, 0) },
     { type: "noticed", member: 1, prop: "p-plain" },
+    { type: "hunch", member: 1, line: "Odo stops." },
+    { type: "searching", seconds: 1 },
+    { type: "searched", props: ["p-plain"] },
+    { type: "searched", props: [] },
+    { type: "puzzleTouched", prop: "p-plain", line: "Its eyes light up.", back: false },
     { type: "trapStepped", prop: "p-plain", trap: content.traps[0]!.id, seconds: 1, radius: 1 },
     { type: "trapSprung", prop: "p-plain", trap: content.traps[0]!.id },
     { type: "trapDisarmed", prop: "p-plain", trap: "any", member: 1, line: "Odo cuts a wire." },
@@ -780,6 +794,34 @@ describe("the panels' text", () => {
     expect(tap(beside(prop.id))).toEqual({ command: look });
   });
 
+  it("a door with a puzzle is read, its pieces are touched, and once it is open they rest", () => {
+    const look = { type: "consider", prop: "it" };
+    for (const { id, door, rule } of content.puzzles) {
+      const state = beside(door);
+      const run = { puzzle: id, door: "it", pieces: ["a", "b"], solved: false };
+      state.puzzles = [{ ...run, answer: [1, 0], at: rule.kind === "dials" ? [0, 0] : [] }];
+      expect(propOffers(content, state)).toMatchObject([{ command: look }]);
+      expect(tap(state)).toEqual({ command: look });
+      const page = puzzlePage(content, state, "it")!;
+      expect(page.text).not.toMatch(/[{}]/);
+      expect(page.answers?.length).toBe(rule.kind === "dials" ? 2 : undefined);
+      const piece =
+        rule.kind === "dials"
+          ? rule.clue
+          : rule.kind === "order"
+            ? rule.pieces[0]!.prop
+            : rule.piece.prop;
+      const by = beside(piece);
+      by.puzzles = [{ ...run, door: "door", pieces: ["it"], answer: [0], at: [] }];
+      expect(tap(by)).toEqual({ command: useIt });
+      expect(labels(by)).toHaveLength(1);
+      expect(labels(by)[0]).not.toMatch(/[{}]/);
+      by.puzzles[0]!.solved = true;
+      expect(tap(by)).toBeNull();
+      expect(labels(by)).toEqual([]);
+    }
+  });
+
   it("a tap on ground that something stands on walks up to it, for nobody can stand there", () => {
     for (const { id, blocksMove, hidden } of content.props) {
       const state = fixture();
@@ -992,6 +1034,7 @@ describe("keeping the party after a run", () => {
     })),
     roomsVisited: 2,
     finds: [],
+    secrets: { found: 0, of: 0 },
     roomsTotal: 3,
     legs: state.map.legs,
   });

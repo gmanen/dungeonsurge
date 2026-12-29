@@ -349,6 +349,12 @@ export function openRunEndScreen(options: RunEndOptions): { close(): void } {
             { class: "muted" },
             `${territory?.name ?? options.territory} · dungeon time ${clockText(summary.minutes)} · ${summary.roomsVisited} of ${count(summary.roomsTotal, "room")} visited`,
           ),
+          summary.secrets.of > 0 &&
+            h(
+              "p",
+              { class: "muted", attrs: { "data-run-secrets": "" } },
+              `${summary.secrets.found} of ${count(summary.secrets.of, "hidden thing")} found`,
+            ),
         ),
       ),
     ),

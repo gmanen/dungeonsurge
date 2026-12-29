@@ -332,8 +332,13 @@ describe("what newcomers are told", () => {
     expect(exploreHint(content, on)).toBe("");
     const hurt = { ...on, party: [{ ...on.party[0]!, hp: 1 }] };
     expect(exploreHint(content, hurt)).toContain("draught");
-    const sword = { item: "short-sword", rarity: "common", affixes: [] };
-    expect(exploreHint(content, { ...on, pack: { ...on.pack, items: [sword] } })).toContain("worn");
+    const holding = (item: string) =>
+      exploreHint(content, {
+        ...on,
+        pack: { ...on.pack, items: [{ item, rarity: "common", affixes: [] }] },
+      });
+    expect(holding("leather-cap"), "there is room for a cap").toContain("worn");
+    expect(holding("short-sword"), "the hand has a sword already").toBe("");
   });
 });
 
@@ -341,6 +346,8 @@ describe("rooms in sentences", () => {
   it("one that belongs to somebody needs no article", () => {
     expect(the("Hask's hall")).toBe("Hask's hall");
     expect(the("Rat nest")).toBe("the Rat nest");
+    expect(the("The Crypt Gate")).toBe("the Crypt Gate");
+    expect(the("smith's chest")).toBe("the smith's chest");
   });
 });
 

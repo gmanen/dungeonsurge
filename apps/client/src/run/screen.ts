@@ -14,6 +14,7 @@
 import { indexContent, type Content, type MeetingLine } from "@dungeonsurge/content";
 import {
   besideProp,
+  canChoose,
   type CombatEvent,
   type Unit,
   type Hex,
@@ -29,6 +30,7 @@ import {
   inReach,
   memberMaxHp,
   type PlacedProp,
+  puzzleOf,
   type RunCommand,
   type RunEvent,
   type RunInput,
@@ -48,6 +50,7 @@ import {
   isPauseKey,
   isWalkKey,
   pressed,
+  SEARCH_CODE,
   USE_CODE,
 } from "../fight/input.ts";
 import { createStick } from "../fight/stick.ts";
@@ -79,7 +82,7 @@ import { createFinds } from "./finds.ts";
 import { createMinimap } from "./minimap.ts";
 import { CARD_FACE, CARD_SITTING, viewCard, type CardView } from "../guild/view.ts";
 import { createRunPanels } from "./panels.ts";
-import { openChoice, type Choice } from "./choice.ts";
+import { openChoice, type Choice, type Page } from "./choice.ts";
 import { openScene, type Scene } from "./scene.ts";
 import type { RunSession } from "./session.ts";
 import {
@@ -90,6 +93,7 @@ import {
   packLocked,
   type PropOffer,
   propOffers,
+  puzzlePage,
   tapped,
   whereText,
 } from "./status.ts";
@@ -164,6 +168,7 @@ const SHOWN_OTHERWISE: ReadonlySet<RunEvent["type"]> = new Set([
   "lootFound",
   "xpGained",
   "rested",
+  "searching",
   "healed",
   "runComplete",
 ]);
@@ -577,29 +582,44 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     else send(command);
   }
 
+  /** An odd encounter as the player reads it, or the door of a puzzle. Null: there is nothing to read. */
+  function pageAt(id: string): Page | null {
+    const { state } = session;
+    const known = indexContent(content);
+    const prop = known.props.get(state.map.props.find((p) => p.id === id)?.prop ?? "");
+    const event = known.events.get(prop?.event ?? "");
+    if (!event) return puzzlePage(content, state, id);
+    const answers = event.choices.map((c) => ({ text: c.label, off: !canChoose(state, c) }));
+    return { name: event.name, text: event.text, answers };
+  }
+
   /** What is at this prop, and what the player wants to do about it. */
   function consider(id: string): void {
-    const { state } = session;
-    const placed = state.map.props.find((p) => p.id === id);
-    const known = indexContent(content);
-    const event = known.events.get(known.props.get(placed?.prop ?? "")?.event ?? "");
-    if (!event || choice || view || scene) return;
+    const page = pageAt(id);
+    if (!page || choice || view || scene) return;
     browse(false);
     talk.hush();
     line = null;
     roomLeft = 0;
     element.classList.add("is-in-talk");
+    const { name } = page;
+    const dials = puzzleOf(session.state, id) !== undefined;
     choice = openChoice({
-      content,
-      state,
-      event,
+      page,
       busy: () => paused || noting,
       choose(at) {
-        const result = session.send({ type: "answer", prop: id, choice: at });
-        if (!result.ok) return result.error;
+        const result = session.send(
+          dials
+            ? { type: "turnDial", prop: id, dial: at }
+            : { type: "answer", prop: id, choice: at },
+        );
+        if (!result.ok) return { name, text: result.error };
         // Whoever was waiting there gives nobody time to read.
         if (session.state.fight) return null;
-        return result.events.flatMap((e) => (e.type === "answered" ? [e.text] : [])).join(" ");
+        const text = result.events
+          .flatMap((e) => (e.type === "answered" ? [e.text] : e.type === "opened" ? [e.line] : []))
+          .join(" ");
+        return text === "" ? pageAt(id) : { name, text };
       },
       onEnd() {
         choice = null;
@@ -948,6 +968,13 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           );
           break;
         }
+        case "searching":
+          // Whoever stands close by looks too.
+          session.state.party.forEach((_, i) => world.interact(i, "inspect", event.seconds));
+          break;
+        case "hunch":
+          world.interact(event.member, "inspect", 1.6);
+          break;
         case "hurt":
           world.hurt(event.member);
           break;
@@ -1073,7 +1100,12 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     // Whoever asked for a moment says when they are ready.
     const won = state.complete && !upcoming && !scene && !savouring;
     const ready = thinking && isWithThem(state) && meeting;
-    const key = [...list.map((o) => o.label + o.prop), won, Boolean(ready)].join(",");
+    // Where nothing is hidden, nobody need look for it.
+    const search = state.hidden > 0 && !state.fight && state.outcome === null && !ready;
+    const searching = state.searchUntil !== null;
+    const key = [...list.map((o) => o.label + o.prop), won, Boolean(ready), search, searching].join(
+      ",",
+    );
     if (key === shownOffers) return;
     shownOffers = key;
     offered = list;
@@ -1103,6 +1135,18 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           i === 0 && !byTouch() && h("kbd", null, USE_CODE.slice(-1)),
         ),
       ),
+      search &&
+        h(
+          "button",
+          {
+            class: "run-use run-search",
+            attrs: { type: "button", "data-run": "search", tabindex: -1, disabled: searching },
+            title: "Stand still for a moment and search the walls and the floor around you.",
+            on: pressed(() => use({ type: "search" })),
+          },
+          searching ? "Searching" : "Search",
+          !searching && !byTouch() && h("kbd", null, SEARCH_CODE.slice(-1)),
+        ),
       // Once the run is won the way out is what comes next.
       won && leaveButton,
     );
@@ -1159,9 +1203,13 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       !noting &&
       !scene &&
       !choice &&
-      e.code === USE_CODE &&
+      (e.code === USE_CODE || e.code === SEARCH_CODE) &&
       !e.repeat
     ) {
+      if (e.code === SEARCH_CODE) {
+        if (session.state.hidden > 0 && session.state.searchUntil === null) use({ type: "search" });
+        return e.preventDefault();
+      }
       const first = offered[0];
       if (!first) return;
       use(first.command);

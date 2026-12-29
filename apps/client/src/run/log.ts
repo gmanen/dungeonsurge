@@ -56,9 +56,10 @@ export function propName(content: Content, state: RunState, id: string): string 
   return prop?.name ?? placed?.prop ?? "thing";
 }
 
-/** "the Rat nest", but "The Crypt Gate" keeps its own article, and "Hask's hall" needs none. */
+/** In a sentence: "the Rat nest", "the Crypt Gate" with its own article, "the smith's chest", and "Hask's hall" without one. */
 export function the(name: string): string {
-  return /^(the|\S+'s)\s/i.test(name) ? name : `the ${name}`;
+  if (/^the\s/i.test(name)) return `t${name.slice(1)}`;
+  return /^\p{Lu}\S*'s\s/u.test(name) ? name : `the ${name}`;
 }
 
 /** "a cracked wall", "an iron-bound door", "fallen stones". */
@@ -101,6 +102,16 @@ export function describeRunEvent(
       return `${index.finds.get(event.kind)?.name ?? event.kind} found.`;
     case "noticed":
       return `${who(event.member)} notices ${a(propName(content, after, event.prop))}.`;
+    case "hunch":
+      return event.line;
+    case "searching":
+      return "The party searches the walls and the floor.";
+    case "searched":
+      return event.props.length === 0
+        ? "There is nothing here."
+        : `Hidden until now: ${andList(event.props.map((id) => a(propName(content, after, id))))}.`;
+    case "puzzleTouched":
+      return event.line;
     case "trapStepped":
       return `Something gives way under ${who(0)}'s foot. Get away from there!`;
     case "trapSprung":

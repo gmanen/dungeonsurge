@@ -164,6 +164,8 @@ function meddling(
 ): RunCommand | null {
   const index = indexContent(content);
   const craft = prop.door ? prop.door.craft : index.traps.get(prop.trap ?? "")?.craft;
+  // It has no head for puzzles.
+  if (prop.puzzle) return null;
   if (prop.door || prop.trap) {
     const can = craft === undefined || crafterOf(state, craft) >= 0;
     return can && placed.goesOffAt === undefined ? { type: "useProp", prop: placed.id } : null;

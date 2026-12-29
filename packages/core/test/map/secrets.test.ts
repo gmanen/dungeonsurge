@@ -12,6 +12,7 @@ import {
   type DungeonMap,
   type Hex,
 } from "../../src/index.ts";
+import { turned } from "../../src/run/puzzles.ts";
 import { content, disc, exploring, handMap, opened, SEEDS } from "./helpers.ts";
 
 const index = indexContent(content);
@@ -45,12 +46,14 @@ const trapOf = (prop: string) => content.traps.find((t) => t.prop === prop);
 describe("what a dungeon hides", () => {
   it("is as much as the territory says", () => {
     for (const { it: dungeon, secrets, where } of dungeons) {
-      const { map } = dungeon;
+      const { map, puzzles } = dungeon;
       const locks = new Set(secrets.locked.rooms.map((r) => r.door));
       const events = new Set(content.events.map((e) => e.prop));
+      const walls = new Set(secrets.hidden.doors.map((d) => d.door));
       for (const [kind, n] of [
-        ["hidden", map.props.filter((p) => p.prop === secrets.hidden.door).length],
+        ["hidden", map.props.filter((p) => walls.has(p.prop)).length],
         ["locked", map.props.filter((p) => locks.has(p.prop)).length],
+        ["puzzles", puzzles.length],
         ["traps", map.props.filter((p) => trapOf(p.prop)).length],
         ["events", map.props.filter((p) => events.has(p.prop)).length],
       ] as const) {
@@ -105,6 +108,53 @@ describe("what a dungeon hides", () => {
       }
     expect(fits / all).toBeGreaterThan(0.6);
     expect(fits / all).toBeLessThan(0.95);
+  });
+
+  it("has puzzles that can be solved, with every piece and every clue where the party gets to it", () => {
+    const kinds = new Set<string>();
+    for (const { it: dungeon, where } of dungeons) {
+      const { map, puzzles } = dungeon;
+      const seen = reach(map);
+      const at = (id: string) => map.props.find((p) => p.id === id)!;
+      const roomOf = (h: Hex) =>
+        Object.values(map.rooms).find((r) => r.hexes.includes(hexKey(h)))!.id;
+      for (const p of puzzles) {
+        const puzzle = index.puzzles.get(p.puzzle)!;
+        kinds.add(puzzle.rule.kind);
+        expect(at(p.door).prop, where).toBe(puzzle.door);
+        const behind = Object.values(map.rooms).find((r) => r.behind?.door === p.door)!;
+        for (const id of p.pieces) {
+          const { hex, prop } = at(id);
+          expect(index.props.get(prop)!.puzzle, where).toBe(p.puzzle);
+          expect(hexNeighbors(hex).some((n) => seen.has(hexKey(n)))).toBe(true);
+          // Pieces stand where the door is; signs somewhere else.
+          expect(roomOf(hex) === behind.behind!.from, where).toBe(puzzle.rule.kind !== "dials");
+        }
+        if (puzzle.rule.kind === "order")
+          expect([...p.answer].sort()).toEqual(p.pieces.map((_, i) => i));
+        if (puzzle.rule.kind === "dials") {
+          expect(p.answer).toHaveLength(puzzle.rule.dials);
+          expect(p.at).not.toEqual(p.answer);
+          expect(new Set(p.pieces.map((id) => roomOf(at(id).hex))).size).toBe(puzzle.rule.dials);
+        }
+        if (puzzle.rule.kind === "lights") {
+          expect(p.at.every(Boolean), where).toBe(false);
+          // Whichever of them are touched, once each: one way lights them all.
+          const ways = Array.from({ length: 2 ** p.at.length }, (_, way) =>
+            p.at.reduce<number[]>((row, _, i) => ((way >> i) & 1 ? turned(row, i) : row), p.at),
+          );
+          expect(
+            ways.some((row) => row.every(Boolean)),
+            where,
+          ).toBe(true);
+        }
+      }
+      // No piece stands about without a door.
+      const known = new Set(puzzles.flatMap((p) => [p.door, ...p.pieces]));
+      for (const p of map.props)
+        if (index.props.get(p.prop)?.puzzle) expect(known.has(p.id), where).toBe(true);
+    }
+    expect(kinds).toEqual(new Set(["order", "lights", "dials"]));
   });
 
   it("holds in every run what quests may ask for", () => {
@@ -168,7 +218,7 @@ describe("traps and odd encounters", () => {
 
 describe("a way nobody has noticed", () => {
   it("looks like the wall it is in: nothing beside it shows for its sake", () => {
-    const wall = WITH_SECRETS[0]!.secrets!.hidden.door;
+    const wall = WITH_SECRETS[0]!.secrets!.hidden.doors[0]!.door;
     const door = { q: 0, r: -3 };
     const passage = [door, { q: 1, r: -4 }, { q: 2, r: -5 }];
     const map = handMap([...disc({ q: 0, r: 0 }, 2), ...passage], [{ prop: wall, hex: door }]);

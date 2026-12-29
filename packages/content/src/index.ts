@@ -36,6 +36,8 @@ import shapes from "../data/shapes.json" with { type: "json" };
 import rooms from "../data/rooms.json" with { type: "json" };
 import finds from "../data/finds.json" with { type: "json" };
 import traps from "../data/traps.json" with { type: "json" };
+import hiding from "../data/hiding.json" with { type: "json" };
+import puzzles from "../data/puzzles.json" with { type: "json" };
 import events from "../data/events.json" with { type: "json" };
 import meetings from "../data/meetings.json" with { type: "json" };
 import territories from "../data/territories.json" with { type: "json" };
@@ -94,7 +96,9 @@ export const rawContent = {
   biomes,
   rooms,
   finds,
+  hiding,
   traps,
+  puzzles,
   events,
   meetings,
   territories,

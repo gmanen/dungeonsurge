@@ -16,15 +16,14 @@ import {
   applyTownCommand,
   plainItem,
   salvageOf,
-  wearing,
   type TownCommand,
   type TownState,
 } from "@dungeonsurge/core";
 import { itemFacts } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
-import { itemLabel, itemsText, materialsText, surveysText } from "../run/text.ts";
+import { itemLabel, materialsText, surveysText } from "../run/text.ts";
 import { andList } from "../text.ts";
-import { aboutItem, itemFace, thingFace } from "../things.ts";
+import { aboutItem, itemFace, putOn, thingFace, whoWears } from "../things.ts";
 import { openSheet } from "./sheet.ts";
 
 export type TradePage = Exclude<Opens, { panel: "quests" }> | { panel: "store" };
@@ -53,7 +52,7 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
   const craft = page.panel === "craft" ? index.crafts.get(page.craft) : undefined;
   const { greetings = [] } = guild?.quartermaster ?? {};
   const greeting = greetings[Math.floor(Math.random() * greetings.length)];
-  const main = h("div", { class: "things-columns" });
+  const main = h("div", { class: "things-columns town-columns" });
   const sheet = openSheet(host, {
     title: guild?.name ?? (craft ? "Drawing maps" : "Your store in town"),
     aside: purse,
@@ -301,22 +300,14 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
 
   function wearLine(item: ItemInstance, at: number, member: number): HTMLElement {
     const build = state.party[member]!;
-    const edit = wearing(content, build, item);
-    const gone = edit.ok
-      ? build.equipment.filter((worn) => !edit.build.equipment.includes(worn))
-      : [];
-    const what = !edit.ok
-      ? edit.error
-      : gone.length > 0
-        ? `instead of ${itemsText(content, gone)}`
-        : "has room for it";
+    const { text, refused } = putOn(content, build, item);
     return button(
       [
         portrait(member),
-        h("span", null, h("b", null, build.name), h("span", { class: "muted" }, what)),
+        h("span", null, h("b", null, build.name), h("span", { class: "muted" }, text)),
       ],
       `wear-${member}`,
-      edit.ok ? null : edit.error,
+      refused,
       () => {
         shown = null;
         act(
@@ -345,6 +336,7 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
         aboutItem(
           content,
           item,
+          h("p", { class: "thing-question" }, whoWears(state.party.length)),
           h(
             "div",
             { class: "thing-whom" },
@@ -408,6 +400,9 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
   function drawStore(): void {
     const { supplies, materials, surveys } = state.store;
     const mine = content.supplies.filter((s) => (supplies[s.id] ?? 0) > 0);
+    const sellers = content.guilds
+      .filter((g) => g.quartermaster.sells.some((w) => w.kind === "supply"))
+      .map((g) => `the ${g.name}`);
     const stuff = content.materials.filter((m) => (materials[m.id] ?? 0) > 0);
     replace(
       main,
@@ -420,6 +415,8 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
           small(
             `Up to ${content.rules.run.carry} of each come along into the dungeon. What is not used comes back, unless the pack is lost.`,
           ),
+          mine.length === 0 && small("None yet."),
+          sellers.length > 0 && small(`Sold by the quartermasters of ${andList(sellers)}.`),
           h(
             "ul",
             { class: "trade-rows" },

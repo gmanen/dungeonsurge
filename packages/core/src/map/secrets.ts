@@ -5,11 +5,12 @@
  * and nothing that was there before depends on them: every such room is a dead
  * end behind its door, and there is a way round every trap.
  */
-import type { ContentIndex, Secrets } from "@dungeonsurge/content";
+import type { ContentIndex, PuzzleRule, Secrets } from "@dungeonsurge/content";
 import type { Rng } from "../rng.ts";
 import { pickWeighted } from "../run/weighted.ts";
+import { turned } from "../run/puzzles.ts";
 import { cellNeighbors, cellOf, cellDistance, hexOfCell, type Cell } from "./cells.ts";
-import { roomAt, roomFits, type Layout, type Slot } from "./layout.ts";
+import { roomAt, crowded, type Layout, type Passage, type Slot } from "./layout.ts";
 
 /**
  * A passage leaves a room through one of its back walls, straight away from
@@ -29,6 +30,11 @@ const ROOM_TRIES = 6;
 const APART = { traps: 6, start: 5, monsters: 4 };
 /** How often a trap lies in a corridor, where everybody passes, rather than in a room. */
 const IN_CORRIDORS = 0.65;
+
+/** Hexes a room needs to hold the pieces of a puzzle, how far apart these stand, and how far from the door. */
+const PUZZLE_ROOM = 30;
+const PIECES_APART = 2;
+const FROM_DOOR = 3;
 
 const pickCount = (rng: Rng, { min, max }: { min: number; max: number }) => rng.int(min, max);
 
@@ -58,11 +64,21 @@ export function addSecretRooms(
   crafts: ReadonlySet<string>,
   end: number,
 ): void {
-  const { hidden, locked } = secrets;
-  const wanted = Array.from({ length: pickCount(rng, hidden.count) }, () => ({
-    room: pickWeighted(rng, hidden.rooms, (r) => r.weight).room,
-    door: hidden.door,
-  }));
+  const { hidden, locked, puzzles } = secrets;
+  const wanted: Array<{ room: string; door: string; puzzle?: string }> = Array.from(
+    { length: pickCount(rng, hidden.count) },
+    () => ({
+      room: pickWeighted(rng, hidden.rooms, (r) => r.weight).room,
+      door: pickWeighted(rng, hidden.doors, (d) => d.weight).door,
+    }),
+  );
+  // Those with a puzzle first: they need the most room.
+  for (const { puzzle } of pickSome(rng, puzzles.kinds, pickCount(rng, puzzles.count)))
+    wanted.unshift({
+      room: pickWeighted(rng, puzzles.rooms, (r) => r.weight).room,
+      door: index.puzzles.get(puzzle)?.door ?? "",
+      puzzle,
+    });
   const craftOf = (door: string) => index.props.get(door)?.door?.craft ?? "";
   let left = [...locked.rooms];
   for (let n = pickCount(rng, locked.count); n > 0 && left.length > 0; n--) {
@@ -78,7 +94,7 @@ export function addSecretRooms(
   const used = new Set<number>();
   const branches = slots.map(({ path }) => (path.main ? -1 : path.branch));
   let branch = Math.max(-1, ...branches);
-  for (const { room, door } of wanted) {
+  for (const { room, door, puzzle } of wanted) {
     const template = index.rooms.get(room);
     if (!template) throw new Error(`There is no room called "${room}".`);
     const slot: Slot = {
@@ -87,21 +103,47 @@ export function addSecretRooms(
       forced: true,
       path: { main: false, branch: branch + 1 },
     };
+    // A few shapes it could have, tried everywhere and drawn when needed: drawing them is what takes long.
+    const drawn: Shape[] = [];
+    const shape = (i: number) => (drawn[i] ??= shapeOf(roomAt(rng, index, layout, slot)));
+    const full = crowded(layout);
     // One such way to a room, where there are enough rooms.
-    const order = [...hosts.filter((h) => !used.has(h)), ...hosts.filter((h) => used.has(h))];
+    let order = [...hosts.filter((h) => !used.has(h)), ...hosts.filter((h) => used.has(h))];
+    if (puzzle !== undefined) {
+      // Somewhere with room for its pieces, and quiet rather than not; never where the party arrives.
+      const worse = (h: number) =>
+        Number(layout.rooms[h]!.cells.length < PUZZLE_ROOM) * 2 +
+        Number(!!slots[h]!.template.encounters);
+      order = order.filter((h) => h > 0).sort((a, b) => worse(a) - worse(b));
+    }
     const ways: Array<Omit<Way, "from">> = [
       { step: AWAY, lengths: LENGTHS },
       { step: AWAY, lengths: LONGER },
       ...rng.shuffle(ASLANT).map((step) => ({ step, lengths: [...LENGTHS, ...LONGER] })),
     ];
-    const host = ways
-      .flatMap((way) => order.map((from) => ({ ...way, from })))
-      .find((way) => attach(rng, index, layout, slots.length, slot, way, door))?.from;
+    // Rooms with a landmark last: a way through the back wall may take its place.
+    const marked = (h: number) => !!slots[h]!.template.landmark;
+    const host = [order.filter((h) => !marked(h)), order.filter(marked)]
+      .flatMap((some) => ways.flatMap((way) => some.map((from) => ({ ...way, from }))))
+      .find((way) => attach(rng, layout, slots.length, shape, full, way, door, puzzle))?.from;
     if (host === undefined) continue;
     used.add(host);
     slots.push(slot);
     branch++;
   }
+}
+
+/** A room not set down yet, its floor counted from its own middle, and where a way may come in. */
+interface Shape {
+  next: ReturnType<typeof roomAt>;
+  floor: readonly Cell[];
+  own: ReadonlySet<Cell>;
+  doorsteps: Cell[];
+}
+
+function shapeOf(next: Shape["next"]): Shape {
+  const { cells, kept } = next.at({ q: 0, r: 0 });
+  return { next, floor: cells, own: new Set(cells), doorsteps: cells.filter((c) => !kept.has(c)) };
 }
 
 /** Where a passage may go: from which room, which way, and how far. */
@@ -114,12 +156,13 @@ interface Way {
 /** Digs a passage from room `from` and sets the new room down at its end, if there is a place for both. */
 function attach(
   rng: Rng,
-  index: ContentIndex,
   layout: Layout,
   to: number,
-  slot: Slot,
+  shape: (i: number) => Shape,
+  full: ReadonlySet<Cell>,
   { from, step: ahead, lengths }: Way,
   door: string,
+  puzzle?: string,
 ): boolean {
   const host = layout.rooms[from]!;
   const taken = (c: Cell) => layout.owner.has(c);
@@ -137,24 +180,21 @@ function attach(
       // Only the door touches the room it starts from.
       if (!cells.slice(1).every((c) => !taken(c) && !cellNeighbors(c).some(taken))) continue;
       const last = cells.at(-1)!;
-      const dug = new Set(cells);
       for (let t = 0; t < ROOM_TRIES; t++) {
-        const next = roomAt(rng, index, layout, slot);
-        const drawn = next.at({ q: 0, r: 0 });
-        const own = new Set(drawn.cells);
-        const zero = cellOf(0, 0);
-        const doorsteps = drawn.cells.filter((c) => !own.has(c - ahead) && !drawn.kept.has(c));
-        for (const step of rng.shuffle(doorsteps).slice(0, ROOM_TRIES)) {
-          const room = next.at(hexOfCell(last + ahead - step + zero));
-          const cellsOfRoom = new Set(room.cells);
-          if (room.cells.some((c) => dug.has(c)) || room.kept.has(last)) continue;
-          const touching = cellNeighbors(last).filter((n) => cellsOfRoom.has(n));
+        const { next, floor, own, doorsteps } = shape(t);
+        const steps = doorsteps.filter((c) => !own.has(c - ahead));
+        for (const step of rng.shuffle(steps).slice(0, ROOM_TRIES)) {
+          // Counted from the shape's own middle, so that a place that can't be costs next to nothing.
+          const by = last + ahead - step;
+          const isRoom = (c: Cell) => own.has(c - by);
+          if (cells.some(isRoom) || floor.some((c) => full.has(c + by))) continue;
+          const touching = cellNeighbors(last).filter(isRoom);
           if (touching.length === 0 || touching.length > WIDEST_END) continue;
-          if (cells.slice(0, -1).some((c) => cellNeighbors(c).some((n) => cellsOfRoom.has(n))))
-            continue;
-          if (!roomFits(layout, room.cells)) continue;
+          if (cells.slice(0, -1).some((c) => cellNeighbors(c).some(isRoom))) continue;
+          const room = next.at(hexOfCell(by + cellOf(0, 0)));
+          if (room.kept.has(last)) continue;
           layout.addRoom(to, room);
-          layout.passages.push({ from, to, door, cells });
+          layout.passages.push({ from, to, door, cells, ...(puzzle !== undefined && { puzzle }) });
           for (const c of cells) layout.owner.set(c, -1);
           return true;
         }
@@ -163,6 +203,9 @@ function attach(
   }
   return false;
 }
+
+/** The three straight rows through a hex, in the order `faces` counts in. */
+const WAYS = [cellOf(1, 0), cellOf(0, 1), cellOf(-1, 1)].map((c) => c - cellOf(0, 0));
 
 const range = (from: number, to: number): number[] =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -181,7 +224,9 @@ export interface Ground {
   isBare(c: Cell): boolean;
   /** Whether everybody still gets everywhere with this hex closed. */
   canBlock(c: Cell): boolean;
-  put(prop: string, c: Cell): boolean;
+  put(prop: string, c: Cell, faces?: number): boolean;
+  /** Takes away what was put there last. */
+  undo(c: Cell): void;
 }
 
 /** Traps in corridors and in rooms without monsters, each with a way round it. */
@@ -206,9 +251,160 @@ export function addTraps(rng: Rng, index: ContentIndex, ground: Ground, secrets:
     if (!trap) throw new Error(`There is no trap called "${id}".`);
     const [first, second] = rng.chance(IN_CORRIDORS) ? [ways, rooms] : [rooms, ways];
     const at = rng.shuffle(first).find(ok) ?? rng.shuffle(second).find(ok);
-    if (at === undefined || !ground.put(trap.prop, at)) continue;
+    if (at === undefined) continue;
+    if (!ground.put(trap.prop, at, trap.line === undefined ? undefined : longest(ground, at)))
+      continue;
     placed.push(at);
   }
+}
+
+/** The way (0 to 2: east, and clockwise) in which the floor goes on for longest from here: where a blade runs. */
+function longest(ground: Ground, at: Cell): number {
+  const long = WAYS.map((step) => {
+    let n = 0;
+    for (const way of [step, -step]) for (let c = at + way; ground.isFloor(c); c += way) n++;
+    return n;
+  });
+  return long.indexOf(Math.max(...long));
+}
+
+/** A puzzle whose pieces stand in the dungeon; its door is still to come. */
+export interface SetPuzzle {
+  puzzle: string;
+  passage: Passage;
+  pieces: Cell[];
+  answer: number[];
+  at: number[];
+}
+
+/**
+ * The pieces of every door with a puzzle to it, and the answer. A door whose pieces find no place becomes one that is
+ * only hidden.
+ */
+export function addPuzzles(
+  rng: Rng,
+  index: ContentIndex,
+  ground: Ground,
+  secrets: Secrets,
+): SetPuzzle[] {
+  const { layout } = ground;
+  const out: SetPuzzle[] = [];
+  for (const passage of layout.passages) {
+    if (passage.puzzle === undefined) continue;
+    // Where its own pieces find no place, those of another may.
+    const wanted = passage.puzzle;
+    const taken = new Set(layout.passages.map((p) => p.puzzle));
+    const others = rng.shuffle(
+      secrets.puzzles.kinds.flatMap((k) => (taken.has(k.puzzle) ? [] : [k.puzzle])),
+    );
+    let found: SetPuzzle | null = null;
+    for (const id of [wanted, ...others]) {
+      const puzzle = index.puzzles.get(id);
+      if (!puzzle) throw new Error(`There is no puzzle called "${id}".`);
+      const set =
+        puzzle.rule.kind === "dials"
+          ? carveSigns(rng, ground, passage, puzzle.rule)
+          : setPieces(rng, ground, passage, puzzle.rule);
+      if (!set) continue;
+      passage.puzzle = id;
+      passage.door = puzzle.door;
+      found = { puzzle: id, passage, ...set };
+      break;
+    }
+    if (found) out.push(found);
+    else {
+      delete passage.puzzle;
+      passage.door = pickWeighted(rng, secrets.hidden.doors, (d) => d.weight).door;
+    }
+  }
+  return out;
+}
+
+type Drawn = Pick<SetPuzzle, "pieces" | "answer" | "at">;
+
+/** Where something can stand in a room so that people walk up to it and past it. */
+const roomFor = ({ layout, isBare, mouth }: Ground, room: number, door?: Cell): Cell[] =>
+  layout.rooms[room]!.cells.filter(
+    (c) =>
+      isBare(c) &&
+      !mouth.has(c) &&
+      (door === undefined || cellDistance(c, door) >= FROM_DOOR) &&
+      cellNeighbors(c).filter(isBare).length >= 3,
+  );
+
+function setPieces(
+  rng: Rng,
+  ground: Ground,
+  passage: Passage,
+  rule: Exclude<PuzzleRule, { kind: "dials" }>,
+): Drawn | null {
+  const wanted = pickCount(rng, rule.count);
+  const free = rng.shuffle(roomFor(ground, passage.from, passage.cells[0]));
+  const spots: Cell[] = [];
+  for (const c of free) {
+    if (spots.length === wanted) break;
+    if (spots.every((s) => cellDistance(s, c) >= PIECES_APART) && ground.canBlock(c)) spots.push(c);
+  }
+  if (spots.length < rule.count.min) return null;
+  // From left to right as the player sees them: a row has its neighbours next to each other.
+  const across = (c: Cell) => hexOfCell(c).q * 2 + hexOfCell(c).r;
+  spots.sort((a, b) => across(a) - across(b) || a - b);
+  const kinds =
+    rule.kind === "order"
+      ? rng.shuffle(rule.pieces).slice(0, spots.length)
+      : spots.map(() => rule.piece);
+  const n = spots.length;
+  let at: number[] = [];
+  if (rule.kind === "lights") {
+    // Back from all of them burning, so that there is a way there.
+    const all = spots.map(() => 1);
+    do {
+      at = all;
+      for (let i = 0; i < n; i++) if (rng.chance(0.5)) at = turned(at, i);
+    } while (at.every(Boolean));
+  }
+  const pieces: Cell[] = [];
+  for (const [i, c] of spots.entries())
+    if (ground.put(at[i] ? kinds[i]!.lit : kinds[i]!.prop, c)) pieces.push(c);
+    else return clear(ground, pieces);
+  return { pieces, at, answer: rule.kind === "order" ? rng.shuffle(range(0, n - 1)) : [] };
+}
+
+/** There was no place for all of them: none is left standing about. */
+function clear(ground: Ground, pieces: readonly Cell[]): null {
+  for (const c of [...pieces].reverse()) ground.undo(c);
+  return null;
+}
+
+/** The stones that give the dials away, each in a room of its own near the door, which nobody finds shut. */
+function carveSigns(
+  rng: Rng,
+  ground: Ground,
+  passage: Passage,
+  rule: Extract<PuzzleRule, { kind: "dials" }>,
+): Drawn | null {
+  const { layout, slots } = ground;
+  const behind = new Set(layout.passages.map((p) => p.to));
+  const door = passage.cells[0]!;
+  const far = (i: number) => {
+    const { q, r } = layout.rooms[i]!.centre;
+    return cellDistance(cellOf(q, r), door);
+  };
+  const near = slots
+    .flatMap(({ template }, i) => (i === passage.from || behind.has(i) || template.boss ? [] : [i]))
+    .sort((a, b) => far(a) - far(b) || a - b)
+    .slice(0, rule.dials * 2);
+  const pieces: Cell[] = [];
+  for (const room of rng.shuffle(near)) {
+    if (pieces.length === rule.dials) break;
+    const at = rng.shuffle(roomFor(ground, room)).find((c) => ground.put(rule.clue, c));
+    if (at !== undefined) pieces.push(at);
+  }
+  if (pieces.length < rule.dials) return clear(ground, pieces);
+  const signs = rule.signs.length;
+  const answer = pieces.map(() => rng.int(0, signs - 1));
+  // None of them is right by chance.
+  return { pieces, answer, at: answer.map((a) => (a + rng.int(1, signs - 1)) % signs) };
 }
 
 /** An odd encounter that was placed: where, in which room, and who waits there if a choice wakes them. */

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "sleeping-beasts",
+    "name": "The sleeping beasts",
+    "door": "beasts-door",
+    "text": "Under the carved beasts it says: \"Wake {order}.\" Stone beasts stand about this room.",
+    "rule": {
+      "kind": "order",
+      "pieces": [
+        {
+          "prop": "stone-raven",
+          "lit": "stone-raven-awake",
+          "hint": "the one that flies"
+        },
+        {
+          "prop": "stone-hound",
+          "lit": "stone-hound-awake",
+          "hint": "the one that guards"
+        },
+        {
+          "prop": "stone-snake",
+          "lit": "stone-snake-awake",
+          "hint": "the one that has no feet"
+        },
+        {
+          "prop": "stone-tortoise",
+          "lit": "stone-tortoise-awake",
+          "hint": "the one that carries its house"
+        }
+      ],
+      "count": {
+        "min": 3,
+        "max": 4
+      },
+      "label": "Wake the {piece}",
+      "lines": {
+        "right": "Its eyes light up.",
+        "wrong": "All the eyes go dark. That was not the order."
+      }
+    }
+  },
+  {
+    "id": "chained-fires",
+    "name": "The chained fires",
+    "door": "fires-door",
+    "text": "A row of flames is cut into the door, and all of them burn. The bowls in this room hang on one chain: whoever touches one stirs those next to it as well.",
+    "rule": {
+      "kind": "lights",
+      "piece": {
+        "prop": "cold-bowl",
+        "lit": "burning-bowl"
+      },
+      "count": {
+        "min": 3,
+        "max": 4
+      },
+      "label": "Pull the chain of the fire bowl",
+      "lines": {
+        "touched": "The chain rattles from bowl to bowl."
+      }
+    }
+  },
+  {
+    "id": "sign-dials",
+    "name": "The dials",
+    "door": "dials-door",
+    "text": "Every dial can be set to a sign. Whoever built this did not trust their memory: the right signs are carved in stones in the rooms near by.",
+    "rule": {
+      "kind": "dials",
+      "signs": ["Sun", "Fish", "Key", "Tree", "Hand"],
+      "dials": 3,
+      "clue": "carved-sign",
+      "label": "Read the carved stone",
+      "lines": {
+        "clue": "\"The {which} dial: {sign}.\""
+      }
+    }
+  }
+]

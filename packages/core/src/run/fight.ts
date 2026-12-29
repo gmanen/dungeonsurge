@@ -339,6 +339,8 @@ function endFight(ctx: Ctx, outcome: "won" | "escaped" | "wiped"): void {
     if (table) giveLoot(ctx, table, "fight");
     if (outcome === "won") searchForCraft(ctx);
   }
+  // The fight has moved them: what they see from here is known without another step.
+  updateSight(ctx);
   // Whoever is fleeing has not won, even if the boss fell behind them.
   if (outcome !== "escaped" && !s.complete) {
     const boss = died.find((g) => index.rooms.get(s.map.rooms[g.room]?.template ?? "")?.boss);

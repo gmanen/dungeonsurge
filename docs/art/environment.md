@@ -133,6 +133,9 @@ another file, `python tools/props/split.py` is enough, without Blender.
   melted together, plate for plate, or as one and pulled taut (`wrapped`). `bands` winds thread round it: the
   way is the hull of a cut through the body, so it runs straight over the hollows. Few broad bands read as a
   cocoon by torchlight; many fine ones become a black tangle, because each gets an outline.
+- What hides a way or opens one is in `hidden.py`. A beast that has to be told from another across a room needs
+  one outline of its own (wings, a muzzle, a neck out of coils, a dome), a head larger than in life, stone paler
+  than its block, and a block without mouldings. Drawn from above, whatever hangs under a head is lost.
 - What a town sells, stores and hangs up is in `goods.py`: fruit, cabbages, pumpkins, bottles, sacks, casks,
   pails, notices. Each is made with a seed, and `lying` tips a number of them into a box, large ones first,
   each to where it comes to rest. A grid of equal balls is what made the old market look cheap.

@@ -66,6 +66,8 @@ export interface PlacedProp {
   used?: boolean;
   /** A trap somebody has stepped on: the run time at which it goes off. */
   goesOffAt?: number;
+  /** Hidden, and somebody has had a hunch about it: nobody has another. */
+  felt?: boolean;
 }
 
 /** A monster of a group, at home or not, alive or not. */
@@ -208,6 +210,28 @@ export interface Found {
   at: Hex;
 }
 
+/** A door with a puzzle to it (puzzles.json), in this run. Props are given by their ids on the map. */
+export interface RunPuzzle {
+  puzzle: string;
+  door: string;
+  /** What is to be touched, or, for dials, the stone that gives each of them away. */
+  pieces: string[];
+  /** For an order: the pieces (by place in `pieces`) as they have to be touched. For dials: the right sign of each. */
+  answer: number[];
+  /** For an order: those touched so far. For fires: 1 for each that burns. For dials: the sign each shows. */
+  at: number[];
+  solved: boolean;
+}
+
+/** What a trap has left in the air (traps.json `cloud`). */
+export interface Cloud {
+  trap: string;
+  at: Hex;
+  /** Run time at which it hurts whoever is in it next, and at which it is gone. */
+  bitesAt: number;
+  until: number;
+}
+
 export type RunOutcome = "extracted" | "wiped";
 
 export interface RunState {
@@ -245,6 +269,13 @@ export interface RunState {
   touched: Record<string, number[]>;
   /** What the party has found, each thing once, in the order it was found. */
   finds: Found[];
+  /** Doors with a puzzle to them. */
+  puzzles: RunPuzzle[];
+  clouds: Cloud[];
+  /** The party searches the spot the leader stands on until this run time; null when it doesn't. */
+  searchUntil: number | null;
+  /** How many hidden things there were as the run began. */
+  hidden: number;
   /** The boss room's fight has been won. */
   complete: boolean;
   outcome: RunOutcome | null;
@@ -265,6 +296,10 @@ export type RunCommand =
   | { type: "useProp"; prop: string }
   /** Choose what to do at an odd encounter, standing next to its prop (events.json; `choice` counted from 0). */
   | { type: "answer"; prop: string; choice: number }
+  /** Turn a dial of a door to its next sign, standing next to it (counted from 0). */
+  | { type: "turnDial"; prop: string; dial: number }
+  /** Search the spot: takes a moment of standing still, and finds everything hidden close by. */
+  | { type: "search" }
   /** `member`: who drinks a heal (party index). Survey kits survey the room the leader stands in. */
   | { type: "useSupply"; supply: string; member?: number }
   | { type: "equip"; item: number; member: number }
@@ -282,6 +317,14 @@ export type RunEvent =
   | ({ type: "found" } & Found)
   /** Somebody noticed what a prop really is. `prop`: its id on the map. */
   | { type: "noticed"; member: number; prop: string }
+  /** Somebody feels that something is hidden near by, and doesn't know where. */
+  | { type: "hunch"; member: number; line: string }
+  /** The party has begun to search the spot; it takes so many seconds. */
+  | { type: "searching"; seconds: number }
+  /** It is done: these props have turned out to be something else. */
+  | { type: "searched"; props: string[] }
+  /** A piece of a puzzle was touched, or a clue read. `back`: it was the wrong one, and all begins anew. */
+  | { type: "puzzleTouched"; prop: string; line: string; back: boolean }
   /** The leader stepped on a trap: it goes off at that prop in so many seconds, and hurts whoever is within `radius` hexes. */
   | { type: "trapStepped"; prop: string; trap: string; seconds: number; radius: number }
   | { type: "trapSprung"; prop: string; trap: string }
@@ -379,6 +422,8 @@ export interface RunSummary {
   }>;
   /** What the party found on the way, brought home or not. */
   finds: Found[];
+  /** Of what was hidden as the run began, how much the party has found. */
+  secrets: { found: number; of: number };
   roomsVisited: number;
   roomsTotal: number;
   /** The run's shape for the global map (D14). */

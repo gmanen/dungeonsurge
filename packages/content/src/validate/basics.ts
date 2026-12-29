@@ -35,6 +35,8 @@ export const checkBasics: Checker = ({ c, err }) => {
     receptionists: c.receptionists,
     finds: c.finds,
     traps: c.traps,
+    hiding: c.hiding,
+    puzzles: c.puzzles,
     events: c.events,
     territories: c.territories,
   };

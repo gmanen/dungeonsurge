@@ -4,14 +4,18 @@
  */
 import {
   indexContent,
+  type CharacterBuild,
   type Content,
   type ItemInstance,
   type ThingSymbol,
 } from "@dungeonsurge/content";
+import { wearing } from "@dungeonsurge/core";
 import { itemFacts } from "./describe.ts";
 import { h, type Child } from "./dom.ts";
 import { drawShapes, type Shapes } from "./fight/symbols.ts";
-import { itemLabel } from "./run/text.ts";
+import { itemLabel, itemsText } from "./run/text.ts";
+import { buildResult } from "./setup/editor.ts";
+import { signed } from "./text.ts";
 
 const upright = (...paths: string[]): Shapes => ({ paths });
 /** Long things are drawn standing and laid across the square. */
@@ -207,6 +211,41 @@ export function aboutItem(content: Content, item: ItemInstance, ...actions: Chil
     actions,
   );
 }
+
+/** What other gear does to somebody, better and worse: "+2 armor, -1 attack". "" when nothing changes. */
+export function gearChange(content: Content, now: CharacterBuild, then: CharacterBuild): string {
+  const [a, b] = [buildResult(content, now).spec, buildResult(content, then).spec];
+  if (!a || !b) return "";
+  const changes: Array<[number, string]> = [
+    [b.attack.damage - a.attack.damage, "attack"],
+    [b.armor - a.armor, "armor"],
+    [b.maxHp - a.maxHp, "health"],
+    [b.speed - a.speed, "speed"],
+  ];
+  return changes
+    .map(([by, what]) => [signed(by), what] as const)
+    .filter(([much]) => !/^[+-]0$/.test(much))
+    .map(([much, what]) => `${much} ${what}`)
+    .join(", ");
+}
+
+/** What becomes of somebody who puts a thing on: what it takes the place of and what that changes, or why they can't. */
+export function putOn(
+  content: Content,
+  build: CharacterBuild,
+  item: ItemInstance,
+): { text: string; refused: string | null } {
+  const edit = wearing(content, build, item);
+  if (!edit.ok) return { text: edit.error, refused: edit.error };
+  const gone = build.equipment.filter((worn) => !edit.build.equipment.includes(worn));
+  const place = gone.length > 0 ? `instead of ${itemsText(content, gone)}` : "has room for it";
+  const change = gearChange(content, build, edit.build);
+  return { text: change ? `${place}: ${change}` : place, refused: null };
+}
+
+/** The question over those who could wear a thing: each of them is a button. */
+export const whoWears = (party: number): string =>
+  party > 1 ? "Who puts it on?" : "Tap to put it on";
 
 /** The face of a supply, a material or a plain thing to buy, with how many there are. */
 export const thingFace = (symbol: ThingSymbol, count?: number, color = "transparent") =>

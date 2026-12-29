@@ -269,7 +269,7 @@
   },
   {
     "id": "guild-cache",
-    "name": "Guild's cache",
+    "name": "The guild's cache",
     "description": "The guild keeps a chest here, for whoever came down with too little.",
     "floor": "cobbles",
     "chest": { "prop": "guild-chest", "chance": 1, "at": { "q": 3, "r": -3 } },
@@ -311,7 +311,7 @@
   },
   {
     "id": "guard-post",
-    "name": "Doorkeeper's post",
+    "name": "The doorkeeper's post",
     "description": "A pot on the fire, a stool, and somebody who has been told to let nobody through.",
     "floor": "broken",
     "encounters": ["doorkeeper"],
@@ -532,7 +532,7 @@
   },
   {
     "id": "rat-keepers-corner",
-    "name": "Rat keeper's corner",
+    "name": "The rat keeper's corner",
     "description": "Bowls set out in a row, each with something gnawed in it.",
     "floor": "cobbles",
     "radius": { "min": 4, "max": 4 },
@@ -882,7 +882,7 @@
   },
   {
     "id": "cutters-cabinet",
-    "name": "Cutter's cabinet",
+    "name": "The cutter's cabinet",
     "description": "A bench, a lamp and a hundred little drawers.",
     "floor": "slabs",
     "radius": {
@@ -938,7 +938,7 @@
   },
   {
     "id": "tannery-store",
-    "name": "Tanner's store",
+    "name": "The tanner's store",
     "description": "Hides on hooks, straps in bundles. The smell has nearly gone.",
     "floor": "cobbles",
     "radius": {

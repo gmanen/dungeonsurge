@@ -97,10 +97,27 @@
     "secrets": {
       "hidden": {
         "count": {
-          "min": 1,
-          "max": 2
+          "min": 2,
+          "max": 3
         },
-        "door": "sound-wall",
+        "doors": [
+          {
+            "door": "sound-wall",
+            "weight": 3
+          },
+          {
+            "door": "dusty-wall",
+            "weight": 2
+          },
+          {
+            "door": "old-shelves",
+            "weight": 2
+          },
+          {
+            "door": "even-wall",
+            "weight": 2
+          }
+        ],
         "rooms": [
           {
             "room": "hidden-cache",
@@ -146,6 +163,36 @@
           }
         ]
       },
+      "puzzles": {
+        "count": {
+          "min": 1,
+          "max": 2
+        },
+        "kinds": [
+          {
+            "puzzle": "sleeping-beasts",
+            "weight": 1
+          },
+          {
+            "puzzle": "chained-fires",
+            "weight": 1
+          },
+          {
+            "puzzle": "sign-dials",
+            "weight": 1
+          }
+        ],
+        "rooms": [
+          {
+            "room": "old-vault",
+            "weight": 2
+          },
+          {
+            "room": "hidden-cache",
+            "weight": 1
+          }
+        ]
+      },
       "traps": {
         "count": {
           "min": 3,
@@ -166,6 +213,14 @@
           },
           {
             "trap": "falling-stones",
+            "weight": 2
+          },
+          {
+            "trap": "floor-blade",
+            "weight": 2
+          },
+          {
+            "trap": "choking-gas",
             "weight": 2
           }
         ]
@@ -305,28 +360,87 @@
         "text": "The Weaver is dead, but you went down on the way back. You were carried out; the pack stayed behind."
       }
     },
-    "path": { "legs": { "min": 2, "max": 2 }, "roomsPerLeg": { "min": 3, "max": 3 } },
-    "branches": { "count": { "min": 2, "max": 2 }, "rooms": { "min": 1, "max": 1 } },
+    "path": {
+      "legs": {
+        "min": 2,
+        "max": 2
+      },
+      "roomsPerLeg": {
+        "min": 3,
+        "max": 3
+      }
+    },
+    "branches": {
+      "count": {
+        "min": 2,
+        "max": 2
+      },
+      "rooms": {
+        "min": 1,
+        "max": 1
+      }
+    },
     "forced": [
-      { "room": "weavers-loft", "place": "farthest" },
-      { "room": "dry-alcove", "place": "middle" },
-      { "room": "treasure-nook", "place": "branch" },
-      { "room": "web-cellar", "place": "branch" }
+      {
+        "room": "weavers-loft",
+        "place": "farthest"
+      },
+      {
+        "room": "dry-alcove",
+        "place": "middle"
+      },
+      {
+        "room": "treasure-nook",
+        "place": "branch"
+      },
+      {
+        "room": "web-cellar",
+        "place": "branch"
+      }
     ],
     "filler": [
-      { "room": "grain-store", "weight": 3 },
-      { "room": "thieves-kitchen", "weight": 3 },
-      { "room": "walled-room", "weight": 3 },
-      { "room": "store-room", "weight": 1 }
+      {
+        "room": "grain-store",
+        "weight": 3
+      },
+      {
+        "room": "thieves-kitchen",
+        "weight": 3
+      },
+      {
+        "room": "walled-room",
+        "weight": 3
+      },
+      {
+        "room": "store-room",
+        "weight": 1
+      }
     ],
     "loops": 0.1,
     "secrets": {
       "hidden": {
         "count": {
           "min": 1,
-          "max": 1
+          "max": 2
         },
-        "door": "sound-wall",
+        "doors": [
+          {
+            "door": "sound-wall",
+            "weight": 3
+          },
+          {
+            "door": "dusty-wall",
+            "weight": 2
+          },
+          {
+            "door": "old-shelves",
+            "weight": 2
+          },
+          {
+            "door": "even-wall",
+            "weight": 1
+          }
+        ],
         "rooms": [
           {
             "room": "hidden-cache",
@@ -372,6 +486,36 @@
           }
         ]
       },
+      "puzzles": {
+        "count": {
+          "min": 1,
+          "max": 1
+        },
+        "kinds": [
+          {
+            "puzzle": "sleeping-beasts",
+            "weight": 1
+          },
+          {
+            "puzzle": "chained-fires",
+            "weight": 1
+          },
+          {
+            "puzzle": "sign-dials",
+            "weight": 1
+          }
+        ],
+        "rooms": [
+          {
+            "room": "old-vault",
+            "weight": 2
+          },
+          {
+            "room": "hidden-cache",
+            "weight": 1
+          }
+        ]
+      },
       "traps": {
         "count": {
           "min": 2,
@@ -393,6 +537,14 @@
           {
             "trap": "falling-stones",
             "weight": 2
+          },
+          {
+            "trap": "floor-blade",
+            "weight": 2
+          },
+          {
+            "trap": "choking-gas",
+            "weight": 1
           }
         ]
       },
@@ -431,6 +583,9 @@
         ]
       }
     },
-    "supplies": { "healing-draught": 3, "ration": 1 }
+    "supplies": {
+      "healing-draught": 3,
+      "ration": 1
+    }
   }
 ]
