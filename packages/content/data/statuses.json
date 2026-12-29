@@ -196,7 +196,7 @@
     "name": "Weak",
     "color": "#a569bd",
     "symbol": "down",
-    "description": "Deals less damage. Some skills, of the companions and of the player, punish a Weak enemy.",
+    "description": "Deals less damage. Some skills punish a Weak enemy.",
     "polarity": "debuff",
     "rules": [
       {
