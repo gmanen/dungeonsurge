@@ -172,8 +172,11 @@ export function offerOpening(ctx: Ctx): void {
   const place = bodyOf(s, target.id).pos;
   if (distance(place, pos) > Math.max(OPENS_WITHIN.player, weaponReach(ctx, player))) return;
   const wanted = leaderPayoffs(content, s).flatMap((p) => p.statuses);
-  for (const unit of characters(s)) {
-    if (unit.role !== "companion") continue;
+  // In turns, so that it is not always the same one.
+  const turns = characters(s)
+    .filter((c) => c.role === "companion")
+    .sort((a, b) => bodyOf(s, a.id).openedAt - bodyOf(s, b.id).openedAt);
+  for (const unit of turns) {
     const body = bodyOf(s, unit.id);
     const skill = skillsFor(content, unit, "open").find(({ move }) =>
       move.applies?.some((a) => wanted.includes(a.status)),
@@ -189,6 +192,7 @@ export function offerOpening(ctx: Ctx): void {
       from: s.time,
       until: s.time + 3,
     };
+    body.openedAt = s.time;
     s.openingReadyAt = s.time + content.combat.openings.every;
     return;
   }

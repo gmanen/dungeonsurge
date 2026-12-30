@@ -47,7 +47,10 @@
     "delay": 0.25,
     "force": 1.8,
     "within": 3,
-    "together": { "statuses": ["stunned"], "every": 8 }
+    "together": {
+      "statuses": ["stunned"],
+      "every": 8
+    }
   },
   "openings": {
     "first": 8,
@@ -60,7 +63,11 @@
     "wander": 0.12,
     "longCast": 2,
     "bigBlow": 2.5,
-    "sidestep": { "react": 0.2, "plain": 0.4, "skills": 0.85 },
+    "sidestep": {
+      "react": 0.2,
+      "plain": 0.4,
+      "skills": 0.85
+    },
     "shelter": 0.6,
     "focus": 0.35,
     "talkGap": 2.5,
@@ -148,7 +155,12 @@
           "potency": 0.5
         }
       ],
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "blade-heavy-2",
@@ -173,7 +185,12 @@
           "potency": 0.5
         }
       ],
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "parry",
@@ -278,7 +295,12 @@
       "lunge": 0.35,
       "heavy": true,
       "behind": 1.5,
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "dagger-flurry-2",
@@ -296,7 +318,12 @@
       "lunge": 0.15,
       "heavy": true,
       "behind": 1.5,
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "dagger-flurry-3",
@@ -322,7 +349,12 @@
           "potency": 0.5
         }
       ],
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "dagger-slip",
@@ -432,7 +464,12 @@
       "push": 0.2,
       "shot": "thrown",
       "heavy": true,
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "knife-pin",
@@ -599,7 +636,12 @@
           "potency": 0.5
         }
       ],
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "spear-whirl",
@@ -707,7 +749,12 @@
           "potency": 0.2
         }
       ],
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "weak"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "mace-slam",
@@ -822,7 +869,12 @@
           "potency": 0.5
         }
       ],
-      "look": "fire"
+      "look": "fire",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "fire-wall",
@@ -961,7 +1013,12 @@
           "potency": 1
         }
       ],
-      "look": "frost"
+      "look": "frost",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "ice-burst",
@@ -1088,7 +1145,12 @@
         }
       ],
       "look": "holy",
-      "shot": "magic"
+      "shot": "magic",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "holy-circle",
@@ -1252,7 +1314,12 @@
       "push": 0.6,
       "shot": "arrow",
       "heavy": true,
-      "look": "steel"
+      "look": "steel",
+      "payoff": {
+        "statuses": ["marked", "exposed"],
+        "power": 1.6,
+        "consumes": true
+      }
     },
     {
       "id": "bow-rain",

@@ -117,7 +117,11 @@ A **setup** is a status laid on an enemy. A **payoff** is a bonus written on a s
 
 Combos are mostly started by the player and only sometimes by a companion, never a constant loop of prompts (D35): one companion at a time answers, at most every 4 s and each of them at most every 6 s, and openings come at most every 14 s, only for a payoff the player has equipped (7 s and 20 s until 30 Dec 2026; Guillaume missed the feeling that companions play with them. The new numbers are Claude's).
 
-**Everybody can join in** (Claude's proposal, 30 Dec 2026). A companion that has no skill for the status strikes along with its plain weapon, 1.8 times as hard. A heavy or special weapon attack that leaves no status is followed up the same way, so every weapon has company. When the player stuns an enemy, by a parry for example, everybody near strikes at once, at most every 8 s. Keeping a status up that is already there is nothing new and is not answered. On screen a ring and "With you!" show who joins in, and its blow is drawn as large as the player's.
+**Everybody can join in** (Claude's proposal, 30 Dec 2026). A companion that has no skill for the status strikes along with its plain weapon, 1.8 times as hard. A heavy or special weapon attack that leaves no status is followed up the same way, so every weapon has company. When the player stuns an enemy, by a parry for example, everybody near strikes at once, at most every 8 s. Keeping a status up that is already there is nothing new and is not answered. On screen a ring, a line to the enemy and the skill's name (or "With you!") show who joins in, and its blow is drawn as large as the player's.
+
+**They set up the weapon too** (Claude's proposal, 30 Dec 2026). The heavy attack of every weapon pays off on what companions leave, so there are openings whatever skills the player has chosen. Companions take turns at opening. The screen says who did it and what to do: "Finch opened Goblin Scout for you: hold the attack (Crossing cuts)"; the payoff itself says "With Finch!", and somebody saved by a shield reads "Dorn's shield!".
+
+**The first three have a part each from the start**: Dorn shields and cracks armor (Sunder), Finch marks and keeps enemies off others, Odo heals and blesses the player before they strike.
 
 | Player's payoff | Job | On an enemy that is | What it gives | Companions can set it up with |
 | --- | --- | --- | --- | --- |
@@ -133,6 +137,8 @@ Combos are mostly started by the player and only sometimes by a companion, never
 | Spark Line | Mage | Marked or Exposed | 60% more damage to a Marked or Exposed enemy. | Sunder, Mark Target |
 | Backstab | Thief | Marked or Slowed | Ready again at once on a Marked or Slowed enemy. | Mark Target, Chill |
 | Eviscerate | Thief | Bleeding or Poisoned | 80% more damage to a Bleeding or Poisoned enemy, which uses the wound up. | Gash |
+| Heavy attack of every weapon but the mace | by weapon | Marked or Exposed | 60% more damage, which uses it up. | Mark Target, Sunder |
+| Heavy attack of the mace, which leaves Exposed itself | Acolyte | Marked or Weak | 60% more damage, which uses it up. | Mark Target, Crippling Shot |
 
 The player's own statuses, and who answers them:
 

@@ -16,7 +16,9 @@ function member(name: string, kind: "player" | "companion", loadout: string[]): 
   const preset = readyBuilds(content).find((p) => buildHolder(content, p) === kind);
   if (!preset) throw new Error(`the data has no ${kind} preset`);
   const skills = Object.fromEntries(loadout.map((id) => [id, 1]));
-  return { name, spec: { ...buildUnitSpec(content, preset), loadout, skills, onHit: [] } };
+  // Bare of what the weapon does by itself, but where a test is about that.
+  const { heavy: _heavy, special: _special, ...spec } = buildUnitSpec(content, preset);
+  return { name, spec: { ...spec, loadout, skills, onHit: [] } };
 }
 
 const group = (party: ComboMember[], id: ComboGroupId) =>
@@ -62,7 +64,7 @@ describe("the combos of a party, by direction (D28)", () => {
     const opened = group([you("crushing-blow"), dorn("mark-target")], "companionsToLeader");
     expect(opened?.lines).toEqual([]);
     expect(opened?.note).toBe(
-      "Your loadout pays off on Weak or Exposed, but no companion here opens an enemy with any of them.",
+      "What you have pays off on Weak or Exposed, but no companion here opens an enemy with any of them.",
     );
   });
 
@@ -71,6 +73,18 @@ describe("the combos of a party, by direction (D28)", () => {
     const party = [you("charge"), dorn("exploit-weakness"), odo];
     expect(group(party, "leaderToCompanions")?.lines).toEqual([
       "Your Charge leaves Weak: Dorn can follow up with Exploit Weakness and Odo can follow up with Condemn.",
+    ]);
+  });
+
+  it("the weapon's heavy attack pays off, and its attacks leave something too", () => {
+    const leader = you();
+    Object.assign(leader.spec, { heavy: "blade-heavy", special: "parry" });
+    const party = [leader, dorn("sunder", "exploit-weakness")];
+    expect(group(party, "companionsToLeader")?.lines).toEqual([
+      "Dorn's Sunder leaves Exposed: your heavy attack, Crossing cuts (60% more damage) pays off on it.",
+    ]);
+    expect(group(party, "leaderToCompanions")?.lines).toEqual([
+      "Your special attack, Parry leaves Stunned: Dorn can follow up with Exploit Weakness.",
     ]);
   });
 
@@ -126,7 +140,10 @@ describe("the combos of a party, by direction (D28)", () => {
       for (const line of opened) {
         const [, opener = "", payoff = ""] = /^\S+ (.+) leaves .*: your (.+?) \(/.exec(line) ?? [];
         expect(skill(opener)?.use?.when, line).toBe("open");
-        expect(payoffStatuses(skill(payoff) ?? content.skills[0]!).length, line).toBeGreaterThan(0);
+        if (!payoff.startsWith("heavy attack"))
+          expect(payoffStatuses(skill(payoff) ?? content.skills[0]!).length, line).toBeGreaterThan(
+            0,
+          );
       }
       for (const line of followed) {
         const [, answer = ""] = /follow up with (.+?)(?:,| and \S+ can|\.)/.exec(line) ?? [];

@@ -46,7 +46,8 @@ import type { FightRenderer, Placed, StruckWith } from "./renderer.ts";
 import type { Stick } from "./stick.ts";
 import { drawShapes, drawSymbol, symbolOf } from "./symbols.ts";
 import { drawThing } from "../things.ts";
-import { doing } from "./words.ts";
+import { doing, openingText } from "./words.ts";
+import { possessive } from "../text.ts";
 
 export interface FightViewOptions {
   content: Content;
@@ -663,11 +664,24 @@ export function createFightView(options: FightViewOptions): FightView {
           renderer.say(e.unit, "Dodged", THEME.reaction);
           break;
         case "shielded":
-          renderer.say(e.unit, "Shielded", THEME.reaction, 0.95);
+          // Somebody else's shield is worth telling; a companion's own would bury it.
+          if (e.by !== e.unit) {
+            renderer.say(
+              e.unit,
+              `${e.by === leaderId ? "Your" : possessive(name(e.by))} shield!`,
+              THEME.reaction,
+              0.95,
+            );
+            renderer.tie(e.by, e.unit, THEME.reaction);
+          } else if (e.unit === leaderId) renderer.say(e.unit, "Shielded", THEME.reaction, 0.95);
           break;
         case "answered":
           joining.set(e.unit, e.move);
-          renderer.joins(e.unit);
+          // A skill made for it is called by its name.
+          renderer.joins(e.unit, e.target, e.status && skills.get(e.move)?.name);
+          break;
+        case "opened":
+          renderer.tie(e.unit, e.target, THEME.payoff);
           break;
         case "setBack":
           renderer.say(e.unit, "Set back", THEME.miss, 0.9, 1);
@@ -699,6 +713,7 @@ export function createFightView(options: FightViewOptions): FightView {
           void flash.offsetWidth;
           flash.classList.add("is-on");
           renderer.animate(e, 0);
+          for (const id of e.with ?? []) renderer.tie(id, e.on, THEME.payoff);
           break;
         case "damaged": {
           const blow = blows.get(e.source ?? "");
@@ -791,10 +806,11 @@ export function createFightView(options: FightViewOptions): FightView {
     dodgeSweep.style.setProperty("--cd", turn(me ? wait / dodgeWait(content, me) : 0));
     opening.hidden = s.opening === null;
     if (s.opening) {
-      const { on, skill } = s.opening;
+      const { by, on, skill } = s.opening;
       const slot = slots.findIndex((x) => x.id === skill) + 1;
-      const target = labels.get(on)?.name ?? "An enemy";
-      setText(opening, `${target} is open: ${skills.get(skill)?.name} (${slot})`);
+      const target = labels.get(on)?.name ?? "an enemy";
+      const move = me ? (moveOf(content, me, skill).name ?? "") : "";
+      setText(opening, openingText(name(by), target, move, slot || undefined));
     }
     setText(noticeLine, performance.now() < notice.until ? notice.text : "");
   }

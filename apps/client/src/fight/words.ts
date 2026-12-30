@@ -4,6 +4,12 @@ import { moveOf, type CombatState, type UnitId } from "@dungeonsurge/core";
 import { skillName } from "../describe.ts";
 
 /** What a companion is doing, in a few words, for its card. */
+/** Who opened an enemy for the player, and what pays off on it. `key`: the number of the skill; without one it is the weapon's heavy attack. */
+export const openingText = (by: string, on: string, move: string, key?: number): string =>
+  key === undefined
+    ? `${by} opened ${on} for you: hold the attack (${move})`
+    : `${by} opened ${on} for you: ${move} (${key})`;
+
 export function doing(
   content: Content,
   s: CombatState,

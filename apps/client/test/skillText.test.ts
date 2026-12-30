@@ -187,7 +187,7 @@ describe("when a companion or a monster uses a skill (D23)", () => {
   it("opens an enemy for a skill of the player's", () => {
     const applies: Move["applies"] = [{ status: "exposed", seconds: 6, potency: 1 }];
     expect(use({ use: { when: "open" }, move: { ...STRIKE, applies } })).toMatch(
-      /^When one of your skills pays off on Exposed:/,
+      /^When one of your skills or your heavy attack pays off on Exposed:/,
     );
   });
 
