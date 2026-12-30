@@ -5359,6 +5359,7 @@
       ]
     },
     "great-anvil": {
+      "opens": { "panel": "craft", "craft": "blacksmith", "label": "Have something forged" },
       "offers": [
         {
           "idle": "look-over",
@@ -5373,6 +5374,7 @@
       ]
     },
     "great-stone": {
+      "opens": { "panel": "craft", "craft": "jeweler", "label": "Have a staff made" },
       "offers": [
         {
           "idle": "look-over",
@@ -5387,6 +5389,7 @@
       ]
     },
     "great-hide": {
+      "opens": { "panel": "craft", "craft": "leatherworker", "label": "Have leather worked" },
       "offers": [
         {
           "idle": "look-over",
@@ -5415,6 +5418,7 @@
       ]
     },
     "great-spool": {
+      "opens": { "panel": "craft", "craft": "tailor", "label": "Have something sewn" },
       "offers": [
         {
           "idle": "look-over",

@@ -14,4 +14,13 @@
 
 [GAP] Recipe discovery, crafting failure or quality variance are undefined.
 
+**As built for now (30 December 2026).** Guillaume asked for something simple first, to try out more weapons than the sword: materials make an item, lower-level gear only, no complex system. The full design above waits.
+
+- Each crafting guild makes the things of its craft from the player's materials, at once and for no money: weapons, a shield and armour at the smiths' great anvil, bows and leather at the great hide, robes at the great spool, staves at the great stone. The same page opens from the guild's quartermaster.
+- Every weapon type of the Adventurer and of the first jobs can be made, as plain gear without affixes. A new adventurer can pay for a bow or a fire staff with what they start with.
+- What is missing can be bought on the spot, for what the guilds ask.
+- Recipes are data (`recipes.json`). Taken apart, a thing never gives more than it took to make.
+
+*To confirm:* that guilds make things (so D4 and D27 hold: neither the player nor a companion crafts here) rather than the player; no fee, although "every craftsman job costs gold" (6.4); orders to companions, uncommon gear with essences, and what an alchemist brews come later.
+
 **Link with cartography:** map-making consumes inputs that other professions can supply (for example parchment from a Tailor, inks from an Alchemist), so the crafting web includes the main character's craft.
