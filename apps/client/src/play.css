@@ -2163,6 +2163,22 @@ body:has(.run-end-screen) {
   white-space: nowrap;
 }
 
+.trade-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8 * var(--u));
+  margin: 0 0 calc(10 * var(--u));
+}
+
+.play .trade-pages button {
+  min-height: calc(44 * var(--u));
+}
+
+.trade-pages [aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .trade-said {
   min-height: 1.4em;
   margin: 0 0 calc(10 * var(--u));
