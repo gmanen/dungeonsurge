@@ -9,6 +9,7 @@ import {
   type ItemInstance,
 } from "@dungeonsurge/content";
 import { equipmentBySlot } from "@dungeonsurge/core";
+import { itemStacks, type ItemStack } from "../itemFilter.ts";
 import { putOn } from "../things.ts";
 
 export interface GearPlace {
@@ -40,11 +41,8 @@ export function gearPlaces(content: Content, build: CharacterBuild): GearPlace[]
   );
 }
 
-export interface HandRow {
-  item: ItemInstance;
-  /** Its place among the things on hand; the first one's, when there are several alike. */
-  at: number;
-  many: number;
+/** Things on hand that are alike. */
+export interface HandRow extends ItemStack {
   /** What it would take the place of and what that changes, or why it can't be worn. */
   text: string;
   refused: boolean;
@@ -62,30 +60,17 @@ export function makesRoom(
   return fits ? place?.worn?.at : undefined;
 }
 
-/** What is on hand for a place, or all of it: what can be worn first, place by place, the finest first. */
+/** What is on hand, for whoever taps `place` or for no place in particular. */
 export function handRows(
   content: Content,
   build: CharacterBuild,
   items: readonly ItemInstance[],
   place: GearPlace | null,
 ): HandRow[] {
-  const index = indexContent(content);
-  const slots = (item: ItemInstance): readonly string[] =>
-    index.items.get(item.item)?.occupies ?? [];
-  const alike = new Map<string, HandRow>();
-  items.forEach((item, at) => {
-    if (place && !slots(item).includes(place.slot)) return;
-    const key = JSON.stringify([item.item, item.rarity, item.affixes]);
-    const same = alike.get(key);
-    if (same) return void same.many++;
-    const replace = makesRoom(content, place, item);
-    const { text, refused } = putOn(content, build, item, replace === undefined ? {} : { replace });
-    alike.set(key, { item, at, many: 1, text, refused: refused !== null });
+  return itemStacks(content, items).map((stack) => {
+    const replace = makesRoom(content, place, stack.item);
+    const room = replace === undefined ? {} : { replace };
+    const { text, refused } = putOn(content, build, stack.item, room);
+    return { ...stack, text, refused: refused !== null };
   });
-  const order = ({ item }: HandRow): number =>
-    content.slots.findIndex((slot) => slots(item).includes(slot.id));
-  const fine = ({ item }: HandRow): number => index.rarities.get(item.rarity)?.affixCount ?? 0;
-  return [...alike.values()].sort(
-    (a, b) => Number(a.refused) - Number(b.refused) || order(a) - order(b) || fine(b) - fine(a),
-  );
 }

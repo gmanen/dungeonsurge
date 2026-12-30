@@ -1044,63 +1044,21 @@
   content: "";
 }
 
-.guild-card .gear-hand li {
-  align-items: flex-start;
-  gap: calc(10 * var(--u));
-  margin: 0;
-  padding: calc(8 * var(--u)) 0;
-  border-top: calc(1 * var(--u)) solid #7d665055;
-  font-weight: 500;
+/* The filters on paper. */
+.play .gear-page .item-chip:is([type], :hover:not(:disabled)) {
+  border-color: var(--guild-faint);
+  background: #fff6;
 }
 
-.guild-card .gear-hand ul + h3 {
-  margin-top: calc(12 * var(--u));
+.play .gear-page .item-chip[aria-pressed="true"]:is([type], :hover:not(:disabled)) {
+  border-color: var(--guild-blue);
+  background: var(--guild-blue);
+  color: #fbf3e2;
 }
 
-.gear-hand li > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.gear-hand li b {
-  margin-right: calc(7 * var(--u));
-  font: 600 calc(20 * var(--u)) / 1.1 var(--display);
-}
-
-/* On paper the colours of the rarities are too light to be read. */
-.gear-hand li b.is-fine {
-  color: color-mix(in srgb, var(--rarity) 55%, #1a1009);
-}
-
-.gear-hand li p {
-  font-size: calc(15 * var(--u));
-  line-height: 1.3;
-}
-
-.gear-attacks summary {
-  display: inline-block;
-  padding: calc(6 * var(--u)) 0;
-  color: var(--guild-deep);
-  font-size: calc(15 * var(--u));
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.gear-hand .gear-attacks p {
-  margin-bottom: calc(5 * var(--u));
-}
-
-.guild-card .gear-change {
-  color: var(--guild-deep);
-  font-weight: 700;
-}
-
-.gear-hand .is-refused .slot-face {
-  opacity: 0.5;
-}
-
-.guild-card .gear-hand .is-refused .gear-change {
-  color: #8c3b26;
+.gear-page .thing-tile .slot-face {
+  width: calc(56 * var(--u));
+  height: calc(56 * var(--u));
 }
 
 .gear-none {

@@ -24,7 +24,10 @@ import { itemFacts } from "../describe.ts";
 import { h, replace, type Child } from "../dom.ts";
 import { itemLabel, materialsText, surveysText } from "../run/text.ts";
 import { andList } from "../text.ts";
-import { aboutItem, itemFace, putOn, thingFace, whoWears } from "../things.ts";
+import { ALL_ITEMS, itemStacks, type ItemStack } from "../itemFilter.ts";
+import { focusFilter, itemShelf, itemTile, materialTile, supplyTile } from "../itemShelf.ts";
+import { closePopover, refreshPopover } from "../popover.ts";
+import { itemFace, materialFace, putOn, thingFace, whoWears } from "../things.ts";
 import { openSheet } from "./sheet.ts";
 
 export type TradePage = Exclude<Opens, { panel: "quests" }> | { panel: "store" };
@@ -44,8 +47,8 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
   const { content, page } = options;
   const index = indexContent(content);
   let { state } = options;
-  /** The thing in the store that tells about itself, by the name of its tile. */
-  let shown: string | null = null;
+  /** What of the gear somebody wants to see. */
+  let filter = ALL_ITEMS;
 
   const purse = h("p", { class: "purse", attrs: { role: "status", "aria-label": "Your money" } });
   const said = h("p", { class: "trade-said", attrs: { role: "status" } });
@@ -110,10 +113,12 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
       options.onChange(state);
     }
     // What was tapped may be drawn anew: the same button has the focus afterwards.
-    const at = document.activeElement?.getAttribute("data-do");
+    const focus = document.activeElement;
+    const key = focus?.hasAttribute("data-do") ? "data-do" : "data-thing";
+    const at = focus?.getAttribute(key);
     draw();
     replace(said, result.ok ? done : result.error);
-    if (at) main.querySelector<HTMLElement>(`[data-do="${at}"]:not(:disabled)`)?.focus();
+    if (at) main.querySelector<HTMLElement>(`[${key}="${at}"]:not(:disabled)`)?.focus();
   }
 
   const button = (
@@ -145,13 +150,6 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
   const small = (...text: Child[]): HTMLElement => h("p", { class: "muted" }, text);
   const section = (title: string, ...inside: Child[]): HTMLElement =>
     h("section", { class: "trade-part" }, h("h3", null, title), inside);
-  const materialFace = (id: string, count?: number): HTMLElement => {
-    const material = index.materials.get(id);
-    const rarity = index.rarities.get(material?.rarity ?? "");
-    const color = rarity && rarity.affixCount > 0 ? rarity.color : undefined;
-    return thingFace(material!.symbol, count, color);
-  };
-
   // --- the quartermaster ----------------------------------------------------------------
 
   function wareRow(ware: Ware, at: number): HTMLElement {
@@ -200,7 +198,7 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
         const material = index.materials.get(ware.material)!;
         return {
           name: material.name,
-          face: materialFace(material.id),
+          face: materialFace(content, material.id),
           about: material.description,
           has: store.materials[material.id] ?? 0,
         };
@@ -233,7 +231,7 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
                       `${count} ${name} for ${moneyText(content, price * count)}.`,
                     );
                   return row(
-                    materialFace(material, has),
+                    materialFace(content, material, has),
                     name,
                     small(`${moneyText(content, price)} each`),
                     button("Sell one", `sell-${material}`, null, sell(1)),
@@ -387,30 +385,6 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
   const portrait = (member: number): HTMLElement =>
     h("span", { class: "card-face", attrs: { "aria-hidden": "true" } }, options.face(member));
 
-  const tile = (name: string, item: ItemInstance): HTMLElement =>
-    h(
-      "button",
-      {
-        class: "thing-tile",
-        title: itemLabel(content, item).text,
-        attrs: {
-          type: "button",
-          "data-do": name,
-          "aria-label": itemLabel(content, item).text,
-          "aria-expanded": String(shown === name),
-        },
-        on: {
-          click: () => {
-            shown = shown === name ? null : name;
-            replace(said);
-            draw();
-            main.querySelector<HTMLElement>(`[data-do="${name}"]`)?.focus();
-          },
-        },
-      },
-      itemFace(content, item),
-    );
-
   function wearLine(item: ItemInstance, at: number, member: number): HTMLElement {
     const build = state.party[member]!;
     const { text, refused } = putOn(content, build, item);
@@ -422,7 +396,7 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
       `wear-${member}`,
       refused,
       () => {
-        shown = null;
+        closePopover();
         act(
           { type: "equip", item: at, member },
           `${build.name} wears the ${itemLabel(content, item).name}.`,
@@ -432,53 +406,56 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
     );
   }
 
-  function gear(): HTMLElement {
-    const { items } = state.store;
-    const at = items.findIndex((_, i) => `item-${i}` === shown);
-    const item = items[at];
-    return section(
-      "Gear",
-      items.length === 0 &&
-        small("What you bring out of the dungeon and do not wear is kept here."),
+  function gearActs({ item, at }: ItemStack): Child {
+    const parts = materialsText(content, salvageOf(content, item)) || "nothing";
+    return [
+      h("p", { class: "thing-question" }, whoWears(state.party.length)),
       h(
         "div",
-        { class: "thing-tiles" },
-        items.map((one, i) => tile(`item-${i}`, one)),
+        { class: "thing-whom" },
+        state.party.map((_, member) => wearLine(item, at, member)),
       ),
-      item &&
-        aboutItem(
-          content,
-          item,
-          h("p", { class: "thing-question" }, whoWears(state.party.length)),
-          h(
-            "div",
-            { class: "thing-whom" },
-            state.party.map((_, member) => wearLine(item, at, member)),
-          ),
-          !index.items.get(item.item)?.unique &&
-            button(
-              `Break down for ${materialsText(content, salvageOf(content, item)) || "nothing"}`,
-              "disassemble",
-              null,
-              () => {
-                shown = null;
-                act(
-                  { type: "disassemble", item: at },
-                  `${itemLabel(content, item).name}: only ${materialsText(content, salvageOf(content, item)) || "nothing"} is left of it.`,
-                );
-              },
-            ),
-        ),
+      !index.items.get(item.item)?.unique &&
+        button(`Break down for ${parts}`, "disassemble", null, () => {
+          closePopover();
+          act(
+            { type: "disassemble", item: at },
+            `${itemLabel(content, item).name}: only ${parts} is left of it.`,
+          );
+        }),
+    ];
+  }
+
+  function gear(): HTMLElement {
+    const { items } = state.store;
+    return section(
+      "Gear",
+      items.length === 0
+        ? small("What you bring out of the dungeon and do not wear is kept here.")
+        : itemShelf(content, itemStacks(content, items), {
+            filter,
+            onFilter: (next) => {
+              const before = filter;
+              filter = next;
+              draw();
+              focusFilter(main, next, before);
+            },
+            tile: (stack) =>
+              itemTile(content, stack, {
+                name: `item-${stack.at}`,
+                wearer: state.party[0],
+                acts: () => gearActs(stack),
+              }),
+            none: "Nothing of this kind.",
+          }),
     );
   }
 
   function worn(): HTMLElement {
     return section(
       "What the party wears",
-      state.party.map((build, member) => {
-        const at = build.equipment.findIndex((_, i) => `worn-${member}-${i}` === shown);
-        const item = build.equipment[at];
-        return h(
+      state.party.map((build, member) =>
+        h(
           "div",
           { class: "trade-member" },
           portrait(member),
@@ -490,23 +467,28 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
             h(
               "div",
               { class: "thing-tiles" },
-              build.equipment.map((one, i) => tile(`worn-${member}-${i}`, one)),
+              itemStacks(content, build.equipment).map(({ item, at, many }) =>
+                itemTile(
+                  content,
+                  { item, many },
+                  {
+                    name: `worn-${member}-${at}`,
+                    wearer: build,
+                    acts: () =>
+                      button("Take off", "take-off", null, () => {
+                        closePopover();
+                        act(
+                          { type: "unequip", member, item: at },
+                          `${itemLabel(content, item).name}: it is in your store.`,
+                        );
+                      }),
+                  },
+                ),
+              ),
             ),
           ),
-          item &&
-            aboutItem(
-              content,
-              item,
-              button("Take off", "take-off", null, () => {
-                shown = null;
-                act(
-                  { type: "unequip", member, item: at },
-                  `${itemLabel(content, item).name}: it is in your store.`,
-                );
-              }),
-            ),
-        );
-      }),
+        ),
+      ),
     );
   }
 
@@ -531,26 +513,18 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
           mine.length === 0 && small("None yet."),
           sellers.length > 0 && small(`Sold by the quartermasters of ${andList(sellers)}.`),
           h(
-            "ul",
-            { class: "trade-rows" },
-            mine.map((s) => row(thingFace(s.symbol, supplies[s.id]), s.name, small(s.description))),
+            "div",
+            { class: "thing-tiles" },
+            mine.map((s) => supplyTile(s, supplies[s.id]!)),
           ),
         ),
         section(
           "Materials",
           stuff.length + surveys === 0 && small("None yet."),
           h(
-            "ul",
-            { class: "trade-rows" },
-            stuff.map((m) =>
-              row(
-                materialFace(m.id, materials[m.id]),
-                m.name,
-                small(
-                  `For the ${andList(m.crafts.map((id) => index.crafts.get(id)!.name.toLowerCase()))}`,
-                ),
-              ),
-            ),
+            "div",
+            { class: "thing-tiles" },
+            stuff.map((m) => materialTile(content, m.id, materials[m.id]!)),
           ),
           surveys > 0 && small(`For maps: ${surveysText(surveys)}.`),
         ),
@@ -565,6 +539,7 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
     if (craft && making) drawCraft();
     else if (guild) drawShop();
     else drawStore();
+    refreshPopover(main);
   }
   draw();
   if (greeting) replace(said, `“${greeting}”`);

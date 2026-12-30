@@ -35,25 +35,20 @@ describe("the equipment page", () => {
     expect(place("off-hand-0", build)).toMatchObject({ partOf: "Main hand", worn: { at: 0 } });
   });
 
-  it("offers for a place only what goes there, with what it would change", () => {
-    const items = [plain("leather-cap"), plain("shortbow"), plain("iron-helm")];
-    expect(handRows(content, mina, items, null)).toHaveLength(3);
-    const rows = handRows(content, mina, items, place("main-hand-0"));
-    expect(rows).toMatchObject([{ at: 1, many: 1, refused: false }]);
+  it("tells of each thing on hand what it would change", () => {
+    const rows = handRows(content, mina, [plain("leather-cap"), plain("shortbow")], null);
+    expect(rows).toMatchObject([
+      { at: 1, many: 1, refused: false },
+      { at: 0, many: 1, refused: false },
+    ]);
     expect(rows[0]!.text).toMatch(/^instead of Short Sword: .*attack/);
   });
 
-  it("puts things that are alike in one line, and what can't be worn last", () => {
+  it("says why a thing can't be worn", () => {
     const broken = { ...plain("leather-cap"), affixes: ["of-the-bear"] };
-    const items = [broken, plain("copper-ring"), plain("iron-helm"), plain("copper-ring")];
-    const rows = handRows(content, mina, items, null);
-    expect(rows.map(({ at, many }) => [at, many])).toEqual([
-      [2, 1],
-      [1, 2],
-      [0, 1],
-    ]);
-    expect(rows.at(-1)).toMatchObject({ refused: true });
-    expect(rows.at(-1)!.text).toMatch(/\.$/);
+    const [row] = handRows(content, mina, [broken], null);
+    expect(row).toMatchObject({ refused: true });
+    expect(row!.text).toMatch(/\.$/);
   });
 
   it("says of a weapon that their job does not use why it stays on hand", () => {
