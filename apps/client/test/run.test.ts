@@ -79,6 +79,7 @@ import {
   inTheWay,
   packLocked,
   propOffers,
+  surveyOffer,
   puzzlePage,
   tapped,
   whereText,
@@ -769,6 +770,18 @@ describe("the panels' text", () => {
     if (!leader) throw new Error("no leader");
     far.party[0] = { ...leader, pos: hexToWorld(hex(5, 0)) };
     expect(propOffers(content, far)).toEqual([]);
+  });
+
+  it("offers to survey the room while there is a kit for it, once, and not in a fight", () => {
+    const kit = content.supplies.find((s) => s.use.kind === "survey")!.id;
+    const with1 = { ...fixture(), supplies: { [kit]: 1 } };
+    expect(surveyOffer(content, with1)?.command).toEqual({ type: "useSupply", supply: kit });
+    expect(surveyOffer(content, { ...with1, supplies: { [kit]: 0 } })).toBeNull();
+    expect(surveyOffer(content, { ...with1, fight: {} as LocalFight })).toBeNull();
+    const rooms = Object.fromEntries(
+      Object.entries(with1.map.rooms).map(([id, r]) => [id, { ...r, surveyed: true }]),
+    );
+    expect(surveyOffer(content, { ...with1, map: { ...with1.map, rooms } })).toBeNull();
   });
 
   /** A thing beside the leader, whose companion has this craft. */

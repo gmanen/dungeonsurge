@@ -60,6 +60,9 @@ export const checkQuests: Checker = ({ c, err, ids }) => {
       if (new Set(goal.prey.map((p) => p.id)).size < goal.prey.length)
         err(`${where}: two kinds of prey have the same id`);
     }
+    if (t.lends) known("supply", ids.supplies, [t.lends]);
+    if (goal.kind === "survey" && c.supplies.find((s) => s.id === t.lends)?.use.kind !== "survey")
+      err(`${where}: must lend a supply that surveys a room, or somebody without one cannot do it`);
     if ((goal.kind === "room" || goal.kind === "boss") && t.count.max > 1)
       err(`${where}: there is only one of it to ask for`);
   }

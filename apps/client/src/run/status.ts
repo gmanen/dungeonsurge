@@ -67,6 +67,29 @@ export interface PropOffer {
   command: PropUse;
 }
 
+/** The room the leader stands in can be surveyed with something the party has at hand. Null: it is done, or there is nothing to do it with. */
+export interface SurveyOffer {
+  command: RunCommand;
+  label: string;
+  title: string;
+}
+
+export function surveyOffer(content: Content, state: RunState): SurveyOffer | null {
+  const leader = state.party[0];
+  if (!leader || state.fight !== null || state.outcome !== null) return null;
+  const room = state.map.rooms[roomAt(state, worldToHex(leader.pos)) ?? ""];
+  if (!room || room.surveyed) return null;
+  const supply = content.supplies.find(
+    (s) => s.use.kind === "survey" && (state.supplies[s.id] ?? 0) > 0,
+  );
+  if (!supply) return null;
+  return {
+    command: { type: "useSupply", supply: supply.id },
+    label: "Survey this room",
+    title: `${supply.name}, ${state.supplies[supply.id]} left. ${supply.description}`,
+  };
+}
+
 /** Whether somebody in the party can take this trap apart (`trap`: its id). */
 function canDisarm(content: Content, state: RunState, trap: string): boolean {
   const craft = indexContent(content).traps.get(trap)?.craft;

@@ -51,6 +51,7 @@ import {
   isPauseKey,
   isWalkKey,
   SPRINT_CODE,
+  SURVEY_CODE,
   pressed,
   USE_CODE,
 } from "../fight/input.ts";
@@ -98,6 +99,7 @@ import {
   type PropOffer,
   propOffers,
   puzzlePage,
+  surveyOffer,
   tapped,
   whereText,
 } from "./status.ts";
@@ -1121,7 +1123,16 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
     // Whoever asked for a moment says when they are ready.
     const won = state.complete && !upcoming && !scene && !savouring;
     const ready = thinking && isWithThem(state) && meeting;
-    const key = [...list.map((o) => o.label + o.prop), won, Boolean(ready)].join(",");
+    const survey = surveyOffer(content, state);
+    // Bright while a quest asks for it, else only there for who wants it.
+    const asked = (options.quests?.(state) ?? []).some((q) => q.surveys && !q.done);
+    const key = [
+      ...list.map((o) => o.label + o.prop),
+      won,
+      Boolean(ready),
+      survey?.title,
+      asked,
+    ].join(",");
     if (key === shownOffers) return;
     shownOffers = key;
     offered = list;
@@ -1151,6 +1162,18 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
           i === 0 && !byTouch() && h("kbd", null, USE_CODE.slice(-1)),
         ),
       ),
+      survey &&
+        h(
+          "button",
+          {
+            class: asked && !won ? "run-use primary" : "run-use",
+            attrs: { type: "button", "data-run": "survey", tabindex: -1 },
+            title: survey.title,
+            on: pressed(() => use(survey.command)),
+          },
+          survey.label,
+          !byTouch() && h("kbd", null, SURVEY_CODE.slice(-1)),
+        ),
       // Once the run is won the way out is what comes next.
       won && leaveButton,
     );
@@ -1208,10 +1231,10 @@ export function openWorldScreen(options: WorldScreenOptions): WorldScreen {
       !noting &&
       !scene &&
       !choice &&
-      e.code === USE_CODE &&
+      (e.code === USE_CODE || e.code === SURVEY_CODE) &&
       !e.repeat
     ) {
-      const first = offered[0];
+      const first = e.code === USE_CODE ? offered[0] : surveyOffer(content, session.state);
       if (!first) return;
       use(first.command);
     } else return;

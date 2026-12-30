@@ -249,6 +249,7 @@ describe("the story from the guild's desk on", () => {
           have: 0,
           of: 1,
           done: false,
+          surveys: false,
         },
       ]);
       const back = storyAfter(content, { ...begun, quests: first }, state, summaryOf(state));
