@@ -70,7 +70,7 @@ The data files, each under the same key in `Content`:
 | `shapes.json`       | Room outlines: blocks of floor less blocks of rock, counted from the back corner. Mirrored ones are used too.                                                                                                                                                                                                                                                                                                                                                                                     |
 | `scenes.json`       | Small groups of props that belong together: where they stand (`wall`, `corner`, `open`), the `turns` allowed, `pieces` with their offsets and the way they face.                                                                                                                                                                                                                                                                                                                                  |
 | `territories.json`  | How runs are generated: `biome`, main `path` (`legs` with `roomsPerLeg`, or with `rooms`: every room by name, in order), side paths (`branches`), entrance, forced rooms (`farthest`, `middle`, `near`, `branch`), filler, `loops`, starting supplies. `newcomers`: whoever falls wakes at the last camp. `meeting`: people found on the way. `next`: where the door leads once the boss is beaten. `secrets`: how many hidden rooms, craft doors, traps and events a run there holds, and which. |
-| `difficulties.json` | What the player can choose at the door (D39): `levels` above or below their own, shares of `monsters` and `loot`, how monsters take turns (`pressure`: so many `more` at once, the time `apart`), how much more often gear is fine (`rarity`), how many draughts and rations there are (`healing`), and on a harder one a `longer` way (more `legs` and `camps`) with so many `elites` on it. One is the `usual`.                                                                                 |
+| `difficulties.json` | What the player can choose at the door (D39): `levels` above or below their own, shares of `monsters` and `loot`, how monsters take turns (`pressure`: so many `more` at once in all, the time `apart`), how much more often gear is fine (`rarity`), how many draughts and rations there are (`healing`), and on a harder one a `longer` way (more `legs` and `camps`) with so many `elites` on it. One is the `usual`.                                                                          |
 | `elites.json`       | Elites met on the way (D43): which `monsters` it can happen to, their `names`, the `extraSkills` that make the fight different (the `look` of the first one colours them) and their `toughness`.                                                                                                                                                                                                                                                                                                  |
 | `meetings.json`     | People found in the dungeon who come along: where (`room`, with a camp), who and how good they are now (`members`), the `talk` with its answers, a `gift`, a word after a fall (`again`), the talk `after` the boss. A line may have the view go to a prop of the room (`shows`).                                                                                                                                                                                                                 |
 | `quests.json`       | Quests: how many notices a board has and how many one can take, how rewards grow, the `first` quest, and the `templates` they are drawn from (guild, words with blanks, goal, how many, levels, weight, reward).                                                                                                                                                                                                                                                                                  |
@@ -206,7 +206,18 @@ character stands:
 - two blows fall on the same character at least `apart` seconds apart. What a
   blow would strike on the way counts too, not only the one it is meant for;
 - the same skill is not used on somebody again within `sameSkill` seconds,
-  whoever has it.
+  whoever has it;
+- `sweeping` of the blows on their way at most take a stretch of floor
+  (circles, places, rushes, shots); the others are swings at arm's length;
+- a blow waits while, together with those on their way and with bad ground, it
+  would leave somebody no way out on foot, `react` seconds after it starts
+  (`escape.ts`). A blow alone is always allowed;
+- no monster spoils more ground (`leaves`) where more than the share `spoilt`
+  of the floor round its target is burning, frozen or webbed already.
+
+A harder run may add to `total` (`pressure.more`), never to `onOne`, and the
+data check refuses blows that fall closer together than a dodge takes to come
+back.
 
 Whoever could strike soonest closes in, so a monster that has just struck
 steps back and another takes its place; the rest circle at `waitDistance`. Somebody who walks into a blow meant
@@ -1097,6 +1108,12 @@ the client needs to know something about the rules, add a query to `core`.
   the store ("Store", always at hand), a guild's quartermaster and where the things of its craft are made
   (two pages of one sheet; `missingCost` says what buying the missing materials takes); it only
   sends town commands. `dress` tells the town screen that the party has changed.
+- **The map of the city** (`town/map.ts`; `town/places.ts`, pure): Tab, or the small map in the corner, which is
+  also the button for a finger. It is drawn from `city.json` (grounds, ways, and houses by the `footprint` they are
+  walked round by). `placesOf` marks whatever has `opens` (quartermasters, quest boards, places to craft at), the guilds'
+  halls, the dungeon and the houses in the square, so a new one needs no change here. Choosing a mark or a name walks there
+  and does what a tap on the thing itself does (`Hand.marked`); the party walks on while the map is open. The goal of
+  the sign has a ring.
 - **Out of a door** (`town/leave.ts`, pure, and `wayOut` in `town/walk.ts`): with `from`, the
   first of the party comes out of that building before the player leads them. Without it the party
   stands in the square, as when a party is loaded.

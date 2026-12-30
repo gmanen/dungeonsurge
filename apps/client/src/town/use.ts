@@ -126,6 +126,17 @@ export class Hand {
     return offer && { at: offer.thing.at, what: this.does(offer) };
   }
 
+  /** What there is to do with somebody or something the map marks. */
+  marked({ who, thing }: { who?: string; thing?: Place }, from: Spot): Usable | null {
+    if (who) return this.greets(who);
+    const at = thing?.at;
+    const offer = this.best(
+      this.company.offers.filter((o) => o.opens && o.thing.at === at),
+      from,
+    );
+    return offer && this.does(offer);
+  }
+
   /** Whether a thing is there to be used. */
   has = ({ at }: Place): boolean => this.company.offers.some(({ thing }) => thing.at === at);
 

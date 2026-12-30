@@ -44,6 +44,8 @@ import {
   type Walker,
 } from "./walk.ts";
 import { leaving } from "./leave.ts";
+import { cornerMap, MAP_CODE, openMap, type OpenMap } from "./map.ts";
+import { placesOf, type MapPlace } from "./places.ts";
 import { signTo } from "./sign.ts";
 import { Hand, type Usable } from "./use.ts";
 import { Ground, route } from "./way.ts";
@@ -303,6 +305,8 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
   });
   /** The card or a page lies open: nobody walks meanwhile. */
   let card: CardView | null = null;
+  /** The map, while it is what lies open. They walk on under it. */
+  let map: OpenMap | null = null;
   /** The party as it is after what happened here, the card's owner first. */
   const people = [...options.party];
   /** Points wait to be spent: the button says so. */
@@ -373,6 +377,40 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       face,
     );
   }
+  const places = placesOf(town, content);
+  /** The place the sign points to, on the map. */
+  function goalPlace(): MapPlace | null {
+    if (!pointing) return null;
+    const { board } = pointing;
+    const from = party[0]?.at ?? town.start;
+    return nearestOf(from, places, (p) => (board ? p.board === board : p.sort === "dungeon"));
+  }
+  function walkTo(place: MapPlace): void {
+    const first = party[0];
+    if (!first) return;
+    const what = hand.marked(place, first.at);
+    if (what) return use(what);
+    hand.stop();
+    goTo(
+      place.thing ? doorstep(town, built, place.thing) : clear(town, built, [...place.at] as Spot),
+    );
+  }
+  function showMap(): void {
+    if (card || out !== null) return;
+    onBlur();
+    corner.element.blur();
+    const place = goalPlace();
+    map = openMap(element, {
+      town,
+      places,
+      guilds: content.guilds,
+      goal: place && pointing && { place, text: pointing.text },
+      onGo: walkTo,
+      onClose: () => (card = map = null),
+    });
+    card = map;
+  }
+  const corner = cornerMap(town, places, showMap);
   const storeButton = h(
     "button",
     {
@@ -405,6 +443,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
         lightButton,
         back,
       ),
+      corner.element,
     ),
     h(
       "div",
@@ -463,6 +502,12 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
 
   function onKeyDown(e: KeyboardEvent): void {
     if (card || e.ctrlKey || e.metaKey || e.altKey) return;
+    const writing = e.target instanceof Element && e.target.closest("input, textarea, select");
+    if (e.code === MAP_CODE && !e.shiftKey && !writing) {
+      e.preventDefault();
+      if (!e.repeat) showMap();
+      return;
+    }
     if (e.code === USE_CODE && !e.repeat && usable) use(usable);
     if (!isWalkKey(e.code)) return;
     held.add(e.code);
@@ -566,7 +611,10 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     if (first)
       company.step(people, first, was ? distance(first.at, was) > seconds : false, folk, seconds);
     const page = hand.takePage();
-    if (page) open(page);
+    if (page) {
+      map?.close();
+      open(page);
+    }
     party = [...leader, ...company.walkers];
     if (first) {
       const next = way[0];
@@ -603,6 +651,11 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
     }
     renderer.setCamera(view);
     showSign();
+    if (party[0]) {
+      const { at, facing } = party[0];
+      corner.show({ at, facing, way }, goalPlace());
+      map?.show({ at, facing, way });
+    }
     renderer.setTimeScale(1);
     const { words, answer } = company;
     const say = (key: string, at: Spot, height: number): void => {
@@ -658,7 +711,7 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       });
       if (words?.by === who.id) say(who.id, who.at, figure.height);
       if (answers) return;
-      // Loaded, but not in the picture yet: they can only be made still once they are seen.
+      // Shown from the frame after: one long frame must not make somebody still whom nobody has seen yet.
       if (!figure.loaded || !figure.root.visible) return;
       if (early.has(who.id)) early.set(who.id, early.get(who.id)! + seconds);
       if (town.folk[i]?.way && stage.lively) return void early.delete(who.id);
