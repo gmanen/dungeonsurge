@@ -1107,7 +1107,7 @@ the client needs to know something about the rules, add a query to `core`.
   (`CardGear.change`, town commands); in a run it is the pack, to look at only.
   `main.ts` keeps every change in the story at once.
 - **Things as small pictures**: the same everywhere gear, supplies and materials are listed (the Equipment
-  page, the Store, the pack). `popover.ts` is the sheet beside a picture: a mouse resting on it reads
+  page, the Store, the pack, what a guild sells and makes). `popover.ts` is the sheet beside a picture: a mouse resting on it reads
   (`about`), a click, a tap or Enter pins it with what can be done (`acts`), Escape or a tap elsewhere closes
   only the sheet. `tells` makes any button do that, `thingTile` is the usual one. A page that is drawn anew
   calls `refreshPopover`, which finds the thing again by its `name`. `itemShelf.ts` has the tiles for gear,
