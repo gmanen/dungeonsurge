@@ -658,7 +658,8 @@ export function openTownScreen(options: TownScreenOptions): TownScreen {
       });
       if (words?.by === who.id) say(who.id, who.at, figure.height);
       if (answers) return;
-      if (!figure.loaded) return;
+      // Loaded, but not in the picture yet: they can only be made still once they are seen.
+      if (!figure.loaded || !figure.root.visible) return;
       if (early.has(who.id)) early.set(who.id, early.get(who.id)! + seconds);
       if (town.folk[i]?.way && stage.lively) return void early.delete(who.id);
       const since = (shown.get(who.id) ?? 0) + deltaMs / 1000;
