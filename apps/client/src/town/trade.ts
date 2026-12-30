@@ -27,7 +27,7 @@ import { andList } from "../text.ts";
 import { ALL_ITEMS, itemStacks, type ItemStack } from "../itemFilter.ts";
 import { focusFilter, itemShelf, itemTile, materialTile, supplyTile } from "../itemShelf.ts";
 import { closePopover, refreshPopover } from "../popover.ts";
-import { itemFace, materialFace, putOn, thingFace, whoWears } from "../things.ts";
+import { materialFace, putOn, thingFace, whoWears } from "../things.ts";
 import { openSheet } from "./sheet.ts";
 
 export type TradePage = Exclude<Opens, { panel: "quests" }> | { panel: "store" };
@@ -172,6 +172,22 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
     );
   }
 
+  /** A plain piece of gear that is not theirs yet: what it is, and what it would change for the player's character. */
+  function gearTile(id: string): HTMLElement {
+    const item = plainItem(content, id);
+    const me = state.party[0];
+    const wears = me && putOn(content, me, item);
+    return itemTile(
+      content,
+      { item, many: 1 },
+      {
+        name: `plain:${id}`,
+        wearer: me,
+        note: wears && small(wears.refused ?? `${me.name}: ${wears.text}`),
+      },
+    );
+  }
+
   function wareWords(ware: Ware): { name: string; face: Node; about: string; has: number } {
     const { store } = state;
     switch (ware.kind) {
@@ -179,7 +195,7 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
         const item = index.items.get(ware.item)!;
         return {
           name: item.name,
-          face: itemFace(content, plainItem(content, ware.item)),
+          face: gearTile(ware.item),
           about: itemFacts(content, item).join(" · "),
           has: store.items.filter((i) => i.item === ware.item).length,
         };

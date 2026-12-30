@@ -2323,7 +2323,7 @@ body:has(.run-end-screen) {
   border-top: 1px solid rgb(217 199 163 / 14%);
 }
 
-.trade-rows > li > .slot-face {
+.trade-rows > li > :is(.slot-face, .thing-tile) {
   flex: none;
 }
 
