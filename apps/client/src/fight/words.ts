@@ -40,6 +40,8 @@ export function doing(
       return "Preparing a spell";
     case "follow":
       return "Catching up with you";
+    case "withdraw":
+      return "Falling back to you";
   }
 }
 

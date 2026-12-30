@@ -10,6 +10,7 @@ describe("how fights play, in the data", () => {
     fires((c) => c.moves.push({ ...c.moves[0] }), "two moves have the same id");
     fires((c) => (c.moves[0].id = "swipe"), "combat.moves.swipe: a skill has the same id");
     fires((c) => (c.minds.takeOn = c.minds.leash + 1), "combat.minds: takeOn is farther");
+    fires((c) => (c.answers.together.statuses = ["dizzy"]), 'together: unknown status "dizzy"');
     fires(
       (c) => c.moves.push({ ...c.moves[0], id: "spare" }),
       "combat.moves.spare: nobody uses it",

@@ -144,6 +144,8 @@ export interface MoveState {
   setbacks?: number;
   /** The moves that still follow it by themselves. */
   then?: string[];
+  /** A companion joining in with the player strikes this many times as hard. */
+  force?: number;
 }
 
 /** What a companion has made up its mind to do. */
@@ -158,7 +160,9 @@ export interface Plan {
     | "help"
     | "cast"
     /** Keep up with the player's character, who has gone far. */
-    | "follow";
+    | "follow"
+    /** Badly hurt: back to the player's character, away from whoever is after it. */
+    | "withdraw";
   /** Whom it is about: the enemy fought, or the ally covered, helped or sheltered behind. */
   on: UnitId;
   /** The enemy it strikes when it can. */
@@ -177,6 +181,8 @@ export interface Order {
   /** Not before, and forgotten after. */
   from: number;
   until: number;
+  /** Joining in with a plain blow: this many times as hard. */
+  force?: number;
 }
 
 export interface Body {
@@ -221,6 +227,8 @@ export interface Body {
   /** Companions. */
   plan: Plan | null;
   order: Order | null;
+  /** When it last followed up on something the player did. */
+  answeredAt: number;
   /** When it last said each kind of line. */
   said: Record<string, number>;
   /** Lines of its long spell spoken so far. */
@@ -271,6 +279,8 @@ export interface CombatState {
   reserve: Wave[];
   opening: Opening | null;
   answerReadyAt: number;
+  /** When all of them may join in at once again. */
+  togetherReadyAt: number;
   openingReadyAt: number;
   /** When somebody may speak again. */
   talkAt: number;
@@ -369,8 +379,8 @@ export type CombatEvent =
   | { type: "evaded"; unit: UnitId; source: UnitId }
   /** A blow on `unit` came through `by`'s shield, or landed on it. */
   | { type: "shielded"; unit: UnitId; by: UnitId }
-  /** A companion follows up on something the player did. */
-  | { type: "answered"; unit: UnitId; target: UnitId; move: string; status: string }
+  /** A companion follows up on a status the player laid, or without one on a heavy or special attack. */
+  | { type: "answered"; unit: UnitId; target: UnitId; move: string; status?: string }
   /** A companion opened an enemy: the player's `skill` is ready and pays off on it. */
   | { type: "opened"; unit: UnitId; target: UnitId; skill: string; status: string }
   /** A companion's line. */

@@ -1300,7 +1300,7 @@
     "kind": "active",
     "maxLevel": 5,
     "prerequisites": [],
-    "description": "When you leave an enemy Weak, rushes in and strikes it hard.",
+    "description": "When you leave an enemy Weak, Exposed or Stunned, rushes in and strikes it hard.",
     "move": {
       "shape": {
         "type": "dash",
@@ -1320,7 +1320,7 @@
     },
     "use": {
       "when": "answer",
-      "statuses": ["weak"]
+      "statuses": ["weak", "exposed", "stunned"]
     }
   },
   {
@@ -1353,7 +1353,7 @@
         "level": 1
       }
     ],
-    "description": "When a big blow is coming, raises the shield: whoever stands behind it is nearly unharmed.",
+    "description": "When a hard blow is about to strike an ally, steps in and raises the shield: whoever stands behind it is nearly unharmed.",
     "move": {
       "shape": {
         "type": "circle",
@@ -1362,6 +1362,7 @@
       "power": 0,
       "windup": 0.15,
       "recover": 0.2,
+      "cooldown": 6,
       "brace": {
         "reach": 2.4,
         "degrees": 110,

@@ -9,7 +9,6 @@ import { heading, wallBetween } from "./arena.ts";
 import {
   bodyOf,
   characters,
-  dangers,
   foesOf,
   hunters,
   isReady,
@@ -17,8 +16,8 @@ import {
   longCast,
   moveOf,
 } from "./context.ts";
-import { wayOut } from "./minds.ts";
 import { canParry } from "./moves.ts";
+import { isBig, perils, safePlace } from "./peril.ts";
 import { reaches, reachOf } from "./reach.ts";
 import type { CombatInput, CombatState, Unit } from "./types.ts";
 
@@ -71,9 +70,10 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
   const foes = foesOf(s, player);
   const go = (to: Vec) => heading(s.arena, body.pos, to, content.combat.bodyRadius);
 
-  const [danger] = dangers(content, s, "players");
+  const big = perils({ s, content }, "players").filter((b) => isBig(content, b));
+  const [danger] = big;
   if (danger && danger.move.windup - danger.left > REACTION * 2) {
-    const out = wayOut({ s, content }, body.pos, danger);
+    const out = danger.hits(body.pos, 0.2) ? safePlace({ s, content }, player, big) : null;
     if (out) return { move: go(out), dodge: notices > 0 && danger.left < 0.8 };
   }
   if (foes.length === 0) return {};

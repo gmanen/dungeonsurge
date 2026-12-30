@@ -1,8 +1,9 @@
 /**
- * Setups and payoffs between the player and the companions (D28), kept rare
- * so that they are felt: now and then a companion follows up on a status the
- * player leaves, or opens an enemy for a skill of the player's.
+ * Setups and payoffs between the player and the companions (D28), mostly
+ * started by the player: companions follow up on the statuses the player
+ * leaves, and now and then one opens an enemy for a skill of the player's.
  */
+import type { Move } from "@dungeonsurge/content";
 import { distance } from "../space.ts";
 import { wallBetween } from "./arena.ts";
 import {
@@ -10,9 +11,11 @@ import {
   characters,
   companionRules,
   isBusy,
+  isHeap,
   leader,
   leaderPayoffs,
   moveOf,
+  plainAttack,
   skillsFor,
   type Ctx,
 } from "./context.ts";
@@ -20,7 +23,7 @@ import { applyStatus } from "./effects.ts";
 import { rushesTooFar } from "./leash.ts";
 import { reachOf } from "./reach.ts";
 import { linesOf, maySay, say, statusLines } from "./talk.ts";
-import type { Unit } from "./types.ts";
+import type { Body, Unit } from "./types.ts";
 
 /** Leaves a status on an enemy, and lets a companion follow up on the player's, or the player on a companion's. */
 export function lay(
@@ -31,8 +34,13 @@ export function lay(
 ): void {
   const { s, content } = ctx;
   if (target.downed) return;
+  const had = target.statuses.some((x) => x.status === status.status);
   applyStatus(ctx, target, status, unit);
-  if (unit.role === "leader") return answer(ctx, target, status.status);
+  if (unit.role === "leader") {
+    // Keeping it up is nothing new.
+    if (!had) answer(ctx, target, status.status);
+    return;
+  }
 
   const order = bodyOf(s, unit.id).order;
   if (order?.kind !== "opening" || order.target !== target.id) return;
@@ -59,42 +67,92 @@ export function lay(
   say(ctx, unit, "setup", own ?? statusLines(ctx, status.status)?.setup, { target });
 }
 
-/** The player has just left a status: now and then, a companion who can use it does. */
-function answer(ctx: Ctx, target: Unit, status: string): void {
+/** Somebody who could follow up on a status, and how. */
+interface Able {
+  unit: Unit;
+  body: Body;
+  /** The skill it has for it, or its plain blow with `force`. */
+  move: Move;
+  force?: number;
+  away: number;
+}
+
+/**
+ * The player has just left a status: a companion who can use it does, and on
+ * the great ones (`together`) all of them at once. Who has a skill for it uses
+ * that; the others join in with a plain blow, harder than usual. Without a
+ * status it is the player's heavy or special attack that they follow.
+ */
+export function answer(ctx: Ctx, target: Unit, status?: string): void {
   const { s, content } = ctx;
-  if (s.time < s.answerReadyAt) return;
-  const { every, delay } = content.combat.answers;
-  const from = bodyOf(s, target.id).pos;
-  const able = characters(s).flatMap((unit) => {
-    if (unit.role !== "companion") return [];
-    const body = bodyOf(s, unit.id);
-    const doing = body.move && moveOf(content, unit, body.move.id);
-    if (body.order || doing?.long || doing?.brace || body.plan?.kind === "shelter") return [];
-    const away = distance(body.pos, from);
-    const skill = skillsFor(content, unit, "answer").find(
-      ({ use, move }) =>
-        use.statuses.includes(status) &&
-        away <= reachOf(move) &&
-        !rushesTooFar(ctx, body.pos, from, move),
-    );
-    return skill && !wallBetween(s.arena, body.pos, from) ? [{ unit, body, skill, away }] : [];
-  });
-  const [first] = able.sort((a, b) => a.away - b.away);
+  const { answers } = content.combat;
+  const together =
+    status !== undefined &&
+    answers.together.statuses.includes(status) &&
+    s.time >= s.togetherReadyAt;
+  if (!together && s.time < s.answerReadyAt) return;
+  if (target.downed || isHeap(bodyOf(s, target.id))) return;
+  const words = status === undefined ? undefined : statusLines(ctx, status);
+  if (status !== undefined && !words) return;
+  const able = characters(s)
+    .flatMap((unit) => canAnswer(ctx, unit, target, status) ?? [])
+    .sort((a, b) => (a.force ?? 0) - (b.force ?? 0) || a.away - b.away);
+  const joining = together ? able : able.slice(0, 1);
+  const [first] = joining;
   if (!first) return;
-  const move = first.skill.id;
-  const { unit } = first;
-  first.body.order = {
-    kind: "answer",
-    move,
-    target: target.id,
-    from: s.time + delay,
-    until: s.time + 2,
-  };
-  s.answerReadyAt = s.time + every;
-  ctx.out.push({ type: "answered", unit: unit.id, target: target.id, move, status });
-  if (!maySay(ctx, unit, "payoff")) return;
-  const own = linesOf(ctx, unit, "payoff");
-  say(ctx, unit, "payoff", own ?? statusLines(ctx, status)?.payoff, { target });
+  joining.forEach(({ unit, body, move, force }, i) => {
+    body.order = {
+      kind: "answer",
+      move: move.id,
+      target: target.id,
+      // Not all in the same instant, so that each blow is seen.
+      from: s.time + answers.delay + i * 0.15,
+      until: s.time + 2,
+      ...(force ? { force } : {}),
+    };
+    body.answeredAt = s.time;
+    ctx.out.push({
+      type: "answered",
+      unit: unit.id,
+      target: target.id,
+      move: move.id,
+      ...(status ? { status } : {}),
+    });
+  });
+  s.answerReadyAt = s.time + answers.every;
+  if (joining.length > 1) s.togetherReadyAt = s.time + answers.together.every;
+  const { unit, force } = first;
+  if (!words || !maySay(ctx, unit, "payoff")) return;
+  const own = force ? undefined : linesOf(ctx, unit, "payoff");
+  say(ctx, unit, "payoff", own ?? words.payoff, { target });
+}
+
+/** How a companion would follow up on `status`, if it is free to. */
+function canAnswer(ctx: Ctx, unit: Unit, target: Unit, status: string | undefined): Able | null {
+  const { s, content } = ctx;
+  const { own, force, within } = content.combat.answers;
+  const rules = companionRules(content, unit);
+  if (!rules) return null;
+  const body = bodyOf(s, unit.id);
+  const doing = body.move && moveOf(content, unit, body.move.id);
+  if (body.order || doing?.long || doing?.brace || doing?.side === "allies") return null;
+  if (["shelter", "evade", "regroup", "withdraw"].includes(body.plan?.kind ?? "")) return null;
+  if (body.answeredAt > 0 && s.time - body.answeredAt < own) return null;
+  const { pos } = bodyOf(s, target.id);
+  const away = distance(body.pos, pos);
+  if (wallBetween(s.arena, body.pos, pos)) return null;
+  const skill = skillsFor(content, unit, "answer").find(
+    ({ use, move }) =>
+      status !== undefined &&
+      use.statuses.includes(status) &&
+      away <= reachOf(move) &&
+      !rushesTooFar(ctx, body.pos, pos, move),
+  );
+  if (skill) return { unit, body, move: skill.move, away };
+  const move = moveOf(content, unit, plainAttack(rules, unit));
+  return away <= reachOf(move) + (rules.distance < 2 ? within : 0)
+    ? { unit, body, move, force, away }
+    : null;
 }
 
 /** How near the player and the companion have to be to an enemy for it to be opened. */

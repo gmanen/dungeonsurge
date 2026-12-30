@@ -480,6 +480,9 @@ export function createFightView(options: FightViewOptions): FightView {
     });
   }
 
+  /** Companions about to strike together with the player, and with what. */
+  const joining = new Map<UnitId, string>();
+
   /** The player's drawn blow, a moment before it lands. */
   let swung = -1;
   function swing(): void {
@@ -515,7 +518,10 @@ export function createFightView(options: FightViewOptions): FightView {
         nth < 0 ? undefined : nth,
       );
     }
-    const quiet = e.unit !== leaderId;
+    // A companion striking together with the player is seen as well as the player.
+    const joins = joining.get(e.unit) === e.move;
+    if (joins) joining.delete(e.unit);
+    const quiet = e.unit !== leaderId && !joins;
     const style = { look: move.look, heavy: move.heavy === true, quiet, rough: !friendly };
     const blunt = isBlunt(move);
     if (quiet) streak(e.unit, move, quiet);
@@ -629,6 +635,8 @@ export function createFightView(options: FightViewOptions): FightView {
     const events = [...happened.filter((e) => !late(e)), ...shouts.due(fight.state)];
     let wait = BLOW_WAIT;
     if (events.length === 0) return;
+    const several = events.filter((e) => e.type === "answered");
+    if (several.length > 1) renderer.say(leaderId, "All together!", THEME.payoff, 1.2);
     for (const e of events) {
       switch (e.type) {
         case "moveStarted":
@@ -656,6 +664,10 @@ export function createFightView(options: FightViewOptions): FightView {
           break;
         case "shielded":
           renderer.say(e.unit, "Shielded", THEME.reaction, 0.95);
+          break;
+        case "answered":
+          joining.set(e.unit, e.move);
+          renderer.joins(e.unit);
           break;
         case "setBack":
           renderer.say(e.unit, "Set back", THEME.miss, 0.9, 1);

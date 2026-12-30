@@ -107,6 +107,7 @@ function newBody(
     buffer: null,
     plan: null,
     order: null,
+    answeredAt: 0,
     said: {},
     chanted: 0,
     blows: {},

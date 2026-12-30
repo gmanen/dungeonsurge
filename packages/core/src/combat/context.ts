@@ -215,25 +215,6 @@ export function longCast(
     : null;
 }
 
-/** A big sweeping blow that `team`'s enemies are about to land. */
-export interface Danger {
-  by: Unit;
-  body: Body;
-  move: Move;
-  left: number;
-}
-
-export const dangers = (content: Content, s: CombatState, team: TeamId): Danger[] =>
-  standing(s, team === "players" ? "monsters" : "players").flatMap((by) => {
-    const body = bodyOf(s, by.id);
-    if (!body.move || body.move.struck) return [];
-    const move = moveOf(content, by, body.move.id);
-    const sweeps = move.shape.type === "circle" || move.shape.type === "spot";
-    return sweeps && move.power >= content.combat.minds.bigBlow
-      ? [{ by, body, move, left: body.move.hitsAt - s.time }]
-      : [];
-  });
-
 /** The player's skills that pay off on a status, and on which. */
 export const leaderPayoffs = (
   content: Content,

@@ -328,7 +328,7 @@ describe("companions weigh the situation", () => {
       monsters: [["goblin-chief", [0, 0]]],
     });
     begin(sc, "m1", "ground-slam", "finch");
-    play(sc, 3.6);
+    play(sc, 3.42);
     const finch = "finch";
     expect(gap(body(sc, finch).pos, body(sc, "m1").pos)).toBeGreaterThan(5.8);
     expect(unit(sc, finch).hp).toBe(unit(sc, finch).maxHp);
@@ -440,6 +440,7 @@ describe("companions call out", () => {
       monsters: [["goblin-shieldbearer", [4, 0]]],
     });
     unit(sc, "dorn").hp = 1;
+    body(sc, "dorn").staggerUntil = 99;
     begin(sc, "m1", "goblin-club", "dorn");
     const events = play(sc, 1.2);
     expect(of(events, "downed").map((e) => e.unit)).toEqual(["p2"]);
@@ -467,6 +468,7 @@ describe("companions call out", () => {
         { content: data },
       );
       unit(sc, "dorn").hp = 1;
+      body(sc, "dorn").staggerUntil = 99;
       begin(sc, "m1", "goblin-club", "dorn");
       return of(play(sc, 1.2), "said").find((e) => e.kind === "fallen")?.text;
     };
