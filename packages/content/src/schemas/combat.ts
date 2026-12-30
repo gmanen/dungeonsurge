@@ -74,6 +74,8 @@ const TurnsSchema = z.strictObject({
   onOne: PositiveInt,
   /** In all. */
   total: PositiveInt,
+  /** Of those, the ones that take a stretch of floor (circles, places, rushes, shots) rather than strike at arm's length. */
+  sweeping: PositiveInt,
   /** Two blows never fall on the same character closer together than this. */
   apart: Seconds,
   /** How far off the others circle while they wait. */
@@ -128,6 +130,13 @@ export const CombatSchema = z.strictObject({
      * works. A move may have its own (`follow`).
      */
     follow: z.number().min(0).max(1),
+    /**
+     * Seconds the players are given to see a blow before they walk. While others are on their way, one only
+     * starts if everybody can then still walk out of all of them.
+     */
+    react: Seconds,
+    /** With more than this share of the floor round somebody burning, frozen or webbed, no monster adds to it. */
+    spoilt: z.number().min(0).max(1),
     /** Blows that follow one another by themselves (`then`) may fall this close together, if `apart` is more. */
     chained: Seconds,
     /** A monster the player strikes goes for the player for this long. */

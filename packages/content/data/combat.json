@@ -22,12 +22,14 @@
     "party": {
       "onOne": 2,
       "total": 3,
+      "sweeping": 1,
       "apart": 1.1,
       "waitDistance": 2.6
     },
     "alone": {
       "onOne": 1,
       "total": 1,
+      "sweeping": 1,
       "apart": 1.5,
       "waitDistance": 3.2
     },
@@ -35,6 +37,8 @@
     "angerSeconds": 4,
     "noticeCasting": 1.4,
     "follow": 0.3,
+    "react": 0.4,
+    "spoilt": 0.15,
     "chained": 1.1
   },
   "answers": {

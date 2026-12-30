@@ -32,6 +32,7 @@ describe("how fights play, in the data", () => {
       c.moves.find((m: any) => m.id === "heavy-club").then = ["goblin-club"];
     }, "can't have a `then` of its own");
     fires((c) => (c.attackers.chained = 0.5), "chained is shorter");
+    fires((c) => (c.attackers.party.apart = 0.7), "difficulties.hard: blows fall closer together");
   });
 
   it("a weapon's heavy and special attacks exist, and the special one takes a while to come back", () => {

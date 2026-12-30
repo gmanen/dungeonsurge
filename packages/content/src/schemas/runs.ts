@@ -538,7 +538,7 @@ export const DifficultySchema = z.strictObject({
   levels: z.number().int(),
   /** How many of a group's monsters there are, as a share. */
   monsters: z.number().positive(),
-  /** Their blows against a party, next to `attackers.party` in combat.json: so many `more` at once, and the time `apart` as a share. */
+  /** Their blows against a party, next to `attackers.party` in combat.json: so many `more` at once in all (never on one character), and the time `apart` as a share. */
   pressure: z.strictObject({ more: NonNegInt, apart: z.number().positive() }),
   /** A longer way to the boss: more stretches of the main path, and more rests along it. Places with a fixed path keep theirs. */
   longer: z.strictObject({ legs: NonNegInt, camps: NonNegInt }).optional(),
