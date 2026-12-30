@@ -7,8 +7,8 @@
         "companion": "dorn",
         "at": { "q": -2, "r": 1 },
         "level": 3,
-        "skills": { "guard-leader": 1, "shield-wall": 1, "exploit-weakness": 1 },
-        "loadout": ["shield-wall", "exploit-weakness"],
+        "skills": { "guard-leader": 1, "shield-wall": 1, "sunder": 1 },
+        "loadout": ["shield-wall", "sunder"],
         "equipment": [
           { "item": "short-sword", "rarity": "common", "affixes": [] },
           { "item": "wooden-shield", "rarity": "common", "affixes": [] },
@@ -32,8 +32,8 @@
         "companion": "odo",
         "at": { "q": 2, "r": -1 },
         "level": 3,
-        "skills": { "mend": 2, "rebuke": 1 },
-        "loadout": ["mend", "rebuke"],
+        "skills": { "mend": 1, "benediction": 1, "rebuke": 1 },
+        "loadout": ["mend", "benediction", "rebuke"],
         "equipment": [
           { "item": "mace", "rarity": "common", "affixes": [] },
           { "item": "vestments", "rarity": "common", "affixes": [] },

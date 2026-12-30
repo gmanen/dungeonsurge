@@ -38,7 +38,7 @@ import { goesTooFar, rushesTooFar, stepsFromPlayer } from "./leash.ts";
 import { isBig, onBadGround, perils, roundPerils, safePlace, type Peril } from "./peril.ts";
 import { bestSpot, startMove, stopMove } from "./moves.ts";
 import { behindShield, reachOf } from "./reach.ts";
-import { linesOf, maySay, say } from "./talk.ts";
+import { linesOf, maySay, say, statusLines } from "./talk.ts";
 import type { Body, Plan, Unit } from "./types.ts";
 
 interface Choice {
@@ -673,6 +673,10 @@ function act(ctx: Ctx, unit: Unit, rules: Companion, plan: Plan): boolean {
     if (distance(body.pos, pos) > reachOf(moveOf(content, unit, skill))) return false;
     if (on.id !== unit.id && wallBetween(s.arena, body.pos, pos)) return false;
     startMove(ctx, unit, skill, { target: on });
+    // A gift is told, so that whoever gets it can make the most of it.
+    const gift = moveOf(content, unit, skill).applies?.[0];
+    if (gift && on.role === "leader" && maySay(ctx, unit, "setup"))
+      say(ctx, unit, "setup", statusLines(ctx, gift.status)?.setup, { target: on });
     // Time for the next thought to notice that this is done.
     body.plan = null;
     return true;

@@ -194,7 +194,9 @@ damage (`power`), another status (`applies`), the skill ready again
   `combos.ts`). Event `answered`.
 - **Openings**: at most once every `openings.every` seconds a companion lays
   a status that one of the player's equipped skills pays off on. That skill is
-  ready at once and lit for `openings.seconds`.
+  ready at once and lit for `openings.seconds`. The weapon's `heavy` attack
+  counts as well (`leaderPayoffs`). Companions take turns (`Body.openedAt`).
+  `paidOff.with` names who had laid the status, when it was somebody else.
 
 `packages/content/src/combos.ts` reads from the data which statuses a skill
 brings about and which its payoff waits for; the workshop's combos panel

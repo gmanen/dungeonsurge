@@ -447,7 +447,15 @@ function strike(
   if (pays) {
     power *= payoff.power ?? 1;
     const statuses = held.map((x) => x.status);
-    ctx.out.push({ type: "paidOff", unit: unit.id, skill: move.id, on: target.id, statuses });
+    const others = held.flatMap((x) => (x.source && x.source !== unit.id ? [x.source] : []));
+    ctx.out.push({
+      type: "paidOff",
+      unit: unit.id,
+      skill: move.id,
+      on: target.id,
+      statuses,
+      ...(others.length > 0 ? { with: [...new Set(others)] } : {}),
+    });
     if (payoff.readies) bodyOf(s, unit.id).ready[move.id] = 0;
     if (payoff.consumes) for (const status of statuses) removeStatus(ctx, target, status);
     if (unit.role === "leader" && s.opening?.on === target.id) s.opening = null;

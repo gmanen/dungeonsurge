@@ -288,12 +288,12 @@ export function useText(content: Content, skill: Skill): string | null {
       case "answer":
         return `When you leave an enemy ${orList(names(content, use.statuses))}. One companion follows up on you at a time, at most every ${seconds(answers.every)}.`;
       case "open":
-        return `When one of your skills pays off on ${orList(
+        return `When one of your skills or your heavy attack pays off on ${orList(
           names(
             content,
             (move?.applies ?? []).map((a) => a.status),
           ),
-        )}: on the enemy you fight, at most every ${seconds(openings.every)}. Your skill is then ready at once.`;
+        )}: on the enemy you fight, at most every ${seconds(openings.every)}. A skill is then ready at once.`;
       case "hurt":
         return `When somebody on its side has less than ${percent(use.below)} of their health.`;
       case "ailing":
@@ -306,7 +306,7 @@ export function useText(content: Content, skill: Skill): string | null {
           ),
         )}.`;
       case "shelter":
-        return "When a big blow is coming and others would have trouble getting out of its way.";
+        return "When a hard blow is about to strike an ally, or a big one is coming and others would have trouble getting out of its way.";
       case "crowd":
         return `When at least ${count(move?.long?.targets ?? 1, "enemy", "enemies")} stand together and somebody is near to cover it.`;
       case "attack": {

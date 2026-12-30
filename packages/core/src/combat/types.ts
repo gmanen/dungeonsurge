@@ -229,6 +229,8 @@ export interface Body {
   order: Order | null;
   /** When it last followed up on something the player did. */
   answeredAt: number;
+  /** When a companion last set an enemy up for the player: they take turns. */
+  openedAt: number;
   /** When it last said each kind of line. */
   said: Record<string, number>;
   /** Lines of its long spell spoken so far. */
@@ -341,7 +343,15 @@ export type CombatEvent =
   /** The status is gone: it ran out, was used up, taken away or broken. */
   | { type: "statusExpired"; unit: UnitId; status: string }
   /** A payoff held (D28): `unit` used `skill` on somebody who had `statuses`. */
-  | { type: "paidOff"; unit: UnitId; skill: string; on: UnitId; statuses: string[] }
+  | {
+      type: "paidOff";
+      unit: UnitId;
+      skill: string;
+      on: UnitId;
+      statuses: string[];
+      /** Who had laid them, other than `unit`. */
+      with?: UnitId[];
+    }
   | { type: "groundLaid"; ground: string; at: Vec; radius: number }
   | { type: "downed"; unit: UnitId }
   /** Struck down for the first time, it is a heap that will get up again, and it did. */

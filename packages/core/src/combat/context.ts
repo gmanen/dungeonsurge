@@ -221,8 +221,10 @@ export const leaderPayoffs = (
   s: CombatState,
 ): Array<{ skill: string; statuses: string[] }> => {
   const player = leader(s);
-  return (player?.loadout ?? []).flatMap((skill) => {
-    const payoff = player && moveOf(content, player, skill).payoff;
+  if (!player) return [];
+  // The weapon's heavy attack comes last: a skill that has to come back gains more.
+  return [...player.loadout, ...(player.heavy ? [player.heavy] : [])].flatMap((skill) => {
+    const { payoff } = moveOf(content, player, skill);
     return payoff ? [{ skill, statuses: payoff.statuses }] : [];
   });
 };

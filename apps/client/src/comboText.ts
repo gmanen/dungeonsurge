@@ -12,6 +12,7 @@ import {
   statusesCaused,
   type CharacterBuild,
   type Content,
+  type Move,
   type Skill,
 } from "@dungeonsurge/content";
 import { buildUnitSpec, moveOf, type UnitSpec } from "@dungeonsurge/core";
@@ -51,6 +52,10 @@ interface Setup {
   text: string;
 }
 
+/** "heavy attack, Crossing cuts" */
+const weaponAttack = (kind: "heavy" | "special", { name }: Move): string =>
+  `${kind} attack${name ? `, ${name}` : ""}`;
+
 function leaderSetups(content: Content, leader: UnitSpec, skills: readonly Skill[]): Setup[] {
   const { statuses, terrains } = indexContent(content);
   const fromSkills = skills.flatMap((skill) =>
@@ -68,8 +73,22 @@ function leaderSetups(content: Content, leader: UnitSpec, skills: readonly Skill
     const ground = apply.type === "ground" && terrains.get(apply.ground);
     return ground ? [ground.status] : [];
   });
+  const fromWeapon = (["heavy", "special"] as const).flatMap((kind) => {
+    const id = leader[kind];
+    const move = id && moveOf(content, leader, id);
+    if (!move) return [];
+    const left = [...statusesCaused(content, { move }), move.parry?.leaves.status ?? []];
+    return unique(left.flat())
+      .filter((status) => statuses.get(status)?.polarity === "debuff")
+      .map((status) => ({
+        status,
+        skill: move.id,
+        text: `Your ${weaponAttack(kind, move)} leaves ${statusName(content, status)}`,
+      }));
+  });
   return [
     ...fromSkills,
+    ...fromWeapon,
     ...unique(fromGear).map((status) => ({
       status,
       skill: null,
@@ -91,13 +110,27 @@ export function comboGroups(content: Content, party: readonly ComboMember[]): Co
   const companions = party.filter((m) => m.spec.role === "companion");
   const own = loadout(leader);
   const setups = leader ? leaderSetups(content, leader.spec, own) : [];
-  const wanted = unique(own.flatMap(payoffStatuses));
+  /** What of the player's pays off: skills, then the weapon's heavy attack. */
+  const heavy = leader?.spec.heavy && moveOf(content, leader.spec, leader.spec.heavy);
+  const payers = [
+    ...own.map((s) => ({ id: s.id, name: s.name, statuses: payoffStatuses(s) })),
+    ...(heavy
+      ? [
+          {
+            id: heavy.id,
+            name: weaponAttack("heavy", heavy),
+            statuses: heavy.payoff?.statuses ?? [],
+          },
+        ]
+      : []),
+  ];
+  const wanted = unique(payers.flatMap((p) => p.statuses));
   const statuses = (ids: readonly string[]): string =>
     orList(ids.map((id) => statusName(content, id)));
 
   /** "your Swipe (50% more damage) pays off on it", for the player's skills that do; null for none. */
   const paysOff = (status: string, except: string | null = null): string | null => {
-    const paying = own.filter((s) => s.id !== except && payoffStatuses(s).includes(status));
+    const paying = payers.filter((p) => p.id !== except && p.statuses.includes(status));
     if (!leader || paying.length === 0) return null;
     const told = paying.map((s) => {
       const { payoff } = moveOf(content, leader.spec, s.id);
@@ -152,8 +185,8 @@ export function comboGroups(content: Content, party: readonly ComboMember[]): Co
       note:
         nobody ??
         (wanted.length === 0
-          ? "No skill in your loadout has a payoff. Take one whose text has a Payoff line: your companions then open enemies for it."
-          : `Your loadout pays off on ${statuses(wanted)}, but no companion here opens an enemy with ${wanted.length === 1 ? "it" : "any of them"}.`),
+          ? "Neither your weapon nor a skill in your loadout has a payoff. Take a skill whose text has a Payoff line: your companions then open enemies for it."
+          : `What you have pays off on ${statuses(wanted)}, but no companion here opens an enemy with ${wanted.length === 1 ? "it" : "any of them"}.`),
     },
     {
       id: "leaderToCompanions",

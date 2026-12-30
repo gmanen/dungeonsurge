@@ -240,8 +240,10 @@ export interface FightRenderer {
    * `wait`: how long its number holds back, in seconds. `blow`: what they were struck with.
    */
   animate(event: CombatEvent, wait: number, blow?: StruckWith): void;
-  /** A companion joins in with the player. */
-  joins(id: UnitId): void;
+  /** A companion joins in with the player against somebody, with a skill of this name or its plain blow. */
+  joins(id: UnitId, on: UnitId, skill?: string): void;
+  /** A line on the floor for a moment, from who did something to whom it is about. */
+  tie(from: UnitId, to: UnitId, color: number): void;
   /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
   onFrame(draw: (deltaMs: number) => void): () => void;
 }
@@ -744,7 +746,8 @@ export async function createFightRenderer(content: Content): Promise<FightRender
         return;
       case "paidOff": {
         // Shown on whoever carried the setup (D28).
-        say(event.on, "payoff!", THEME.payoff, 1.05);
+        const [helper] = (event.with ?? []).flatMap((id) => labels.get(id)?.name ?? []);
+        say(event.on, helper ? `With ${helper}!` : "Payoff!", THEME.payoff, 1.05);
         const at = tokens.get(event.on)?.at;
         if (!at) return;
         stage.particles.burst(toScene(at, 4), 26, {
@@ -767,13 +770,26 @@ export async function createFightRenderer(content: Content): Promise<FightRender
   }
 
   /** A companion joins in with the player: a ring under its feet, in the colour of payoffs. */
-  function joins(id: UnitId): void {
+  function joins(id: UnitId, on: UnitId, skill?: string): void {
     const at = tokens.get(id)?.at;
     if (!at) return;
-    say(id, "With you!", THEME.payoff, 1);
+    say(id, skill ? `${skill}!` : "With you!", THEME.payoff, 1);
+    tie(id, on, THEME.payoff);
     addAnim(450, (t) => {
       const now = tokens.get(id)?.at ?? at;
       flashes.disc(now, UNIT * (0.75 - 0.25 * t), { color: THEME.payoff, alpha: 0.55 * (1 - t) });
+    });
+  }
+
+  function tie(from: UnitId, to: UnitId, color: number): void {
+    addAnim(550, (t) => {
+      const a = tokens.get(from)?.at;
+      const b = tokens.get(to)?.at;
+      if (!a || !b) return;
+      // It runs from the one to the other, then fades.
+      const share = Math.min(1, t * 3);
+      const tip = { x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share };
+      flashes.line(a, tip, UNIT * 0.09, { color, alpha: 0.7 * (1 - t) });
     });
   }
 
@@ -1028,6 +1044,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     say,
     animate,
     joins,
+    tie,
     onFrame: (draw) => stage.onFrame(draw),
   };
 }

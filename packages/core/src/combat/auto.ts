@@ -118,7 +118,7 @@ function playedWell(content: Content, s: CombatState, rng: Rng, notices: number)
     const { pos } = bodyOf(s, opened.id);
     const { skill } = s.opening;
     if (distance(pos, body.pos) < reachOf(moveOf(content, player, skill)))
-      return { ...input, aim: pos, skill };
+      return { ...input, aim: pos, ...(skill === player.heavy ? { attack: true } : { skill }) };
   }
   for (const id of [...player.loadout, ...(player.special ? [player.special] : [])]) {
     if (!isReady(s, body, id)) continue;

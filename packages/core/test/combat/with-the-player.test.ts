@@ -266,3 +266,80 @@ describe("companions strike along with the player", () => {
     expect(round).toBeGreaterThan(1.4);
   });
 });
+
+describe("companions set the player up", () => {
+  /** Finch and Dorn know one opening each, and a boss stands in front of the player. */
+  const opened = () => {
+    const sc = scene({
+      brakk: [0, 0],
+      companions: { dorn: [1.5, 1.5], finch: [-3, 0] },
+      monsters: [["goblin-chief", [1.4, 0]]],
+    });
+    sturdy(sc);
+    // Nothing but the weapon to pay off with.
+    unit(sc, "brakk").loadout = [];
+    return sc;
+  };
+  const east = { x: 1, y: 0 };
+
+  it("for the heavy attack of the weapon too, without a skill that pays off", () => {
+    const sc = opened();
+    sc.state.openingReadyAt = 0;
+    play(sc, 0.1, { attack: true, aim: east });
+    const [open] = of(play(sc, 2, { aim: east }), "opened");
+    expect(open?.skill).toBe(unit(sc, "brakk").heavy);
+    const events = play(sc, 1.5, { attack: true, aim: east });
+    expect(of(events, "paidOff")[0]).toMatchObject({
+      unit: "p1",
+      on: "m1",
+      statuses: [open?.status],
+      with: [open?.unit],
+    });
+    expect(sc.state.opening).toBeNull();
+  });
+
+  it("one pays off once: the mark is used up", () => {
+    const sc = opened();
+    suffer(sc, "m1", "marked", 9);
+    expect(of(play(sc, 2.5, { attack: true, aim: east }), "paidOff")).toHaveLength(1);
+  });
+
+  it("they take turns at it", () => {
+    const sc = opened();
+    const by: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      sc.state.openingReadyAt = 0;
+      sc.state.opening = null;
+      unit(sc, "m1").statuses = [];
+      play(sc, 0.1, { attack: true, aim: east });
+      const [open] = of(play(sc, 3, { aim: east }), "opened");
+      if (open) by.push(open.unit);
+    }
+    expect([...by].sort()).toEqual(["p2", "p3"]);
+  });
+
+  it("every weapon with a heavy attack pays off on something a companion can leave", () => {
+    const left = new Set(
+      content.skills
+        .filter((s) => s.use?.when === "open")
+        .flatMap((s) => (s.move?.applies ?? []).map((a) => a.status)),
+    );
+    for (const { id, heavy } of content.weapons.filter((w) => w.heavy)) {
+      const { payoff } = content.combat.moves.find((m) => m.id === heavy)!;
+      expect(payoff?.statuses.filter((x) => left.has(x)).length ?? 0, id).toBeGreaterThan(0);
+    }
+  });
+
+  it("the first three companions each bring something else: a shield, a mark, a blessing", () => {
+    const uses = content.meetings[0]!.members.map(
+      ({ loadout }) =>
+        new Set(loadout.flatMap((id) => content.skills.find((s) => s.id === id)?.use?.when ?? [])),
+    );
+    const [dorn, finch, odo] = uses;
+    expect(dorn).toContain("shelter");
+    expect(dorn).toContain("open");
+    expect(finch).toContain("open");
+    expect(odo).toContain("hurt");
+    expect(odo).toContain("fighting");
+  });
+});

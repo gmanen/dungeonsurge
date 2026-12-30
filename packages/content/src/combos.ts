@@ -10,7 +10,7 @@ import type { Content, Skill } from "./schemas/index.ts";
 const unique = (ids: string[]): string[] => [...new Set(ids)];
 
 /** Ids of the statuses a skill leaves itself, in the order the data lists them. */
-export function statusesApplied(skill: Skill): string[] {
+export function statusesApplied(skill: Pick<Skill, "move">): string[] {
   const { applies = [], payoff } = skill.move ?? {};
   return unique([...applies, ...(payoff?.applies ?? [])].map((a) => a.status));
 }
@@ -20,7 +20,7 @@ export function statusesApplied(skill: Skill): string[] {
  * ones those then put on whoever the bearer strikes (a coated blade), and
  * the ones of the ground it leaves.
  */
-export function statusesCaused(content: Content, skill: Skill): string[] {
+export function statusesCaused(content: Content, skill: Pick<Skill, "move">): string[] {
   const index = indexContent(content);
   const out = statusesApplied(skill);
   for (const id of [...out])
