@@ -15,6 +15,8 @@ export const CraftSchema = z.strictObject({
   name: z.string().min(1),
   /** What they make, in one line for the player. */
   description: z.string().min(1),
+  /** The title of the page where its things are made ("At the anvil"). Needed once it has recipes. */
+  page: z.string().min(1).optional(),
   /** The player's own craft: cartography (D4). Every other one belongs to companions. */
   player: z.literal(true).optional(),
 });
@@ -46,7 +48,14 @@ export const GuildSchema = z.strictObject({
   }),
 });
 
-/** Something that can be made in the city. For now only of the player's own craft. */
+/** What comes of a recipe. */
+export const MakesSchema = z.discriminatedUnion("kind", [
+  /** A plain piece of gear: of the lowest rarity, without affixes. */
+  z.strictObject({ kind: z.literal("item"), item: Id }),
+  SupplyCountSchema.extend({ kind: z.literal("supply") }),
+]);
+
+/** Something that can be made in the city: by the player themselves, or by the guild that keeps the craft. */
 export const RecipeSchema = z.strictObject({
   id: Id,
   /** The craft that knows how. */
@@ -56,7 +65,7 @@ export const RecipeSchema = z.strictObject({
   /** Surveyed rooms it takes, brought home from runs. */
   surveys: PositiveInt.optional(),
   /** What comes of it. */
-  makes: SupplyCountSchema,
+  makes: MakesSchema,
 });
 
 /** What the player owns in town, as it is saved. */

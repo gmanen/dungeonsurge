@@ -2,7 +2,8 @@
   {
     "id": "blacksmith",
     "name": "Blacksmith",
-    "description": "Makes weapons, shields and plate."
+    "description": "Makes weapons, shields and plate.",
+    "page": "At the anvil"
   },
   {
     "id": "alchemist",
@@ -12,22 +13,26 @@
   {
     "id": "tailor",
     "name": "Tailor",
-    "description": "Sews robes, cloth and linings."
+    "description": "Sews robes, cloth and linings.",
+    "page": "At the looms"
   },
   {
     "id": "jeweler",
     "name": "Jeweler",
-    "description": "Cuts stones, and makes rings and amulets."
+    "description": "Cuts stones, makes rings and amulets, and sets the crystals of staves.",
+    "page": "At the cutters' bench"
   },
   {
     "id": "leatherworker",
     "name": "Leatherworker",
-    "description": "Makes caps, vests, gloves and boots of leather."
+    "description": "Makes caps, vests, gloves and boots of leather, and strings bows.",
+    "page": "At the tannery"
   },
   {
     "id": "cartographer",
     "name": "Cartographer",
     "description": "Draws maps from what was surveyed in the dungeon.",
+    "page": "Drawing maps",
     "player": true
   }
 ]

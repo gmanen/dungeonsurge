@@ -1,6 +1,6 @@
 /**
  * The pages of what the player owns in town: the store, where the party dresses from it; a guild's
- * quartermaster, who sells and buys; and the table where the player makes what their own craft knows.
+ * quartermaster, who sells and buys; and where the things of a craft are made, by its guild or by the player.
  * Every button sends a `TownCommand`: the rules are in the core, and so are the sentences when it refuses.
  */
 import {
@@ -14,6 +14,7 @@ import {
 } from "@dungeonsurge/content";
 import {
   applyTownCommand,
+  missingCost,
   plainItem,
   salvageOf,
   type TownCommand,
@@ -51,22 +52,61 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
 
   const purse = h("p", { class: "purse", attrs: { role: "status", "aria-label": "Your money" } });
   const said = h("p", { class: "trade-said", attrs: { role: "status" } });
-  const guild = page.panel === "shop" ? index.guilds.get(page.guild) : undefined;
-  const craft = page.panel === "craft" ? index.crafts.get(page.craft) : undefined;
-  const { greetings = [] } = guild?.quartermaster ?? {};
+  /** A guild sells on one page and makes the things of its craft on another; both are at hand wherever one opens one. */
+  const guild =
+    page.panel === "shop"
+      ? index.guilds.get(page.guild)
+      : page.panel === "craft"
+        ? content.guilds.find((g) => g.craft === page.craft)
+        : undefined;
+  const craftId = page.panel === "craft" ? page.craft : guild?.craft;
+  const craft = content.recipes.some((r) => r.craft === craftId)
+    ? index.crafts.get(craftId!)
+    : undefined;
+  let making = page.panel === "craft";
+  /** What was made last, while it can be put on from here: its place in the store. */
+  let fresh: number | null = null;
+  const { greetings = [] } = (!making && guild?.quartermaster) || {};
   const greeting = greetings[Math.floor(Math.random() * greetings.length)];
   const main = h("div", { class: "things-columns town-columns" });
   const sheet = openSheet(host, {
-    title: guild?.name ?? (craft ? "Drawing maps" : "Your store in town"),
+    title: guild?.name ?? craft?.page ?? "Your store in town",
     aside: purse,
     onClose: options.onClose,
   });
   // The words stay where they are while the page below them is scrolled.
+  const pages = h("nav", { class: "trade-pages", attrs: { "aria-label": "Pages" } });
+  if (guild && craft) sheet.body.append(pages);
   sheet.body.append(said, main);
+
+  const turnTo = (title: string, on: boolean): HTMLElement =>
+    h(
+      "button",
+      {
+        class: "small-button",
+        attrs: {
+          type: "button",
+          "data-page": on ? "craft" : "shop",
+          "aria-pressed": String(making === on),
+        },
+        on: {
+          click: () => {
+            making = on;
+            fresh = null;
+            replace(said);
+            draw();
+            main.scrollTop = 0;
+            pages.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+          },
+        },
+      },
+      title,
+    );
 
   /** `done`: what is said once it is done. */
   function act(command: TownCommand, done: string): void {
     const result = applyTownCommand(content, state, command);
+    fresh = null;
     said.classList.toggle("is-refused", !result.ok);
     if (result.ok) {
       state = { store: result.store, party: result.party };
@@ -205,9 +245,42 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
 
   // --- making things ----------------------------------------------------------------------
 
+  /** What a recipe makes, in words and as a picture. */
+  function madeWords({ makes }: Recipe): ReturnType<typeof wareWords> {
+    if (makes.kind === "item") return wareWords({ ...makes, price: 1 });
+    const { count } = makes;
+    const words = wareWords({ kind: "supply", supply: makes.supply, price: 1 });
+    const { symbol } = index.supplies.get(makes.supply)!;
+    return { ...words, face: thingFace(symbol, count > 1 ? count : undefined) };
+  }
+
+  /** What the player's character would say to a piece of gear that is not made yet: why it is of no use to them. */
+  function noUse({ makes }: Recipe): string | null {
+    const me = state.party[0];
+    return me && makes.kind === "item"
+      ? putOn(content, me, plainItem(content, makes.item)).refused
+      : null;
+  }
+
+  function makeIt(recipe: Recipe, name: string, buy: boolean): void {
+    act({ type: "make", recipe: recipe.id, ...(buy && { buy }) }, `${name}: it is in your store.`);
+    // Whoever has just made a weapon wants to try it.
+    if (recipe.makes.kind !== "item" || said.classList.contains("is-refused") || noUse(recipe))
+      return;
+    fresh = state.store.items.length - 1;
+    const me = state.party[0]!;
+    said.append(
+      " ",
+      button("Put it on", "wear-fresh", null, () => {
+        if (fresh !== null)
+          act({ type: "equip", item: fresh, member: 0 }, `${me.name} wears the ${name}.`);
+      }),
+    );
+  }
+
   function recipeRow(recipe: Recipe): HTMLElement {
     const { store } = state;
-    const makes = index.supplies.get(recipe.makes.supply)!;
+    const { name, face, about, has } = madeWords(recipe);
     const need = (name: string, count: number, has: number): HTMLElement =>
       h(
         "li",
@@ -218,12 +291,14 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
     const short =
       recipe.needs.some((n) => (store.materials[n.material] ?? 0) < n.count) ||
       store.surveys < (recipe.surveys ?? 0);
-    const has = store.supplies[makes.id] ?? 0;
+    const cost = missingCost(content, store, recipe);
+    const refused = noUse(recipe);
     return row(
-      thingFace(makes.symbol, recipe.makes.count > 1 ? recipe.makes.count : undefined),
-      makes.name,
+      face,
+      name,
       [
-        h("p", null, makes.description),
+        h("p", null, about),
+        refused && small(refused),
         h(
           "ul",
           { class: "pack-materials trade-needs", attrs: { "aria-label": "What it takes" } },
@@ -234,35 +309,73 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
         ),
         has > 0 && small(`You have ${has}`),
       ],
-      button(
-        "Make it",
-        `make-${recipe.id}`,
-        short ? "Something is missing." : null,
-        () => act({ type: "make", recipe: recipe.id }, `${makes.name}: it is in your store.`),
-        "small-button primary",
-      ),
+      short && cost !== null
+        ? button(
+            `Make it: ${moneyText(content, cost)}`,
+            `make-${recipe.id}`,
+            store.gold < cost ? `You have ${moneyText(content, store.gold)}.` : null,
+            () => makeIt(recipe, name, true),
+            "small-button primary",
+          )
+        : button(
+            "Make it",
+            `make-${recipe.id}`,
+            short ? "Something is missing." : null,
+            () => makeIt(recipe, name, false),
+            "small-button primary",
+          ),
     );
   }
 
   function drawCraft(): void {
     const recipes = content.recipes.filter((r) => r.craft === craft!.id);
     const kits = content.supplies.filter((s) => s.use.kind === "survey").map((s) => s.name);
+    const used = new Set(recipes.flatMap((r) => r.needs.map((n) => n.material)));
     const sellers = content.guilds.filter((g) =>
-      g.quartermaster.sells.some(
-        (w) =>
-          w.kind === "material" &&
-          recipes.some((r) => r.needs.some((n) => n.material === w.material)),
-      ),
+      g.quartermaster.sells.some((w) => w.kind === "material" && used.has(w.material)),
     );
+    const kinds = { weapon: "Weapons", armor: "Armor", accessory: "Accessories" };
+    const kindOf = ({ makes }: Recipe) =>
+      makes.kind === "item" ? index.items.get(makes.item)!.kind : null;
+    const rows = (some: Recipe[]) => h("ul", { class: "trade-rows" }, some.map(recipeRow));
+    const others = recipes.filter((r) => kindOf(r) === null);
     replace(
       main,
-      section("What you can make", h("ul", { class: "trade-rows" }, recipes.map(recipeRow))),
+      h(
+        "div",
+        null,
+        others.length > 0 && section("What you can make", rows(others)),
+        Object.entries(kinds).map(([kind, title]) => {
+          // What the player's character can use comes first.
+          const some = recipes
+            .filter((r) => kindOf(r) === kind)
+            .toSorted((a, b) => Number(noUse(a) !== null) - Number(noUse(b) !== null));
+          return some.length > 0 && section(title, rows(some));
+        }),
+      ),
       section(
         "Where it comes from",
-        small(
-          `A room counts as surveyed once you have used a ${andList(kits)} in it, and have brought the page home.`,
+        !craft!.player &&
+          small(
+            "Bring the materials, and the guild makes it while you wait. Whatever you lack can be bought with it, at the price on the button.",
+          ),
+        recipes.some((r) => r.surveys !== undefined) &&
+          small(
+            `A room counts as surveyed once you have used a ${andList(kits)} in it, and have brought the page home.`,
+          ),
+        !craft!.player &&
+          small("You find materials in the dungeon, or break down gear in your store."),
+        sellers.map((g) =>
+          small(
+            `The ${g.name}: ${andList(
+              g.quartermaster.sells.flatMap((w) =>
+                w.kind === "material" && used.has(w.material)
+                  ? [`${index.materials.get(w.material)!.name} for ${moneyText(content, w.price)}`]
+                  : [],
+              ),
+            )}.`,
+          ),
         ),
-        small(`The quartermaster of the ${andList(sellers.map((g) => g.name))} has the rest.`),
       ),
     );
   }
@@ -421,8 +534,10 @@ export function openTrade(host: HTMLElement, options: TradeOptions): { close(): 
 
   function draw(): void {
     replace(purse, moneyText(content, state.store.gold));
-    if (guild) drawShop();
-    else if (craft) drawCraft();
+    if (guild && craft)
+      replace(pages, turnTo("For sale", false), turnTo(craft.page ?? craft.name, true));
+    if (craft && making) drawCraft();
+    else if (guild) drawShop();
     else drawStore();
     refreshPopover(main);
   }

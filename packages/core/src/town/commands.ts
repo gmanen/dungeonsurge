@@ -8,6 +8,7 @@ import {
   type CharacterBuild,
   type Content,
   type ItemInstance,
+  type Recipe,
   type TownStore,
   type Ware,
 } from "@dungeonsurge/content";
@@ -25,7 +26,8 @@ export type TownCommand =
   /** `ware`: its place in what the guild's quartermaster sells. */
   | { type: "buy"; guild: string; ware: number; count?: number }
   | { type: "sell"; guild: string; material: string; count: number }
-  | { type: "make"; recipe: string }
+  /** `buy`: what is missing is bought first, from whoever asks least for it. */
+  | { type: "make"; recipe: string; buy?: true }
   /**
    * `item`: its place in the store. What it takes the place of goes there. `replace`: the place among what
    * the member wears of the thing to swap for it, where there is a choice (which of two rings).
@@ -80,15 +82,52 @@ function trade(
   return given.ok ? { ok: true, store: gain(given.store, { gold: wanted.price * count }) } : given;
 }
 
-function make(content: Content, store: TownStore, id: string): StoreEdit {
+/**
+ * What it costs to buy the materials that are missing for a recipe, each from the guild that asks least: 0 when
+ * nothing is missing, null when something is that nobody sells (a surveyed room never is for sale).
+ */
+export function missingCost(content: Content, store: TownStore, recipe: Recipe): number | null {
+  if (store.surveys < (recipe.surveys ?? 0)) return null;
+  let cost = 0;
+  for (const { material, count } of recipe.needs) {
+    const missing = count - (store.materials[material] ?? 0);
+    if (missing <= 0) continue;
+    const asked = content.guilds
+      .flatMap((g) => g.quartermaster.sells)
+      .filter((w) => w.kind === "material" && w.material === material)
+      .map((w) => w.price);
+    if (asked.length === 0) return null;
+    cost += missing * Math.min(...asked);
+  }
+  return cost;
+}
+
+/** The store with what a recipe is missing bought. What nobody sells stays missing. */
+function stocked(content: Content, store: TownStore, recipe: Recipe): StoreEdit {
+  const gold = missingCost(content, store, recipe);
+  if (!gold) return { ok: true, store };
+  const paid = pay(content, store, { gold });
+  const short = recipe.needs.map(
+    (n) => [n.material, n.count - (store.materials[n.material] ?? 0)] as const,
+  );
+  const materials = Object.fromEntries(short.filter(([, n]) => n > 0));
+  return paid.ok ? { ok: true, store: gain(paid.store, { materials }) } : paid;
+}
+
+function make(content: Content, before: TownStore, id: string, buy = false): StoreEdit {
   const recipe = indexContent(content).recipes.get(id);
   if (!recipe) return refuse("Nobody knows how to make that.");
+  const ready: StoreEdit = buy ? stocked(content, before, recipe) : { ok: true, store: before };
+  if (!ready.ok) return ready;
   const materials = Object.fromEntries(recipe.needs.map((n) => [n.material, n.count]));
-  const given = pay(content, store, { materials, surveys: recipe.surveys ?? 0 });
-  const { supply, count } = recipe.makes;
-  return given.ok
-    ? { ok: true, store: gain(given.store, { supplies: { [supply]: count } }) }
-    : given;
+  const given = pay(content, ready.store, { materials, surveys: recipe.surveys ?? 0 });
+  if (!given.ok) return given;
+  const { makes } = recipe;
+  const made =
+    makes.kind === "item"
+      ? { items: [plainItem(content, makes.item)] }
+      : { supplies: { [makes.supply]: makes.count } };
+  return { ok: true, store: gain(given.store, made) };
 }
 
 export function applyTownCommand(
@@ -104,7 +143,7 @@ export function applyTownCommand(
     case "sell":
       return kept(trade(content, store, command));
     case "make":
-      return kept(make(content, store, command.recipe));
+      return kept(make(content, store, command.recipe, command.buy));
     case "disassemble": {
       const item = store.items[command.item];
       if (!item) return refuse("There is no such item in the store.");
