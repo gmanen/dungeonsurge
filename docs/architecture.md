@@ -1101,6 +1101,12 @@ the client needs to know something about the rules, add a query to `core`.
   the store ("Store", always at hand), a guild's quartermaster and where the things of its craft are made
   (two pages of one sheet; `missingCost` says what buying the missing materials takes); it only
   sends town commands. `dress` tells the town screen that the party has changed.
+- **The map of the city** (`town/map.ts`; `town/places.ts`, pure): Tab, or the small map in the corner, which is
+  also the button for a finger. It is drawn from `city.json` (grounds, ways, and houses by the `footprint` they are
+  walked round by). `placesOf` marks whatever has `opens` (quartermasters, quest boards, places to craft at), the guilds'
+  halls, the dungeon and the houses in the square, so a new one needs no change here. Choosing a mark or a name walks there
+  and does what a tap on the thing itself does (`Hand.marked`); the party walks on while the map is open. The goal of
+  the sign has a ring.
 - **Out of a door** (`town/leave.ts`, pure, and `wayOut` in `town/walk.ts`): with `from`, the
   first of the party comes out of that building before the player leads them. Without it the party
   stands in the square, as when a party is loaded.

@@ -1397,6 +1397,13 @@ async function city(page, origin) {
     "the way in is offered where the party arrives",
   );
   await shot(page, "city");
+  const marks = () => page.locator(".town-map .map-mark").count();
+  await page.keyboard.press("Tab");
+  check((await marks()) > 10, "Tab does not open the map of the city");
+  await page.keyboard.press("Tab");
+  check((await marks()) === 0, "Tab does not close the map of the city");
+  step("the map of the city opens and closes with Tab");
+
   // The last steps are enough. Both waits begin before the walk: a page that draws all the time leaves a question
   // unanswered for half a minute, but tells at once what it was asked to watch for.
   const from = -7;
