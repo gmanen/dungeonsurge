@@ -1085,6 +1085,13 @@ the client needs to know something about the rules, add a query to `core`.
   its basic, heavy and special attacks (`weaponMoveText`). In the city that is the store and it can be changed
   (`CardGear.change`, town commands); in a run it is the pack, to look at only.
   `main.ts` keeps every change in the story at once.
+- **Things as small pictures**: the same everywhere gear, supplies and materials are listed (the Equipment
+  page, the Store, the pack). `popover.ts` is the sheet beside a picture: a mouse resting on it reads
+  (`about`), a click, a tap or Enter pins it with what can be done (`acts`), Escape or a tap elsewhere closes
+  only the sheet. `tells` makes any button do that, `thingTile` is the usual one. A page that is drawn anew
+  calls `refreshPopover`, which finds the thing again by its `name`. `itemShelf.ts` has the tiles for gear,
+  supplies and materials, and the shelf with its filters; `itemFilter.ts` (pure) puts alike things together
+  and says what can be filtered: slots, and in one slot the weapon types, both from the data.
 - **Pages over the city** (`town/sheet.ts`: the empty frame, `openSheet`). In a story's city, using what
   has `opens` calls the town screen's `onOpen`; nobody walks until the page is closed. `town/trade.ts` draws
   the store ("Store", always at hand), a guild's quartermaster and the table where maps are drawn; it only
@@ -1228,9 +1235,8 @@ the client needs to know something about the rules, add a query to `core`.
     until Esc or P closes them. Everybody with a portrait, health, injuries
     and gear, the supplies and the pack. Things are small drawings
     (`things.ts`, picked by `symbol` in items.json and supplies.json) with
-    their rarity's colour; the one tapped tells about itself below its row,
-    with what can be done: take off, use, give to somebody (`wearing` of core
-    says what it takes the place of, or why they can't), break down. During a
+    their rarity's colour; what they tell about themselves is described under
+    "Things as small pictures". During a
     fight all that is off with a sentence (`packLocked`). Under the map: where the leader stands
     (`whereText`, "A corridor" between rooms), the log, pause, and "Leave the
     dungeon". "Abandon run" and the seed are in the pause panel.
