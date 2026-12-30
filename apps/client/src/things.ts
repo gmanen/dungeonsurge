@@ -15,7 +15,8 @@ import { h, type Child } from "./dom.ts";
 import { drawShapes, type Shapes } from "./fight/symbols.ts";
 import { itemLabel, itemsText } from "./run/text.ts";
 import { buildResult } from "./setup/editor.ts";
-import { signed } from "./text.ts";
+import { weaponMoveText } from "./skillText.ts";
+import { andList, count, signed } from "./text.ts";
 
 const upright = (...paths: string[]): Shapes => ({ paths });
 /** Long things are drawn standing and laid across the square. */
@@ -197,18 +198,83 @@ export function itemFace(content: Content, instance: ItemInstance): HTMLElement 
   );
 }
 
-/** What an item tells about itself, and what can be done with it. */
-export function aboutItem(content: Content, item: ItemInstance, ...actions: Child[]): HTMLElement {
+/** The attacks of a weapon, folded until somebody wants to read them; null for what is no weapon. */
+function attacksOf(content: Content, item: ItemInstance, wearer?: CharacterBuild): Child {
+  const index = indexContent(content);
+  const type = index.weapons.get(index.items.get(item.item)?.attack?.type ?? "");
+  if (!type) return null;
+  // What somebody has learned changes their blows.
+  const skills = wearer ? (buildResult(content, wearer).spec?.skills ?? wearer.skills) : {};
+  const told = (id: string) => weaponMoveText(content, { skills }, id);
+  const line = (kind: string, name: string, facts: readonly string[]): HTMLElement =>
+    h("p", null, h("strong", null, `${kind}: ${name}. `), facts.join(" "));
+  const combo = type.basic.map((id) => told(id)[0]!);
+  const one = (kind: string, id: string | undefined): Child => {
+    if (!id) return null;
+    const [name = "", ...facts] = told(id);
+    return line(kind, name, facts);
+  };
+  return h(
+    "details",
+    { class: "gear-attacks" },
+    h("summary", null, "Its attacks"),
+    line("Basic", andList(combo), [
+      `${count(combo.length, "blow")} in a row, then from the start.`,
+    ]),
+    one("Heavy", type.heavy),
+    one("Special", type.special),
+  );
+}
+
+/** What an item tells about itself: `many` when there are several alike, in the hands of `wearer`. */
+export function aboutItem(
+  content: Content,
+  item: ItemInstance,
+  { many = 1, wearer }: { many?: number; wearer?: CharacterBuild | undefined } = {},
+): HTMLElement {
+  const index = indexContent(content);
   const label = itemLabel(content, item);
-  const base = indexContent(content).items.get(item.item);
+  const base = index.items.get(item.item);
+  const type = index.weapons.get(base?.attack?.type ?? "");
+  const slots = (base?.occupies ?? []).map((id) => index.slots.get(id)?.name.toLowerCase() ?? id);
   return h(
     "div",
     { class: "thing-about" },
-    h("b", { class: "item-name", style: { color: label.color } }, label.name),
-    h("span", { class: "muted" }, ` ${label.rarity}`),
+    h(
+      "b",
+      { class: "item-name", style: { color: label.color } },
+      many > 1 ? `${label.name} × ${many}` : label.name,
+    ),
+    h("p", { class: "muted" }, `${label.rarity}, ${andList(slots)}`),
+    type && h("p", null, `${type.name}. ${type.about}`),
     base && h("p", null, itemFacts(content, base).join(" · ")),
     label.details.map((detail) => h("p", { class: "affix-name" }, detail)),
-    actions,
+    attacksOf(content, item, wearer),
+  );
+}
+
+/** What a material tells about itself. */
+export function aboutMaterial(content: Content, id: string): Child {
+  const index = indexContent(content);
+  const material = index.materials.get(id);
+  if (!material) return null;
+  const crafts = material.crafts.map((craft) => index.crafts.get(craft)!.name.toLowerCase());
+  return [
+    h("b", { class: "item-name" }, material.name),
+    h("p", null, material.description),
+    crafts.length > 0 && h("p", { class: "muted" }, `For the ${andList(crafts)}.`),
+  ];
+}
+
+/** The face of a material in the colour of its rarity, with how many there are. */
+export function materialFace(content: Content, id: string, many?: number): HTMLElement {
+  const index = indexContent(content);
+  const material = index.materials.get(id)!;
+  const rarity = index.rarities.get(material.rarity);
+  return thingFace(
+    material.symbol,
+    many,
+    rarity && rarity.affixCount > 0 ? rarity.color : undefined,
   );
 }
 

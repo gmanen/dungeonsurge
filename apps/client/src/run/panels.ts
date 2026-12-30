@@ -1,16 +1,19 @@
 /**
  * What the party carries: everybody with a portrait, health, injuries and what they wear, the
- * supplies and the pack. Things stand as small drawings; the one tapped tells about itself below
- * its row, with what can be done with it. Every button sends a `RunCommand`; during a fight they
+ * supplies and the pack. Things stand as small drawings that tell about themselves, with what can
+ * be done with them (`popover.ts`). Every button sends a `RunCommand`; during a fight they
  * are off, with a sentence.
  */
 import { indexContent, type Content, type ItemInstance, type Supply } from "@dungeonsurge/content";
 import { memberMaxHp, salvageOf, type RunCommand, type RunState } from "@dungeonsurge/core";
 import { h, replace, type Child } from "../dom.ts";
-import { aboutItem, drawThing, GEAR_WAITS, itemFace, putOn } from "../things.ts";
+import { ALL_ITEMS, itemStacks, type ItemStack } from "../itemFilter.ts";
+import { focusFilter, itemShelf, itemTile, materialTile, supplyTile } from "../itemShelf.ts";
+import { closePopover, refreshPopover } from "../popover.ts";
+import { GEAR_WAITS, putOn } from "../things.ts";
 import { memberName } from "./log.ts";
 import { hpText, packLocked } from "./status.ts";
-import { itemLabel, materialLines, materialsText, surveysText } from "./text.ts";
+import { materialLines, materialsText, surveysText } from "./text.ts";
 
 export interface RunPanels {
   party: HTMLElement;
@@ -37,41 +40,11 @@ export function createRunPanels(
   let last: RunState | null = null;
   /** What was drawn last: the panels are rebuilt only when it changes. */
   let shownKey = "";
-  /** The thing that tells about itself, by the name of its tile. */
-  let open: string | null = null;
+  /** What of the pack somebody wants to see. */
+  let filter = ALL_ITEMS;
 
   const portrait = (member: number): HTMLElement =>
     h("span", { class: "card-face", attrs: { "aria-hidden": "true" } }, face(member));
-
-  /** Weapons first, boots after hats: the order of the slots in the data. */
-  const slotOrder = (item: ItemInstance): number =>
-    content.slots.findIndex((slot) => index.items.get(item.item)?.occupies.includes(slot.id));
-
-  /** The mouse is told by the tile what a tap shows below it. */
-  function tile(name: string, title: string, picture: Child, dim = false): HTMLElement {
-    return h(
-      "button",
-      {
-        class: `thing-tile${dim ? " is-dim" : ""}`,
-        title,
-        attrs: {
-          type: "button",
-          "data-thing": name,
-          "aria-label": title,
-          "aria-expanded": String(open === name),
-        },
-        on: {
-          click: () => {
-            open = open === name ? null : name;
-            draw();
-            for (const section of [party, supplies, pack])
-              section.querySelector<HTMLElement>(`[data-thing="${name}"]`)?.focus();
-          },
-        },
-      },
-      picture,
-    );
-  }
 
   function action(
     label: Child,
@@ -87,7 +60,7 @@ export function createRunPanels(
         on: {
           click: () => {
             // What was tapped is somewhere else now; a supply may be used again.
-            if (command.type !== "useSupply") open = null;
+            if (command.type !== "useSupply") closePopover();
             send(command);
           },
         },
@@ -116,8 +89,6 @@ export function createRunPanels(
         const max = Math.max(1, memberMaxHp(content, member.build));
         const share = Math.max(0, Math.min(1, member.hp / max));
         const { equipment } = member.build;
-        const shown = equipment.findIndex((_, at) => `${i}:${at}` === open);
-        const worn = equipment[shown];
         return h(
           "div",
           { class: `run-member${member.downed ? " is-downed" : ""}`, attrs: { "data-member": i } },
@@ -150,28 +121,25 @@ export function createRunPanels(
             "div",
             { class: "thing-tiles" },
             equipment.length === 0 && h("p", { class: "muted" }, "Wears nothing: fights unarmed."),
-            equipment
-              .map((item, at) => ({ item, at }))
-              .sort((a, b) => slotOrder(a.item) - slotOrder(b.item))
-              .map(({ item, at }) =>
-                tile(`${i}:${at}`, itemLabel(content, item).text, itemFace(content, item)),
-              ),
+            itemStacks(content, equipment).map((stack) =>
+              itemTile(content, stack, {
+                name: `${i}:${stack.at}`,
+                wearer: member.build,
+                note: h("p", { class: "muted" }, GEAR_WAITS),
+              }),
+            ),
           ),
-          worn && aboutItem(content, worn, h("p", { class: "muted" }, GEAR_WAITS)),
         );
       }),
     );
   }
 
-  function aboutSupply(state: RunState, supply: Supply, locked: string | null): HTMLElement {
+  function supplyActs(state: RunState, supply: Supply, locked: string | null): Child {
     const left = state.supplies[supply.id] ?? 0;
     const off = locked ?? (left > 0 ? null : "There is none left.");
     const { kind } = supply.use;
-    return h(
-      "div",
-      { class: "thing-about" },
-      h("b", { class: "item-name" }, supply.name),
-      h("p", null, supply.description),
+    return [
+      off && h("p", { class: "muted" }, off),
       kind === "heal"
         ? forWhom(state, (member) =>
             action(
@@ -189,11 +157,10 @@ export function createRunPanels(
             { type: "useSupply", supply: supply.id },
             { off, data: "use" },
           ),
-    );
+    ];
   }
 
   function renderSupplies(state: RunState, locked: string | null): void {
-    const shown = content.supplies.find((supply) => `supply:${supply.id}` === open);
     replace(
       supplies,
       h("h3", null, "Supplies"),
@@ -203,20 +170,12 @@ export function createRunPanels(
         { class: "thing-tiles" },
         content.supplies.map((supply) => {
           const left = state.supplies[supply.id] ?? 0;
-          return tile(
-            `supply:${supply.id}`,
-            `${supply.name}: ${left}`,
-            h(
-              "span",
-              { class: "slot-face", attrs: { "aria-hidden": "true" } },
-              drawThing(supply.symbol),
-              h("b", { class: "thing-count" }, left),
-            ),
-            left === 0,
-          );
+          return supplyTile(supply, left, {
+            dim: left === 0,
+            acts: () => supplyActs(state, supply, locked),
+          });
         }),
       ),
-      shown && aboutSupply(state, shown, locked),
     );
   }
 
@@ -232,9 +191,14 @@ export function createRunPanels(
 
   function renderPack(state: RunState, locked: string | null): void {
     const { items, surveys } = state.pack;
-    const shown = items.findIndex((_, i) => `pack:${i}` === open);
     const materials = materialLines(content, state.pack.materials);
-    const item = items[shown];
+    const acts = (stack: ItemStack): Child =>
+      !index.items.get(stack.item.item)?.unique &&
+      action(
+        `Break down for ${materialsText(content, salvageOf(content, stack.item)) || "nothing"}`,
+        { type: "disassemble", item: stack.at },
+        { off: locked, title: "It is gone for good.", data: "disassemble" },
+      );
     replace(
       pack,
       h("h3", null, "Pack"),
@@ -246,38 +210,31 @@ export function createRunPanels(
           : "Lost if your character goes down, kept if you leave.",
       ),
       items.length > 0 &&
+        itemShelf(content, itemStacks(content, items), {
+          filter,
+          onFilter: (next) => {
+            const before = filter;
+            filter = next;
+            renderPack(state, locked);
+            focusFilter(pack, next, before);
+          },
+          tile: (stack) =>
+            itemTile(content, stack, {
+              name: `pack:${stack.at}`,
+              wearer: state.party[0]?.build,
+              note: [
+                h("p", { class: "thing-question" }, GEAR_WAITS),
+                forWhom(state, (member) => wouldWear(state, stack.item, member)),
+              ],
+              acts: () => acts(stack),
+            }),
+          none: "Nothing of this kind.",
+        }),
+      materials.length > 0 &&
         h(
           "div",
           { class: "thing-tiles" },
-          items.map((one, i) =>
-            tile(`pack:${i}`, itemLabel(content, one).text, itemFace(content, one)),
-          ),
-        ),
-      item &&
-        aboutItem(
-          content,
-          item,
-          h("p", { class: "thing-question" }, GEAR_WAITS),
-          forWhom(state, (member) => wouldWear(state, item, member)),
-          !index.items.get(item.item)?.unique &&
-            action(
-              `Break down for ${materialsText(content, salvageOf(content, item)) || "nothing"}`,
-              { type: "disassemble", item: shown },
-              { off: locked, title: "It is gone for good.", data: "disassemble" },
-            ),
-        ),
-      materials.length > 0 &&
-        h(
-          "ul",
-          { class: "pack-materials" },
-          materials.map((m) =>
-            h(
-              "li",
-              { title: index.materials.get(m.id)?.description ?? "" },
-              h("b", null, m.count),
-              ` ${m.name}`,
-            ),
-          ),
+          materials.map((m) => materialTile(content, m.id, m.count)),
         ),
       surveys > 0 && h("p", { class: "pack-surveys" }, `Survey data: ${surveysText(surveys)}`),
       items.length + materials.length + surveys === 0 && h("p", { class: "muted" }, "Empty yet."),
@@ -290,6 +247,7 @@ export function createRunPanels(
     renderParty(last, locked);
     renderSupplies(last, locked);
     renderPack(last, locked);
+    refreshPopover(party, supplies, pack);
   }
 
   return {

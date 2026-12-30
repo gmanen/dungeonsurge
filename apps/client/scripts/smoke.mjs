@@ -970,7 +970,10 @@ async function dungeonRun(page, origin) {
   // Gear can be looked at in the dungeon, but only the city is the place to change it.
   await page.click(".things-button");
   await page.click(".run-member .thing-tile");
-  check(await page.isVisible(".run-party .thing-about"), "a thing worn tells nothing about itself");
+  check(
+    await page.isVisible(".thing-popover .thing-about"),
+    "a thing worn tells nothing about itself",
+  );
   await page.click('[data-run="card"]');
   await page.click('[data-card="gear"]');
   await page.waitForSelector(".gear-page .gear-place", { timeout: TIMEOUT });
@@ -1478,8 +1481,14 @@ async function guild(page, origin) {
   await page.click(".gear-place:not(.is-empty)");
   await page.click('[data-gear="take-off"]');
   check((await wearing()) === worn - 1, "what is taken off is still worn");
+  await page.click(".gear-hand .thing-tile");
   await page.click('[data-gear^="put-on"]');
   check((await wearing()) === worn, "what is put on is not worn");
+  // Escape closes what tells about a thing first, and the card only after that.
+  await page.click(".gear-place:not(.is-empty)");
+  await page.keyboard.press("Escape");
+  check((await page.locator(".thing-popover").count()) === 0, "Escape leaves the sheet open");
+  check((await page.locator(".card-view").count()) === 1, "Escape closes the card with the sheet");
   await shot(page, "equipment");
   await page.keyboard.press("Escape");
   check((await page.locator(".card-view").count()) === 0, "the card is not put away");
