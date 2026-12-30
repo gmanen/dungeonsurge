@@ -15,6 +15,8 @@ export interface MapPlace {
   /** On whose ground it is; null: in the square and round it. */
   guild: string | null;
   at: Spot;
+  /** What one can do there. */
+  does?: string;
   /** Whose quests hang there. */
   board?: string;
   /** What one walks to: somebody, or something that stands there. */
@@ -63,6 +65,7 @@ export function placesOf(
       name: nameOf(opens, guild),
       guild,
       at,
+      does: opens.label,
       ...(opens.panel === "quests" && { board: opens.guild }),
     };
   };

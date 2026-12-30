@@ -189,13 +189,22 @@
 
 .map-list {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: 1fr 1fr;
+  box-sizing: border-box;
+  width: calc(330 * var(--u));
   align-content: start;
   gap: calc(8 * var(--u)) calc(14 * var(--u));
   overflow: hidden auto;
 }
 
 .map-list section:first-child {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-column: 1 / -1;
+  column-gap: calc(14 * var(--u));
+}
+
+.map-list section:first-child h3 {
   grid-column: 1 / -1;
 }
 
@@ -294,18 +303,8 @@
   }
 
   .map-list {
-    grid-template-columns: 1fr 1fr;
+    width: auto;
     overflow: visible;
-  }
-
-  .map-list section:first-child {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    column-gap: 14px;
-  }
-
-  .map-list section:first-child h3 {
-    grid-column: 1 / -1;
   }
 
   .map-guild {

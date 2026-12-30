@@ -235,7 +235,8 @@ export function openMap(
       ? "Tap a mark to see what it is, or a name to walk there."
       : "Click a mark or a name to walk there.",
   );
-  const said = h("p", { class: "map-said" }, name, walkThere, hint);
+  const does = h("span", { class: "muted" });
+  const said = h("p", { class: "map-said" }, h("span", null, name, " ", does), walkThere, hint);
   function pick(i: number): void {
     marks[picked]?.classList.remove("is-picked");
     rows[picked]?.classList.remove("is-picked");
@@ -245,6 +246,7 @@ export function openMap(
     const place = places[i];
     const guild = place?.sort !== "guild" && guilds.find(({ id }) => id === place?.guild);
     name.textContent = place ? place.name + (guild ? `, ${guild.name}` : "") : "";
+    does.textContent = place?.does ?? "";
     walkThere.hidden = !place || !touch;
     hint.hidden = place !== undefined;
   }
