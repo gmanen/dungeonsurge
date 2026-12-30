@@ -1045,13 +1045,12 @@
 }
 
 /* The filters on paper. */
-.gear-page .item-chip,
-.gear-page .item-chip:hover {
+.play .gear-page .item-chip:is([type], :hover:not(:disabled)) {
   border-color: var(--guild-faint);
   background: #fff6;
 }
 
-.gear-page .item-chip[aria-pressed="true"] {
+.play .gear-page .item-chip[aria-pressed="true"]:is([type], :hover:not(:disabled)) {
   border-color: var(--guild-blue);
   background: var(--guild-blue);
   color: #fbf3e2;

@@ -1181,8 +1181,8 @@
   margin-bottom: calc(8 * var(--u));
 }
 
-.play .item-chip,
-.play .item-chip:hover {
+/* As strong as the look of every button under the mouse, which would win else. */
+.play .item-chip:is([type], :hover:not(:disabled)) {
   min-height: calc(34 * var(--u));
   padding: calc(2 * var(--u)) calc(10 * var(--u));
   border: calc(1.5 * var(--u)) solid var(--line);
@@ -1195,11 +1195,11 @@
   white-space: nowrap;
 }
 
-.play .item-chip:hover {
+.play .item-chip:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
-.play .item-chip[aria-pressed="true"] {
+.play .item-chip[aria-pressed="true"]:is([type], :hover:not(:disabled)) {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--ink);
