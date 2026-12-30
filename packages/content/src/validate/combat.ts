@@ -130,6 +130,11 @@ function checkChained({ c, err }: CheckContext): void {
   const dodge = player.dodge.seconds + player.dodge.cooldown;
   if (attackers.chained < dodge)
     err(`combat.attackers: chained is shorter than the ${dodge} s a dodge takes to be ready again`);
+  for (const { id, pressure } of c.difficulties)
+    if (attackers.party.apart * pressure.apart < dodge)
+      err(
+        `difficulties.${id}: blows fall closer together than the ${dodge} s a dodge takes to be ready again`,
+      );
   const theirs = new Set([
     ...c.monsters.flatMap((m) => [m.attack.move, ...skillsOf(m)]),
     ...c.elites.flatMap((e) => e.extraSkills),

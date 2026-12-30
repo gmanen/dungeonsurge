@@ -226,7 +226,7 @@ describe("the shout of a long spell", () => {
     const fight = encounterFight(content, {
       encounter: "goblin-raid",
       party: partyBuilds(content, "veteran-strike-team"),
-      seed: 3,
+      seed: 1,
     });
     const shouts = createShouts(content);
     let caster = "";

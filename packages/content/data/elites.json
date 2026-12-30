@@ -55,7 +55,7 @@
   },
   {
     "id": "broodmother",
-    "about": "Webs from afar until there is hardly a way round them: get to it before the floor is full.",
+    "about": "Webs from afar, again and again: get to it, or you fight on its floor.",
     "monsters": ["web-spinner", "cellar-spinner"],
     "names": ["Mother Threadbare", "Old Eight-Fingers"],
     "extraSkills": ["web-rain"],

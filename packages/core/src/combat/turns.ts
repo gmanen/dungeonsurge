@@ -17,6 +17,7 @@ import {
   type Ctx,
   type View,
 } from "./context.ts";
+import { leavesWayOut, spoiltAround, type Threat } from "./escape.ts";
 import { harms, reaches, reachOf } from "./reach.ts";
 import { hasStatusFlag } from "./statuses.ts";
 import type { Unit } from "./types.ts";
@@ -30,7 +31,6 @@ export function limitsOf({ s, content }: View): Limits {
   const { more, apart } = s.pressure;
   return {
     ...party,
-    onOne: party.onOne + more,
     total: party.total + more,
     apart: party.apart * apart,
   };
@@ -56,6 +56,10 @@ function caughtBy(ctx: View, unit: Unit, move: Move, target: Unit): Unit[] {
   );
 }
 
+/** Takes a stretch of floor that everybody near has to keep clear of, not just whoever stands at arm's length. */
+export const sweeps = ({ shape }: Pick<Move, "shape">): boolean =>
+  shape.type !== "arc" && shape.type !== "single";
+
 /** The blows on their way: who strikes, when it falls, and on whom. */
 function comingBlows(ctx: View) {
   const { s, content } = ctx;
@@ -66,14 +70,23 @@ function comingBlows(ctx: View) {
     if (!harms(move)) return [];
     const target = s.units[state.target ?? ""];
     const on = target && !target.downed ? caughtBy(ctx, by, move, target) : [];
-    return [{ id: state.id, hitsAt: state.hitsAt, on }];
+    const threat: Threat = {
+      move,
+      from: bodyOf(s, by.id),
+      at: state.at,
+      around: state.around,
+      left: state.hitsAt - s.time,
+    };
+    return [{ id: state.id, hitsAt: state.hitsAt, on, threat }];
   });
 }
 
 /**
  * Whether `unit` may start `move` on `target` now. For everybody it would
  * strike: few blows are on their way, it falls well apart from the others,
- * and the same skill has not just been used on them.
+ * and the same skill has not just been used on them. Few of them all sweep
+ * the floor at once, none spoils ground where much of it is spoilt already,
+ * and nobody is left without a way out.
  */
 export function mayStrike(
   ctx: View,
@@ -84,13 +97,14 @@ export function mayStrike(
   chained = false,
 ): boolean {
   const { s, content } = ctx;
-  const { onOne, total, ...limits } = limitsOf(ctx);
-  const { sameSkill, chained: close } = content.combat.attackers;
+  const { onOne, total, sweeping, ...limits } = limitsOf(ctx);
+  const { sameSkill, chained: close, react, spoilt } = content.combat.attackers;
   const apart = chained ? Math.min(limits.apart, close) : limits.apart;
   const coming = comingBlows(ctx);
   if (coming.length >= total) return false;
+  if (sweeps(move) && coming.filter((b) => sweeps(b.threat.move)).length >= sweeping) return false;
   const falls = s.time + move.windup;
-  return caughtBy(ctx, unit, move, target).every((c) => {
+  const inTurn = caughtBy(ctx, unit, move, target).every((c) => {
     const theirs = coming.filter((b) => b.on.some((u) => u.id === c.id));
     if (theirs.length >= onOne) return false;
     if (theirs.some((b) => Math.abs(b.hitsAt - falls) < apart)) return false;
@@ -100,6 +114,19 @@ export function mayStrike(
     const last = blows[move.id];
     return !theirs.some((b) => b.id === move.id) && !(last && s.time - last < sameSkill);
   });
+  if (!inTurn) return false;
+  const { pos } = bodyOf(s, unit.id);
+  const at = bodyOf(s, target.id).pos;
+  if (move.leaves && spoiltAround(ctx, at) > spoilt) return false;
+  const next = { move, from: { pos, angle: angleTo(pos, at) }, at, left: move.windup };
+  // While it still turns with them, walking away is no use yet.
+  const turns = move.windup * (move.follow ?? content.combat.attackers.follow);
+  return leavesWayOut(
+    ctx,
+    next,
+    coming.map((b) => b.threat),
+    Math.max(react, turns),
+  );
 }
 
 /** Whether nobody else who could strike `target` now has waited longer. */
