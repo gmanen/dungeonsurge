@@ -31,6 +31,9 @@ export const SPRINT_CODE = DODGE_CODE;
 /** Uses what one stands beside, in the town and while exploring. */
 export const USE_CODE = "KeyE";
 
+/** Surveys the room, where there is a kit for it. Not the key for using things: a kit is not spent by mistake. */
+export const SURVEY_CODE = "KeyR";
+
 /**
  * The walking direction for the keys held, of length 1 (diagonals combine),
  * or null when standing (no key, or opposite keys cancelling out).

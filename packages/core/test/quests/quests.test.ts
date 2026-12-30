@@ -1,12 +1,15 @@
 import type { Quest, QuestLog } from "@dungeonsurge/content";
 import { describe, expect, it } from "vitest";
 import {
+  applyRunCommand,
+  broughtHome,
   countIn,
   createRun,
   dropQuest,
   emptyStore,
   gain,
   handIn,
+  lentFor,
   newQuests,
   pinBoards,
   questProgress,
@@ -192,6 +195,25 @@ describe("what a run counts for a quest", () => {
     expect(counted(loft, (s) => (room(s).seen = true))).toBe(0);
     expect(counted(loft, (s) => (room(s).visited = true))).toBe(1);
   });
+  it("rooms are surveyed with kits the guild lends, one for each that is missing, and none comes home", () => {
+    const asked = having("survey-rooms", "", 3, 1);
+    const kit = template("survey-rooms").lends!;
+    expect(lentFor(content, asked)).toEqual({ [kit]: 2 });
+    expect(lentFor(content, having("survey-rooms", "", 3, 3))).toEqual({});
+    const given = { territory: "market-cellars", party: starterParty(), seed: 3 };
+    const before = createRun(content, given).supplies[kit] ?? 0;
+    const state = createRun(content, {
+      ...given,
+      supplies: { [kit]: 1 },
+      lent: lentFor(content, asked),
+    });
+    expect(state.supplies[kit]).toBe(before + 3);
+    // The party's own is still theirs after it.
+    expect(broughtHome(state).supplies).toEqual({ [kit]: 1 });
+    const used = applyRunCommand(content, state, { type: "useSupply", supply: kit });
+    expect(used.ok && countIn(content, mine(asked), used.state)).toBe(1);
+  });
+
   it("rooms walked through, rooms surveyed and chests opened", () => {
     const rooms = (s: RunState) => Object.values(s.map.rooms);
     const two = (field: "visited" | "surveyed") => (s: RunState) =>

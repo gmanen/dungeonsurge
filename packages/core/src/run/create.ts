@@ -29,6 +29,8 @@ export function createRun(
     difficulty?: string | undefined;
     /** What the party brings from town, on top of what the territory gives. */
     supplies?: Readonly<Record<string, number>>;
+    /** What the guilds give along for the quests that are taken (`lentFor`). It does not go home. */
+    lent?: Readonly<Record<string, number>>;
   },
 ): RunState {
   const rng = createRng(options.seed);
@@ -78,6 +80,7 @@ export function startRun(
     rng?: Rng;
     scale?: RunScale | null;
     supplies?: Readonly<Record<string, number>>;
+    lent?: Readonly<Record<string, number>>;
   },
 ): RunState {
   const rng = options.rng ?? createRng(options.seed);
@@ -88,7 +91,10 @@ export function startRun(
   const spots = formation(content, map, options.party.length);
   const { ambientSeconds } = content.rules.run.explore;
   const entrance = map.rooms[map.entrance];
-  const given = suppliesFor(content, territory.supplies, options.scale ?? null);
+  const given = addCounts(
+    suppliesFor(content, territory.supplies, options.scale ?? null),
+    options.lent ?? {},
+  );
   const state: RunState = {
     version: 2,
     territory: territory.id,

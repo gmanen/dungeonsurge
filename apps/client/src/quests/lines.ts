@@ -11,6 +11,8 @@ export interface QuestLine {
   have: number;
   of: number;
   done: boolean;
+  /** It asks for rooms to be surveyed. */
+  surveys: boolean;
 }
 
 /** What has been counted so far: in earlier runs, in the store, and in a run that is going on. */
@@ -30,6 +32,7 @@ export function questLine(content: Content, quest: Quest, at: Counted): QuestLin
     have,
     of: quest.count,
     done: have >= quest.count,
+    surveys: content.quests.templates.find((t) => t.id === quest.template)?.goal.kind === "survey",
   };
 }
 

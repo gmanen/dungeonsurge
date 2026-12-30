@@ -69,6 +69,8 @@ export const QuestTemplateSchema = z.strictObject({
   goal: QuestGoalSchema,
   /** How many are asked for. */
   count: Range,
+  /** A supply (supplies.json) the guild gives along on every run, one for each that is still missing. What is left of it goes back. */
+  lends: Id.optional(),
   /** Only for a player's character of these levels. */
   levels: z.strictObject({ min: PositiveInt.optional(), max: PositiveInt.optional() }).optional(),
   /** How often it is drawn, beside the others of its guild. */

@@ -51,6 +51,17 @@ export function countIn(content: Content, quest: Quest, state: RunState): number
   }
 }
 
+/** What the guilds give along on a run for the taken quests: a supply for each thing that is still to be done with one. */
+export function lentFor(content: Content, log: QuestLog): Record<string, number> {
+  const lent: Record<string, number> = {};
+  for (const quest of log.taken) {
+    const supply = templateOf(content, quest)?.lends;
+    const missing = quest.count - quest.done;
+    if (supply && missing > 0) lent[supply] = (lent[supply] ?? 0) + missing;
+  }
+  return lent;
+}
+
 /** Whether the guilds hear of what a run found: somebody has to come back and tell. A first run cannot be lost once its boss is beaten. */
 export const isTold = (content: Content, state: RunState): boolean =>
   state.outcome === "extracted" ||

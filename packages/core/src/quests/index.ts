@@ -11,5 +11,5 @@ export {
   type QuestPlace,
 } from "./board.ts";
 export { jobsFor, withJobQuests } from "./jobs.ts";
-export { countIn, handIn, isTold, questProgress, questsAfter } from "./count.ts";
+export { countIn, handIn, isTold, lentFor, questProgress, questsAfter } from "./count.ts";
 export { questWords, type QuestWords } from "./words.ts";

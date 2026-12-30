@@ -34,6 +34,12 @@ describe("the quests' templates", () => {
       has("two kinds of prey have the same id"),
     );
   });
+  it("lend what rooms are surveyed with", () => {
+    const lends = (supply?: string) => issuesFor((d) => (quest(d, "survey-rooms").lends = supply));
+    expect(lends()).toEqual(has("must lend a supply that surveys a room"));
+    expect(lends("ration")).toEqual(has("must lend a supply that surveys a room"));
+    expect(lends("magnet")).toEqual(has('unknown supply "magnet"'));
+  });
   it("have words whose blanks can be filled in", () => {
     expect(issuesFor((d) => (quest(d, "locate-traps").task = "Locate {thing}"))).toEqual(
       has('"{thing}"'),

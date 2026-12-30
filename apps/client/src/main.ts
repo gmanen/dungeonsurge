@@ -22,6 +22,7 @@ import {
   createRng,
   broughtHome,
   applyTownCommand,
+  lentFor,
   packedFor,
   pickReceptionist,
   usualDifficulty,
@@ -524,7 +525,10 @@ async function boot(
         content,
         realRunCore.createRun(content, {
           ...runChoice(content, model),
-          ...(story && { supplies: packedFor(content, story.store) }),
+          ...(story && {
+            supplies: packedFor(content, story.store),
+            lent: lentFor(content, story.quests),
+          }),
         }),
         realRunCore,
       );
