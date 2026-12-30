@@ -8,7 +8,7 @@ const gap = (a: { x: number; y: number }, b: { x: number; y: number }) =>
 
 /** The same rules, with some of them changed. */
 const tuned = (change: (c: typeof content) => void) => {
-  const c = structuredClone(content);
+  const c = JSON.parse(JSON.stringify(content)) as typeof content;
   change(c);
   return c;
 };
