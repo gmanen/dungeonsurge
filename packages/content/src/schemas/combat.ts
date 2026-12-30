@@ -36,6 +36,19 @@ export const MindsSchema = z.strictObject({
   longCast: z.number().positive(),
   /** A blow of this power that sweeps an area is a big one: get out, or get behind a shield. */
   bigBlow: z.number().positive(),
+  /**
+   * Smaller blows: a companion notices some of them (a share of plain ones, and
+   * of the others), `react` seconds after they are aimed, and steps out of their way.
+   */
+  sidestep: z.strictObject({
+    react: Seconds,
+    plain: z.number().min(0).max(1),
+    skills: z.number().min(0).max(1),
+  }),
+  /** A shield goes up for others against smaller blows too once they are worth this much (a blow of power 1 on the player's character, in full health, is worth 0.7). */
+  shelter: z.number().positive(),
+  /** What striking at the enemy the player's character fights is worth on top. */
+  focus: z.number().min(0),
   /** Seconds between two lines, and before a companion says the same kind of thing again. */
   talkGap: Seconds,
   sameLineEvery: Seconds,
@@ -92,8 +105,18 @@ export const CombatSchema = z.strictObject({
   }),
   moves: z.array(AttackMoveSchema).min(1),
   minds: MindsSchema,
-  /** At most one companion answers the player, once every so many seconds. */
-  answers: z.strictObject({ every: Seconds, delay: Seconds }),
+  /** Companions follow up on the statuses the player lays. */
+  answers: z.strictObject({
+    /** One of them, once every so many seconds, and the same one no sooner than after `own`. */
+    every: Seconds,
+    own: Seconds,
+    delay: Seconds,
+    /** Who has no skill for it joins in with a plain blow, this many times as hard, from up to `within` hexes out of reach. */
+    force: z.number().min(1),
+    within: Distance,
+    /** On these, all who can follow up at once, every so many seconds. */
+    together: z.strictObject({ statuses: z.array(Id).min(1), every: Seconds }),
+  }),
   /** Companions open for the player this seldom. */
   openings: z.strictObject({ first: Seconds, every: Seconds, seconds: z.number().positive() }),
   /** Monsters take turns: against several characters, and against one who stands alone. */

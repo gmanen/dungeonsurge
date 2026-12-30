@@ -240,6 +240,8 @@ export interface FightRenderer {
    * `wait`: how long its number holds back, in seconds. `blow`: what they were struck with.
    */
   animate(event: CombatEvent, wait: number, blow?: StruckWith): void;
+  /** A companion joins in with the player. */
+  joins(id: UnitId): void;
   /** Calls `draw` once per frame, before the frame is drawn. Returns the function that stops it. */
   onFrame(draw: (deltaMs: number) => void): () => void;
 }
@@ -764,6 +766,17 @@ export async function createFightRenderer(content: Content): Promise<FightRender
     }
   }
 
+  /** A companion joins in with the player: a ring under its feet, in the colour of payoffs. */
+  function joins(id: UnitId): void {
+    const at = tokens.get(id)?.at;
+    if (!at) return;
+    say(id, "With you!", THEME.payoff, 1);
+    addAnim(450, (t) => {
+      const now = tokens.get(id)?.at ?? at;
+      flashes.disc(now, UNIT * (0.75 - 0.25 * t), { color: THEME.payoff, alpha: 0.55 * (1 - t) });
+    });
+  }
+
   /** What bursts on the floor at a place. */
   function blastAt(
     at: Point,
@@ -1014,6 +1027,7 @@ export async function createFightRenderer(content: Content): Promise<FightRender
 
     say,
     animate,
+    joins,
     onFrame: (draw) => stage.onFrame(draw),
   };
 }

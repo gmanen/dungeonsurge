@@ -44,6 +44,7 @@ export function createCombat(content: Content, setup: CombatSetup): CombatState 
     reserve: [],
     opening: null,
     answerReadyAt: 0,
+    togetherReadyAt: 0,
     openingReadyAt: combat.openings.first,
     talkAt: 0,
     dotAt: combat.damageOverTimeEvery,
@@ -164,7 +165,7 @@ function walk(ctx: Ctx, unit: Unit, to: Vec | null): void {
     to && away > 0.05 && speed > 0
       ? scale(heading(s.arena, body.pos, to, content.combat.bodyRadius), speed)
       : { x: 0, y: 0 };
-  const running = ["evade", "regroup", "follow"].includes(body.plan?.kind ?? "");
+  const running = ["evade", "regroup", "follow", "withdraw"].includes(body.plan?.kind ?? "");
   if (to && !body.move && running) body.angle = Math.atan2(body.walking.y, body.walking.x);
 }
 

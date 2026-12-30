@@ -87,6 +87,9 @@ export const checkCombat: Checker = (ctx) => {
   if (combat.minds.takeOn > combat.minds.leash)
     err("combat.minds: takeOn is farther than the leash, so companions would turn back at once");
 
+  for (const id of combat.answers.together.statuses)
+    if (!ids.statuses.has(id)) err(`combat.answers.together: unknown status "${id}"`);
+
   const { party, alone } = combat.attackers;
   for (const [who, limits] of Object.entries({ party, alone }))
     if (limits.onOne > limits.total)

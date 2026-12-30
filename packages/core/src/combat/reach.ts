@@ -94,15 +94,21 @@ export function wallEnds(length: number, from: { pos: Vec; angle: number }, at: 
   return [add(at, half), add(at, scale(half, -1))];
 }
 
+/** How near somebody has to be to a shield held overhead. */
+const OVERHEAD = 1.3;
+
 /** Whether `p` is behind the shield of `bearer`, seen from where the blow comes. */
 export function behindShield(
   shield: NonNullable<Move["brace"]>,
   bearer: Vec,
   origin: Vec,
   p: Vec,
+  /** The blow comes down on a place: held overhead, the shield covers whoever is close. */
+  above = false,
 ): boolean {
   const gap = distance(bearer, p);
   if (gap > shield.reach) return false;
+  if (above && gap <= OVERHEAD) return true;
   return (
     gap < 0.3 ||
     turnBetween(angleTo(origin, bearer), angleTo(bearer, p)) <= (shield.degrees * Math.PI) / 360

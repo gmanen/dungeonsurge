@@ -13,7 +13,7 @@ import {
 } from "../space.ts";
 import { untilWall, wallBetween } from "./arena.ts";
 import { callIn } from "./arrivals.ts";
-import { lay } from "./combos.ts";
+import { answer, lay } from "./combos.ts";
 import {
   bodyOf,
   foesOf,
@@ -38,8 +38,8 @@ export function startMove(
   ctx: Ctx,
   unit: Unit,
   id: string,
-  /** `ahead`: seconds of its windup that have gone by already. */
-  aim: { target?: Unit; at?: Vec; angle?: number; ahead?: number } = {},
+  /** `ahead`: seconds of its windup that have gone by already. `force`: this many times as hard. */
+  aim: { target?: Unit; at?: Vec; angle?: number; ahead?: number; force?: number | undefined } = {},
   /** What follows it by itself. */
   then?: readonly string[],
 ): void {
@@ -65,6 +65,7 @@ export function startMove(
     struck: false,
     ...towards,
     ...(move.long ? { setbacks: 0 } : {}),
+    ...(aim.force ? { force: aim.force } : {}),
     ...(after.length > 0 ? { then: [...after] } : {}),
     ...(move.shape.type === "spot" && move.shape.scatter
       ? { around: scattered(ctx, move.shape.scatter) }
@@ -263,9 +264,13 @@ function land(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
     });
   // Who stands behind a shield is settled before anybody falls: it holds for the whole blow.
   const origin = burst?.at ?? (fallsOnGround(move) && at ? at : body.pos);
-  const shields = hit.map((target) => shieldFor(ctx, target, origin));
+  const above = fallsOnGround(move);
+  const shields = hit.map((target) => shieldFor(ctx, target, origin, above));
   const places = !move.leaves ? [] : burst ? [burst.at] : groundPlaces(ctx, unit, state, move, hit);
   hit.forEach((target, i) => strike(ctx, unit, target, move, origin, shields[i] ?? null));
+  const [first] = hit;
+  if (first && unit.role === "leader" && [unit.heavy, unit.special].includes(move.id))
+    answer(ctx, first);
   for (const place of places) if (move.leaves) layGround(ctx, unit, move.leaves, place);
 }
 
@@ -324,7 +329,7 @@ export function runFalling(ctx: Ctx): void {
       hit: hit.map((h) => h.id),
       at: { ...at },
     });
-    const shields = hit.map((target) => shieldFor(ctx, target, at));
+    const shields = hit.map((target) => shieldFor(ctx, target, at, true));
     hit.forEach((target, i) => strike(ctx, unit, target, move, at, shields[i] ?? null));
   }
   s.falling = s.falling.filter((f) => f.left > 0);
@@ -404,7 +409,13 @@ function runDash(ctx: Ctx, unit: Unit, state: MoveState, move: Move): void {
     const { pos } = bodyOf(s, foe.id);
     if (offSegment(pos, body.pos, ahead) > reach || wallBetween(s.arena, body.pos, pos)) continue;
     state.hit.push(foe.id);
-    strike(ctx, unit, foe, move, body.pos, shieldFor(ctx, foe, body.pos));
+    const shield = shieldFor(ctx, foe, body.pos);
+    strike(ctx, unit, foe, move, body.pos, shield);
+    if (shield?.by.id !== foe.id) continue;
+    // Against a raised shield a rush is over.
+    body.push = null;
+    state.endsAt = s.time + move.recover;
+    return;
   }
 }
 
@@ -427,6 +438,7 @@ function strike(
   if (parry(ctx, target, unit, move)) return;
   const softened = shield ?? block(ctx, target, move, origin);
   let power = move.power * factorOf(ctx, unit, target, move, origin);
+  if (bodyOf(s, unit.id).move?.id === move.id) power *= bodyOf(s, unit.id).move?.force ?? 1;
   removeFlagged(ctx, unit, "hidden");
 
   const { payoff } = move;
@@ -517,12 +529,12 @@ interface Shield {
 }
 
 /** The raised shield a blow from `origin` has to go through to reach `target`. */
-function shieldFor(ctx: View, target: Unit, origin: Vec): Shield | null {
+function shieldFor(ctx: View, target: Unit, origin: Vec, above = false): Shield | null {
   const { pos } = bodyOf(ctx.s, target.id);
   for (const by of standing(ctx.s, target.team)) {
     const { move, pos: bearer } = bodyOf(ctx.s, by.id);
     const brace = move?.struck ? moveOf(ctx.content, by, move.id).brace : undefined;
-    if (brace && (by.id === target.id || behindShield(brace, bearer, origin, pos)))
+    if (brace && (by.id === target.id || behindShield(brace, bearer, origin, pos, above)))
       return { by, damageTaken: brace.damageTaken };
   }
   return null;

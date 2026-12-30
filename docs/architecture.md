@@ -120,6 +120,7 @@ one unit of distance from middle to middle.
 | `leader.ts`                | The player's character: the chain of blows, skills, presses kept a moment (`buffer`), the dodge.                                  |
 | `turns.ts`                 | Which monsters may close in, and when the next blow may start.                                                                    |
 | `minds.ts`                 | Companions: a few times a second each scores everything it could do and does what scores best.                                    |
+| `peril.ts`                 | Where it is dangerous: every blow on its way, what keeps falling, bad ground, and the nearest safe place.                         |
 | `leash.ts`                 | How many walking steps companions are from the player's character, and what would take them past the leash.                       |
 | `monsters.ts`              | Whom monsters go for, and their turns to strike.                                                                                  |
 | `combos.ts`                | Companions answering what the player lays, and opening an enemy for the player.                                                   |
@@ -170,8 +171,8 @@ ground across the way), and `then` and `fan` (below).
 
 A companion's skill also says **when it is used** (`use.when`): `answer` (the
 player just laid one of these statuses), `open` (lays a status for the
-player), `hurt`, `ailing`, `fighting` (an ally), `shelter` (a big blow is
-coming), `crowd` (enemies on an ally) or `attack`. A passive says what it
+player), `hurt`, `ailing`, `fighting` (an ally), `shelter` (a hard blow
+is coming at an ally), `crowd` (enemies on an ally) or `attack`. A passive says what it
 changes (`passive`: health, flanking, a guard zone, a block, stronger ground).
 
 Damage is (weapon damage + half of the move's stat) times the multipliers of
@@ -186,7 +187,11 @@ damage (`power`), another status (`applies`), the skill ready again
 
 - **Answers**: when the player's character lays a status that a companion's
   `answer` skill waits for, one companion follows up, at most once every
-  `answers.every` seconds.
+  `answers.every` seconds and the same one every `answers.own`. Whoever has no
+  such skill strikes with its plain blow times `answers.force`. On the statuses
+  in `answers.together` all of them come at once. A heavy or special attack of
+  the player's without a status is answered with a plain blow (`answer` in
+  `combos.ts`). Event `answered`.
 - **Openings**: at most once every `openings.every` seconds a companion lays
   a status that one of the player's equipped skills pays off on. That skill is
   ready at once and lit for `openings.seconds`.

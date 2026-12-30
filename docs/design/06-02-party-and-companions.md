@@ -43,7 +43,7 @@ Agreed in its outline by Guillaume on 15 Dec 2026 (D22 to D27), and carried over
 | Now and then, to set up one of the player's payoffs (an opening) | Sunder, Gash, Mark Target, Crippling Shot, Chill, Bind |
 | When an ally is hurt or ailing | Mend, Succor, Purify |
 | For an ally who is fighting | Ward, Benediction, Exhort |
-| When a big blow is coming | Shield Wall |
+| When a hard blow is about to strike an ally, or a big one is coming | Shield Wall |
 | When enemies stand together, and there is time | Cinderfall |
 | When an enemy crowds an ally | Challenge, Leave Him Alone |
 | In the course of the fight | Suppressing Fire, Finishing Shot, Rebuke, Arcane Bolt |
@@ -115,7 +115,9 @@ A companion fights with every skill it has learned (D30): the limit of 5 is for 
 
 A **setup** is a status laid on an enemy. A **payoff** is a bonus written on a skill of the player's, for a target that carries the right status: more damage, a further effect, or the skill ready again at once. Who laid the status does not matter: a companion, an earlier skill of the player's own, a weapon affix.
 
-Combos are mostly started by the player and only sometimes by a companion, never a constant loop of prompts (D35): one companion at a time answers, at most every 7 s, and openings come at most every 20 s, only for a payoff the player has equipped.
+Combos are mostly started by the player and only sometimes by a companion, never a constant loop of prompts (D35): one companion at a time answers, at most every 4 s and each of them at most every 6 s, and openings come at most every 14 s, only for a payoff the player has equipped (7 s and 20 s until 30 Dec 2026; Guillaume missed the feeling that companions play with them. The new numbers are Claude's).
+
+**Everybody can join in** (Claude's proposal, 30 Dec 2026). A companion that has no skill for the status strikes along with its plain weapon, 1.8 times as hard. A heavy or special weapon attack that leaves no status is followed up the same way, so every weapon has company. When the player stuns an enemy, by a parry for example, everybody near strikes at once, at most every 8 s. Keeping a status up that is already there is nothing new and is not answered. On screen a ring and "With you!" show who joins in, and its blow is drawn as large as the player's.
 
 | Player's payoff | Job | On an enemy that is | What it gives | Companions can set it up with |
 | --- | --- | --- | --- | --- |
@@ -136,14 +138,15 @@ The player's own statuses, and who answers them:
 
 | Status | The player lays it with | Companions answer with |
 | --- | --- | --- |
-| Weak | Sand in the Eyes, Charge, Smite | Exploit Weakness, Condemn, Aggravate |
-| Slowed | Leg Sweep, Smite, Frost Nova, Frostbite | Shield Bash, Sitting Duck, Shatter |
-| Rooted | Frostbite | Shield Bash, Sitting Duck, Condemn |
-| Stunned | Frost Nova, Spark Line | Shield Bash, Sitting Duck, Condemn, Overload |
-| Bleeding | Backstab | Wounded Prey, Aggravate |
+| Weak | Sand in the Eyes, Charge, Smite, holy staff (heavy) | Exploit Weakness, Condemn, Aggravate |
+| Slowed | Leg Sweep, Smite, Frost Nova, Frostbite, ice staff | Shield Bash, Sitting Duck, Shatter |
+| Rooted | Frostbite, throwing knives (special) | Shield Bash, Sitting Duck, Condemn |
+| Stunned | Frost Nova, Spark Line, a parry, mace (special) | Exploit Weakness, Shield Bash, Sitting Duck, Condemn, Overload |
+| Bleeding | Backstab, sword, spear and dagger (heavy) | Wounded Prey, Aggravate |
 | Poisoned | Poison Blade | Wounded Prey, Aggravate |
+| Exposed | Mace (heavy) | Exploit Weakness |
 | Provoked | Provoke | Sitting Duck |
-| Burning | Fire Flask, Firebolt | Fan the Flames |
+| Burning | Fire Flask, Firebolt, fire staff | Fan the Flames |
 
 Weapon affixes lay statuses too (Barbed, Venomous, Chilling, Sapping, Snaring and so on), so gear can open a combo as well. Every companion job answers something and, except the Chaplain, opens something; the Chaplain blesses, wards and spurs on instead.
 

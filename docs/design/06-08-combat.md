@@ -71,7 +71,17 @@ A test holds the Adventurer's skills to within 10% of it. The first jobs' skills
 - heal;
 - begin a long spell when it would catch enough enemies and nobody is on the caster;
 - when a big blow is coming: get out of its reach, get behind a shield if that is nearer, or hold the shield if others would have trouble getting out;
+- step out of smaller blows that sweep an area, of lanes, rushes and what keeps falling on a place;
+- get off ground that does harm, and walk round it;
+- raise the shield in front of somebody a hard blow is about to strike, the player first;
+- badly hurt, with enemies after them: fall back behind the player;
 - drop everything and come back when the player's character is far away.
+
+**Companions fight with the player** (Guillaume, 30 Dec 2026: on hard they died too fast, stood in area attacks, seldom used their skills, and did not feel like they play with you). How, and all the numbers, are Claude's proposal (`minds` in `combat.json`):
+
+- They notice 85% of special attacks and 40% of plain ones, 0.2 s after it is clear where these go, and only then step aside. So they are struck now and then, and look like people. Big blows they always notice.
+- The shield wall goes up before a single hard blow too, in any fight, at most every 6 s. A shieldbearer steps in only when there is time and room to. Against what comes down from above it covers whoever stands right next to its bearer. A rush ends at a raised shield.
+- Those who strike from afar shoot at the enemy the player fights. The front line keeps the others busy, and joins the player against a boss, an elite or the last two; it then takes the other side of that enemy.
 
 **Each kind of monster has moves of its own** (Guillaume, 29 Dec 2026: more kinds of attack, not every spider needs to crowd in; elites and bosses above all should do more). Which ones, and every number, are Claude's proposal:
 
@@ -107,7 +117,7 @@ All of it keeps to the turns above, shows where it lands, and leaves time to dod
 
 Each companion gives these its own weights, says what it takes on, and sees what the others are about. Nothing knows about "moments": they are only counted, in simulation. Companions fight with every skill they have learned (D30); when each one is used is in 6.2.
 
-**Combos (D28, D35).** When the player lays a status a companion can use, a companion may follow up, at most once every 7 s. A companion opens an enemy for the player at most once every 20 s: the player's skill that pays off on it is ready at once and lights up for 6 s. The list of statuses and payoffs is in 6.2.
+**Combos (D28, D35).** When the player lays a status a companion can use, a companion follows up, at most once every 4 s, and everybody at once when it is Stunned. A companion opens an enemy for the player at most once every 14 s: the player's skill that pays off on it is ready at once and lights up for 6 s. The list of statuses and payoffs is in 6.2.
 
 **Statuses** last seconds. Bleeding, Poisoned and Burning hurt every 1.5 s, armor or not. Slowed walk slower, Rooted stay where they are but still strike, Stunned do nothing, Weak hurt less, Exposed are hurt more, Provoked go for whoever provoked them, Hidden are not seen until they strike or are struck.
 

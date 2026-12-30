@@ -42,12 +42,16 @@
     "chained": 1.1
   },
   "answers": {
-    "every": 7,
-    "delay": 0.25
+    "every": 4,
+    "own": 6,
+    "delay": 0.25,
+    "force": 1.8,
+    "within": 3,
+    "together": { "statuses": ["stunned"], "every": 8 }
   },
   "openings": {
-    "first": 14,
-    "every": 20,
+    "first": 8,
+    "every": 14,
     "seconds": 6
   },
   "minds": {
@@ -56,6 +60,9 @@
     "wander": 0.12,
     "longCast": 2,
     "bigBlow": 2.5,
+    "sidestep": { "react": 0.2, "plain": 0.4, "skills": 0.85 },
+    "shelter": 0.6,
+    "focus": 0.35,
     "talkGap": 2.5,
     "sameLineEvery": 16,
     "secondFront": 3.5,

@@ -8,13 +8,21 @@
  * huddle behind a shield come out of the same few rules.
  */
 import type { Companion, CompanionLine, Content, Move } from "@dungeonsurge/content";
-import { add, angleTo, distance, fromAngle, scale, towards, type Vec } from "../space.ts";
+import {
+  add,
+  angleTo,
+  distance,
+  fromAngle,
+  scale,
+  towards,
+  turnBetween,
+  type Vec,
+} from "../space.ts";
 import { heading, standable, wallBetween } from "./arena.ts";
 import {
   bodyOf,
   characters,
   companionRules,
-  dangers,
   hunters,
   isBusy,
   isReady,
@@ -25,10 +33,9 @@ import {
   plainAttack,
   skillsFor,
   type Ctx,
-  type Danger,
-  type View,
 } from "./context.ts";
 import { goesTooFar, rushesTooFar, stepsFromPlayer } from "./leash.ts";
+import { isBig, onBadGround, perils, roundPerils, safePlace, type Peril } from "./peril.ts";
 import { bestSpot, startMove, stopMove } from "./moves.ts";
 import { behindShield, reachOf } from "./reach.ts";
 import { linesOf, maySay, say } from "./talk.ts";
@@ -60,16 +67,22 @@ export function playCompanion(ctx: Ctx, unit: Unit): Vec | null {
   const rules = rulesOf(content, unit);
   if (!rules) return null;
   const body = bodyOf(s, unit.id);
-  const coming = dangers(content, s, unit.team);
+  const blows = perils(ctx, unit.team);
 
-  if (holdShield(ctx, unit, coming)) return null;
-  if (s.time >= body.thinkAt || planIsOver(ctx, unit)) {
+  if (holdShield(ctx, unit, blows)) return null;
+  const minded = blows.filter((b) => heeds(ctx, unit, b));
+  const coming = minded.filter((b) => b.hits(body.pos));
+  const surprised =
+    coming.length > 0 &&
+    !["evade", "regroup", "shelter"].includes(body.plan?.kind ?? "") &&
+    body.thinkAt - s.time < content.combat.minds.thinkSeconds - 0.1;
+  if (s.time >= body.thinkAt || surprised || planIsOver(ctx, unit, blows, coming)) {
     body.thinkAt = s.time + content.combat.minds.thinkSeconds;
-    think(ctx, unit, rules, coming);
+    think(ctx, unit, rules, { blows, minded, coming });
   }
   const { plan } = body;
-  // Caught in the open by a big blow, it drops what it is doing.
-  if (plan && (plan.kind === "evade" || plan.kind === "regroup") && body.move && !body.move.struck)
+  // Caught in the open, it drops what it is doing.
+  if (plan && (plan.kind === "evade" || plan.kind === "regroup") && dropsMove(ctx, unit, coming))
     stopMove(ctx, unit);
   if (isBusy(s, unit, body)) return null;
   if (body.next) {
@@ -97,48 +110,107 @@ export function playCompanion(ctx: Ctx, unit: Unit): Vec | null {
     const way = heading(s.arena, body.pos, to, content.combat.bodyRadius);
     if (goesTooFar(ctx, body.pos, add(body.pos, scale(way, 0.5)))) return null;
   }
-  const next = towards(body.pos, to, 0.3);
-  // Out of a big blow's way: not back into it before it has landed.
-  const into = coming.some((d) => !wayOut(ctx, body.pos, d) && wayOut(ctx, next, d));
-  return into ? null : to;
+  // Out of a blow's way: not back into it before it has landed. And not across bad ground.
+  const way = heading(s.arena, body.pos, to, content.combat.bodyRadius);
+  return roundPerils(ctx, unit, way, to, minded);
 }
 
+/** A number between 0 and 1 that is the same whenever the same one looks at the same blow. */
+const chanceOf = (unit: Unit, { by, since }: Peril): number => {
+  const seed = [...unit.id, ...by.id].reduce((n, c) => n * 31 + c.charCodeAt(0), since * 50);
+  const n = Math.sin(seed * 12.9898) * 43758.5453;
+  return n - Math.floor(n);
+};
+
+/** Whether a companion minds a blow: big ones always, of the others some, once it is clear where they go. */
+function heeds({ content }: Ctx, unit: Unit, blow: Peril): boolean {
+  if (isBig(content, blow)) return true;
+  const { react, plain, skills } = content.combat.minds.sidestep;
+  if (blow.settled < react) return false;
+  const usual = blow.by.strike === blow.move.id;
+  return chanceOf(unit, blow) < (usual ? plain : skills);
+}
+
+/** Whether it gives up what it is in the middle of to get away. A blow about to land is finished first, and a healing word unless what comes is big. */
+function dropsMove({ s, content }: Ctx, unit: Unit, coming: Peril[]): boolean {
+  const { move } = bodyOf(s, unit.id);
+  if (!move || move.struck) return false;
+  if (coming.some((b) => isBig(content, b))) return true;
+  return (
+    coming.length > 0 &&
+    move.hitsAt - s.time > 0.2 &&
+    moveOf(content, unit, move.id).side !== "allies"
+  );
+}
+
+/** Seconds a shield stays up at most, but for big blows. */
+const HOLDS_SHIELD = 2;
+/** Before a smaller blow the shield goes up this shortly before it falls: whom it is for may still move. */
+const RAISES = 0.35;
+/** Closer to an ally than this, whoever strikes them leaves no room to step in between. */
+const STEPS_IN = 1.8;
+
 /** Keeps a raised shield up, turned to the blow, until it has landed. True while it is up. */
-function holdShield(ctx: Ctx, unit: Unit, coming: Danger[]): boolean {
-  const body = bodyOf(ctx.s, unit.id);
-  if (!body.move || !moveOf(ctx.content, unit, body.move.id).brace) return false;
-  const danger = coming[0];
-  if (danger) {
-    body.angle = angleTo(body.pos, danger.body.pos);
-    body.move.endsAt = Math.max(body.move.endsAt, ctx.s.time + danger.left + 0.2);
+function holdShield(ctx: Ctx, unit: Unit, blows: Peril[]): boolean {
+  const { s, content } = ctx;
+  const body = bodyOf(s, unit.id);
+  const brace = body.move && moveOf(content, unit, body.move.id).brace;
+  if (!body.move || !brace) return false;
+  const tired = s.time - body.move.startedAt > HOLDS_SHIELD;
+  /** Somebody else behind it would be struck. */
+  const serves = (b: Peril): boolean =>
+    characters(s).some((c) => {
+      const { pos } = bodyOf(s, c.id);
+      return c.id !== unit.id && b.hits(pos) && behindShield(brace, body.pos, b.from, pos, b.above);
+    });
+  const [blow] = blows
+    .filter((b) => isBig(content, b) || (!tired && b.left < 1 && serves(b)))
+    .sort((a, b) => a.left - b.left);
+  if (blow) {
+    if (distance(body.pos, blow.from) > 0.2) body.angle = angleTo(body.pos, blow.from);
+    // A rush takes a moment to arrive.
+    const after = blow.move.shape.type === "dash" ? 0.45 : 0.1;
+    body.move.endsAt = Math.max(body.move.endsAt, s.time + blow.left + after);
   }
   return true;
 }
 
-function planIsOver(ctx: Ctx, unit: Unit): boolean {
-  const { plan } = bodyOf(ctx.s, unit.id);
+function planIsOver(ctx: Ctx, unit: Unit, blows: Peril[], coming: Peril[]): boolean {
+  const { s } = ctx;
+  const { plan, pos } = bodyOf(s, unit.id);
   if (!plan) return true;
+  if (plan.kind === "shelter") return !blows.some((b) => b.by.id === plan.on);
+  // Out of it: back to the fight.
+  if (plan.kind === "evade") return coming.length === 0 && !onBadGround(ctx, unit.team, pos);
   const gone = (id?: string) =>
     id !== undefined &&
     (ctx.s.units[id]?.downed || ctx.s.bodies[id]?.aloft || ctx.s.bodies[id]?.fallen);
   return Boolean(gone(plan.on) || gone(plan.foe));
 }
 
-function think(ctx: Ctx, unit: Unit, rules: Companion, coming: Danger[]): void {
+/** The blows on their way: all of them, those it minds, and those that would strike it where it stands. */
+interface Blows {
+  blows: Peril[];
+  minded: Peril[];
+  coming: Peril[];
+}
+
+function think(ctx: Ctx, unit: Unit, rules: Companion, danger: Blows): void {
   const { s, content } = ctx;
   const { minds } = content.combat;
   const body = bodyOf(s, unit.id);
   const before = body.plan;
-  const choices = [...inDanger(ctx, unit, coming), ...shelterOthers(ctx, unit, coming)];
+  const choices = [...inDanger(ctx, unit, danger), ...shelterOthers(ctx, unit, danger.blows)];
   // In a long spell, only a big blow is worth thinking about.
   if (!longCast(content, s, unit.id)) {
     choices.push(
       ...keepUp(ctx, unit, rules),
       ...coverCaster(ctx, unit, rules),
       ...helpSomebody(ctx, unit, rules),
-      ...castLong(ctx, unit, coming),
+      ...castLong(ctx, unit, danger.blows),
       ...fightSomebody(ctx, unit, rules),
       ...supportSomebody(ctx, unit, rules),
+      ...withdraw(ctx, unit),
     );
   }
   let best: Choice | undefined;
@@ -195,30 +267,31 @@ function mayTakeOn(ctx: Ctx, unit: Unit, rules: Companion, foe: Unit): boolean {
   return stepsFromPlayer(ctx, bodyOf(s, foe.id).pos) - rules.distance <= (held ? leash : takeOn);
 }
 
-/** A big blow is about to land here: get out, or behind a shield when that is nearer. */
-function inDanger(ctx: Ctx, unit: Unit, coming: Danger[]): Choice[] {
+/** Blows are about to land here, or the ground does harm: get out, or behind a shield when that is nearer. */
+function inDanger(ctx: Ctx, unit: Unit, { minded, coming }: Blows): Choice[] {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
   const cast = longCast(content, s, unit.id);
-  return coming.flatMap((danger): Choice[] => {
-    const out = wayOut(ctx, body.pos, danger);
-    if (!out) return [];
-    const exit = distance(body.pos, out);
-    const choices: Choice[] = [];
+  const choices: Choice[] = [];
+  /** What no shield keeps off. */
+  const open: Peril[] = [];
+  const out = coming.length > 0 ? safePlace(ctx, unit, minded) : null;
+  const exit = out ? distance(body.pos, out) : Infinity;
+  for (const blow of coming) {
+    let covered = false;
     for (const by of characters(s)) {
       const shield = shieldOf(ctx, by);
       if (by.id === unit.id || !shield) continue;
       const bearer = bodyOf(s, by.id);
       const raised = bearer.move && moveOf(content, by, bearer.move.id).brace;
       const place = (!raised && bearer.plan?.spot) || bearer.pos;
-      const behind = add(place, scale(fromAngle(angleTo(danger.body.pos, place)), 0.95));
-      const safe = behindShield(shield, place, danger.body.pos, body.pos);
+      const behind = add(place, scale(fromAngle(angleTo(blow.from, place)), 0.95));
+      const safe = behindShield(shield, place, blow.from, body.pos, blow.above);
+      if (safe) covered = true;
       const way = safe ? 0 : distance(body.pos, behind);
-      if (!safe && way / unit.speed > danger.left) continue;
-      // A caster behind a shield can go on with the spell.
-      if (cast && safe) return [];
-      // Company is worth a few steps more.
-      if (way <= exit + 1.2)
+      if (!safe && way / unit.speed > blow.left) continue;
+      // Company is worth a few steps more. Behind the shield, a smaller blow is nothing to stop for.
+      if (way <= exit + 1.2 && (!safe || isBig(content, blow)) && !cast)
         choices.push({
           plan: { kind: "regroup", on: by.id, spot: safe ? body.pos : behind },
           score: 4,
@@ -226,33 +299,48 @@ function inDanger(ctx: Ctx, unit: Unit, coming: Danger[]): Choice[] {
           urgent: true,
         });
     }
-    // A spell that lands first is worth finishing, and there is time to run until there is not.
-    if (cast && (cast.left < danger.left - 0.2 || danger.left > exit / unit.speed + 0.6)) return [];
-    choices.push({ plan: { kind: "evade", on: danger.by.id, spot: out }, score: 3.5 });
+    if (!covered) open.push(blow);
+  }
+  const [first] = open.sort((a, b) => a.left - b.left);
+  if (!first) {
+    if (coming.length === 0 && !cast && onBadGround(ctx, unit.team, body.pos)) {
+      const clear = safePlace(ctx, unit, minded);
+      if (clear) choices.push({ plan: { kind: "evade", on: unit.id, spot: clear }, score: 2.2 });
+    }
     return choices;
-  });
+  }
+  if (!out) return choices;
+  const big = open.some((b) => isBig(content, b));
+  const takes = exit / unit.speed;
+  // Too late to get away from a small one: it goes on with what it does.
+  if (!big && (cast || takes > first.left + 0.15)) return choices;
+  // A spell that lands first is worth finishing, and there is time to run until there is not.
+  if (cast && (cast.left < first.left - 0.2 || first.left > takes + 0.6)) return choices;
+  choices.push({ plan: { kind: "evade", on: first.by.id, spot: out }, score: big ? 3.5 : 3 });
+  return choices;
 }
 
-/** The nearest place out of a big blow's way, or null when it does not reach here. */
-export function wayOut(ctx: View, from: Vec, danger: Pick<Danger, "body" | "move">): Vec | null {
-  const { shape } = danger.move;
-  if (shape.type !== "circle" && shape.type !== "spot") return null;
-  const { radius } = shape;
-  const middle =
-    shape.type === "spot" ? (danger.body.move?.at ?? danger.body.pos) : danger.body.pos;
-  if (distance(from, middle) > radius + 0.4) return null;
-  const { bodyRadius } = ctx.content.combat;
-  const { arena } = ctx.s;
-  const straight = angleTo(middle, from);
-  let best: Vec | null = null;
-  for (let i = 0; i < 16; i++) {
-    const angle = straight + (i * Math.PI) / 8;
-    const wanted = add(middle, scale(fromAngle(angle), radius + 0.7));
-    const p = standable(arena, wanted, bodyRadius);
-    if (distance(p, middle) <= radius + 0.3) continue;
-    if (!best || distance(from, p) < distance(from, best)) best = p;
-  }
-  return best;
+/** Badly hurt, with enemies after it: back to the player's character, on the far side from them. */
+function withdraw(ctx: Ctx, unit: Unit): Choice[] {
+  const { s, content } = ctx;
+  const player = leader(s);
+  if (!player || player.downed) return [];
+  if (unit.hp >= unit.maxHp * content.combat.minds.hurtBelow) return [];
+  const { pos } = bodyOf(s, unit.id);
+  const foe = nearest(ctx, pos, hunters(s, unit.id));
+  if (!foe) return [];
+  const at = bodyOf(s, player.id).pos;
+  const spot = add(at, scale(fromAngle(angleTo(bodyOf(s, foe.id).pos, at)), 1.6));
+  return [
+    {
+      plan: {
+        kind: "withdraw",
+        on: player.id,
+        spot: standable(s.arena, spot, content.combat.bodyRadius),
+      },
+      score: 1.9,
+    },
+  ];
 }
 
 /** The shield somebody holds up or is about to. */
@@ -265,43 +353,60 @@ function shieldOf(ctx: Ctx, unit: Unit): Move["brace"] {
     : undefined;
 }
 
-/** A big blow is coming and others would have trouble getting out: hold the shield for them. */
-function shelterOthers(ctx: Ctx, unit: Unit, coming: Danger[]): Choice[] {
+/**
+ * A blow is coming that others would have trouble getting away from: hold the
+ * shield for them. For a big one they come to it; before a smaller one it
+ * steps in front of whom it would hurt most, the player's character first.
+ */
+function shelterOthers(ctx: Ctx, unit: Unit, blows: Peril[]): Choice[] {
   const { s, content } = ctx;
   const [shield] = skillsFor(content, unit, "shelter");
   if (!shield) return [];
   const body = bodyOf(s, unit.id);
-  return coming.flatMap((danger): Choice[] => {
+  const ready = isReady(s, body, shield.id);
+  return blows.flatMap((blow): Choice[] => {
+    const big = isBig(content, blow);
+    if (!big && !ready) return [];
     let need = 0;
     let neediest: { unit: Unit; need: number } | undefined;
     for (const ally of characters(s)) {
       if (ally.id === unit.id) continue;
       const { pos } = bodyOf(s, ally.id);
-      const out = wayOut(ctx, pos, danger);
-      if (!out) continue;
+      if (!blow.hits(pos)) continue;
+      if (!big && !blow.above && distance(pos, blow.from) < STEPS_IN) continue;
       const cast = longCast(content, s, ally.id);
-      // How much of the time left it takes to run, and how much this one would hurt.
-      const hurry = Math.min(1, distance(pos, out) / ally.speed / Math.max(0.1, danger.left));
       const frail = 1 - ally.hp / ally.maxHp;
-      const own = cast ? 1.2 : 0.2 + hurry * 0.8 + frail * 0.5;
+      let own: number;
+      if (big) {
+        // How much of the time left it takes to run, and how much this one would hurt.
+        const out = safePlace(ctx, ally, [blow]);
+        const takes = out ? distance(pos, out) / ally.speed : Infinity;
+        own = cast ? 1.2 : 0.2 + Math.min(1, takes / Math.max(0.1, blow.left)) * 0.8 + frail * 0.5;
+      } else {
+        const matters = ally.role === "leader" ? 0.7 : cast ? 0.6 : 0.35;
+        own = matters * blow.move.power * (1 + frail);
+      }
       need += own;
       if (!neediest || own > neediest.need) neediest = { unit: ally, need: own };
     }
-    if (!neediest || need < 0.9) return [];
+    if (!neediest || need < (big ? 0.9 : content.combat.minds.shelter)) return [];
     const { pos } = bodyOf(s, neediest.unit.id);
-    const place = longCast(content, s, neediest.unit.id)
-      ? towards(pos, danger.body.pos, 1.1)
-      : // Not a caster: they can come. Meet them half way.
-        scale(add(body.pos, pos), 0.5);
+    const infront = towards(pos, blow.from, Math.min(1.1, distance(pos, blow.from) * 0.6));
+    const place =
+      !big || longCast(content, s, neediest.unit.id)
+        ? infront
+        : // Not a caster: they can come. Meet them half way.
+          scale(add(body.pos, pos), 0.5);
     const spot = standable(s.arena, place, content.combat.bodyRadius);
     const before = body.plan;
     // Once called, the place no longer moves: the others are running to it.
-    const kept = before?.kind === "shelter" && before.spot ? before.spot : spot;
-    if (distance(body.pos, kept) / unit.speed > danger.left - 0.2) return [];
+    const called = before?.kind === "shelter" && before.on === blow.by.id;
+    const kept = big && called && before.spot ? before.spot : spot;
+    if (distance(body.pos, kept) / unit.speed > blow.left - 0.2) return [];
     return [
       {
-        plan: { kind: "shelter", on: danger.by.id, spot: kept, skill: shield.id },
-        score: 4.5,
+        plan: { kind: "shelter", on: blow.by.id, spot: kept, skill: shield.id },
+        score: big ? 4.5 : 3.2 + Math.min(1, need / 3),
         line: "shelter",
         urgent: true,
       },
@@ -396,11 +501,11 @@ function helpSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
 }
 
 /** A long spell is worth it when it catches enough of them and nobody is on the caster yet. */
-function castLong(ctx: Ctx, unit: Unit, coming: Danger[]): Choice[] {
+function castLong(ctx: Ctx, unit: Unit, blows: Peril[]): Choice[] {
   const { s, content } = ctx;
   const body = bodyOf(s, unit.id);
   const spell = skillsFor(content, unit, "crowd").find(({ id }) => isReady(s, body, id));
-  if (!spell?.move.long || coming.length > 0) return [];
+  if (!spell?.move.long || blows.some((b) => isBig(content, b))) return [];
   const { targets } = spell.move.long;
   const best = bestSpot(ctx, unit, spell.move);
   if (!best || best.count < targets) return [];
@@ -436,7 +541,8 @@ function fightSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
     const score =
       0.35 +
       rules.weights.front * (0.35 + (open ? 0.35 : 0) + 0.12 * Math.min(3, company)) -
-      taken * 0.3 -
+      taken * 0.3 +
+      (joinsPlayer(ctx, unit, foe, foes.length) ? minds.focus : 0) -
       distance(body.pos, pos) / 14;
     const second = open && company >= 1 && rules.weights.front >= 0.5;
     return {
@@ -445,6 +551,22 @@ function fightSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
       ...(second ? { line: "front" as const } : {}),
     };
   });
+}
+
+/** Whether a foe is the one the player's character fights now. */
+function isPlayers({ s }: Ctx, foe: Unit): boolean {
+  const player = leader(s);
+  return player !== undefined && !player.downed && bodyOf(s, player.id).target === foe.id;
+}
+
+/**
+ * Whether striking at the player's enemy is worth more to it than another:
+ * always from afar, and in the front line when few are left or it is a strong
+ * one. Else the front line keeps the others off.
+ */
+function joinsPlayer(ctx: Ctx, unit: Unit, foe: Unit, left: number): boolean {
+  if (!isPlayers(ctx, foe)) return false;
+  return !isFrontUnit(ctx, unit) || left <= 2 || Boolean(foe.boss) || foe.tags.includes("elite");
 }
 
 const isFrontUnit = (ctx: Ctx, unit: Unit): boolean => {
@@ -462,11 +584,11 @@ function supportSomebody(ctx: Ctx, unit: Unit, rules: Companion): Choice[] {
     if (ally.id === unit.id) return [];
     const { pos } = bodyOf(s, ally.id);
     const after = hunters(s, ally.id);
-    const foe = nearest(
-      ctx,
-      pos,
-      after.filter((m) => mayTakeOn(ctx, unit, rules, m)),
-    );
+    const mine = after.filter((m) => mayTakeOn(ctx, unit, rules, m));
+    // From afar the one the player strikes too, hand to hand one of the others.
+    const both = mine.find((m) => isPlayers(ctx, m));
+    const rest = mine.filter((m) => m !== both);
+    const foe = both && !isFront(rules) ? both : (nearest(ctx, pos, rest) ?? both);
     if (!foe) return [];
     const others = characters(s).filter((c) => {
       const p = bodyOf(s, c.id).plan;
@@ -517,7 +639,7 @@ function followOrder(ctx: Ctx, unit: Unit): boolean {
   const { pos } = bodyOf(s, target.id);
   if (distance(body.pos, pos) > reachOf(move) || wallBetween(s.arena, body.pos, pos)) return false;
   if (rushesTooFar(ctx, body.pos, pos, move)) return false;
-  startMove(ctx, unit, move.id, { target });
+  startMove(ctx, unit, move.id, { target, force: order.force });
   body.nextAt = s.time + move.windup + move.recover + 0.4;
   if (order.kind === "answer") body.order = null;
   // An opening stays on the books until its blow has landed.
@@ -532,10 +654,13 @@ function act(ctx: Ctx, unit: Unit, rules: Companion, plan: Plan): boolean {
   const { skill, spot } = plan;
 
   if (plan.kind === "shelter" && skill && spot) {
-    const [danger] = dangers(content, s, unit.team);
-    if (!danger) return false;
-    if (distance(body.pos, spot) > 0.2 && danger.left > 0.4) return false;
-    startMove(ctx, unit, skill, { angle: angleTo(body.pos, danger.body.pos) });
+    const blow = perils(ctx, unit.team).find((b) => b.by.id === plan.on);
+    if (!blow) return false;
+    const small = !isBig(content, blow);
+    if ((small || distance(body.pos, spot) > 0.2) && blow.left > (small ? RAISES : 0.4))
+      return false;
+    const angle = distance(body.pos, blow.from) > 0.2 ? angleTo(body.pos, blow.from) : body.angle;
+    startMove(ctx, unit, skill, { angle });
     return true;
   }
   if (plan.kind === "cast" && skill && spot) {
@@ -610,6 +735,22 @@ function strikeable(
   return near.find((m) => m.id === plan.foe) ?? nearest(ctx, pos, near);
 }
 
+/** Where to stand to strike at the enemy the player's character is fighting hand to hand: to its other side, out of the player's way. */
+function besidePlayer(ctx: Ctx, unit: Unit, rules: Companion, foe: Vec): Vec | null {
+  const player = leader(ctx.s);
+  if (!player) return null;
+  const { pos } = bodyOf(ctx.s, player.id);
+  if (distance(pos, foe) > 2.2) return null;
+  const from = angleTo(foe, pos);
+  const mine = angleTo(foe, bodyOf(ctx.s, unit.id).pos);
+  // Far enough round already.
+  if (turnBetween(from, mine) > 1.5) return null;
+  const side = Math.sin(mine - from) >= 0 ? 1 : -1;
+  const spot = add(foe, scale(fromAngle(from + side * 2), rules.distance));
+  const there = standable(ctx.s.arena, spot, ctx.content.combat.bodyRadius);
+  return distance(there, spot) < 0.2 ? there : null;
+}
+
 const walkTo = (from: Vec, to: Vec | undefined, near: number): Vec | null =>
   to && distance(from, to) > near ? to : null;
 
@@ -623,6 +764,7 @@ function whereTo(ctx: Ctx, unit: Unit, rules: Companion, plan: Plan): Vec | null
   const goal = body.order && s.units[body.order.target];
   if (goal && !goal.downed && isFront(rules)) return bodyOf(s, goal.id).pos;
   if (plan.kind === "shelter" || plan.kind === "cover") return walkTo(body.pos, plan.spot, 0.25);
+  if (plan.kind === "withdraw") return walkTo(body.pos, plan.spot, 0.4);
   if (plan.kind === "follow") return walkTo(body.pos, bodyOf(s, plan.on).pos, NEAR_PLAYER);
   if (plan.kind === "help") return bodyOf(s, plan.on).pos;
   const foe = plan.foe ? s.units[plan.foe] : undefined;
@@ -630,7 +772,11 @@ function whereTo(ctx: Ctx, unit: Unit, rules: Companion, plan: Plan): Vec | null
   const { pos } = bodyOf(s, foe.id);
   const away = distance(body.pos, pos);
   body.angle = angleTo(body.pos, pos);
-  if (isFront(rules)) return away > rules.distance ? pos : null;
+  if (isFront(rules)) {
+    const flank = isPlayers(ctx, foe) ? besidePlayer(ctx, unit, rules, pos) : null;
+    if (flank) return walkTo(body.pos, flank, 0.35);
+    return away > rules.distance ? pos : null;
+  }
 
   // From afar: keep the distance, step back from whoever comes close, stay near the ally helped.
   const close = nearest(ctx, body.pos, threats(s));
