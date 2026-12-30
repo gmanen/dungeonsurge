@@ -83,15 +83,26 @@ export const checkTrade: Checker = ({ c, err, ids }) => {
   for (const r of c.recipes) {
     const where = `recipes.${r.id}`;
     if (!ids.crafts.has(r.craft)) err(`${where}: unknown craft "${r.craft}"`);
-    else if (!own.has(r.craft))
-      err(`${where}: companions do not take orders yet, so nobody could make it`);
+    else if (!own.has(r.craft) && !c.guilds.some((g) => g.craft === r.craft))
+      err(`${where}: no guild keeps this craft, so nobody could make it`);
+    else if (!c.crafts.some((k) => k.id === r.craft && k.page))
+      err(`crafts.${r.craft}: has recipes, but no title for their page (\`page\`)`);
     const seen = new Set<string>();
     for (const { material } of r.needs) {
       if (!ids.materials.has(material)) err(`${where}: needs unknown material "${material}"`);
       if (seen.has(material)) err(`${where}: needs material "${material}" twice`);
       seen.add(material);
     }
-    if (!ids.supplies.has(r.makes.supply))
-      err(`${where}: makes unknown supply "${r.makes.supply}"`);
+    const { makes } = r;
+    if (makes.kind === "supply") {
+      if (!ids.supplies.has(makes.supply)) err(`${where}: makes unknown supply "${makes.supply}"`);
+      continue;
+    }
+    const item = c.items.find((i) => i.id === makes.item);
+    if (!item) err(`${where}: makes unknown item "${makes.item}"`);
+    if (item?.unique) err(`${where}: "${item.id}" is one of a kind, so nobody can make another`);
+    for (const { material, count } of item?.salvage ?? [])
+      if (count > (r.needs.find((n) => n.material === material)?.count ?? 0))
+        err(`${where}: taken apart, "${makes.item}" gives more ${material} than it takes to make`);
   }
 };

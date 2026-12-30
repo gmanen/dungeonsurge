@@ -8,9 +8,9 @@ import { z } from "zod";
 import { BodySchema } from "./schemas/bodies.ts";
 import { StanceSchema } from "./schemas/builds.ts";
 import city from "../data/city.json" with { type: "json" };
-import crafts from "../data/crafts.json" with { type: "json" };
 import guilds from "../data/guilds.json" with { type: "json" };
 import idles from "../data/idles.json" with { type: "json" };
+import recipes from "../data/recipes.json" with { type: "json" };
 import interests from "../data/interests.json" with { type: "json" };
 
 const Place = z.tuple([z.number(), z.number()]);
@@ -91,7 +91,7 @@ export const OpensSchema = z.discriminatedUnion("panel", [
   z.strictObject({ panel: z.literal("shop"), guild: z.string(), ...Label }),
   /** The guild's quests. */
   z.strictObject({ panel: z.literal("quests"), guild: z.string(), ...Label }),
-  /** Where the player makes what their own craft knows. */
+  /** Where the things of a craft are made. */
   z.strictObject({ panel: z.literal("craft"), craft: z.string(), ...Label }),
 ]);
 
@@ -262,10 +262,10 @@ export const TownSchema = z
       if (!page) continue;
       const known =
         page.panel === "craft"
-          ? crafts.some((c) => c.id === page.craft && "player" in c)
+          ? recipes.some((r) => r.craft === page.craft)
           : guilds.some((g) => g.id === page.guild);
       const what =
-        page.panel === "craft" ? `craft of the player's "${page.craft}"` : `guild "${page.guild}"`;
+        page.panel === "craft" ? `craft with recipes "${page.craft}"` : `guild "${page.guild}"`;
       if (!known)
         ctx.addIssue({ code: "custom", path, message: `opens the page of no known ${what}` });
     }
