@@ -73,20 +73,45 @@ describe("guilds", () => {
     const city = structuredClone(loadCity());
     city.folk[0]!.opens = { panel: "shop", guild: "bakers", label: "Shop" };
     expect(TownSchema.safeParse(city).error?.issues[0]?.message).toContain('guild "bakers"');
-    city.folk[0]!.opens = { panel: "craft", craft: "tailor", label: "Work" };
-    expect(TownSchema.safeParse(city).error?.issues[0]?.message).toContain('"tailor"');
+    city.folk[0]!.opens = { panel: "craft", craft: "alchemist", label: "Work" };
+    expect(TownSchema.safeParse(city).error?.issues[0]?.message).toContain('"alchemist"');
     city.folk[0]!.opens = { panel: "craft", craft: "cartographer", label: "Work" };
     expect(TownSchema.safeParse(city).success).toBe(true);
   });
 });
 
 describe("recipes", () => {
-  it("need and make what there is, and only of the craft the player has", () => {
+  it("need and make what there is, and only of a craft that somebody in the city keeps", () => {
     expect(rawContent.recipes.length).toBeGreaterThan(0);
     fires((d) => (d.recipes[0].craft = "baker"), 'unknown craft "baker"');
-    fires((d) => (d.recipes[0].craft = "tailor"), "nobody could make it");
+    fires((d) => {
+      d.guilds = d.guilds.filter((g: any) => g.id !== "tailors");
+    }, "nobody could make it");
+    fires((d) => delete d.crafts.find((c: any) => c.id === "tailor").page, "no title");
     fires((d) => (d.recipes[0].needs[0].material = "stardust"), 'unknown material "stardust"');
     fires((d) => d.recipes[0].needs.push({ ...d.recipes[0].needs[0] }), "twice");
     fires((d) => (d.recipes[0].makes.supply = "pie"), 'makes unknown supply "pie"');
+    const sword = (d: Record<string, any>) => d.recipes.find((r: any) => r.id === "short-sword");
+    fires((d) => (sword(d).makes.item = "hat"), 'makes unknown item "hat"');
+    fires((d) => (sword(d).makes.item = "kept-sword"), "one of a kind");
+    fires((d) => (sword(d).needs[0].count = 1), "gives more iron-scrap than it takes");
+  });
+
+  it("each has a place in the city where it is made", () => {
+    const city = loadCity();
+    const places = [...city.folk, ...Object.values(city.things)].flatMap(({ opens }) =>
+      opens?.panel === "craft" ? [opens.craft] : [],
+    );
+    for (const { craft } of content.recipes) expect(places).toContain(craft);
+  });
+
+  it("make a weapon of every type the Adventurer and the first jobs fight with", () => {
+    const made = new Set(
+      content.recipes.flatMap(({ makes }) =>
+        makes.kind === "item" ? [content.items.find((i) => i.id === makes.item)!.attack?.type] : [],
+      ),
+    );
+    const first = content.jobs.filter((j) => j.tier <= 1 && j.holder !== "companion");
+    for (const type of first.flatMap((j) => j.weapons ?? [])) expect(made).toContain(type);
   });
 });

@@ -13,6 +13,7 @@
       }
     ],
     "makes": {
+      "kind": "supply",
       "supply": "survey-kit",
       "count": 1
     }
@@ -32,6 +33,7 @@
     ],
     "surveys": 2,
     "makes": {
+      "kind": "supply",
       "supply": "route-map",
       "count": 1
     }
@@ -51,8 +53,337 @@
     ],
     "surveys": 3,
     "makes": {
+      "kind": "supply",
       "supply": "treasure-map",
       "count": 1
+    }
+  },
+  {
+    "id": "short-sword",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "iron-scrap",
+        "count": 3
+      },
+      {
+        "material": "leather-scrap",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "short-sword"
+    }
+  },
+  {
+    "id": "dagger",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "iron-scrap",
+        "count": 2
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "dagger"
+    }
+  },
+  {
+    "id": "throwing-knives",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "iron-scrap",
+        "count": 3
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "throwing-knives"
+    }
+  },
+  {
+    "id": "mace",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "iron-scrap",
+        "count": 3
+      },
+      {
+        "material": "timber",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "mace"
+    }
+  },
+  {
+    "id": "spear",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "timber",
+        "count": 2
+      },
+      {
+        "material": "iron-scrap",
+        "count": 2
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "spear"
+    }
+  },
+  {
+    "id": "wooden-shield",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "timber",
+        "count": 3
+      },
+      {
+        "material": "iron-scrap",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "wooden-shield"
+    }
+  },
+  {
+    "id": "iron-helm",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "iron-scrap",
+        "count": 3
+      },
+      {
+        "material": "leather-scrap",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "iron-helm"
+    }
+  },
+  {
+    "id": "chain-mail",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "iron-scrap",
+        "count": 6
+      },
+      {
+        "material": "leather-scrap",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "chain-mail"
+    }
+  },
+  {
+    "id": "iron-gauntlets",
+    "craft": "blacksmith",
+    "needs": [
+      {
+        "material": "iron-scrap",
+        "count": 2
+      },
+      {
+        "material": "leather-scrap",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "iron-gauntlets"
+    }
+  },
+  {
+    "id": "shortbow",
+    "craft": "leatherworker",
+    "needs": [
+      {
+        "material": "timber",
+        "count": 2
+      },
+      {
+        "material": "leather-scrap",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "shortbow"
+    }
+  },
+  {
+    "id": "leather-cap",
+    "craft": "leatherworker",
+    "needs": [
+      {
+        "material": "leather-scrap",
+        "count": 2
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "leather-cap"
+    }
+  },
+  {
+    "id": "leather-vest",
+    "craft": "leatherworker",
+    "needs": [
+      {
+        "material": "leather-scrap",
+        "count": 4
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "leather-vest"
+    }
+  },
+  {
+    "id": "scout-leathers",
+    "craft": "leatherworker",
+    "needs": [
+      {
+        "material": "leather-scrap",
+        "count": 5
+      },
+      {
+        "material": "spider-silk",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "scout-leathers"
+    }
+  },
+  {
+    "id": "leather-leggings",
+    "craft": "leatherworker",
+    "needs": [
+      {
+        "material": "leather-scrap",
+        "count": 3
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "leather-leggings"
+    }
+  },
+  {
+    "id": "leather-boots",
+    "craft": "leatherworker",
+    "needs": [
+      {
+        "material": "leather-scrap",
+        "count": 3
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "leather-boots"
+    }
+  },
+  {
+    "id": "apprentice-robe",
+    "craft": "tailor",
+    "needs": [
+      {
+        "material": "cloth",
+        "count": 4
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "apprentice-robe"
+    }
+  },
+  {
+    "id": "vestments",
+    "craft": "tailor",
+    "needs": [
+      {
+        "material": "cloth",
+        "count": 5
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "vestments"
+    }
+  },
+  {
+    "id": "fire-staff",
+    "craft": "jeweler",
+    "needs": [
+      {
+        "material": "timber",
+        "count": 3
+      },
+      {
+        "material": "rough-gem",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "fire-staff"
+    }
+  },
+  {
+    "id": "ice-staff",
+    "craft": "jeweler",
+    "needs": [
+      {
+        "material": "timber",
+        "count": 3
+      },
+      {
+        "material": "rough-gem",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "ice-staff"
+    }
+  },
+  {
+    "id": "holy-staff",
+    "craft": "jeweler",
+    "needs": [
+      {
+        "material": "timber",
+        "count": 3
+      },
+      {
+        "material": "rough-gem",
+        "count": 1
+      }
+    ],
+    "makes": {
+      "kind": "item",
+      "item": "holy-staff"
     }
   }
 ]

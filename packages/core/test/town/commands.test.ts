@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   applyTownCommand,
   emptyStore,
+  missingCost,
   packedFor,
   partyBuilds,
+  plainItem,
   withoutPacked,
   type TownCommand,
   type TownState,
@@ -83,9 +85,49 @@ describe("the player's own craft", () => {
       const materials = Object.fromEntries(recipe.needs.map((n) => [n.material, n.count]));
       const make: TownCommand = { type: "make", recipe: recipe.id };
       const { store } = done(town({ materials, surveys: recipe.surveys ?? 0 }), make);
-      expect(store.supplies).toEqual({ [recipe.makes.supply]: recipe.makes.count });
+      const { makes } = recipe;
+      if (makes.kind === "supply") expect(store.supplies).toEqual({ [makes.supply]: makes.count });
+      else expect(store.items).toEqual([plainItem(content, makes.item)]);
       expect([store.materials, store.surveys]).toEqual([{}, 0]);
       expect(refusal(town(), make)).toContain("That takes");
+    }
+  });
+
+  it("what is missing can be bought on the spot, for what the guilds ask", () => {
+    const bow = content.recipes.find((r) => r.id === "shortbow")!;
+    const poor = town({ materials: { timber: 1 }, gold: 100 });
+    const cost = missingCost(content, poor.store, bow)!;
+    expect(cost).toBeGreaterThan(0);
+    const { store } = done(poor, { type: "make", recipe: bow.id, buy: true });
+    expect([store.gold, store.materials]).toEqual([100 - cost, {}]);
+    expect(store.items).toEqual([plainItem(content, "shortbow")]);
+    expect(
+      refusal(town({ gold: cost - 1, materials: { timber: 1 } }), {
+        type: "make",
+        recipe: bow.id,
+        buy: true,
+      }),
+    ).toContain("That costs");
+  });
+
+  it("a surveyed room can't be bought", () => {
+    const map = content.recipes.find((r) => r.surveys)!;
+    const rich = town({ gold: 1000 });
+    expect(missingCost(content, rich.store, map)).toBeNull();
+    expect(refusal(rich, { type: "make", recipe: map.id, buy: true })).toContain("That takes");
+  });
+
+  it("somebody new can afford to make a weapon of each type they can fight with", () => {
+    const { store } = town({ gold: content.rules.money.start });
+    for (const type of content.jobs.find((j) => j.id === "adventurer")!.weapons!) {
+      const costs = content.recipes
+        .filter(
+          ({ makes }) =>
+            makes.kind === "item" &&
+            content.items.find((i) => i.id === makes.item)!.attack?.type === type,
+        )
+        .map((r) => missingCost(content, store, r) ?? Infinity);
+      expect(Math.min(...costs), type).toBeLessThanOrEqual(store.gold);
     }
   });
 
