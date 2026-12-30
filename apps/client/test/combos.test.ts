@@ -92,7 +92,7 @@ describe("the combos of a party, by direction (D28)", () => {
     const party = [you("crushing-blow"), dorn("exploit-weakness")];
     expect(group(party, "leaderToCompanions")).toMatchObject({
       lines: [],
-      note: "Nothing in your loadout or on your weapon leaves what your companions follow up on: Weak.",
+      note: "Nothing in your loadout or on your weapon leaves what your companions follow up on: Weak, Exposed or Stunned.",
     });
   });
 
