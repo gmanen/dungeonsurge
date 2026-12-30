@@ -2403,13 +2403,13 @@
       "power": 0.8,
       "windup": 1.4,
       "recover": 0.7,
-      "cooldown": 7,
+      "cooldown": 9,
       "stagger": 0.2,
       "heavy": true,
       "leaves": {
         "ground": "burning-ground",
         "radius": 1.6,
-        "seconds": 7,
+        "seconds": 5,
         "potency": 1
       },
       "look": "fire"
@@ -2429,10 +2429,10 @@
     "move": {
       "shape": {
         "type": "circle",
-        "radius": 4
+        "radius": 3
       },
       "power": 1.2,
-      "windup": 1.6,
+      "windup": 1.9,
       "recover": 0.8,
       "cooldown": 9,
       "stagger": 0.2,
@@ -2447,8 +2447,8 @@
       ],
       "leaves": {
         "ground": "frozen-ground",
-        "radius": 4,
-        "seconds": 8,
+        "radius": 2.4,
+        "seconds": 5,
         "potency": 1
       },
       "look": "frost"
@@ -2818,7 +2818,7 @@
       "leaves": {
         "ground": "burning-ground",
         "radius": 0.6,
-        "seconds": 5,
+        "seconds": 4,
         "potency": 1
       },
       "heavy": true,
