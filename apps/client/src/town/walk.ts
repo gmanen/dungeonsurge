@@ -9,6 +9,7 @@ import { openLine } from "./way.ts";
 export type Spot = [number, number];
 
 /** Half the width and depth of what a building stands on. */
+export const footprint = (id: string): readonly [number, number] | undefined => SIZES[id];
 const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   inn: [5.3, 3.3],
   // The houses all round.

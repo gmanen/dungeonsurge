@@ -1,0 +1,362 @@
+/* The map of the town: ink on the guild's paper, large on a page and small in the corner. */
+
+.town-plan {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #c9b48c;
+}
+
+.plan-city {
+  fill: #ddcba6;
+}
+
+.plan-lawn {
+  fill: #b5b382;
+}
+
+.plan-way {
+  fill: none;
+  stroke: #eadcbc;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.plan-tree {
+  fill: #7f8a55;
+}
+
+.plan-house {
+  fill: #c0a67c;
+  stroke: #94794f;
+  stroke-width: 0.3;
+}
+
+.plan-wall {
+  fill: #7a6248;
+}
+
+.plan-hall {
+  fill: #a5714a;
+  stroke: #4a2f1f;
+  stroke-width: 0.5;
+}
+
+.plan-rock {
+  fill: #8d8272;
+  stroke: #4c4337;
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+
+.plan-route {
+  fill: none;
+  stroke: #8c2f1d;
+  stroke-width: 0.9;
+  stroke-dasharray: 2 1.4;
+  stroke-linecap: round;
+}
+
+/* --- marks ------------------------------------------------------------------------- */
+
+.map-mark {
+  --mark: #4a3628;
+
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border: 2px solid #f1e6cb;
+  border-radius: 50%;
+  background: var(--mark);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 55%);
+  color: #f6edd6;
+}
+
+.map-mark svg {
+  width: 64%;
+  height: 64%;
+  fill: currentcolor;
+}
+
+.map-mark.is-dungeon {
+  --mark: #1c1412;
+}
+
+/* The door in the rock. */
+.town-map .map-mark.is-dungeon {
+  width: 34px;
+  height: 34px;
+  margin: -22px 0 0 -17px;
+}
+
+.map-mark.is-shop {
+  --mark: #8a5a14;
+}
+
+.map-mark.is-quests {
+  --mark: #8c2f1d;
+}
+
+.map-mark.is-craft {
+  --mark: #35596b;
+}
+
+.map-mark.is-goal {
+  outline: 3px solid #ffcf5a;
+}
+
+.map-mark.is-picked {
+  z-index: 3;
+  transform: scale(1.3);
+}
+
+/* Whoever leads the party, and where they look. */
+.map-party {
+  position: absolute;
+  z-index: 4;
+  width: 20px;
+  height: 24px;
+  margin: -12px 0 0 -10px;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px #000);
+  pointer-events: none;
+}
+
+.map-party::before {
+  position: absolute;
+  inset: 0;
+  background: #2f7fd0;
+  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
+  content: "";
+}
+
+/* --- the page ---------------------------------------------------------------------- */
+
+.map-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: calc(20 * var(--u));
+}
+
+.map-side {
+  min-width: 0;
+}
+
+.town-map {
+  position: relative;
+  width: 100%;
+  max-width: calc((100vh - 190px) * 1.7);
+  aspect-ratio: 204 / 120;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #0d0908;
+  touch-action: manipulation;
+}
+
+.town-map.is-on {
+  cursor: pointer;
+}
+
+.map-guild {
+  position: absolute;
+  width: min-content;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  color: #2a1f1a;
+  font: 600 calc(18 * var(--u)) / 1 var(--display);
+  text-align: center;
+  text-shadow:
+    0 0 2px #eadcbc,
+    0 0 3px #eadcbc,
+    0 0 5px #eadcbc,
+    0 0 5px #eadcbc;
+}
+
+.map-guild.is-picked {
+  color: #8c2f1d;
+}
+
+.map-said {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  min-height: 34px;
+  margin: calc(8 * var(--u)) 0 0;
+}
+
+.map-list {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: start;
+  gap: calc(8 * var(--u)) calc(14 * var(--u));
+  overflow: hidden auto;
+}
+
+.map-list section:first-child {
+  grid-column: 1 / -1;
+}
+
+.map-list h3 {
+  margin: 0 0 calc(2 * var(--u));
+  font-size: calc(18 * var(--u));
+}
+
+.play .map-row {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  width: 100%;
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  border: 0;
+  border-image: none;
+  font-weight: 500;
+  text-align: left;
+}
+
+.map-row .map-mark {
+  position: static;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border-width: 1px;
+  transform: none;
+}
+
+.map-row em {
+  display: block;
+  color: #ffcf5a;
+  font-size: 0.9em;
+  font-style: normal;
+}
+
+.play .map-row:hover:not(:disabled),
+.play .map-row.is-picked {
+  background: rgb(224 160 80 / 20%);
+}
+
+/* --- in the corner ----------------------------------------------------------------- */
+
+.play .town-corner {
+  position: relative;
+  padding: 0;
+}
+
+.corner-window {
+  position: relative;
+  display: block;
+  width: 150px;
+  height: 130px;
+  overflow: hidden;
+  background: #8d8272;
+}
+
+.corner-plan {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  will-change: transform;
+}
+
+.corner-plan .map-mark {
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-width: 1px;
+}
+
+.corner-window .map-party {
+  top: 50%;
+  left: 50%;
+}
+
+.corner-name {
+  display: block;
+  padding: 3px 0 2px;
+  font-size: calc(14 * var(--u));
+}
+
+.corner-name kbd {
+  margin-left: 6px;
+  color: var(--accent);
+  font: inherit;
+}
+
+/* A phone held upright: the list below the map, both to be scrolled together. */
+@media (max-width: 600px) {
+  .map-body {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden auto;
+  }
+
+  .map-list {
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+  }
+
+  .map-list section:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+  }
+
+  .map-list section:first-child h3 {
+    grid-column: 1 / -1;
+  }
+
+  .map-guild {
+    font-size: 12px;
+  }
+
+  .corner-window {
+    width: 96px;
+    height: 84px;
+  }
+}
+
+@media (pointer: coarse) {
+  .town-map .map-party {
+    width: 16px;
+    height: 19px;
+    margin: -10px 0 0 -8px;
+  }
+
+  .town-map .map-mark {
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border-width: 1px;
+  }
+
+  .town-map .map-mark.is-dungeon {
+    width: 28px;
+    height: 28px;
+    margin: -22px 0 0 -14px;
+  }
+
+  .corner-plan .map-mark {
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+  }
+
+  .play .map-row {
+    min-height: 44px;
+  }
+}
+
+/* A phone on its side. */
+@media (max-height: 480px) {
+  .town-map {
+    max-width: calc((100vh - 150px) * 1.7);
+  }
+
+  .corner-window {
+    width: 96px;
+    height: 70px;
+  }
+}

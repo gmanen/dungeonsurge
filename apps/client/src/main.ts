@@ -93,6 +93,7 @@ import "./setup.css";
 import "./talk.css";
 import "./guild.css";
 import "./quests.css";
+import "./townMap.css";
 
 /** How long a place is left alone before the files of the next one are fetched (ms). */
 const SETTLE = 1000;
